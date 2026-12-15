@@ -275,7 +275,9 @@
     折戟: 'assets/cards/zheji.png',
     七星宝刀: 'assets/cards/qixingbaodao.png',
     倚天剑: 'assets/cards/yitianjian.png',
+    寒冰剑: 'assets/cards/hanbing.png',
     八卦阵: 'assets/cards/bagua.png',
+    仁王盾: 'assets/cards/renwang.png',
     藤甲: 'assets/cards/tengjia.png',
     白银狮子: 'assets/cards/baiyin.png',
     女装: 'assets/cards/nvzhuang.png',
@@ -289,7 +291,8 @@
     骅骝: 'assets/cards/hualiu.png',
     战象: 'assets/cards/zhanxiang.png',
     驽马: 'assets/cards/numa.png',
-    信鸽: 'assets/cards/xinge.png'
+    信鸽: 'assets/cards/xinge.png',
+    木牛流马: 'assets/cards/muniu.png'
   };
   const art = new Map();
   function clearArt() {
