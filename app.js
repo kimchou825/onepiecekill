@@ -279,10 +279,11 @@
   }
   function nameplate(name,strip) {
     const chars = [...name];
-    if (chars.length <= 4) return `<span class="seat-name">${strip}${name}</span>`;
-    const rows = width => nameRows(chars,width).map(row=>`<span>${row}</span>`).join('');
+    if (chars.length <= 5) return `<span class="seat-name">${strip}${name}</span>`;
+    const rows = width => nameRows(chars,width).join('<br>');
     return `<span class="seat-name extended">${strip}
-      <span class="compact-name">${rows(6)}</span>
+      <span class="compact-name">${rows(5)}</span>
+      ${chars.length > 10 ? `<span class="medium-name">${rows(6)}</span>` : ''}
       ${chars.length > 12 ? `<span class="wide-name">${rows(8)}</span>` : ''}
     </span>`;
   }

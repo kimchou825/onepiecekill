@@ -17,6 +17,7 @@
   --bronze: linear-gradient(90deg,#926334,#f4d79d 12%,#c29551 30%,#fae7b6 51%,#ad7b3e 75%,#ffdf9c 88%,#714824);
   --muted: #b2c3b8;
   --ink: #081c1b;
+  --name-size: clamp(10px,min(1.9vw,2.12dvh),18px);
   --head: clamp(56px,7.8dvh,78px);
   --foot: clamp(198px,29dvh,300px);
   --bar: clamp(44px,6.6dvh,68px);
@@ -307,10 +308,6 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .general.has-portrait .hp i.full {
   filter: drop-shadow(0 0 1px #120c08) drop-shadow(0 1px 2px #120c08e6);
 }
-.has-portrait .seat-name.extended {
-  background:linear-gradient(90deg,#101e34e6,#1d4169e6,#101e34e6);
-  box-shadow:0 -1px #e6c584a8;
-}
 .corners svg {
   position: absolute;
   right: 2%;
@@ -353,33 +350,31 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .hp i.full { --life: 1; filter: drop-shadow(0 1px 1px #3c2b1999); }
 .hp svg { width: 12cqw; height: 14cqw; }
 .hp:has(i:nth-child(5)) svg { width: 10.8cqw; }
+/* One type size across all eight seats. Fit more letters by changing the line break. */
 .seat-name {
-  position: absolute;
-  bottom: 18%;
-  left: 4%;
-  width: 92%;
-  padding: 3% 1%;
-  background: linear-gradient(90deg,transparent,var(--deep) 15% 85%,transparent);
-  color: #fff6dd;
-  font: 600 clamp(12px,15.5cqw,22px)/1.2 "PingFang SC","Microsoft Yahei",sans-serif;
-  text-align: center;
-  letter-spacing: .05em;
-  text-shadow: 0 1px 2px #1e150c;
-  overflow-wrap: anywhere;
+  position:absolute;
+  bottom:18%;
+  left:4%;
+  width:92%;
+  padding:3% 1%;
+  background:linear-gradient(90deg,var(--deep),var(--banner),var(--deep));
+  box-shadow:0 -1px #e6c584a8;
+  color:#fff6dd;
+  font:600 var(--name-size)/1.18 "PingFang SC","Microsoft Yahei",sans-serif;
+  text-align:center;
+  text-shadow:0 1px 2px #1e150c;
+  white-space:nowrap;
+  container: nameplate / inline-size;
 }
-.seat-name.extended {
-  font-size: min(13.7cqw,18px);
-  line-height: 1.17;
-  letter-spacing: 0;
-  padding: 2% 3%;
-  background: linear-gradient(90deg,var(--deep),var(--banner),var(--deep));
-  overflow: hidden;
+.seat-name.extended { padding-block:2%; }
+.seat-name .medium-name,.seat-name .wide-name { display:none; }
+@container nameplate (min-width:6em) {
+  .compact-name:has(+ .medium-name) { display:none; }
+  .seat-name .medium-name { display:block; }
 }
-.seat-name .wide-name { display:none; }
-.seat-name.extended span span { display:block; white-space:nowrap; }
-@container (min-width: 110px) {
-  .seat-name .compact-name:has(+ .wide-name) { display:none; }
-  .seat-name .wide-name { display:block; font-size:min(10.4cqw,18px); }
+@container nameplate (min-width:8em) {
+  .medium-name:has(+ .wide-name) { display:none; }
+  .seat-name .wide-name { display:block; }
 }
 .self-stamp, .fallen {
   position: absolute;
@@ -751,7 +746,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .reviews { gap:10px; }
 }
 @media (max-aspect-ratio: 1/1) and (max-width: 1200px), (max-width: 700px) {
-  :root { --head: clamp(46px,6.2dvh,64px); --bar: clamp(68px,9dvh,84px); --foot: clamp(172px,25dvh,255px); }
+  :root { --name-size:clamp(10px,min(3.55vw,1.8dvh),18px); --head: clamp(46px,6.2dvh,64px); --bar: clamp(68px,9dvh,84px); --foot: clamp(172px,25dvh,255px); }
   .game { min-height: 625px; grid-template-columns: minmax(0,1fr); }
   .field { --center: 65%; }
   .rim { inset: 7px; }
@@ -822,7 +817,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   #mine .hp { width: 60%; top: 9%; }
   #mine .seat-name { bottom: 26%; }
   #mine .tags { top:auto; bottom: 52%; right: 7%; left: auto; }
-  #mine .seat-name.extended { font-size: min(12cqw,11px); padding-block: 1%; }
+  #mine .seat-name.extended { padding-block: 1%; }
   #mine .seat-name.extended ~ .tags { display: none; }
   #mine .tags small, #mine .tags::after { display: none; }
   #mine .tags:not(:empty)::before {
@@ -1172,6 +1167,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
    command row above the hand. Respect cutouts on both rotation directions. */
 @media (orientation: landscape) and (max-height: 600px) {
   :root {
+    --name-size:clamp(10px,min(1.65vw,2.55dvh),15px);
     --head: clamp(32px,9dvh,48px);
     --foot: 29dvh;
     --bar: clamp(55px,16dvh,76px);
@@ -1202,11 +1198,9 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .seat5 { left: 34.5%; }
   .seat6 { left: 19%; }
   .seat1,.seat7 { bottom: 4%; }
-  .seat-name.extended { padding-inline: 1%; }
   .seat1 { right: 1.5%; }
   .seat7 { left: 1.5%; }
   .seat-name { padding-block: 2%; }
-  .seat-name.extended { font-size: min(14cqw,13px); }
   .tags { left: 6%; }
   .rim { inset: 4px; }
   .rim i { width: 20px; height: 16px; }
@@ -1377,13 +1371,15 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .launch { padding:10px 14px; }
   .launch button { width:50%; }
 }
-/* Illustrated generals keep their native 3:4 frame, five per row. */
+/* Size every name from the roster width, keeping room for five characters. */
 .hero-picker:has(.art-choice) {
-  grid-template-columns:repeat(5,minmax(0,1fr));
+  container-type:inline-size;
+  grid-template-columns:repeat(auto-fill,minmax(max(70px,18%),1fr));
   align-items:start;
 }
 .hero-picker .art-choice {
   position:relative; width:100%; aspect-ratio:3/4; min-width:0; overflow:hidden;
+  font-size:clamp(12px,3cqw,16px);
   padding:0; border:2px solid #644322; border-radius:6px;
   background:var(--deep); color:#fff4d7; container-type:inline-size;
   box-shadow:0 2px 4px #40250352;
@@ -1396,7 +1392,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .hero-picker .art-choice span {
   position:absolute; bottom:0; inset-inline:0; padding:14% 1px 6%;
   background:linear-gradient(transparent,#0a172ae6 38%,#091324);
-  font:700 clamp(11px,15cqw,16px)/1.22 sans-serif; color:#fff7e2;
+  font:600 1em/1.22 "PingFang SC","Microsoft Yahei",sans-serif; color:#fff7e2;
   text-shadow:0 1px 3px #000; white-space:nowrap;
 }
 .hero-picker .art-choice i,.art-choice svg {
@@ -1412,9 +1408,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .art-choice[aria-pressed=true] svg { visibility:visible; }
 @media (hover:hover) {
   .hero-picker button:hover { outline:2px solid #ac783a; outline-offset:1px; }
-}
-@media (max-height:420px), (max-width:430px) {
-  .hero-picker:has(.art-choice) { grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); }
 }
 @media (max-height:360px) and (orientation:landscape) {
   .roster { padding-block:6px; }
@@ -1477,7 +1470,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   #mine { grid-column:1; grid-row:1 / -1; padding:0; }
   #mine .seat { width:min(62cqh,96cqw); aspect-ratio:.68; }
   #mine .portrait.illustrated img { width:100%; height:100%; inset:0; }
-  #mine .seat-name.extended { font-size:min(12.5cqw,14px); padding-block:1.5%; }
+  #mine .seat-name.extended { padding-block:1.5%; }
   #mine .ability, #mine .buffs {
     top:27%; left:6%; font-size:clamp(10px,11cqw,14px); flex-direction:column;
   }
@@ -1615,7 +1608,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 
 /* The five slots stay attached to the name even when it wraps. */
-.seat-name:has(.gear-strip) { overflow:visible; }
 .gear-strip {
   position:absolute; bottom:100%; inset-inline:0;
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
