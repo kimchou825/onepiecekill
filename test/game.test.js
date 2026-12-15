@@ -516,13 +516,14 @@ test('火计要求同花色，藤甲、白银狮子分别调整火伤，青釭�
   const [p,q,r] = g.players;
   q.gear.push(card('藤甲'));
   r.gear.push(card('白银狮子'));
+  const before = r.hp;
   q.linked = r.linked = true;
   q.hand.push(card('攻'));
   p.hand.push(card('火计'),{...card('闪'),suit:'♦'},card('闪'));
   exhaust(g.play(p,p.hand[0],[q]),reply);
   assert.deepEqual(p.hand.map(c => c.suit),['♦']);
   assert.equal(q.hp,2);
-  assert.equal(r.hp,3);
+  assert.equal(r.hp,before-1);
   p.hand.push(card('攻'),card('攻'));
   exhaust(g.play(p,p.hand[1],[q]));
   assert.equal(q.hp,2);
@@ -2282,4 +2283,188 @@ test('共处让树上开花的额外目标自己选牌弃置并摸牌',()=>{
     }
   });
   assert.deepEqual([p.hand.length,q.hand.length,q.gear.length],[0,2,0]);
+});
+
+function nolandGame(role='主') {
+  const g=new Game({role,general:'蒙布朗·诺兰度',random:seeded(32)});
+  for (const p of g.players) {
+    p.hand=[];
+    if (p.id) {
+      p.tags=['人类'];
+      p.skills=[];
+      p.hp=p.max=4;
+    }
+  }
+  g.pile=Array.from({length:80},()=>card('闪'));
+  return g;
+}
+
+function makeClaim(g,target,number,believers) {
+  const [owner]=g.players;
+  exhaust(g.declare(owner),req=>{
+    if (req.type!=='pick') return;
+    if (req.p!==owner) return believers.includes(req.p) ? '相信' : '怀疑';
+    return seatSelection(req,[]) ? target : req.options[number-1];
+  });
+}
+
+test('诺兰度开局可声明自己、第八位，七名其他角色各表态一次',()=>{
+  const g=nolandGame('忠'), [p]=g.players;
+  assert.deepEqual([p.alias,p.pack,p.gender,p.faction,p.max,p.ability,p.rarity],
+    ['大话王','燃烧生命','男','民',4,'知','稀有']);
+  assert.deepEqual(p.tags,['人类','空岛']);
+  assert.deepEqual(p.skills,['大话','欺君','金乡']);
+  const run=g.run();
+  const seats=run.next().value;
+  assert.equal(seats.p,p);
+  assert.deepEqual(seatSelection(seats,[]).targets,g.players);
+  const rank=run.next(p).value;
+  assert.equal(rank.options.length,8);
+  assert.equal(rank.options[7],'第8位');
+  assert.match(run.next(rank.options[7]).value.text,/自己将第 8 位/);
+  let r=run.next(), votes=[];
+  while (r.value.type==='pick') {
+    assert.deepEqual(r.value.options,['相信','怀疑']);
+    assert.ok(!r.value.optional);
+    votes.push(r.value.p);
+    r=run.next(votes.length%2 ? '相信':'怀疑');
+  }
+  assert.deepEqual(votes,g.players.slice(1));
+  const {target,number,believers,doubters}=g.declaration;
+  assert.equal(target,p);
+  assert.equal(number,8);
+  assert.deepEqual([believers.size,doubters.size],[4,3]);
+});
+
+test('大话双向固定距离为1，不影响其他配对、自己或死亡后的距离',()=>{
+  const g=nolandGame('忠'), [p,q,r,,,target]=g.players;
+  target.gear=[card('绝影')];
+  q.tags.push('侠客');
+  makeClaim(g,target,3,[q,target]);
+  assert.equal(g.distance(q,target),1);
+  assert.equal(g.distance(target,q),1);
+  assert.equal(g.distance(target,target),0);
+  assert.ok(g.distance(r,target)>1 && g.distance(p,target)>1);
+  p.alive=false;
+  assert.ok(g.distance(target,q)>1);
+});
+
+test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，随后正常摸两张',()=>{
+  const g=nolandGame(), [p,q,r,s,t]=g.players;
+  makeClaim(g,s,2,[q,r,t]);
+  t.alive=false;
+  const give=card('药');
+  p.hand=[give];
+  exhaust(g.turn(s));
+  assert.deepEqual([p.hand.length,q.hand.length,s.hand.length],[1,0,2]);
+  const events=[];
+  exhaust(g.turn(p),req=>{
+    if (req.cue?.kind==='draw') events.push(req.cue.count);
+    if (req.title==='大话') {
+      assert.equal(req.p,p);
+      events.push('交牌');
+      return req.options[0];
+    }
+    if (req.cue?.kind==='move') assert.equal(req.card,null);
+  });
+  assert.deepEqual(events,[3,'交牌','交牌',2]);
+  assert.equal(q.hand[0],give);
+  assert.deepEqual([p.hand.length,r.hand.length,t.hand.length],[4,1,0]);
+  p.delays.push(card('断粮'));
+  exhaust(g.turn(p),req=>assert.notEqual(req.title,'大话'));
+  assert.deepEqual([p.hand.length,q.hand.length,r.hand.length],[4,1,1]);
+});
+
+test('所有角色怀疑时，仍额外摸一张。获救不计死亡，正确声明保留大话',()=>{
+  const g=nolandGame(), [p,q,r]=g.players;
+  makeClaim(g,q,2,[]);
+  r.hp=1;
+  r.hand=[card('药')];
+  exhaust(g.damage(r,null),req=>req.type==='reply'?reply(req):null);
+  assert.equal(r.deathOrder,undefined);
+  exhaust(g.loseHp(r,1,'测试'));
+  exhaust(g.loseHp(q,4,'测试'));
+  assert.deepEqual([r.deathOrder,q.deathOrder],[1,2]);
+  assert.ok(g.activeDeclaration);
+  exhaust(g.turn(p));
+  assert.deepEqual([p.hp,p.hand.length],[5,3]);
+});
+
+test('欺君按座次插入不限距离的杀，可逐张闪避，然后相信者失去体力，最后只移除大话',()=>{
+  const g=nolandGame(), [p,q,r,s,t,u,v,w]=g.players;
+  makeClaim(g,q,8,[r,s,v,w]);
+  p.hand=[card('闪')];
+  r.skills=['感化'];
+  r.hp=1;
+  s.hand=[card('药')];
+  assert.ok(g.distance(t,p)>range(t));
+  const order=[];
+  exhaust(g.loseHp(q,q.hp,'测试'),req=>{
+    assert.notEqual(req.title,'感化');
+    if (req.cue?.kind==='attack') order.push(req.cue.source);
+    if (req.cue?.kind==='loss' && req.focus===r) {
+      assert.ok(p.skills.includes('大话'));
+      order.push('失去体力');
+    }
+    if (req.type==='reply' && req.other!==q) return reply(req);
+  });
+  assert.deepEqual(order,[t.id,u.id,'失去体力']);
+  assert.equal(g.attacks,0);
+  assert.deepEqual([p.hp,r.hp,s.hp,v.hp,w.hp],[4,1,3,3,3]);
+  assert.equal(r.alive,true);
+  assert.deepEqual(p.skills,['欺君','金乡']);
+  assert.ok(!g.activeDeclaration);
+  exhaust(g.turn(p));
+  assert.equal(p.hand.length,2);
+  assert.ok(nolandGame().players[0].skills.includes('大话'));
+});
+
+test('诺兰度声明自己且死亡次序不符，不能再对阵亡者出杀，相信者仍失去体力',()=>{
+  const g=nolandGame('忠'), [p,q]=g.players;
+  makeClaim(g,p,8,[q]);
+  exhaust(g.loseHp(p,p.hp,'测试'),req=>assert.notEqual(req.cue?.kind,'attack'));
+  assert.equal(p.alive,false);
+  assert.equal(q.hp,3);
+  assert.ok(!g.activeDeclaration);
+});
+
+test('金乡仅限船长，空岛和咚塔塔一族均生效，同一次交牌不重复摸',()=>{
+  for (const role of ['主','忠']) {
+    const g=nolandGame(role), [p,q,r,s,t]=g.players;
+    q.tags.push('空岛');
+    r.tags.push('咚塔塔一族');
+    s.tags.push('空岛','咚塔塔一族');
+    makeClaim(g,t,4,[q,r,s,t]);
+    const draws=[];
+    exhaust(g.distributeClaim(p),req=>{
+      if (req.cue?.kind==='draw') draws.push(req.cue.count);
+      if (req.type==='pick') return reply(req);
+    });
+    assert.deepEqual(draws,role==='主'?[5,1,1,1]:[5]);
+    assert.deepEqual([q,r,s,t].map(t=>t.hand.length),[1,1,1,1]);
+  }
+});
+
+test('金乡也结算信鸽、赠予、毒的转交和交还手牌，战象阻止的赠予与被取走不触发',()=>{
+  const g=nolandGame(), [p,q]=g.players;
+  q.tags.push('空岛');
+  const gift=card('攻'), poison=card('毒'), pigeon=card('闪'), blocked=card('药');
+  p.hand=[gift,poison,pigeon,blocked];
+  let draws=0;
+  const count=req=>{
+    if (req.cue?.kind==='draw') draws++;
+    if (req.title==='摸到毒') return q;
+    if (req.type==='take') return {handIndex:0};
+    if (req.type==='pick') return reply(req);
+  };
+  exhaust(g.send(p,pigeon,q,'信鸽'),count);
+  exhaust(g.send(p,gift,q,'赠予'),count);
+  exhaust(g.offerPoison(p,[poison]),count);
+  assert.equal(draws,3);
+  q.gear=[card('战象')];
+  exhaust(g.send(p,blocked,q,'赠予'),count);
+  exhaust(g.take(q,p,'夺粮'),count);
+  assert.equal(draws,3);
+  exhaust(g.single(p,q,'互市'),count);
+  assert.equal(draws,4);
 });

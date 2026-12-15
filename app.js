@@ -245,6 +245,12 @@
     const statuses = [...p.gear,...p.delays].map(c => game.isHidden(c) ? '暗牌' : c.name);
     const effects = [p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
+    const claim = game.activeDeclaration;
+    if (claim && p.alive) {
+      if (claim.target===p) effects.push('预'+claim.number);
+      if (claim.believers.has(p)) effects.push('信');
+      if (claim.doubters.has(p)) effects.push('疑');
+    }
     if (p.linked) statuses.push('连环');
     if (p.faceDown) statuses.push('背面朝上');
     if (p.tags.includes('侠客')) statuses.unshift('侠客');
@@ -257,7 +263,7 @@
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
     return `<span class="general ${faction[p.faction]}${p.portrait ? ' has-portrait' : ''}">
-      <span class="portrait${p.portrait ? ' illustrated' : ''}" aria-hidden="true">
+      <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
         ${p.portrait ? `<img alt="" draggable="false" src="${p.portrait}">` : icon('cloud-border')}
       </span>
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
@@ -583,7 +589,7 @@
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
   function skillInline(text) {
-    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|船长技|转换技|隐匿技|使命技/g,
+    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|船长技|领袖技|转换技|隐匿技|使命技/g,
       token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name) {
@@ -768,7 +774,8 @@
       });
       return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
     }
-    modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices">'+
+    const layout = step.title==='大话' ? (step.options.length>2 ? ' prediction' : ' votes') : '';
+    modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices'+layout+'">'+
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(label)}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
   }
@@ -791,6 +798,19 @@
     cardDialog(cardName(name)+' · '+target.name,`选择要${action}的牌。${hint}`,choices,
       step.optional ? '<button class="skip-card" data-take="stop">停止取牌</button>' : '');
   }
+  function declarationInfo(p) {
+    const claim = game.declaration;
+    if (!claim) return '';
+    const {owner,target,number,believers,doubters} = claim;
+    const result = target.deathOrder ? `实际第 ${target.deathOrder} 位阵亡，${number===target.deathOrder ? '声明应验' : '声明落空'}。` : '';
+    const vote = believers.has(p) ? '相信' : doubters.has(p) ? '怀疑' : '';
+    const names = group => [...group].map(t=>t.name+(t.alive?'':'（阵亡）')).join('、') || '无';
+    const status = !owner.skills.includes('大话') ? '已失去【大话】。' : !owner.alive ? '大话已失效。' : '';
+    return `<section class="skill-copy"><b>开局声明${vote ? ' · '+vote : ''}</b>
+      <p>${owner.name}声明${target===owner ? '自己' : target.name}将第 ${number} 位阵亡。${result}${status}</p>
+      ${p===owner ? '<p>相信 · '+names(believers)+'</p><p>怀疑 · '+names(doubters)+'</p>' : ''}
+    </section>`;
+  }
   function showPlayer(p) {
     const hidden = !revealed(p);
     const effects = [...p.gear,...p.delays];
@@ -811,6 +831,7 @@
         </div>
       </div>
       ${heroTags(p)}
+      ${declarationInfo(p)}
       ${p.tags.includes('侠客') ? '<p>侠客 · 其他角色到该角色的距离 +1。</p>' : ''}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
@@ -864,7 +885,7 @@
     modal('军争八人场',`
       <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
-      <p>仅船长能发动船长技。进攻坐骑和防御坐骑暂时都算作船只。</p>
+      <p>仅船长能发动船长技和领袖技。进攻坐骑和防御坐骑暂时都算作船只。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>

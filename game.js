@@ -26,6 +26,9 @@ const ZhuLu = (() => {
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源一张牌并获得一个“时”标记，出牌阶段开始时，你失去X点体力，并摸X张牌，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】时，进行一次判定，\n若为♥，此【桃】回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，你失去一点体力。',
     服毒: '当你使用【酒】时，你可以视为对一名角色使用【桃】，并令其复原角色牌，然后你获得一个“毒”标记，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
+    大话: '锁定技，游戏开始时，你声明一个角色和一个数字，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离视为1。\n你的摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
+    欺君: '锁定技，若你选择的角色的死亡次序不是你声明的数字，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】，所有选择“相信”的角色失去一点体力。然后你失去【大话】。',
+    金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '当你受到伤害时，你可以令伤害来源选择一项：',
     共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
     遇害: '锁定技，当你发动【共处】时，被指定的目标视为对你使用一张无距离限制【杀】',
@@ -76,6 +79,11 @@ const ZhuLu = (() => {
     name:'乙姬', alias:'慈爱之母', portrait:'assets/generals/otohime.jpg',
     pack:'燃烧生命', faction:'民', baseHp:3, gender:'女',
     tags:['人鱼','龙宫王国'], ability:'知', rarity:'稀有', skills:['感化','共处','遇害']
+  });
+  generals.push({
+    name:'蒙布朗·诺兰度', alias:'大话王', portrait:'assets/generals/noland.jpg', highPortrait:true,
+    pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
+    tags:['人类','空岛'], ability:'知', rarity:'稀有', skills:['大话','欺君','金乡']
   });
   const speciesTags = new Set(['人类','毛皮族','人鱼']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
@@ -141,6 +149,7 @@ const ZhuLu = (() => {
       this.round = 1;
       this.phase = '准备';
       this.winner = null;
+      this.declaration = null;
       this.silence = null;
       this.treatment = null;
       this.guard = null;
@@ -184,6 +193,9 @@ const ZhuLu = (() => {
     }
     distance(p, q) {
       if (p === q) return 0;
+      const claim = this.activeDeclaration;
+      if (claim && ((q===claim.target && claim.believers.has(p)) ||
+          (p===claim.target && claim.believers.has(q)))) return 1;
       if (has(q,'驽马')) return 1;
       const alive = this.living;
       const diff = Math.abs(alive.indexOf(p) - alive.indexOf(q));
@@ -321,6 +333,7 @@ const ZhuLu = (() => {
       for (const [t,n] of [[first,give.length],[second,rest.length]]) {
         this.signal(p,t,true);
         yield this.event(`${p.name} 将 ${n} 张手牌交给${t.name}`,t,null,moveCue(p,t,n));
+        yield* this.goldenLand(p,t);
       }
       for (const t of targets) yield* this.heal(t,p,t.name+' 因赎女回复 1 点体力');
     }
@@ -516,6 +529,7 @@ const ZhuLu = (() => {
         if (q) {
           q.hand.push(remove(p.hand,card));
           yield this.event(`${p.name} 将刚获得的毒转交给${q.name}`,q,card,moveCue(p,q));
+          yield* this.goldenLand(p,q);
         }
       }
     }
@@ -793,6 +807,84 @@ const ZhuLu = (() => {
       return cancelled;
     }
 
+    get activeDeclaration() {
+      const claim = this.declaration;
+      return claim?.owner.alive && claim.owner.skills.includes('大话') ? claim : null;
+    }
+
+    *declare(owner) {
+      const seats = this.order(owner);
+      const suggested = seats.slice(1).sort((a,b)=>a.hp-b.hp || threat(this,owner,b)-threat(this,owner,a))[0];
+      const target = yield* this.choose(owner,'大话','选择一名角色，预测其死亡次序。',seats,suggested);
+      const ranks = this.players.map((_,i)=>'第'+(i+1)+'位');
+      const rank = yield* this.choose(owner,'大话',`${target.name}会是第几位阵亡的角色？`,ranks,ranks[0]);
+      const number = ranks.indexOf(rank)+1;
+      const believers = new Set(), doubters = new Set();
+      this.declaration = {owner,target,number,believers,doubters};
+      const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第 ${number} 位阵亡。`;
+      yield this.event(statement,target,null,{kind:'status',label:'大话'});
+      for (const voter of seats.slice(1)) {
+        const reason = statement+'相信可获得分牌，与声明目标的距离视为1。若声明落空，相信者失去1点体力，怀疑者视为对声明者使用【杀】。';
+        const chance = threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
+        const vote = yield* this.choose(voter,'大话',reason,['相信','怀疑'],this.random()<chance?'相信':'怀疑');
+        (vote==='相信' ? believers : doubters).add(voter);
+        this.record(voter.name+' 选择了'+vote+'。');
+      }
+      yield this.event(`大话 · ${believers.size} 人相信，${doubters.size} 人怀疑`,owner);
+    }
+
+    *distributeClaim(p) {
+      const claim = this.activeDeclaration;
+      if (p!==claim?.owner) return;
+      const {owner,believers} = claim;
+      const recipients = this.order(owner).filter(t=>believers.has(t));
+      const count = recipients.length+1;
+      yield this.event(`大话 · ${recipients.length} 人相信，${owner.name}摸 ${count} 张牌`,owner,null,{kind:'status',label:'大话'});
+      yield* this.drawCards(owner,count);
+      for (const [index,t] of recipients.entries()) {
+        if (!owner.alive || !owner.hand.length || this.winner) break;
+        if (!t.alive) continue;
+        const reason = `交给${t.name}一张手牌（${index+1}/${recipients.length}）。`;
+        const pick = yield* this.choose(owner,'大话',reason,owner.hand.slice(),cheap(owner.hand));
+        t.hand.push(remove(owner.hand,pick));
+        yield this.event(`大话 · ${owner.name}交给${t.name}一张手牌`,t,null,moveCue(owner,t));
+        yield* this.goldenLand(owner,t);
+      }
+    }
+
+    *checkClaim(dead) {
+      const claim = this.declaration;
+      if (!claim || claim.target!==dead || !claim.owner.skills.includes('欺君') ||
+          (!claim.owner.alive && claim.owner!==dead)) return;
+      const {owner,number,doubters,believers} = claim;
+      if (number===dead.deathOrder) {
+        yield this.event(`大话 · ${dead.name}第 ${number} 位阵亡，声明应验`,owner);
+        return;
+      }
+      yield this.event(`欺君 · ${dead.name}第 ${dead.deathOrder} 位阵亡，声明落空`,owner,null,{kind:'status',label:'欺君'});
+      const seats = this.order(this.active);
+      for (const t of seats) {
+        if (!owner.alive || this.winner) break;
+        if (!t.alive || !doubters.has(t) || !this.canTarget(t,owner)) continue;
+        yield this.event(`欺君 · ${t.name}对${owner.name}使用「杀」`,owner,null,attackCue(t,[owner],'攻'));
+        yield* this.attackTargets(t,[owner],'攻',this.attackPower(t),{name:'攻'});
+      }
+      for (const t of seats) {
+        if (this.winner) break;
+        if (believers.has(t) && t.alive) yield* this.loseHp(t,1,'欺君');
+      }
+      // Keep the general template intact for subsequent matches.
+      owner.skills = owner.skills.filter(name=>name!=='大话');
+      if (!this.winner) yield this.event(owner.name+' 失去【大话】',owner);
+    }
+
+    *goldenLand(p,t) {
+      if (p!==this.lord || p===t || !p.alive || this.winner || !p.skills.includes('金乡') ||
+          !t.tags.some(tag=>tag==='空岛' || tag==='咚塔塔一族')) return;
+      yield this.event(p.name+' 发动金乡',p,null,{kind:'status',label:'金乡'});
+      yield* this.drawCards(p,1);
+    }
+
     *coexist(p,name,targets) {
       if (!p.skills.includes('共处') || !targets.includes(p) || !['基本','锦囊'].includes(cards[name].kind)) return null;
       const race = species(p);
@@ -906,6 +998,7 @@ const ZhuLu = (() => {
         if (p.hp > 0) return;
       }
       p.alive = false;
+      p.deathOrder = this.players.length - this.living.length;
       p.linked = false;
       p.timeMarks = 0;
       if (this.hasSilence(p)) for (const c of area(p)) this.conceal(c);
@@ -920,6 +1013,7 @@ const ZhuLu = (() => {
       } else if (!this.living.some(q => q.role === '内' || q.role === '反')) {
         this.winner = '主忠';
       }
+      if (!this.winner) yield* this.checkClaim(p);
       if (this.winner || !source?.alive) return;
       if (p.role === '反') {
         this.record(source.name+' 击败反贼，奖励摸牌。');
@@ -1061,6 +1155,7 @@ const ZhuLu = (() => {
         this.sent = true;
         q.hand.push(card);
         yield this.event(`${p.name} 通过${this.equipmentName(p,'信鸽')}交给${q.name}一张手牌`,q,null,moveCue(p,q));
+        yield* this.goldenLand(p,q);
         return;
       }
       if (has(q,'战象')) {
@@ -1070,6 +1165,7 @@ const ZhuLu = (() => {
         yield this.event(`${p.name} 向${q.name}赠予「${cardName(card.name)}」`,q,card,moveCue(p,q));
         if (cards[card.name].slot) yield* this.equip(q,card);
         else q.hand.push(card);
+        yield* this.goldenLand(p,q);
       }
       if (card.name === '毒') yield* this.poison(p,1);
     }
@@ -1289,7 +1385,10 @@ const ZhuLu = (() => {
             remove(pool,pick);
             q.hand.push(remove(p.hand,pick));
           }
-          if (count) yield this.event(`${p.name} 交还了 ${count} 张手牌`,q,null,moveCue(p,q,count));
+          if (count) {
+            yield this.event(`${p.name} 交还了 ${count} 张手牌`,q,null,moveCue(p,q,count));
+            yield* this.goldenLand(p,q);
+          }
           break;
         }
         case '索贡': {
@@ -1299,6 +1398,7 @@ const ZhuLu = (() => {
           const choice = yield* this.choose(q,name,'展示的牌为 '+cardLabel(shown),['交出此牌','承受伤害']);
           if (choice === '交出此牌') {
             p.hand.push(remove(q.hand,shown));
+            yield* this.goldenLand(q,p);
             if (shown.name === '毒') yield* this.poison(q,1);
           } else yield* this.damage(q,p,1,'普通',{trick:true,soleCard:name});
           break;
@@ -1433,7 +1533,10 @@ const ZhuLu = (() => {
       while (p.delays.length && p.alive && !this.winner) yield* this.resolveDelay(p,p.delays.pop());
       if (!p.alive || this.winner) return;
       this.phase = '摸牌';
-      if (!this.skipDraw) yield* this.drawCards(p,2);
+      if (!this.skipDraw) {
+        yield* this.distributeClaim(p);
+        yield* this.drawCards(p,2);
+      }
       this.phase = '出牌';
       if (!this.skipPlay) yield* this.offerSilence(p);
       if (!this.skipPlay && p.alive && !this.winner) yield* this.settleTime(p);
@@ -1472,6 +1575,8 @@ const ZhuLu = (() => {
       // Snapshot before any transfer. A received card is not drawn twice.
       const initial = this.order(this.lord).map(p => [p,p.hand.slice()]);
       for (const [p,hand] of initial) yield* this.offerPoison(p,hand);
+      const speaker = this.living.find(p=>p.skills.includes('大话'));
+      if (speaker) yield* this.declare(speaker);
       while (!this.winner) {
         for (const p of this.order(this.lord)) {
           if (!p.alive) continue;
