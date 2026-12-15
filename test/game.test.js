@@ -577,7 +577,7 @@ test('互市等量交还，易装弃装备额外摸牌，索贡可选择受伤',
   q.gear.push(card('赤兔'));
   q.hand.push(card('攻'));
   p.hand.push(card('互市'),card('毒'),card('药'));
-  exhaust(g.play(p,p.hand[0],[q]),r => r.type === 'take' ? r.visible[0] || {handIndex:0} : reply(r));
+  exhaust(g.play(p,p.hand[0],[q]),r => r.type === 'take' ? [r.visible[0],{handIndex:0}] : r.type==='multi' ? r.options.slice(0,2) : reply(r));
   assert.deepEqual(p.hand.map(c=>c.name),['赤兔','攻']);
   assert.deepEqual(q.hand.map(c=>c.name),['毒','药']);
   assert.equal(p.hp,5);
@@ -756,7 +756,7 @@ test('回放不会因洗牌或解除寂静暴露暗牌，暗中转交手牌也�
   p.hand=[slash];
   g.pile=[judge];
   exhaust(g.play(p,slash,[q]));
-  g.judge(p,'八卦阵',()=>false);
+  exhaust(g.judge(p,'八卦阵',()=>false));
   const entries=g.log.slice(2);
   assert.match(entries[0].text,/暗牌/);
   assert.match(entries.at(-1).text,/判定为 暗牌/);
@@ -2576,6 +2576,7 @@ test('金乡也结算信鸽、赠予、毒的转交和交还手牌，战象阻�
   const count=req=>{
     if (req.cue?.kind==='draw') draws++;
     if (req.title==='摸到毒') return q;
+    if (req.type==='multi') return req.suggested;
     if (req.type==='take') return {handIndex:0};
     if (req.type==='pick') return reply(req);
   };
@@ -2836,4 +2837,159 @@ test('隐居只看印刷花色，隐等于上限仍存活，超过则直接死�
   assert.equal(p.alive,false);
   assert.equal(p.deathOrder,1);
   assert.equal(q.hand.length,1);
+});
+
+test('推心置腹一次选两个原始位置，交还等量手牌也只询问一次',()=>{
+  const g=setup(), [p,q]=g.players;
+  const [a,b,c,d]=q.hand=['攻','闪','酒','药'].map(card);
+  const [x,y]=p.hand=['攻','毒'].map(card);
+  const prompts=[];
+  exhaust(g.single(p,q,'互市'),req=>{
+    if (req.type==='take') {
+      prompts.push(req.type);
+      assert.equal(req.count,2);
+      assert.equal(req.handCount,4);
+      assert.deepEqual(req.visible,[]);
+      return [{handIndex:1},{handIndex:3}];
+    }
+    if (req.type==='multi') {
+      prompts.push(req.type);
+      assert.equal(req.title,'推心置腹');
+      assert.equal(req.min,2);
+      assert.equal(req.count,2);
+      assert.deepEqual(req.options,[x,y,b,d]);
+      assert.deepEqual(q.hand,[a,c]);
+      return [b,y];
+    }
+    if (req.cue?.kind==='move') assert.equal(req.card,null);
+  });
+  assert.deepEqual(prompts,['take','multi']);
+  assert.deepEqual(q.hand,[a,c,b,y]);
+  assert.deepEqual(p.hand,[x,d]);
+  assert.equal(p.hp,p.max);
+});
+
+test('推心置腹可不取、只取一张或混选区域，移走装备后只结算一次失去装备',()=>{
+  for (const n of [0,1,2]) {
+    const g=setup(), [p,q]=g.players;
+    const [armor]=q.gear=[card('白银狮子')];
+    const [delay]=q.delays=[card('围城')];
+    const [a,b]=p.hand=['闪','药'].map(card);
+    q.hp=2;
+    let prompts=0;
+    exhaust(g.single(p,q,'互市'),req=>{
+      if (req.type==='take') return n ? [armor,delay].slice(0,n) : false;
+      if (req.type==='multi') {
+        prompts++;
+        assert.equal(req.count,n);
+        return [a,b].slice(0,n);
+      }
+    });
+    assert.equal(prompts,Number(n>0));
+    assert.equal(q.hp,n?3:2);
+    assert.deepEqual(q.hand,[a,b].slice(0,n));
+    assert.deepEqual(p.hand,[a,b].slice(n).concat([armor,delay].slice(0,n)));
+  }
+});
+
+test('推心置腹拒绝重复、越界和超过两张的选择，人机不会重复取同一位置',()=>{
+  const g=setup(), [p,q]=g.players;
+  const hand=['闪','攻','药'].map(card);
+  q.hand=hand.slice();
+  for (const picks of [[0,0],[1,3],[0,1,2]]) {
+    assert.throws(()=>exhaust(g.single(p,q,'互市'),()=>picks.map(handIndex=>({handIndex}))),/无效|重复/);
+    assert.deepEqual(q.hand,hand);
+    assert.deepEqual(p.hand,[]);
+  }
+  g.random=()=>0;
+  exhaust(g.single(p,q,'互市'),req=>bot(g,req));
+  assert.deepEqual(q.hand,[hand[2],hand[1],hand[0]]);
+});
+
+test('寂静暗赠毒不扣血，同组可见、组外不可见，被战象拦下也不扣血',()=>{
+  for (const blocked of [false,true]) {
+    for (const inside of [false,true]) {
+      const g=setup(), [me,p,q]=g.players;
+      g.active=p;
+      g.phase='出牌';
+      g.silence={owner:p,group:inside ? [p,q,me] : [p,q]};
+      const poison=deck.find(c=>c.gift && c.name==='毒');
+      p.hand=[poison];
+      p.gear=[card('引蜂衣')];
+      if (blocked) q.gear=[card('战象')];
+      assert.match(g.plan(p,poison).reason,/不失去体力/);
+      exhaust(g.play(p,poison,[q],'赠予'));
+      assert.equal(p.hp,p.max);
+      assert.equal(g.isHidden(poison,q),false);
+      assert.deepEqual(blocked ? g.discard : q.hand,[poison]);
+      assert.equal(g.log.at(-1).cardId,inside ? poison.id : undefined);
+      if (!inside) assert.doesNotMatch(g.log.at(-1).text,/毒/);
+      if (!blocked) {
+        g.silence=null;
+        g.active=q;
+        exhaust(g.play(q,poison,[me],'赠予'));
+        assert.equal(q.hp,q.max-1);
+        assert.match(g.log.at(-1).text,/因毒失去/);
+        assert.equal(g.isHidden(poison),false);
+      }
+    }
+  }
+});
+
+test('暗弃的毒不扣血，解除寂静后公开弃置另一张毒照常扣血',()=>{
+  const g=setup(),[p,q]=g.players;
+  g.phase='弃牌';
+  g.silence={owner:p,group:[p]};
+  const [a,b]=p.hand=['毒','毒'].map(card);
+  exhaust(g.drop(p,[a]));
+  assert.equal(p.hp,p.max);
+  assert.ok(g.isHidden(a,q));
+  g.silence=null;
+  exhaust(g.drop(p,[b]));
+  assert.equal(p.hp,p.max-1);
+  assert.ok(!g.isHidden(b,q));
+});
+
+test('延时牌、防具和庸医各翻一张判定牌，翻开后才继续结算',()=>{
+  for(const name of ['围城','断粮','落雷','八卦阵','女装','庸医']) {
+    const g=setup(), [p,q]=g.players;
+    const c=deck.find(c=>c.suit==='♠' && c.rank==='5');
+    g.pile=[c];
+    p.hp=3;
+    p.gender='男';
+    p.skills=['庸医'];
+    if(name==='女装'||name==='八卦阵') p.gear=[card(name)];
+    const stream=name==='庸医' ? g.usePeach(p,p) : name==='八卦阵' ? g.reply(p,'闪','测试',q)
+      : name==='女装' ? g.strike(q,p,'攻',1,card('攻')) : g.resolveDelay(p,card(name));
+    let flips=0;
+    exhaust(stream,req=>{
+      if(req.cue?.kind==='judge') {
+        flips++;
+        assert.equal(req.card,c);
+        assert.equal(req.focus,p);
+        assert.equal(p.hp,3);
+        assert.equal(g.log.at(-1).cardId,c.id);
+      }
+      return reply(req);
+    });
+    assert.equal(flips,1);
+    assert.equal(g.discard.filter(x=>x===c).length,1);
+  }
+});
+
+test('寂静组外看不到判定牌、花色和装备名，组内正常翻开',()=>{
+  for(const inside of [true,false]) {
+    const g=setup(), [me,p]=g.players;
+    g.active=p;
+    g.phase='出牌';
+    g.silence={owner:p,group:inside ? [me,p] : [p]};
+    const c=deck.find(c=>c.suit==='♥');
+    g.pile=[c];
+    assert.ok(exhaust(g.judge(p,'八卦阵',x=>x.suit==='♥'),req=>{
+      assert.equal(req.cue.kind,'judge');
+      assert.equal(req.card,inside ? c : null);
+      if (!inside) assert.doesNotMatch(req.text+req.cue.label,/八卦阵|♥/);
+    }));
+    assert.equal(g.log.at(-1).cardId,inside ? c.id : undefined);
+  }
 });

@@ -588,15 +588,18 @@ const ZhuLu = (() => {
     suit(p,c) {
       return c?.suit && p.skills.includes('失感') ? '♥' : c?.suit;
     }
-    judge(p, reason, success, delay) {
+    *judge(p, reason, success, delay) {
       const c = this.judgmentCard();
-      if (!c) return false;
+      if (!c) return success ? false : null;
       const suit = this.suit(p,c);
-      const ok = success(suit===c.suit ? c : {...c,suit});
-      const result = c.suit+c.rank+(suit===c.suit ? '' : '（失感视为♥）');
-      const label = this.isHidden(delay) ? '暗牌' : this.equipmentName(p,reason);
-      this.record(`${p.name} 的${cardName(label)}判定为 ${this.quietFor() ? '暗牌' : result}，${ok ? '通过' : '未通过'}。`,c);
-      return ok;
+      const ok = success?.(suit===c.suit ? c : {...c,suit});
+      const hidden = this.isHidden(c);
+      const result = hidden ? '暗牌' : c.suit+c.rank+(suit===c.suit ? '' : '（失感视为♥）');
+      const label = hidden || this.isHidden(delay) ? '暗牌' : cardName(this.equipmentName(p,reason));
+      const outcome = success && !hidden ? (ok ? '，通过' : '，未通过') : '';
+      yield this.event(`${p.name} 的${label}判定为 ${result}${outcome}。`,p,hidden ? null : c,
+        {kind:'judge',label});
+      return success ? ok : c;
     }
 
     // A single decision can refer to a card, a seat or a named alternative.
@@ -679,7 +682,10 @@ const ZhuLu = (() => {
       const name = mode === '丈八蛇矛' ? '攻' : card.name;
       const def = cards[name];
       const stored = p.cargo.includes(card);
-      if (def.passive) return no(card.gift && !stored ? '可点赠予，公开送出毒会失去体力' : '毒不能主动使用');
+      if (def.passive) {
+        if (!card.gift || stored) return no('毒不能主动使用');
+        return no(this.quietPlay ? '寂静 · 可暗中赠予毒，不失去体力' : '可点赠予，公开送出毒会失去体力');
+      }
       if (def.reply) return no(card.gift && !stored ? '响应牌，也可点赠予送给他人' : '这张牌只能在响应时使用');
       if (name === '药' || name === '酒') {
         const healing = name === '药' || this.wineAsPeach(p);
@@ -791,11 +797,7 @@ const ZhuLu = (() => {
         yield this.event(`不屈 · ${p.name}使用的【桃】对${target.name}无效`,target,null,{kind:'status',label:'无效'});
         return;
       }
-      const judgment = p.skills.includes('庸医') ? this.judgmentCard() : null;
-      if (judgment) {
-        yield this.event(`${p.name} 的庸医判定为 ${judgment.suit}${judgment.rank}`,p,judgment,
-          {...useCue(p,[]),reveal:true});
-      }
+      const judgment = p.skills.includes('庸医') ? yield* this.judge(p,'庸医') : null;
       const suit = this.suit(p,judgment);
       // A spade interrupts the peach. Finish even a nested rescue before resuming it.
       if (suit==='♠') yield* this.loseHp(p,1,'庸医');
@@ -848,7 +850,7 @@ const ZhuLu = (() => {
     *reply(p, need, reason, other, context = {}) {
       if (this.quietFor(p)) reason = reason.replace(/「[^」]+」/g,'暗牌');
       if (need === '闪' && !context.escort && !context.ignore && armor(p) === '八卦阵' &&
-          (yield* this.confirm(p,'八卦阵',reason+'。是否先尝试判定？')) && this.judge(p,'八卦阵',red)) {
+          (yield* this.confirm(p,'八卦阵',reason+'。是否先尝试判定？')) && (yield* this.judge(p,'八卦阵',red))) {
         yield this.event(`${p.name} 借${this.equipmentName(p,'八卦阵')}避开攻击`,p,null,{ kind:'dodge' });
         return true;
       }
@@ -1230,10 +1232,12 @@ const ZhuLu = (() => {
     // pay the cost can be selected again during a dying response.
     *drop(p,list) {
       const equipment = list.filter(c => p.gear.includes(c));
-      const poison = list.filter(c => p.hand.includes(c) && c.name === '毒').length;
+      const hidden = this.quietPlay || this.hasSilence(p);
+      const poison = hidden ? 0 : list.filter(c => p.hand.includes(c) && c.name === '毒').length;
       for (const c of list) {
         const zone = p.hand.includes(c) ? p.hand : p.gear.includes(c) ? p.gear : p.delays;
-        if (this.quietPlay || this.hasSilence(p)) this.conceal(c);
+        if (hidden) this.conceal(c);
+        else if (zone === p.hand) this.concealed.delete(c);
         this.discard.push(remove(zone,c));
       }
       for (const c of equipment) yield* this.lostGear(p,c);
@@ -1279,6 +1283,9 @@ const ZhuLu = (() => {
         yield* this.goldenLand(p,q);
         return;
       }
+      // Visibility at the moment the card leaves the hand determines the cost,
+      // even if the recipient can see it or the gift is blocked.
+      const publicPoison = card.name === '毒' && !this.quietPlay;
       if (has(q,'战象')) {
         this.discard.push(card);
         yield this.event(`${this.equipmentName(q,'战象')}阻止了赠予，弃置「${cardName(card.name)}」`,q,card,moveCue(p,null));
@@ -1288,38 +1295,48 @@ const ZhuLu = (() => {
         else q.hand.push(card);
         yield* this.goldenLand(p,q);
       }
-      if (card.name === '毒') yield* this.poison(p,1);
+      if (publicPoison) yield* this.poison(p,1);
     }
 
-    *chooseTargetCard(p, target, name, visible, action, optional = false) {
-      // Only the number of hand positions is needed to render the backs. Stored cards are separate.
+    *chooseTargetCards(p, target, name, visible, action, optional = false, count = 1) {
+      // Resolve every position against the same hand, before moving any cards.
       const handCount = target.hand.length;
-      if (!target.alive || (!handCount && !visible.length)) return null;
-      const pick = yield { type:'take', p, target, name, action, visible, handCount, optional };
-      if (optional && pick === false) return null;
-      if (visible.includes(pick)) return pick;
-      const index = pick?.handIndex;
-      if (!Number.isInteger(index) || index < 0 || index >= handCount) throw new Error('手牌位置无效');
-      return target.hand[index];
+      if (!target.alive || (!handCount && !visible.length)) return [];
+      const answer = yield { type:'take', p, target, name, action, visible, handCount, optional, count };
+      if (optional && answer === false) return [];
+      const picks = Array.isArray(answer) ? answer : [answer];
+      if (!picks.length || picks.length > count) throw new Error('选牌数量无效');
+      const chosen = picks.map(pick=>{
+        if (visible.includes(pick)) return pick;
+        const index = pick?.handIndex;
+        if (!Number.isInteger(index) || index < 0 || index >= handCount) throw new Error('手牌位置无效');
+        return target.hand[index];
+      });
+      if (new Set(chosen).size !== chosen.length) throw new Error('不能重复选牌');
+      return chosen;
     }
 
     *take(p, target, name, optional = false) {
       const visible = ['寒冰剑','藏子'].includes(name) ? target.gear.slice() : [...target.gear, ...target.delays];
       const gain = !['拆营','寒冰剑','藏子'].includes(name);
-      const card = yield* this.chooseTargetCard(p,target,name,visible,gain ? '获得' : '弃置',optional);
-      if (!card) return false;
-      const hidden = target.hand.includes(card);
+      const chosen = yield* this.chooseTargetCards(p,target,name,visible,gain ? '获得' : '弃置',optional,name==='互市' ? 2 : 1);
+      if (!chosen.length) return false;
       if (gain) {
-        const gear = target.gear.includes(card);
-        const zone = hidden ? target.hand : gear ? target.gear : target.delays;
-        p.hand.push(remove(zone,card));
-        if (gear) yield* this.lostGear(target,card);
+        const gear = chosen.filter(c=>target.gear.includes(c));
+        for (const card of chosen) {
+          const zone = target.hand.includes(card) ? target.hand : gear.includes(card) ? target.gear : target.delays;
+          p.hand.push(remove(zone,card));
+        }
+        for (const c of gear) yield* this.lostGear(target,c);
       } else {
-        yield* this.drop(target,[card]);
+        yield* this.drop(target,chosen);
       }
-      const label = gain && hidden ? '一张手牌' : `「${cardName(card.name)}」`;
-      yield this.event(`${p.name} ${gain ? '获得' : '弃置'}了${target.name}的${label}`,target,gain && hidden ? null : card,moveCue(target,gain ? p : null));
-      return true;
+      for (const card of chosen) {
+        const hidden = gain && !visible.includes(card);
+        const label = hidden ? '一张手牌' : `「${cardName(card.name)}」`;
+        yield this.event(`${p.name} ${gain ? '获得' : '弃置'}了${target.name}的${label}`,target,hidden ? null : card,moveCue(target,gain ? p : null));
+      }
+      return chosen.length;
     }
 
     *strike(p,q,name,n,card,soleTarget = true) {
@@ -1338,7 +1355,7 @@ const ZhuLu = (() => {
         yield this.event(`${q.name} 的${this.equipmentName(q,protection)}挡下${this.quietFor() ? '暗牌' : '「'+cardName(name)+'」'}`,q,null,{kind:'status',label:'抵挡'});
         return;
       }
-      if (protection === '女装' && q.gender === '男' && this.judge(q,'女装',c => !red(c))) n++;
+      if (protection === '女装' && q.gender === '男' && (yield* this.judge(q,'女装',c => !red(c)))) n++;
       let dodged = yield* this.reply(q,'闪',`${p.name} 对你使用「${cardName(name)}」`,p,{ignore});
       if (dodged && name === '刺攻' && q.hand.length) {
         const cost = yield* this.choose(q,'刺攻','再弃一张手牌才能闪避，放弃则受到伤害。',q.hand,cheap(q.hand),true);
@@ -1499,29 +1516,26 @@ const ZhuLu = (() => {
           break;
         }
         case '互市': {
-          let count = 0;
-          while (count < 2 && (yield* this.take(p,q,name,true))) count++;
+          const count = yield* this.take(p,q,name,true);
+          if (!count) break;
           const pool = p.hand.slice();
-          for (let i=0; i<count; i++) {
-            const pick = yield* this.choose(p,name,`还需交给${q.name} ${count-i} 张手牌。`,pool,pool.find(c => c.name === '毒') || cheap(pool));
-            remove(pool,pick);
-            q.hand.push(remove(p.hand,pick));
-          }
-          if (count) {
-            yield this.event(`${p.name} 交还了 ${count} 张手牌`,q,null,moveCue(p,q,count));
-            yield* this.goldenLand(p,q);
-          }
+          const score = c => c.name==='毒' ? -1 : value(c);
+          const suggested = pool.slice().sort((a,b)=>score(a)-score(b)).slice(0,count);
+          const give = yield* this.chooseMany(p,cardName(name),`选择 ${count} 张手牌交给${q.name}。`,pool,count,suggested);
+          for (const c of give) q.hand.push(remove(p.hand,c));
+          yield this.event(`${p.name} 交还了 ${count} 张手牌`,q,null,moveCue(p,q,count));
+          yield* this.goldenLand(p,q);
           break;
         }
         case '索贡': {
-          const shown = yield* this.chooseTargetCard(p,q,name,[],'展示');
+          const [shown] = yield* this.chooseTargetCards(p,q,name,[],'展示');
           if (!shown) break;
           yield this.event(`${p.name} 展示了${q.name}的 ${cardLabel(shown)}`,q,shown,useCue(p,[q]));
           const choice = yield* this.choose(q,name,'展示的牌为 '+cardLabel(shown),['交出此牌','承受伤害']);
           if (choice === '交出此牌') {
             p.hand.push(remove(q.hand,shown));
             yield* this.goldenLand(q,p);
-            if (shown.name === '毒') yield* this.poison(q,1);
+            if (shown.name === '毒' && !this.quietPlay) yield* this.poison(q,1);
           } else yield* this.damage(q,p,1,'普通',{trick:true,soleCard:name});
           break;
         }
@@ -1612,7 +1626,7 @@ const ZhuLu = (() => {
     *resolveDelay(p,c) {
       const cancelled = yield* this.cancel(c.name,p,c);
       if (c.name === '落雷') {
-        const hit = !cancelled && this.judge(p,c.name,x => x.suit === '♠' && +x.rank >= 2 && +x.rank <= 9,c);
+        const hit = !cancelled && (yield* this.judge(p,c.name,x => x.suit === '♠' && +x.rank >= 2 && +x.rank <= 9,c));
         if (hit) {
           yield* this.damage(p,null,3,'雷',{trick:true});
         } else {
@@ -1625,7 +1639,7 @@ const ZhuLu = (() => {
         }
       } else if (!cancelled) {
         const siege = c.name === '围城';
-        const pass = this.judge(p,c.name,card => card.suit === (siege ? '♥' : '♣'),c);
+        const pass = yield* this.judge(p,c.name,card => card.suit === (siege ? '♥' : '♣'),c);
         if (siege) this.skipPlay = !pass;
         else this.skipDraw = !pass;
         yield this.event(`${p.name} ${pass ? '通过判定' : '跳过' + (siege ? '出牌' : '摸牌') + '阶段'}`,p,null,{kind:'status',label:pass ? '通过' : '跳过'});
@@ -1806,9 +1820,15 @@ const ZhuLu = (() => {
       return p.hand.slice().sort((a,b) => value(a)-value(b)).slice(0,request.count);
     }
     if (type === 'take') {
-      const equip = request.visible.find(c=>request.target.gear.includes(c));
-      if (equip || !request.handCount) return equip || request.visible[0];
-      return {handIndex:Math.floor(g.random()*request.handCount)};
+      const gear = request.visible.filter(c=>request.target.gear.includes(c));
+      const delays = request.visible.filter(c=>!request.target.gear.includes(c));
+      const indices = Array.from({length:request.handCount},(_,handIndex)=>({handIndex}));
+      const picks = gear.slice(0,request.count);
+      while (picks.length < request.count && indices.length) {
+        picks.push(...indices.splice(Math.floor(g.random()*indices.length),1));
+      }
+      picks.push(...delays.slice(0,request.count-picks.length));
+      return request.count > 1 ? picks : picks[0];
     }
     if (type !== 'play') return null;
     for (const skill of p.skills) {

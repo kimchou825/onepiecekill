@@ -17,7 +17,7 @@
   --bronze: linear-gradient(90deg,#926334,#f4d79d 12%,#c29551 30%,#fae7b6 51%,#ad7b3e 75%,#ffdf9c 88%,#714824);
   --muted: #b2c3b8;
   --ink: #081c1b;
-  --name-size: clamp(10px,min(1.9vw,2.12dvh),18px);
+  --name-size: clamp(9px,min(1.78vw,1.91dvh),18px);
   --head: clamp(56px,7.8dvh,78px);
   --foot: clamp(198px,29dvh,300px);
   --bar: clamp(44px,6.6dvh,68px);
@@ -247,7 +247,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 }
 .portrait {
   position: absolute;
-  inset: 3% 4% 17%;
+  inset: 3% 4% 17% 24%;
   border-radius: 3%;
   overflow: hidden;
   background:
@@ -293,12 +293,6 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   object-position: center 28%;
   pointer-events: none;
 }
-.seat .portrait.illustrated img {
-  width:115%;
-  height:115%;
-  left:1%;
-  top:-3%;
-}
 .portrait.illustrated::after {
   background: linear-gradient(180deg, #140e0ad4 0%, #140e0a73 12%, transparent 26%);
 }
@@ -323,17 +317,17 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   position: absolute;
   display: grid;
   place-items: center;
-  width: 25%;
+  width: 22%;
   aspect-ratio: 1;
-  top: .8%;
-  left: 1.8%;
+  top: 1.5%;
+  left: 2.5%;
   color: var(--banner);
   filter: drop-shadow(1px 2px 1px #29120380);
 }
 .flag svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flag span {
   position: relative;
-  font: 700 15cqw/1 var(--serif);
+  font: 700 14cqw/1 var(--serif);
   color: #fff8dc;
   text-shadow: 0 1px 1px #250c06,0 0 4px #1c0703aa;
 }
@@ -350,36 +344,30 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .hp i.full { --life: 1; filter: drop-shadow(0 1px 1px #3c2b1999); }
 .hp svg { width: 12cqw; height: 14cqw; }
 .hp:has(i:nth-child(5)) svg { width: 10.8cqw; }
-/* The vertical plaque uses the space between the faction seal and seat number.
-   Read the right column first, keeping Latin initials upright. */
+/* A dedicated rail between the faction seal and identity, outside the artwork. */
 .seat-name {
-  position:absolute; inset:20% 4% 18.5% 3%;
-  container:nameplate / size;
-  display:flex; align-items:center; gap:2px;
-  font:600 var(--name-size)/1.06 "PingFang SC","Microsoft Yahei",sans-serif;
+  position:absolute; inset:18% 76% 18% 3%;
+  display:grid; place-items:center;
+  background:linear-gradient(90deg,#150c0740,transparent 50%,#100d1344),
+    linear-gradient(var(--deep),var(--banner) 45%,var(--deep));
+  border-right:1px solid #d7b675;
   color:#fff6dd; text-shadow:0 1px 2px #1e150c;
+  font:600 var(--name-size)/1 "PingFang SC","Microsoft Yahei",sans-serif;
 }
 .name-lines {
-  display:flex; flex-direction:row-reverse; align-items:center;
-  padding:.26em .14em; margin-left:.09em;
-  background:linear-gradient(150deg,var(--banner),var(--deep) 75%) padding-box,
-    linear-gradient(125deg,#f6dd98,#a77b41 38%,#ffedbd 74%,#a67739) border-box;
-  border:1px solid transparent; border-radius:.26em;
-  box-shadow:0 0 0 1px #29170896, inset 0 0 0 1px #36210b8a, 1px 2px 3px #130e0b70;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  position:absolute; inset:2% 0;
 }
-.name-lines span { writing-mode:vertical-rl; text-orientation:upright; white-space:nowrap; }
-.lines-6,.lines-8 { display:none; }
-@container nameplate (min-height:6.9em) {
-  .lines-5:has(+ .lines-6) { display:none; }
-  .lines-6 { display:flex; }
+.name-lines i { display:grid; place-items:center; flex:0 1 1.18em; min-height:0; font-style:normal; line-height:0; }
+.name-lines .separator { flex:0 0 .42em; color:#ffe4a5; }
+.name-lines:not(:has(:nth-child(6)))::before,
+.name-lines:not(:has(:nth-child(6)))::after {
+  content:''; flex:none; width:.31em; height:.31em; margin:.48em auto;
+  transform:rotate(45deg); background:#f0d28b; box-shadow:0 0 0 1px #704424;
 }
-@container nameplate (min-height:8.9em) {
-  .lines-6:has(+ .lines-8) { display:none; }
-  .lines-8 { display:flex; }
-}
-@container nameplate (max-height:5.8em) {
-  .name-lines { padding-block:.06em; }
-  .name-lines span { letter-spacing:-.12em; }
+.name-lines:has(:nth-child(7)) i { transform:scaleY(.88); }
+@container (max-width: 80px) {
+  .name-lines:has(:nth-child(8)) i { transform:scaleY(.74); }
 }
 .self-stamp, .fallen {
   position: absolute;
@@ -695,7 +683,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   gap: 6%;
   margin-bottom: 16px;
 }
-.profile .seat-name { font-size:clamp(12px,12cqw,18px); }
+.profile .seat-name { font-size:min(12cqw,18px); }
 .profile .general { height: auto; aspect-ratio: .74; filter: drop-shadow(1px 3px 4px #3e280c44); }
 .bio h3 { font-size: 21px; padding-bottom: 5px; border-bottom: 1px solid #996a3691; }
 .bio dl { margin: 0; display: grid; grid-template-columns: auto 1fr; font-family: var(--serif); }
@@ -751,7 +739,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .reviews { gap:10px; }
 }
 @media (max-aspect-ratio: 1/1) and (max-width: 1200px), (max-width: 700px) {
-  :root { --name-size:clamp(10px,min(3.55vw,1.8dvh),18px); --head: clamp(46px,6.2dvh,64px); --bar: clamp(68px,9dvh,84px); --foot: clamp(172px,25dvh,255px); }
+  :root { --name-size:clamp(8px,min(2.96vw,calc((100dvh - var(--head) - var(--foot) - var(--bar)) * .026)),18px); --head: clamp(46px,6.2dvh,64px); --bar: clamp(68px,9dvh,84px); --foot: clamp(172px,25dvh,255px); }
   .game { min-height: 625px; grid-template-columns: minmax(0,1fr); }
   .field { --center: 65%; }
   .rim { inset: 7px; }
@@ -1132,7 +1120,10 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   border-radius: 6px;
   box-shadow: 0 0 0 2px var(--glow),0 0 22px var(--glow),0 5px 16px #00100dcc;
 }
-.game:has(.played-card) .center { opacity: 0; }
+.judge-card { width:clamp(62px,19vmin,142px); aspect-ratio:.707; }
+.game:has(.played-card,.judge-card) .center { opacity:0; }
+.game:has(.judge-card.turning) #status span { display:none; }
+.game:has(.judge-card.turning) #status::after { content:attr(data-judging); margin-left:1em; }
 .ripple {
   position: absolute;
   transform-origin: left;
@@ -1147,7 +1138,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
    command row above the hand. Respect cutouts on both rotation directions. */
 @media (orientation: landscape) and (max-height: 600px) {
   :root {
-    --name-size:clamp(9px,min(1.65vw,2.55dvh),15px);
+    --name-size:clamp(8px,min(1.38vw,2.15dvh),14px);
     --head: clamp(32px,9dvh,48px);
     --foot: 29dvh;
     --bar: clamp(55px,16dvh,76px);
@@ -1446,7 +1437,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   }
   #mine { grid-column:1; grid-row:1 / -1; padding:0; }
   #mine .seat { width:min(62cqh,96cqw); aspect-ratio:.68; }
-  #mine .portrait.illustrated img { width:100%; height:100%; inset:0; }
   #hand {
     grid-column:2; overflow-x:auto; overflow-y:hidden;
     justify-content:safe center; scrollbar-width:thin;
@@ -1519,13 +1509,13 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   display:grid; grid-template-columns:repeat(var(--columns),minmax(0,98px));
   justify-content:center; align-items:start; margin:16px 0 5px; gap:14px 12px;
 }
-.choice-grid button { min-width:0; border-radius:6px; text-align:center; }
+.choice-grid button { position:relative; min-width:0; border-radius:6px; text-align:center; }
 .choice-grid button:active .face, .choice-grid button:active .back { filter:brightness(.95); }
 .choice-grid .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }
 .choice-grid small { display:block; color:var(--umber); margin-top:6px; overflow-wrap:anywhere; font-size:13px; }
 /* Scroll long hands independently so the confirmation bar cannot cover a position. */
-#content:has([data-hand-index]) { display:flex; flex-direction:column; }
-.choice-grid:has([data-hand-index]) {
+#content:has([data-hand-index],.choice-grid [data-option]) { display:flex; flex-direction:column; }
+.choice-grid:has([data-hand-index],[data-option]) {
   overflow:auto; scrollbar-width:thin; scrollbar-color:#a58a61 transparent;
   padding:6px; margin:6px -6px 0;
 }
@@ -1546,8 +1536,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 @media (max-height:480px) and (orientation:landscape) {
   #content:has(.choice-grid) { padding-block:9px; }
   .choice-grid { grid-template-columns:repeat(var(--columns),minmax(0,21dvh)); margin:9px 0 3px; gap:9px 12px; }
-  #panel:has([data-hand-index]):has(.choice-grid > :nth-child(5)) { width:min(94vw,860px); }
-  .choice-grid:has([data-hand-index]) { grid-template-columns:repeat(var(--wide-columns),minmax(0,21dvh)); gap:10px 8px; }
+  #panel:has([data-hand-index],.choice-grid [data-option]):has(.choice-grid > :nth-child(5)) { width:min(94vw,860px); }
+  .choice-grid:has([data-hand-index],[data-option]) { grid-template-columns:repeat(var(--wide-columns),minmax(0,21dvh)); gap:10px 8px; }
 }
 
 #content:has(.choice-grid):not(:has(.choice-grid .face)) .choice-head small { display:none; }
@@ -1576,10 +1566,10 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 
 /* Leave the left edge free for the nameplate. */
 .gear-strip {
-  flex:1; min-width:0; align-self:flex-end;
+  position:absolute; inset:auto 4% 18% 24%;
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
   background:#191c1bde; border-block:1px solid #e3c187ad;
-  letter-spacing:0; font:700 clamp(7px,9.5cqw,14px)/1.35 var(--serif);
+  letter-spacing:0; font:700 clamp(7px,10cqw,14px)/1.35 var(--serif);
   color:#d5c7a4b8; text-shadow:none;
 }
 .gear-strip i { font-style:normal; text-align:center; }
@@ -1591,13 +1581,12 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 .gear-strip i.filled:is(:nth-child(3),:nth-child(4)) { background:#135355; }
 .gear-strip i.filled:last-child { background:#51355b; }
-@container nameplate (max-width:72px) {
-  .name-lines { padding-inline:.04em; margin-left:0; }
+@container (max-width:72px) {
   .gear-strip i { border:0; letter-spacing:-.06em; }
   .gear-strip i:is(:nth-child(3),:nth-child(4)) { letter-spacing:-.16em; }
 }
-.seat-name:has(.gear-strip) ~ .tags { bottom:32%; --show-count:block; }
-.seat-name:has(.gear-strip) ~ .tags small:nth-child(n+2) { display:none; }
+.gear-strip ~ .tags { bottom:32%; --show-count:block; }
+.gear-strip ~ .tags small:nth-child(n+2) { display:none; }
 .gear-hover { margin-top:6px; color:#91e2d0; font-size:13px; }
 .gear-panel { margin:10px 0 12px; container-type:inline-size; }
 .gear-panel header {

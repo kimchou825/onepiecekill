@@ -112,7 +112,7 @@
       const actor = step.cue?.source ?? step.cue?.from ?? step.focus?.id;
       const automated = auto || game.active !== me || (actor!=null && actor!==me.id);
       const delay = step.type === 'event' && step.text.includes('阵亡') ? 2400 :
-        automated ? (step.text?.length > 24 ? 2300 : 1800) : 810;
+        automated ? (step.text?.length > 24 ? 2300 : 1800) : step.cue?.kind==='judge' ? 1650 : 810;
       timer = setTimeout(() => {
         const answer = bot(game,step);
         if (step.type === 'play' && step.p === me && !answer) {
@@ -277,18 +277,11 @@
     const old = visibleGear(p,key);
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
-  function nameplate(name,strip) {
+  function nameplate(name) {
     const chars = [...name];
-    const columns = width => {
-      const lines = chars.length <= width ? [name] : nameRows(chars,width);
-      return `<span class="name-lines lines-${width}">${lines.map(line=>`<span>${line}</span>`).join('')}</span>`;
-    };
-    return `<span class="seat-name">
-      ${columns(5)}
-      ${chars.length > 5 ? columns(6) : ''}
-      ${chars.length > 6 ? columns(8) : ''}
-      ${strip}
-    </span>`;
+    const letters = chars.length <= 9 ? chars : [...chars.slice(0,4),'…',...chars.slice(-4)];
+    const line = letters.map(ch=>`<i${separator(ch) ? ' class="separator"' : ''}>${ch}</i>`).join('');
+    return `<span class="seat-name" aria-label="${name}"><span class="name-lines">${line}</span></span>`;
   }
   function general(p, detail = false) {
     const role = revealed(p) ? p.role : marks[p.id] || '?';
@@ -324,7 +317,8 @@
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
-      ${nameplate(p.name,detail ? '' : gearStrip(p))}
+      ${nameplate(p.name)}
+      ${detail ? '' : gearStrip(p)}
       ${effects.length ? '<span class="buffs">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
         p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${detail ? '' : `<span class="tags" data-count="${statuses.length}">${tags}</span>`}
@@ -548,8 +542,12 @@
       return ['赠予',t.name+' · '+(blocked ? '战象会弃置赠牌' : equipHint(t,selected[0]))];
     }
     if (!mode && selectedGear) return [cardName(selected[0].name),equipHint(me,selected[0])];
+    if (mode === '赠予' && selected[0].name === '毒') {
+      const effect = game.quietPlay ? '寂静 · 暗中赠予，不失去体力' : '公开赠予会失去体力';
+      return ['赠予',effect+' · '+(targets[0]?.name || '请选择接受者')];
+    }
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
-    if (mode === '赠予') return ['赠予',selected[0].name === '毒' ? '公开送毒将失去体力，请选择接受者' : '请选择接受者，装备会直接穿戴'];
+    if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
     if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
     if (mode === '信鸽') return [mode,'选择一名角色，暗中交给对方此牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
@@ -577,6 +575,7 @@
     $('status').innerHTML = `<strong>${phase}</strong><span></span>`;
     const message = $('status').lastElementChild;
     message.textContent = hint;
+    if (step.cue?.kind==='judge') $('status').dataset.judging = step.cue.label+' · 判定中';
     // Keep the action visible when several long names compete for space.
     const named = game.players.filter(p => [...p.name].length > 4 && hint.includes(p.name));
     if (named.length && message.scrollHeight > message.clientHeight + 1) {
@@ -772,28 +771,31 @@
   }
   function showMulti() {
     const choices = step.options.map((c,i) =>
-      `<button data-option="${i}" class="${me.gear.includes(c) ? 'gear-cost' : ''}" aria-pressed="${cardPicks.includes(c)}" aria-label="${cardName(c.name)} ${c.suit}${c.rank}">${face(c)}</button>`);
+      `<button data-option="${i}" class="${me.gear.includes(c) ? 'gear-cost' : ''}" aria-label="${cardName(c.name)} ${c.suit}${c.rank}">${face(c)}</button>`);
     modal(step.title,`<p>${skillInline(step.reason)}</p>
       <div class="share-cards">${choices.join('')}</div>
       <div class="share-actions"><button data-confirm></button></div>`,true);
+    bindMulti(step.options,step.min,step.count);
+  }
+  // Keep indices across a minimized dialog, including anonymous hand backs.
+  function bindMulti(options,min,count) {
     const confirm = panel.querySelector('[data-confirm]');
+    const buttons = panel.querySelectorAll('[data-option]');
     const update = () => {
-      confirm.disabled = cardPicks.length < step.min;
-      confirm.textContent = `确认（${cardPicks.length} / ${step.count}）`;
+      buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',cardPicks.includes(i)));
+      confirm.disabled = cardPicks.length < min;
+      confirm.textContent = `确认（${cardPicks.length} / ${count}）`;
     };
     update();
-    for (const button of panel.querySelectorAll('[data-option]')) {
+    buttons.forEach((button,i)=>{
       button.onclick = () => {
-        const option = step.options[button.dataset.option];
-        const index = cardPicks.indexOf(option);
+        const index = cardPicks.indexOf(i);
         if (index >= 0) cardPicks.splice(index,1);
-        else if (cardPicks.length < step.count) cardPicks.push(option);
-        else return;
-        button.setAttribute('aria-pressed',index < 0);
+        else if (cardPicks.length < count) cardPicks.push(i);
         update();
       };
-    }
-    confirm.onclick = () => { panel.close(); advance(cardPicks); };
+    });
+    confirm.onclick = () => { panel.close(); advance(cardPicks.map(i=>options[i])); };
   }
   function equippedCaption(c) {
     return game.isHidden(c) ? '装备区' : slotLabel(cards[c.name].slot);
@@ -806,14 +808,16 @@
     if (!action) return `<div role="img" aria-label="${caption} ${label}">${body}</div>`;
     return `<button data-${action}="${index}" aria-label="${[caption,label].filter(Boolean).join(' ')}">${body}</button>`;
   }
-  function cardDialog(title,reason,choices,skip = '',browse = false) {
+  function cardDialog(title,reason,choices,skip = '',browse = false,multi = null) {
     const touch = matchMedia('(hover:none)').matches;
     const hint = touch ? '点击查看牌效' : '悬停查看牌效';
     const columns = Math.min(choices.length,4);
-    const actions = browse ? '' : `<div class="share-actions">${skip}
-      <button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button></div>`;
+    const confirm = multi ? '<button data-confirm></button>' :
+      `<button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button>`;
+    const actions = browse ? '' : `<div class="share-actions">${skip}${confirm}</div>`;
     modal(title,`<div class="choice-head"><p>${skillInline(reason)}</p><small>${hint}</small></div>
       <div class="choice-grid${browse ? ' discard-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,!browse);
+    if (multi) return bindMulti(multi,1,Math.min(step.count,multi.length));
     if (!browse && pendingCard !== null) {
       markCard(pendingCard);
       panel.querySelector('.choice-grid [aria-pressed=true]').scrollIntoView({block:'nearest'});
@@ -870,11 +874,16 @@
   }
   function showTake() {
     const { target, name, visible, handCount, action } = step;
-    const choices = Array.from({length:handCount},(_,i)=>cardOption('hand-index',i,null,'手牌 '+(i+1)));
-    choices.push(...visible.map((c,i)=>cardOption('take',i,c,target.gear.includes(c) ? equippedCaption(c) : '判定区')));
+    const multi = step.count > 1;
+    const backs = Array.from({length:handCount},(_,handIndex)=>({handIndex}));
+    const choices = backs.map((_,i)=>cardOption(multi ? 'option' : 'hand-index',i,null,'手牌 '+(i+1)));
+    choices.push(...visible.map((c,i)=>cardOption(multi ? 'option' : 'take',multi ? handCount+i : i,c,
+      target.gear.includes(c) ? equippedCaption(c) : '判定区')));
     const hint = handCount ? '手牌按原顺序编号。' : '';
-    cardDialog(cardName(name)+' · '+target.name,`选择要${action}的牌。${hint}`,choices,
-      step.optional ? '<button class="skip-card" data-take="stop">停止取牌</button>' : '');
+    const reason = multi ? '可选至多两张牌，再交还等量手牌。' : `选择要${action}的牌。`;
+    cardDialog(cardName(name)+' · '+target.name,reason+hint,choices,
+      step.optional ? '<button class="skip-card" data-take="stop">不取牌</button>' : '',false,
+      multi ? [...backs,...visible] : null);
   }
   function declarationInfo(p) {
     const claim = game.declaration;
@@ -975,7 +984,7 @@
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。装备信鸽后可暗中交牌，若有多种操作可用，点「更多」选择。</p>
       <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
-      <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
+      <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
       <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 1×、0.5×、2×、4× 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
       <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
@@ -1188,7 +1197,7 @@
     }
     if (btn?.matches('.gear-slots button')) return showTip(btn,deck[Number(btn.dataset.inspect)]);
     if (isTap(e)) {
-      const choice = btn?.matches('.choice-grid button');
+      const choice = btn?.matches('.choice-grid button:not([data-option])');
       if (choice) markCard([...btn.parentElement.children].indexOf(btn));
       const face = e.target.closest('[data-inspect]') || btn?.querySelector('[data-inspect]');
       if (face) showTip(face,deck[Number(face.dataset.inspect)]);

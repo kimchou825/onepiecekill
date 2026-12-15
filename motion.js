@@ -109,6 +109,12 @@ const TableMotion = (() => {
     }
   }
 
+  // Rotate the two faces independently so fading their parent cannot flatten the flip.
+  function flip(back,front,duration,delay) {
+    animate(back,[{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],duration,delay);
+    return animate(front,[{transform:'rotateY(180deg)'},{transform:'rotateY(0deg)'}],duration,delay);
+  }
+
   function draw(id,count) {
     const pile = document.querySelector('#draw .back');
     const from = point(pile);
@@ -134,13 +140,7 @@ const TableMotion = (() => {
         const front = card.querySelector('.face').cloneNode(true);
         flyer.append(front);
         card.classList.add('dealing');
-        // Rotate each side separately so fading the wrapper cannot flatten the flip.
-        for (const [side,angle] of [[back,0],[front,180]]) {
-          animate(side,[
-            {transform:`rotateY(${angle}deg)`},
-            {transform:`rotateY(${angle-180}deg)`}
-          ],215,delay+175);
-        }
+        flip(back,front,215,delay+175);
       }
       const dx = from.x-end.x, dy = from.y-end.y;
       const lift = Math.min(46,Math.abs(dx)*.14 + Math.abs(dy)*.08);
@@ -186,15 +186,47 @@ const TableMotion = (() => {
     ],235,delay).onfinish = () => line.remove();
   }
 
-  // Show the public card before its effect resolves. Group effects spread
-  // out from the centre. The pulses announce targets, not successful hits.
-  function use(cue,card,face) {
-    const source = point(seat(cue.source));
+  function tableSpace() {
     const middle = point(document.querySelector('.center'));
     const top = point(seat(4),.5,1).y;
     const bottom = point(document.getElementById('status'),.5,0).y;
     const space = bottom-top;
     middle.y = (top+bottom)/2;
+    return {middle,space};
+  }
+
+  function judgment(card,face) {
+    const pile = document.querySelector('#draw .back');
+    const start = point(pile);
+    const end = point(document.getElementById('discard'),.5,.4);
+    const {middle,space} = tableSpace();
+    const tile = place('flying-card judge-card',middle);
+    tile.style.maxWidth = Math.max(38,space*.61)+'px';
+    const back = pile.cloneNode(true);
+    tile.append(back);
+    // A concealed judgment never gets a face, even temporarily.
+    if (card) {
+      tile.insertAdjacentHTML('beforeend',face(card));
+      tile.classList.add('turning');
+      flip(back,tile.lastElementChild,460,230).onfinish = () => tile.classList.remove('turning');
+    }
+    const shift = (pos,k,angle=0) =>
+      `translate(${pos.x-middle.x}px,${pos.y-middle.y}px) rotate(${angle}deg) scale(${k})`;
+    animate(tile,[
+      {transform:shift(start,start.w/tile.offsetWidth,-6),easing:'ease-out'},
+      {transform:shift(middle,1),offset:.16},
+      {transform:shift(middle,1.06),offset:.34},
+      {transform:shift(middle,1),offset:.49},
+      {opacity:1,transform:shift(middle,1),offset:.83,easing:'ease-in'},
+      {opacity:0,transform:shift(end,end.w/tile.offsetWidth)}
+    ],1540).onfinish = () => tile.remove();
+  }
+
+  // Show the public card before its effect resolves. Group effects spread
+  // out from the centre. The pulses announce targets, not successful hits.
+  function use(cue,card,face) {
+    const source = point(seat(cue.source));
+    const {middle,space} = tableSpace();
     const def = ZhuLu.cards[card.name];
     const targets = cue.targets.length ? cue.targets : [cue.source];
     const to = targets.length === 1 ? point(seat(targets[0])) : middle;
@@ -262,6 +294,7 @@ const TableMotion = (() => {
     if (cue.kind === 'draw' && cue.count && !reduced.matches) draw(focus.id,cue.count);
     if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus.id,cue);
     if (reduced.matches) return;
+    if (cue.kind === 'judge') judgment(card,face);
     if (cue.kind === 'use') use(cue,card,face);
     if (cue.kind === 'move') transfer(cue,card,face);
   }
