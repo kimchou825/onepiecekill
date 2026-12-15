@@ -638,8 +638,7 @@
       <i>${h.faction}</i><span>${title}</span>
       ${showFrame ? icon('check') : ''}</button>`;
   }
-  const packs = [...new Set(generals.map(h => h.pack))].sort((a,b) =>
-    Number(a === '基础') - Number(b === '基础'));
+  const packs = [...new Set(generals.map(h => h.pack))];
   function showNew() {
     selectedHero = generals.find(h => h.pack === packs[0]).name;
     selectedRole = '随机';
