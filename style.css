@@ -294,10 +294,10 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   pointer-events: none;
 }
 .seat .portrait.illustrated img {
-  width:135%;
-  height:135%;
-  left:-5%;
-  top:-8%;
+  width:115%;
+  height:115%;
+  left:1%;
+  top:-3%;
 }
 .portrait.illustrated::after {
   background: linear-gradient(180deg, #140e0ad4 0%, #140e0a73 12%, transparent 26%);
@@ -323,17 +323,17 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   position: absolute;
   display: grid;
   place-items: center;
-  width: 34%;
+  width: 25%;
   aspect-ratio: 1;
-  top: 0;
-  left: .4%;
+  top: .8%;
+  left: 1.8%;
   color: var(--banner);
   filter: drop-shadow(1px 2px 1px #29120380);
 }
 .flag svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flag span {
   position: relative;
-  font: 23cqw/1 var(--brush);
+  font: 700 15cqw/1 var(--serif);
   color: #fff8dc;
   text-shadow: 0 1px 1px #250c06,0 0 4px #1c0703aa;
 }
@@ -350,31 +350,36 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .hp i.full { --life: 1; filter: drop-shadow(0 1px 1px #3c2b1999); }
 .hp svg { width: 12cqw; height: 14cqw; }
 .hp:has(i:nth-child(5)) svg { width: 10.8cqw; }
-/* One type size across all eight seats. Fit more letters by changing the line break. */
+/* The vertical plaque uses the space between the faction seal and seat number.
+   Read the right column first, keeping Latin initials upright. */
 .seat-name {
-  position:absolute;
-  bottom:18%;
-  left:4%;
-  width:92%;
-  padding:3% 1%;
-  background:linear-gradient(90deg,var(--deep),var(--banner),var(--deep));
-  box-shadow:0 -1px #e6c584a8;
-  color:#fff6dd;
-  font:600 var(--name-size)/1.18 "PingFang SC","Microsoft Yahei",sans-serif;
-  text-align:center;
-  text-shadow:0 1px 2px #1e150c;
-  white-space:nowrap;
-  container: nameplate / inline-size;
+  position:absolute; inset:20% 4% 18.5% 3%;
+  container:nameplate / size;
+  display:flex; align-items:center; gap:2px;
+  font:600 var(--name-size)/1.06 "PingFang SC","Microsoft Yahei",sans-serif;
+  color:#fff6dd; text-shadow:0 1px 2px #1e150c;
 }
-.seat-name.extended { padding-block:2%; }
-.seat-name .medium-name,.seat-name .wide-name { display:none; }
-@container nameplate (min-width:6em) {
-  .compact-name:has(+ .medium-name) { display:none; }
-  .seat-name .medium-name { display:block; }
+.name-lines {
+  display:flex; flex-direction:row-reverse; align-items:center;
+  padding:.26em .14em; margin-left:.09em;
+  background:linear-gradient(150deg,var(--banner),var(--deep) 75%) padding-box,
+    linear-gradient(125deg,#f6dd98,#a77b41 38%,#ffedbd 74%,#a67739) border-box;
+  border:1px solid transparent; border-radius:.26em;
+  box-shadow:0 0 0 1px #29170896, inset 0 0 0 1px #36210b8a, 1px 2px 3px #130e0b70;
 }
-@container nameplate (min-width:8em) {
-  .medium-name:has(+ .wide-name) { display:none; }
-  .seat-name .wide-name { display:block; }
+.name-lines span { writing-mode:vertical-rl; text-orientation:upright; white-space:nowrap; }
+.lines-6,.lines-8 { display:none; }
+@container nameplate (min-height:6.9em) {
+  .lines-5:has(+ .lines-6) { display:none; }
+  .lines-6 { display:flex; }
+}
+@container nameplate (min-height:8.9em) {
+  .lines-6:has(+ .lines-8) { display:none; }
+  .lines-8 { display:flex; }
+}
+@container nameplate (max-height:5.8em) {
+  .name-lines { padding-block:.06em; }
+  .name-lines span { letter-spacing:-.12em; }
 }
 .self-stamp, .fallen {
   position: absolute;
@@ -386,8 +391,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   font: 13cqw/1 var(--brush);
   transform: rotate(-6deg);
 }
-.self-stamp { left: 9%; top: 31%; padding: 1cqw; }
-.seat-name.extended + .self-stamp { display:none; }
+.self-stamp { right: 9%; top: 24%; padding: 1cqw; }
 .stats {
   position: absolute;
   left: 3.4%;
@@ -419,7 +423,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .held svg { width: 12cqw; height: 12cqw; color: #ffe3a5; }
 .tags {
   position: absolute;
-  inset: auto 7% 37% 31%;
+  inset: auto 5% 20% 44%;
   display: flex;
   align-items: flex-end;
   flex-direction: column;
@@ -691,6 +695,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   gap: 6%;
   margin-bottom: 16px;
 }
+.profile .seat-name { font-size:clamp(12px,12cqw,18px); }
 .profile .general { height: auto; aspect-ratio: .74; filter: drop-shadow(1px 3px 4px #3e280c44); }
 .bio h3 { font-size: 21px; padding-bottom: 5px; border-bottom: 1px solid #996a3691; }
 .bio dl { margin: 0; display: grid; grid-template-columns: auto 1fr; font-family: var(--serif); }
@@ -807,30 +812,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   h2 { font-size: 19px; }
   .choices button { gap: 10px; padding: 10px 12px; }
   #dial { width: 46cqw; }
-}
-@media (orientation: landscape) and (max-width: 630px) and (max-aspect-ratio: 3/2) {
-  #mine .seat { width: min(106cqh,93cqw); aspect-ratio: 1.15; }
-  #mine .stats { height: 23%; bottom: 3%; }
-  #mine .portrait { bottom: 26%; top: 5%; }
-  #mine .corners,#mine .self-stamp { display: none; }
-  #mine .flag { width: 30%; }
-  #mine .hp { width: 60%; top: 9%; }
-  #mine .seat-name { bottom: 26%; }
-  #mine .tags { top:auto; bottom: 52%; right: 7%; left: auto; }
-  #mine .seat-name.extended { padding-block: 1%; }
-  #mine .seat-name.extended ~ .tags { display: none; }
-  #mine .tags small, #mine .tags::after { display: none; }
-  #mine .tags:not(:empty)::before {
-    content: '+' attr(data-count);
-    padding: 0 .16em;
-    font-size: 10.5cqw;
-    background: #392b1d;
-    color: #fff3cc;
-    border-radius: 2px;
-  }
-  #mine .order { font-size: 11cqw; }
-  #mine .held { font-size: 14cqw; }
-  #status strong { font-size: 1.24em; }
 }
 @media (max-width: 374px) {
   .brand svg { display: none; }
@@ -1104,7 +1085,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 #dialog-name, .results>div, .choices button { overflow-wrap: anywhere; min-width: 0; }
 #status span { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.seat-name.extended ~ .tags { bottom: 45%; }
 .tags small { font-size: clamp(9px,8.1cqw,14px); }
 .tags:not([data-count="0"],[data-count="1"])::after {
   display: var(--show-count,none);
@@ -1116,7 +1096,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   padding: 0 3px;
 }
 @container (max-width: 110px) {
-  .tags, .seat-name.extended ~ .tags { bottom: auto; top: 22%; --show-count:block; }
+  .tags { --show-count:block; }
   .tags small:nth-child(n+2) { display:none; }
   .chosen .tags { display: none; }
 }
@@ -1167,7 +1147,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
    command row above the hand. Respect cutouts on both rotation directions. */
 @media (orientation: landscape) and (max-height: 600px) {
   :root {
-    --name-size:clamp(10px,min(1.65vw,2.55dvh),15px);
+    --name-size:clamp(9px,min(1.65vw,2.55dvh),15px);
     --head: clamp(32px,9dvh,48px);
     --foot: 29dvh;
     --bar: clamp(55px,16dvh,76px);
@@ -1200,8 +1180,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .seat1,.seat7 { bottom: 4%; }
   .seat1 { right: 1.5%; }
   .seat7 { left: 1.5%; }
-  .seat-name { padding-block: 2%; }
-  .tags { left: 6%; }
   .rim { inset: 4px; }
   .rim i { width: 20px; height: 16px; }
   .rim i::before,.rim i::after { display: none; }
@@ -1263,7 +1241,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .center { display: flex; align-items: center; gap: 3cqw; --center: 82%; }
   .round { margin: 0; }
   .round i { display: none; }
-  .seat { aspect-ratio: .86; }
+  .seat { aspect-ratio: .78; }
 }
 
 /* Roster and character sheet */
@@ -1416,13 +1394,12 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .hero-pack summary { padding:3px 0; }
 }
 [data-seat] { -webkit-user-select:none; -webkit-touch-callout:none; }
-.flag span { font-family:var(--serif); font-size:19cqw; font-weight:700; }
 .buffs,.ability {
-  position:absolute; top:29%; left:6%; display:flex; gap:2px; flex-wrap:wrap;
+  position:absolute; top:18%; right:5%; display:flex; justify-content:flex-end; max-width:54%; gap:2px; flex-wrap:wrap;
   font:700 clamp(10px,12cqw,19px)/1 var(--serif);
 }
 .ability,.buffs b,#content .buffs b {
-  border-radius:4px; padding:2cqw; color:#fdf0c8; border:1px solid #e5c891;
+  border-radius:3px; padding:1.2cqw; color:#fdf0c8; border:1px solid #e5c891;
   background:#284e65; box-shadow:0 1px 3px #211b1480;
 }
 .buffs b { background:#24534d; }
@@ -1470,16 +1447,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   #mine { grid-column:1; grid-row:1 / -1; padding:0; }
   #mine .seat { width:min(62cqh,96cqw); aspect-ratio:.68; }
   #mine .portrait.illustrated img { width:100%; height:100%; inset:0; }
-  #mine .seat-name.extended { padding-block:1.5%; }
-  #mine .ability, #mine .buffs {
-    top:27%; left:6%; font-size:clamp(10px,11cqw,14px); flex-direction:column;
-  }
-  #mine .ability, #mine .buffs b { padding:1cqw; }
-  #mine .tags {
-    inset:auto 6% 42% 25%; flex-direction:row; justify-content:flex-end; --show-count:block;
-  }
-  #mine .tags small:not(:first-child) { display:none; }
-  #mine .tags:not([data-count="0"],[data-count="1"]) small { max-width:70%; }
   #hand {
     grid-column:2; overflow-x:auto; overflow-y:hidden;
     justify-content:safe center; scrollbar-width:thin;
@@ -1607,12 +1574,12 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   border-radius:3px; background:#264e45; color:#fff0cf; font:600 11px/1.4 var(--serif);
 }
 
-/* The five slots stay attached to the name even when it wraps. */
+/* Leave the left edge free for the nameplate. */
 .gear-strip {
-  position:absolute; bottom:100%; inset-inline:0;
+  flex:1; min-width:0; align-self:flex-end;
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
   background:#191c1bde; border-block:1px solid #e3c187ad;
-  letter-spacing:0; font:700 clamp(8px,10cqw,14px)/1.3 var(--serif);
+  letter-spacing:0; font:700 clamp(7px,9.5cqw,14px)/1.35 var(--serif);
   color:#d5c7a4b8; text-shadow:none;
 }
 .gear-strip i { font-style:normal; text-align:center; }
@@ -1624,10 +1591,13 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 .gear-strip i.filled:is(:nth-child(3),:nth-child(4)) { background:#135355; }
 .gear-strip i.filled:last-child { background:#51355b; }
-.general:has(.gear-strip) .tags:not(:empty) {
-  inset:21% 6% auto auto; max-width:65%; --show-count:block;
+@container nameplate (max-width:72px) {
+  .name-lines { padding-inline:.04em; margin-left:0; }
+  .gear-strip i { border:0; letter-spacing:-.06em; }
+  .gear-strip i:is(:nth-child(3),:nth-child(4)) { letter-spacing:-.16em; }
 }
-.general:has(.gear-strip) .tags small:nth-child(n+2) { display:none; }
+.seat-name:has(.gear-strip) ~ .tags { bottom:32%; --show-count:block; }
+.seat-name:has(.gear-strip) ~ .tags small:nth-child(n+2) { display:none; }
 .gear-hover { margin-top:6px; color:#91e2d0; font-size:13px; }
 .gear-panel { margin:10px 0 12px; container-type:inline-size; }
 .gear-panel header {
@@ -1658,9 +1628,9 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 
 /* Distance from the skill owner, including equipment on both sides. */
 .reach {
-  position:absolute; left:50%; top:38%; transform:translate(-50%,-50%);
-  white-space:nowrap; padding:2px 6px; border-radius:3px; border:1px solid #bfe6bb;
-  color:#edffe0; background:#114539ed; font:600 clamp(10px,12cqw,15px)/1.3 var(--serif);
+  position:absolute; left:66%; top:48%; transform:translate(-50%,-50%);
+  white-space:nowrap; padding:2px 3px; border-radius:3px; border:1px solid #bfe6bb;
+  color:#edffe0; background:#114539ed; font:600 clamp(8px,10cqw,15px)/1.3 var(--serif);
   box-shadow:0 1px 5px #080f0caa; pointer-events:none;
 }
 .reach.outside { background:#4c241aed; border-color:#de9e78; color:#ffe2be; }

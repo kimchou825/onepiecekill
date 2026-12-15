@@ -279,12 +279,15 @@
   }
   function nameplate(name,strip) {
     const chars = [...name];
-    if (chars.length <= 5) return `<span class="seat-name">${strip}${name}</span>`;
-    const rows = width => nameRows(chars,width).join('<br>');
-    return `<span class="seat-name extended">${strip}
-      <span class="compact-name">${rows(5)}</span>
-      ${chars.length > 10 ? `<span class="medium-name">${rows(6)}</span>` : ''}
-      ${chars.length > 12 ? `<span class="wide-name">${rows(8)}</span>` : ''}
+    const columns = width => {
+      const lines = chars.length <= width ? [name] : nameRows(chars,width);
+      return `<span class="name-lines lines-${width}">${lines.map(line=>`<span>${line}</span>`).join('')}</span>`;
+    };
+    return `<span class="seat-name">
+      ${columns(5)}
+      ${chars.length > 5 ? columns(6) : ''}
+      ${chars.length > 6 ? columns(8) : ''}
+      ${strip}
     </span>`;
   }
   function general(p, detail = false) {
@@ -321,7 +324,7 @@
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
-      ${nameplate(p.name,detail?'':gearStrip(p))}
+      ${nameplate(p.name,detail ? '' : gearStrip(p))}
       ${effects.length ? '<span class="buffs">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
         p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${detail ? '' : `<span class="tags" data-count="${statuses.length}">${tags}</span>`}
