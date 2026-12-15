@@ -1251,8 +1251,8 @@ const ZhuLu = (() => {
       this.phase = '出牌';
       if (!this.skipPlay) yield* this.offerSilence(p);
       if (!this.skipPlay && p.alive && !this.winner) yield* this.settleTime(p);
-      while (!this.skipPlay && p.alive && !this.winner &&
-             (p.hand.length || p.cargo.length || p.skills.some(skill=>this.skillTargets(p,skill).length))) {
+      // An empty hand is still a play phase. Only a pass ends it voluntarily.
+      while (!this.skipPlay && p.alive && !this.winner) {
         const action = yield { type: 'play', p };
         if (!action) break;
         if (action.skill) {

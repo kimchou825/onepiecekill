@@ -29,6 +29,49 @@ function setup() {
 const card = name => ({ name, rank: '5', suit: '♠' });
 const reply = r => r.options?.[0];
 
+test('空手进入出牌阶段或只有闪时，均等待玩家结束回合',()=>{
+  for (const hand of [[],[card('闪')]]) {
+    const g=setup(), p=g.players[0];
+    g.pile=[];
+    p.hand=hand;
+    let prompts=0;
+    exhaust(g.turn(p),req=>{
+      if (req.type!=='play') return;
+      assert.equal(g.phase,'出牌');
+      assert.equal(req.p,p);
+      prompts++;
+      return null;
+    });
+    assert.equal(prompts,1);
+    assert.equal(g.phase,'结束');
+  }
+});
+
+test('用完最后一张牌仍有出牌操作，电脑可自行结束空手回合',()=>{
+  const g=setup(), [p,q]=g.players;
+  g.pile=[];
+  const last=card('诸葛连弩');
+  p.hand=[last];
+  const counts=[];
+  exhaust(g.turn(p),req=>{
+    if (req.type!=='play') return;
+    counts.push(p.hand.length);
+    return p.hand.length ? {card:last,targets:[]} : null;
+  });
+  assert.deepEqual(counts,[1,0]);
+  q.skills=[];
+  exhaust(g.turn(q),req=>bot(g,req));
+  assert.equal(g.phase,'结束');
+});
+
+test('乐不思蜀跳过出牌阶段时无需手动结束',()=>{
+  const g=setup(), p=g.players[0];
+  p.delays=[card('围城')];
+  g.pile=[card('闪')];
+  exhaust(g.turn(p),req=>assert.notEqual(req.type,'play'));
+  assert.equal(g.skipPlay,true);
+});
+
 test('摸牌提示只含实际张数，重铸和体验局沿用相同事件', () => {
   const g = setup();
   const [p,q] = g.players;
@@ -1584,14 +1627,21 @@ test('赎女放弃分牌后可继续行动，按阶段结束时体力扣至濒�
   assert.deepEqual([p.alive,p.hp,p.hand.length,g.ransomDue],[true,1,1,false]);
 });
 
-test('赎女分完手牌立即结束阶段，未获救不摸牌，不进入弃牌阶段',()=>{
+test('赎女分完手牌等待玩家结束阶段，未获救不摸牌，不进入弃牌阶段',()=>{
   const g=orangeGame(),[p,q,r]=g.players;
   g.pile=Array.from({length:16},()=>card('闪'));
+  let ended=false;
   exhaust(g.turn(p),req=>{
-    if(req.type==='play')return {skill:'赎女',target:p};
+    if(req.type==='play'){
+      if(!g.ransomDue)return {skill:'赎女',target:p};
+      assert.deepEqual([g.phase,p.hand.length,p.hp],['出牌',0,4]);
+      ended=true;
+      return null;
+    }
     if(req.type==='multi')return req.optional?[q,r]:req.options.slice(0,5);
     assert.notEqual(req.type,'discard');
   });
+  assert.ok(ended);
   assert.deepEqual([p.alive,p.hand.length,q.hand.length,r.hand.length,g.pile.length],[false,0,5,5,6]);
 });
 

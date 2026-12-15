@@ -1073,6 +1073,16 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #tip { text-align: left; font: 14px/1.55 "PingFang SC","Microsoft Yahei",sans-serif; }
 #tip b, #panel #tip b { color: var(--gold); }
 #tip { color: var(--ivory); }
+#tip.hand-preview {
+  max-width:clamp(148px,45vw,275px);
+  font-size:13px;
+  line-height:1.45;
+  padding:9px 10px;
+  pointer-events:auto;
+}
+@media (orientation:landscape) {
+  #tip.hand-preview { max-width:min(64vw,520px); padding:6px 10px; }
+}
 .skill-type { font:800 1em/1.2 "PingFang SC","Microsoft YaHei",sans-serif; color:#912e1b; }
 .skill-card {
   font:800 1em/1.2 "PingFang SC","Microsoft YaHei",sans-serif;
@@ -1512,8 +1522,11 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 .share-actions { display:flex; gap:10px; position:sticky; bottom:0; padding:6px 0; background:var(--paper); }
 .decision button,.share-actions button { flex:1; border:1px solid var(--rule); border-radius:5px; min-height:42px; }
-.decision button:last-child,.share-actions [data-confirm] { background:#713420; color:#fff6dc; }
-.share-actions [data-confirm]:disabled { opacity:.52; }
+.decision button:last-child,.share-actions :is([data-confirm],[data-confirm-card]) { background:#713420; color:#fff6dc; }
+.share-actions button:disabled { opacity:.52; }
+.share-actions:has(> [data-confirm-card][hidden]:only-child) { display:none; }
+.share-actions [data-confirm-card] { flex:2; }
+.choice-grid button[aria-pressed=true] { outline:3px solid #25715a; outline-offset:2px; }
 .share-cards [aria-pressed=true]::after { top:33%; right:-6px; width:15px; font-size:11px; line-height:15px; }
 @media (max-width:355px) {
   .share-cards { gap:7px; }
@@ -1558,7 +1571,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .choice-grid .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }
 .choice-grid small { display:block; color:var(--umber); margin-top:6px; overflow-wrap:anywhere; font-size:13px; }
 .skip-card {
-  display:block; width:100%; border:1px solid var(--rule); border-radius:5px; margin-top:16px;
+  display:block; border:1px solid var(--rule); border-radius:5px;
   padding:8px; background:#fff7e047; font-weight:600;
 }
 @media (hover:hover) {

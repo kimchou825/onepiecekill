@@ -10,7 +10,7 @@
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
   let required = false, minimized = false;
-  let seatRequest = null, cardPicks = [];
+  let seatRequest = null, cardPicks = [], pendingCard = null;
   const panel = $('panel');
 
   function dial() {
@@ -71,6 +71,7 @@
     minimized = false;
     seatRequest = null;
     cardPicks = [];
+    pendingCard = null;
     let result = stream.next(answer);
     // Wait on human decisions. Action events provide the pacing for bots.
     while (!result.done && result.value.type !== 'event' && result.value.p !== me) {
@@ -106,8 +107,16 @@
     if (step.type === 'pick' && !auto) return showPick();
     if (step.type === 'take' && !auto) return showTake();
     if (step.type === 'event' || auto) {
-      const delay = step.type === 'event' && step.text.includes('阵亡') ? 1400 : 810;
-      timer = setTimeout(() => advance(bot(game,step)), delay / speed);
+      const delay = step.type === 'event' && step.text.includes('阵亡') ? 1400 :
+        auto || game.active !== me ? 1050 : 810;
+      timer = setTimeout(() => {
+        const answer = bot(game,step);
+        if (step.type === 'play' && step.p === me && !answer) {
+          auto = false;
+          return resetChoice();
+        }
+        advance(answer);
+      }, delay / speed);
     }
   }
   function myTurn() {
@@ -447,6 +456,8 @@
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = '出牌阶段';
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
+    if (!playable(me).length) return [label,me.skills.some(name=>game.skillTargets(me,name).length)
+      ? '可发动技能或点「结束回合」' : '暂无手牌，请点「结束回合」'];
     if (!selected.length) return [label,'请选择要使用的手牌'];
     const choice = plan();
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
@@ -493,7 +504,7 @@
   }
   function render() {
     // Seat buttons are rebuilt on every bot action, even while the mouse is still.
-    if (!hoverTarget) hideTip();
+    if (!hoverTarget && !playable(me).includes(previewCard)) hideTip();
     TableMotion.clear();
     $('roles').innerHTML = Object.keys(roles).map(r => counts(
       identities.filter(role => role === r).length - game.players.filter(p => !p.alive && p.role === r).length, r
@@ -707,10 +718,23 @@
     return `<button data-${action}="${index}" aria-label="${caption} ${label}">${body}</button>`;
   }
   function cardDialog(title,reason,choices,skip = '',browse = false) {
-    const hint = matchMedia('(hover:hover)').matches ? '悬停查看牌效' : '长按查看牌效';
+    const touch = matchMedia('(hover:none)').matches;
+    const hint = touch ? '点击查看牌效' : '悬停查看牌效';
     const columns = Math.min(choices.length,4);
+    const actions = browse ? '' : `<div class="share-actions">${skip}
+      <button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button></div>`;
     modal(title,`<div class="choice-head"><p>${skillInline(reason)}</p><small>${hint}</small></div>
-      <div class="choice-grid${browse ? ' discard-grid' : ''}" style="--columns:${columns}">${choices.join('')}</div>${skip}`,!browse);
+      <div class="choice-grid${browse ? ' discard-grid' : ''}" style="--columns:${columns}">${choices.join('')}</div>${actions}`,!browse);
+    if (!browse && pendingCard !== null) markCard(pendingCard);
+  }
+  function markCard(index) {
+    pendingCard = index;
+    const options = panel.querySelectorAll('.choice-grid button');
+    options.forEach((button,i)=>button.setAttribute('aria-pressed',i===index));
+    const confirm = panel.querySelector('[data-confirm-card]');
+    confirm.hidden = false;
+    confirm.disabled = false;
+    confirm.textContent = '确认选择 · '+options[index].getAttribute('aria-label').trim();
   }
   function showDiscard() {
     const title = '弃牌堆 · '+game.discard.length+' 张';
@@ -832,7 +856,7 @@
       <p>仅船长能发动船长技。进攻坐骑和防御坐骑暂时都算作船只。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
-      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。弃牌后手牌数不能超过当前体力。</p>
+      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <h3>混合牌库</h3>
@@ -841,7 +865,7 @@
       <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝物。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。长按手牌、选牌弹窗、弃牌堆或牌库中的牌图可查看牌效，轻点其他位置收起。电脑上也可悬停牌面查看牌效，悬停武将查看技能。打开记录或规则会暂停对局。</p>
+      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。打开记录或规则会暂停对局。</p>
       <p>使用【借刀杀人】时，先点装备武器的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
       <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点击身份徽章可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
       <button class="secondary wide" data-catalog>查看全部牌效</button>
@@ -883,6 +907,8 @@
   function placeTip(el,html,skill = false) {
     const tip = $('tip');
     const rect = el.getBoundingClientRect();
+    const handPreview = touchInput && el.closest('#hand');
+    tip.classList.toggle('hand-preview',!!handPreview);
     tip.classList.toggle('skill-tip',skill);
     tip.innerHTML = html;
     if (panel.open) panel.append(tip);
@@ -902,53 +928,47 @@
       tip.style.top = Math.max(6,Math.min(innerHeight-h-6,rect.top+(rect.height-h)/2))+'px';
       return;
     }
-    tip.style.left = Math.max(8,Math.min(innerWidth-w-8,rect.left+(rect.width-w)/2))+'px';
+    const center = handPreview ? innerWidth/2 : rect.left + rect.width/2;
+    tip.style.left = Math.max(8,Math.min(innerWidth-w-8,center-w/2))+'px';
+    if (touchInput && el.closest('.choice-grid')) {
+      const box = panel.getBoundingClientRect();
+      if (box.top >= h+14) {
+        tip.style.top = box.top-h-8+'px';
+        return;
+      }
+      // Leave the confirmation button clear on short landscape displays.
+      if (rect.top < h+18 && innerWidth >= 2*w+32) {
+        tip.style.left = (center < innerWidth/2 ? innerWidth-w-8 : 8)+'px';
+        tip.style.top = '8px';
+        return;
+      }
+    }
     const top = el.closest('#hand') ? Math.min(rect.top,$('status').getBoundingClientRect().top) : rect.top;
     const above = top - h - 12;
     const y = above >= 6 ? above : Math.min(rect.bottom+10,innerHeight-h-6);
     tip.style.top = Math.max(6,y)+'px';
   }
-  let press, hoverTimer, hoverTarget, suppressClick = false;
+  let hoverTimer, hoverTarget, previewCard, touchInput = false;
+  function isTap(e) {
+    // Some touch browsers send a MouseEvent for the synthesized click.
+    return e.pointerType ? e.pointerType !== 'mouse' : e.detail > 0 && touchInput;
+  }
   function hideTip() {
     clearTimeout(hoverTimer);
     hoverTarget = null;
-    clearTimeout(press?.timer);
-    press = null;
+    previewCard = null;
     const tip = $('tip');
     tip.hidden = true;
     if (tip.parentElement === panel) document.body.append(tip);
   }
   document.addEventListener('pointerdown',e=>{
-    suppressClick = false;
+    touchInput = e.pointerType !== 'mouse';
     hideTip();
-    const face = e.target.closest('[data-inspect]');
-    if (!face || !e.isPrimary || e.button !== 0 || e.pointerType === 'mouse') return;
-    const timer = setTimeout(()=>{
-      if (!face.isConnected) return;
-      showTip(face,deck[Number(face.dataset.inspect)]);
-      suppressClick = true;
-    },420);
-    press = { id:e.pointerId, x:e.clientX, y:e.clientY, timer };
-  });
-  document.addEventListener('pointermove',e=>{
-    if (press?.id === e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y) > 10) hideTip();
-  });
-  document.addEventListener('pointerup',e=>{
-    if (press?.id !== e.pointerId) return;
-    clearTimeout(press.timer);
-    press = null;
   });
   document.addEventListener('pointercancel',hideTip);
   document.addEventListener('contextmenu',e=>{
     if (e.target.closest('[data-inspect], [data-seat]')) e.preventDefault();
   });
-  // Touch browsers may synthesize a click after a long press.
-  document.addEventListener('click',e=>{
-    if (!suppressClick || !e.detail) return;
-    suppressClick = false;
-    e.preventDefault();
-    e.stopPropagation();
-  },true);
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
   gameBoard.addEventListener('pointerover',e=>{
@@ -976,7 +996,15 @@
   });
   $('hand').addEventListener('click', e=>{
     const el = e.target.closest('[data-card]');
-    if (el) selectCard(playable(me).find(c => c.id === Number(el.dataset.card)));
+    if (!el) return;
+    const card = playable(me).find(c => c.id === Number(el.dataset.card));
+    const wasSelected = selected.includes(card);
+    selectCard(card);
+    // Selecting rebuilds the hand. Anchor the preview to the new button.
+    if (isTap(e) && !wasSelected) {
+      previewCard = card;
+      showTip($('hand').querySelector(`[data-card="${card.id}"]`),card);
+    }
   });
   gameBoard.addEventListener('click',e=>{
     const seat = e.target.closest('[data-seat]');
@@ -988,8 +1016,16 @@
   artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
+    if (isTap(e)) {
+      const choice = btn?.matches('.choice-grid button');
+      if (choice) markCard([...btn.parentElement.children].indexOf(btn));
+      const face = e.target.closest('[data-inspect]') || btn?.querySelector('[data-inspect]');
+      if (face) showTip(face,deck[Number(face.dataset.inspect)]);
+      if (choice) return;
+    }
     if (!btn) return;
-    const data = btn.dataset;
+    const data = btn.hasAttribute('data-confirm-card')
+      ? panel.querySelector('.choice-grid [aria-pressed=true]').dataset : btn.dataset;
     if (btn.classList.contains('zoom-art')) {
       const img = btn.querySelector('img');
       artView.querySelector('img').src = img.src;
