@@ -586,6 +586,32 @@ test('同组能看到明细，组外无懈可击提示、记录和动画不暴�
   assert.ok(g.isHidden(c,q));
 });
 
+test('寻医与藏孤每局各限一次，目标离场和换回合不恢复，重开后可再发动', () => {
+  const g = expansion();
+  const [p,q,r] = g.players;
+  q.hp = r.hp = 1;
+  for (const skill of ['寻医','藏孤']) {
+    assert.ok(g.skillTargets(p,skill).includes(q));
+    exhaust(g.activate(p,skill,q));
+    assert.throws(()=>g.activate(p,skill,r).next(),/无效/);
+  }
+  q.alive = false;
+  g.removeEffects(q);
+  assert.equal(g.treatment,null);
+  assert.equal(g.guard,null);
+  g.resetTurn();
+  g.phase = '出牌';
+  g.active = p;
+  const next = expansion();
+  const [owner,target] = next.players;
+  target.hp = 1;
+  for (const skill of ['寻医','藏孤']) {
+    assert.deepEqual(g.skillTargets(p,skill),[]);
+    assert.throws(()=>g.activate(p,skill,r).next(),/无效/);
+    exhaust(next.activate(owner,skill,target));
+  }
+});
+
 test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃回复或加上限、方块弃置', () => {
   const g=expansion();
   const [p,q]=g.players;

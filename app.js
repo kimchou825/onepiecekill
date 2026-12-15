@@ -64,7 +64,6 @@
   }
   function advance(answer) {
     clearTimeout(timer);
-    hideTip();
     mode = null;
     selected = [];
     targets = [];
@@ -182,7 +181,7 @@
     const chars = [...name];
     if (chars.length <= 4) return `<span class="seat-name">${name}</span>`;
     const rows = width => nameRows(chars,width).map(row=>`<span>${row}</span>`).join('');
-    return `<span class="seat-name extended" title="${name}">
+    return `<span class="seat-name extended">
       <span class="compact-name">${rows(6)}</span>
       ${chars.length > 12 ? `<span class="wide-name">${rows(8)}</span>` : ''}
     </span>`;
@@ -399,7 +398,8 @@
     }
   }
   function render() {
-    hideTip();
+    // Seat buttons are rebuilt on every bot action, even while the mouse is still.
+    if (!hoverTarget) hideTip();
     TableMotion.clear();
     $('roles').innerHTML = Object.keys(roles).map(r => counts(
       identities.filter(role => role === r).length - game.players.filter(p => !p.alive && p.role === r).length, r
@@ -434,6 +434,7 @@
     $('auto').setAttribute('aria-pressed',auto);
     $('speed').innerHTML = icon('fast') + speed + '×';
     previewAttack();
+    if (hoverTarget && !$('tip').hidden) showSkillTip();
   }
 
   function modal(name, body, lock = false) {
@@ -456,27 +457,45 @@
     return `<div class="traits"><span class="pack-name">【${h.pack}】</span>${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
-  function skillSheet(h) {
-    return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
+  function skillText(name) {
+    return skills[name].replace(/限定技|锁定技|觉醒技|主公技|转换技|隐匿技|使命技/g,
+      '<strong class="skill-type">$&</strong>');
+  }
+  function skillSheet(h, names = h.skills) {
+    return names.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      <p>${skills[name]}</p></section>`).join('');
+      <p>${skillText(name)}</p></section>`).join('');
   }
 
   // Changing a selection must never mutate or restart the running match.
   let selectedHero, selectedRole;
   function updateSetup() {
-    const h = generals.find(h=>h.name === selectedHero);
     for (const btn of panel.querySelectorAll('[data-hero]')) btn.setAttribute('aria-pressed',btn.dataset.hero === selectedHero);
     for (const btn of panel.querySelectorAll('[data-role-choice]')) btn.setAttribute('aria-pressed',btn.dataset.roleChoice === selectedRole);
     $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配主公、忠臣、反贼或内奸。';
+    previewHero(selectedHero);
+  }
+  function previewHero(name) {
+    const h = generals.find(h=>h.name === name);
     $('brief').innerHTML = h ? `<header class="hero-title ${faction[h.faction]}">
-      ${h.portrait ? `<img class="hero-art" src="${h.portrait}" alt="${h.name}插画">` : ''}
-      <div class="hero-heading"><b>${h.name.replaceAll('·','·<wbr>')}</b>
+      ${h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
+        <img class="hero-art" src="${h.portrait}" alt="${h.name}插画">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : ''}
+      <div class="hero-heading">${name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
+        <b>${h.name.replaceAll('·','·<wbr>')}</b>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}<span>${h.baseHp} 体力${selectedRole === '主' ? ' + 1' : ''}</span></div>
       </div></header>
       ${heroTags(h)}${skillSheet(h) || '<p>这名武将没有个人技能。</p>'}` :
       '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
     $('brief').scrollTop = 0;
+  }
+  function heroChoice(h) {
+    const chars = [...h.name];
+    const title = chars.length > 5 ? nameRows(chars,5).join('<br>') : h.name;
+    return `<button class="${faction[h.faction]}${h.portrait ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
+      ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
+      <i>${h.faction}</i><span>${title}</span>
+      ${h.portrait ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))].sort((a,b) =>
     Number(a === '基础') - Number(b === '基础'));
@@ -493,8 +512,7 @@
           const heroes = generals.filter(h => h.pack === pack);
           return `<details class="hero-pack" ${pack === packs[0] || innerWidth >= 960 ? 'open' : ''}>
             <summary>${pack}<small>${heroes.length} 名</small></summary>
-            <div class="hero-picker">${heroes.map(h=>`<button class="${faction[h.faction]}${[...h.name].length > 6 ? ' long-hero' : ''}" data-hero="${h.name}">
-              <i>${h.faction}</i><span>${h.name}</span></button>`).join('')}</div>
+            <div class="hero-picker">${heroes.map(heroChoice).join('')}</div>
           </details>`;
         }).join('')}
       </div>
@@ -503,13 +521,21 @@
     <div class="launch"><button class="secondary" data-demo>体验局</button>
     <button class="primary" data-start>开始对局</button></div>`);
     updateSetup();
+    for (const btn of panel.querySelectorAll('.hero-picker button')) {
+      btn.onpointerenter = e => {
+        if (e.pointerType === 'mouse' && btn.dataset.hero !== selectedHero) previewHero(btn.dataset.hero);
+      };
+      btn.onpointerleave = e => {
+        if (e.pointerType === 'mouse' && btn.dataset.hero !== selectedHero) previewHero(selectedHero);
+      };
+    }
   }
 
   function showSkill(name) {
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     const hint = me.used.has(name) ? '本局已经发动。' :
       !myTurn() || step.type !== 'play' ? '在你的出牌阶段发动。' : '当前没有符合条件的角色。';
-    modal(name+' · 限定技',`<p>${skills[name]}</p>${options.length ?
+    modal(name+' · 限定技',`<p>${skillText(name)}</p>${options.length ?
       '<h3>选择角色发动</h3><div class="choices">'+options.map(p=>
         `<button data-skill="${name}" data-recipient="${p.id}"><span>${p.name}${p===me ? '（我）':''}</span><small>体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</small></button>`
       ).join('')+'</div>' : '<p>'+hint+'</p>'}`);
@@ -610,7 +636,7 @@
   }
   function showRules() {
     modal('军争八人场',`
-      <p>你与七名电脑玩家同桌。主公身份公开，其余身份在阵亡时揭晓。主公在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览，长按武将查看标签与技能，发光的限定技可在出牌阶段点选发动。</p>
+      <p>你与七名电脑玩家同桌。主公身份公开，其余身份在阵亡时揭晓。主公在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览，长按武将查看标签与技能。出牌阶段可点选发光的限定技，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
@@ -622,7 +648,7 @@
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。装备信鸽后可暗中交牌，若有多种操作可用，点「更多」选择。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点选手牌，再选高亮目标，最后点出牌。再次点选取消。长按手牌或牌库中的牌图可查看牌效，松手后轻点其他位置收起。鼠标悬停手牌也能查看牌效，点击武将可查看状态或标记身份。打开记录或规则会暂停对局。</p>
+      <p>点选手牌，再选高亮目标，最后点出牌。再次点选取消。长按手牌或牌库中的牌图可查看牌效，松手后轻点其他位置收起。电脑上，鼠标悬停手牌可看牌效，悬停武将或技能按钮可看技能说明。点击武将可查看状态或标记身份。打开记录或规则会暂停对局。</p>
       <button class="secondary wide" data-catalog>查看全部牌效</button>
       <h3>自备牌图</h3>
       <p>按牌名给图片命名，例如「顺手牵羊.png」或「杀.png」。可多选 PNG、JPG、WebP。仅在本页使用，刷新后清空。</p>
@@ -645,19 +671,48 @@
   }
   function showTip(el, c = me.hand.find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
+    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${cards[c.name].text}${c.gift ? ' 此牌可赠予。' : ''}</span>`);
+  }
+  function showSkillTip() {
+    const el = gameBoard.querySelector(hoverTarget);
+    if (panel.open || !el) return hideTip();
+    const name = el.dataset.limited;
+    const p = name ? me : game.players[el.dataset.seat];
+    const body = skillSheet(p,name ? [name] : p.skills);
+    placeTip(el,`<b class="tip-heading">${p.name}</b>${body || '<span>无个人技能</span>'}`,true);
+  }
+  function placeTip(el,html,skill = false) {
     const tip = $('tip');
     const rect = el.getBoundingClientRect();
-    tip.innerHTML = `<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${cards[c.name].text}${c.gift ? ' 此牌可赠予。' : ''}</span>`;
+    tip.classList.toggle('skill-tip',skill);
+    tip.innerHTML = html;
     if (panel.open) panel.append(tip);
     tip.hidden = false;
-    tip.style.left = Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+(rect.width-tip.offsetWidth)/2))+'px';
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    if (skill && el.closest('.dock')) {
+      const bottom = $('status').getBoundingClientRect().top - 8;
+      if (bottom > h + 6) {
+        tip.style.left = Math.min(innerWidth-w-8,rect.right+10)+'px';
+        tip.style.top = bottom-h+'px';
+        return;
+      }
+    }
+    if (skill && (rect.right+w+18 <= innerWidth || rect.left >= w+18)) {
+      const right = rect.left < innerWidth/2;
+      tip.style.left = (right ? rect.right+10 : rect.left-w-10)+'px';
+      tip.style.top = Math.max(6,Math.min(innerHeight-h-6,rect.top+(rect.height-h)/2))+'px';
+      return;
+    }
+    tip.style.left = Math.max(8,Math.min(innerWidth-w-8,rect.left+(rect.width-w)/2))+'px';
     const top = el.closest('#hand') ? Math.min(rect.top,$('status').getBoundingClientRect().top) : rect.top;
-    const above = top - tip.offsetHeight - 12;
-    const y = above >= 6 ? above : Math.min(rect.bottom+10,innerHeight-tip.offsetHeight-6);
+    const above = top - h - 12;
+    const y = above >= 6 ? above : Math.min(rect.bottom+10,innerHeight-h-6);
     tip.style.top = Math.max(6,y)+'px';
   }
-  let press, suppressClick = false;
+  let press, hoverTimer, hoverTarget, suppressClick = false;
   function hideTip() {
+    clearTimeout(hoverTimer);
+    hoverTarget = null;
     clearTimeout(press?.timer);
     press = null;
     const tip = $('tip');
@@ -697,6 +752,21 @@
     e.stopPropagation();
   },true);
   document.addEventListener('scroll',hideTip,true);
+  const gameBoard = document.querySelector('.game');
+  gameBoard.addEventListener('pointerover',e=>{
+    const el = e.target.closest('[data-seat],[data-limited]');
+    if (e.pointerType !== 'mouse' || e.buttons || !el || el.contains(e.relatedTarget)) return;
+    const target = el.dataset.limited ? `[data-limited="${el.dataset.limited}"]` : `[data-seat="${el.dataset.seat}"]`;
+    if (hoverTarget === target) return;
+    hideTip();
+    hoverTarget = target;
+    hoverTimer = setTimeout(showSkillTip,220);
+  });
+  gameBoard.addEventListener('pointerout',e=>{
+    const el = e.target.closest('[data-seat],[data-limited]');
+    if (e.pointerType === 'mouse' && el && !el.contains(e.relatedTarget)) hideTip();
+  });
+  window.addEventListener('blur',hideTip);
   $('hand').addEventListener('pointerover', e=>{
     const button = e.target.closest('[data-card]');
     if (button && e.pointerType === 'mouse' && !button.contains(e.relatedTarget)) showTip(button);
@@ -708,15 +778,24 @@
     const el = e.target.closest('[data-card]');
     if (el) selectCard(me.hand.find(c => c.id === Number(el.dataset.card)));
   });
-  document.querySelector('.game').addEventListener('click',e=>{
+  gameBoard.addEventListener('click',e=>{
     const seat = e.target.closest('[data-seat]');
     if (seat) selectSeat(game.players[seat.dataset.seat]);
     else if (e.target.closest('.table') && !e.target.closest('button') && selected.length) resetChoice();
   });
+  const artView = $('art-view');
+  artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
     if (!btn) return;
     const data = btn.dataset;
+    if (btn.classList.contains('zoom-art')) {
+      const img = btn.querySelector('img');
+      artView.querySelector('img').src = img.src;
+      artView.querySelector('img').alt = img.alt;
+      artView.showModal();
+      return;
+    }
     if (data.hero) { selectedHero = data.hero; updateSetup(); }
     if (data.roleChoice) { selectedRole = data.roleChoice; updateSetup(); }
     if ('start' in data) start({role:selectedRole,general:selectedHero});
