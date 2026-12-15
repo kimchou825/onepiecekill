@@ -920,14 +920,24 @@ const ZhuLu = (() => {
       if (card.name === '毒') yield* this.poison(p,1);
     }
 
+    *chooseTargetCard(p, target, name, visible, action, optional = false) {
+      // Only the number of hand positions is needed to render the backs. Stored cards are separate.
+      const handCount = target.hand.length;
+      if (!target.alive || (!handCount && !visible.length)) return null;
+      const pick = yield { type:'take', p, target, name, action, visible, handCount, optional };
+      if (optional && pick === false) return null;
+      if (visible.includes(pick)) return pick;
+      const index = pick?.handIndex;
+      if (!Number.isInteger(index) || index < 0 || index >= handCount) throw new Error('手牌位置无效');
+      return target.hand[index];
+    }
+
     *take(p, target, name, optional = false) {
       const visible = ['寒冰剑','藏子'].includes(name) ? target.gear.slice() : [...target.gear, ...target.delays];
-      if (!target.alive || (!target.hand.length && !visible.length)) return false;
       const gain = !['拆营','寒冰剑','藏子'].includes(name);
-      const pick = yield { type:'take', p, target, name, gain, visible, hidden:!!target.hand.length, optional };
-      if (optional && pick === false) return false;
-      const hidden = !visible.includes(pick) && target.hand.length;
-      const card = hidden ? target.hand[Math.floor(this.random()*target.hand.length)] : visible.includes(pick) ? pick : visible[0];
+      const card = yield* this.chooseTargetCard(p,target,name,visible,gain ? '获得' : '弃置',optional);
+      if (!card) return false;
+      const hidden = target.hand.includes(card);
       if (gain) {
         const gear = target.gear.includes(card);
         const zone = hidden ? target.hand : gear ? target.gear : target.delays;
@@ -1129,8 +1139,8 @@ const ZhuLu = (() => {
           break;
         }
         case '索贡': {
-          if (!q.hand.length) break;
-          const shown = q.hand[Math.floor(this.random()*q.hand.length)];
+          const shown = yield* this.chooseTargetCard(p,q,name,[],'展示');
+          if (!shown) break;
           yield this.event(`${p.name} 展示了${q.name}的 ${cardLabel(shown)}`,q,shown,useCue(p,[q]));
           const choice = yield* this.choose(q,name,'展示的牌为 '+cardLabel(shown),['交出此牌','承受伤害']);
           if (choice === '交出此牌') {
@@ -1361,7 +1371,9 @@ const ZhuLu = (() => {
       return p.hand.slice().sort((a,b) => value(a)-value(b)).slice(0,request.count);
     }
     if (type === 'take') {
-      return request.target.gear[0] || (request.hidden ? null : request.visible[0]);
+      const equip = request.visible.find(c=>request.target.gear.includes(c));
+      if (equip || !request.handCount) return equip || request.visible[0];
+      return {handIndex:Math.floor(g.random()*request.handCount)};
     }
     if (type !== 'play') return null;
     for (const skill of p.skills) {

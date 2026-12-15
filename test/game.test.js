@@ -112,6 +112,84 @@ test('所有可主动使用的牌都按印刷牌名宣告，并提供出牌或�
   }
 });
 
+test('按对方手牌位置拆取，首张、中间、末张均准确，存牌不占位置',()=>{
+  for (const name of ['拆营','夺粮','互市','寒冰剑','藏子']) {
+    for (const handIndex of [0,2,4]) {
+      const g=setup(), [p,q]=g.players;
+      g.random=()=>assert.fail('选定位置后不能再随机抽牌');
+      const hand=['攻','闪','药','闪','酒'].map(card);
+      q.hand=hand.slice();
+      q.cargo=[card('毒')];
+      q.gear=[card('木牛流马')];
+      q.delays=[card('围城')];
+      const gain=['夺粮','互市'].includes(name);
+      const take=g.take(p,q,name);
+      const req=take.next().value;
+      assert.equal(req.handCount,5);
+      assert.equal(req.action,gain?'获得':'弃置');
+      assert.deepEqual(req.visible,['寒冰剑','藏子'].includes(name)?q.gear:[...q.gear,...q.delays]);
+      const event=take.next({handIndex}).value;
+      assert.equal((gain?p.hand:g.discard)[0],hand[handIndex]);
+      assert.deepEqual(q.hand,hand.filter((_,i)=>i!==handIndex));
+      assert.equal(q.cargo.length,1);
+      assert.equal(event.card,gain?null:hand[handIndex]);
+      if(gain)assert.match(event.text,/一张手牌/);
+    }
+  }
+});
+
+test('连续选牌按剩余顺序重新编号，推心置腹可中途停止',()=>{
+  const g=setup(), [p,q]=g.players;
+  const [a,b,c,d]=q.hand=['攻','药','闪','酒'].map(card);
+  for (const n of [4,3]) {
+    exhaust(g.take(p,q,'寒冰剑'),req=>{
+      if (req.type==='take') {
+        assert.equal(req.handCount,n);
+        return {handIndex:1};
+      }
+    });
+  }
+  assert.deepEqual(g.discard,[b,c]);
+  assert.deepEqual(q.hand,[a,d]);
+  assert.equal(exhaust(g.take(p,q,'互市',true),()=>false),false);
+  assert.deepEqual(q.hand,[a,d]);
+});
+
+test('无效位置不改取别的手牌，公开区域可直接选定装备或判定牌',()=>{
+  const g=setup(), [p,q]=g.players;
+  const hand=card('闪'), gear=card('诸葛连弩'), delay=card('断粮');
+  q.hand=[hand]; q.gear=[gear]; q.delays=[delay];
+  for (const pick of [null,hand,{handIndex:-1},{handIndex:1},{handIndex:0.5}]) {
+    assert.throws(()=>exhaust(g.take(p,q,'夺粮'),()=>pick),/手牌位置无效/);
+  }
+  exhaust(g.take(p,q,'拆营'),()=>delay);
+  exhaust(g.take(p,q,'夺粮'),()=>gear);
+  assert.deepEqual(q.hand,[hand]);
+  assert.deepEqual(g.discard,[delay]);
+  assert.deepEqual(p.hand,[gear]);
+});
+
+test('趁火打劫只选手牌，展示并交出所选位置的同一张牌',()=>{
+  const g=setup(), [p,q]=g.players;
+  const [a,b,c]=q.hand=['攻','药','闪'].map(card);
+  q.gear=[card('诸葛连弩')];
+  p.hand=[card('索贡')];
+  let shown;
+  exhaust(g.play(p,p.hand[0],[q]),req=>{
+    if(req.type==='take'){
+      assert.deepEqual(req.visible,[]);
+      assert.equal(req.action,'展示');
+      assert.equal(req.handCount,3);
+      return {handIndex:1};
+    }
+    if(req.text?.includes('展示'))shown=req.card;
+    if(req.type==='pick')return '交出此牌';
+  });
+  assert.equal(shown,b);
+  assert.deepEqual(p.hand,[b]);
+  assert.deepEqual(q.hand,[a,c]);
+});
+
 test('顺手牵羊、信鸽用牌背转移手牌，公开赠予展示牌面', () => {
   const g = setup();
   const [p,q] = g.players;
@@ -119,7 +197,7 @@ test('顺手牵羊、信鸽用牌背转移手牌，公开赠予展示牌面', ()
   q.hand.push(secret);
   const take = g.take(p,q,'夺粮');
   take.next();
-  const gain = take.next(null).value;
+  const gain = take.next({handIndex:0}).value;
   assert.deepEqual(gain.cue,{kind:'move',from:1,to:0,count:1});
   assert.equal(gain.card,null);
   assert.ok(!gain.text.includes(secret.label));
@@ -477,7 +555,7 @@ test('互市等量交还，易装弃装备额外摸牌，索贡可选择受伤',
   q.gear.push(card('赤兔'));
   q.hand.push(card('攻'));
   p.hand.push(card('互市'),card('毒'),card('药'));
-  exhaust(g.play(p,p.hand[0],[q]),r => r.type === 'take' ? r.visible[0] : reply(r));
+  exhaust(g.play(p,p.hand[0],[q]),r => r.type === 'take' ? r.visible[0] || {handIndex:0} : reply(r));
   assert.deepEqual(p.hand.map(c=>c.name),['赤兔','攻']);
   assert.deepEqual(q.hand.map(c=>c.name),['毒','药']);
   assert.equal(p.hp,5);
@@ -486,7 +564,7 @@ test('互市等量交还，易装弃装备额外摸牌，索贡可选择受伤',
   exhaust(g.play(p,p.hand[0],[]),reply);
   assert.equal(p.hand.length,3);
   p.hand.unshift(card('索贡'));
-  exhaust(g.play(p,p.hand[0],[q]),r => r.type === 'pick' ? '承受伤害' : null);
+  exhaust(g.play(p,p.hand[0],[q]),r => r.type === 'take' ? {handIndex:1} : r.type === 'pick' ? '承受伤害' : null);
   assert.equal(q.hp,3);
   assert.equal(q.hand.length,2);
 });
@@ -795,10 +873,10 @@ test('寒冰剑可防止全部伤害，依次弃置至多两张，不能选择�
     let takes=0;
     exhaust(g.play(p,p.hand[0],[q]), req=>{
       if (req.type==='take') {
-        assert.equal(req.gain,false);
+        assert.equal(req.action,'弃置');
         assert.ok(!req.visible.includes(q.delays[0]));
         takes++;
-        return req.visible[0];
+        return req.visible[0] || {handIndex:0};
       }
       if (req.title==='寒冰剑') return '发动';
     });
@@ -1380,7 +1458,7 @@ test('藏子防止整次伤害，只加一枚时，保留连环、鼓舞与未�
   assert.equal(q.gear.length,0);
 });
 
-test('藏子只弃随机手牌或指定装备，来源只剩判定牌时仍防伤并获得时',()=>{
+test('藏子只弃指定位置的手牌或指定装备，来源只剩判定牌时仍防伤并获得时',()=>{
   const g=shelterGame(),[p,q]=g.players;
   const hand=card('闪'), gear=card('白银狮子'), delay=card('围城');
   q.hand.push(hand);q.gear.push(gear);q.delays.push(delay);q.hp--;
@@ -1390,10 +1468,10 @@ test('藏子只弃随机手牌或指定装备，来源只剩判定牌时仍防�
       if(req.title==='藏子')return '发动';
       if(req.type!=='take')return;
       asked=true;
-      assert.equal(req.p,p);assert.equal(req.target,q);assert.equal(req.gain,false);
+      assert.equal(req.p,p);assert.equal(req.target,q);assert.equal(req.action,'弃置');
       assert.deepEqual(req.visible,q.gear);
-      assert.equal(req.hidden,true);
-      if(toDrop===hand)return null;
+      assert.equal(req.handCount,1);
+      if(toDrop===hand)return {handIndex:0};
       assert.ok(req.visible.includes(toDrop));
       return toDrop;
     });

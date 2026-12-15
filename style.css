@@ -1570,6 +1570,12 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .choice-grid button:active .face, .choice-grid button:active .back { filter:brightness(.95); }
 .choice-grid .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }
 .choice-grid small { display:block; color:var(--umber); margin-top:6px; overflow-wrap:anywhere; font-size:13px; }
+/* Scroll long hands independently so the confirmation bar cannot cover a position. */
+#content:has([data-hand-index]) { display:flex; flex-direction:column; }
+.choice-grid:has([data-hand-index]) {
+  overflow:auto; scrollbar-width:thin; scrollbar-color:#a58a61 transparent;
+  padding:6px; margin:6px -6px 0;
+}
 .skip-card {
   display:block; border:1px solid var(--rule); border-radius:5px;
   padding:8px; background:#fff7e047; font-weight:600;
@@ -1587,6 +1593,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 @media (max-height:480px) and (orientation:landscape) {
   #content:has(.choice-grid) { padding-block:9px; }
   .choice-grid { grid-template-columns:repeat(var(--columns),minmax(0,21dvh)); margin:9px 0 3px; gap:9px 12px; }
+  #panel:has([data-hand-index]):has(.choice-grid > :nth-child(5)) { width:min(94vw,860px); }
+  .choice-grid:has([data-hand-index]) { grid-template-columns:repeat(var(--wide-columns),minmax(0,21dvh)); gap:10px 8px; }
 }
 
 #content:has(.choice-grid):not(:has(.choice-grid .face)) .choice-head small { display:none; }

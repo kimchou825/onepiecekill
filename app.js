@@ -711,11 +711,11 @@
   }
   function cardOption(action,index,card,caption = '') {
     const hidden = !card || (game.isHidden(card,me) && !(action==='pick' && me.hand.includes(card)));
-    const label = hidden ? (card ? '暗牌 '+(index+1) : '随机手牌') : cardName(card.name)+' '+card.suit+card.rank;
+    const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank;
     const art = hidden ? '<span class="back"><span class="filigree"></span>'+icon('crest')+'</span>' : face(card);
     const body = art+(caption ? '<small>'+caption+'</small>' : '');
     if (!action) return `<div role="img" aria-label="${caption} ${label}">${body}</div>`;
-    return `<button data-${action}="${index}" aria-label="${caption} ${label}">${body}</button>`;
+    return `<button data-${action}="${index}" aria-label="${[caption,label].filter(Boolean).join(' ')}">${body}</button>`;
   }
   function cardDialog(title,reason,choices,skip = '',browse = false) {
     const touch = matchMedia('(hover:none)').matches;
@@ -724,8 +724,11 @@
     const actions = browse ? '' : `<div class="share-actions">${skip}
       <button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button></div>`;
     modal(title,`<div class="choice-head"><p>${skillInline(reason)}</p><small>${hint}</small></div>
-      <div class="choice-grid${browse ? ' discard-grid' : ''}" style="--columns:${columns}">${choices.join('')}</div>${actions}`,!browse);
-    if (!browse && pendingCard !== null) markCard(pendingCard);
+      <div class="choice-grid${browse ? ' discard-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,!browse);
+    if (!browse && pendingCard !== null) {
+      markCard(pendingCard);
+      panel.querySelector('.choice-grid [aria-pressed=true]').scrollIntoView({block:'nearest'});
+    }
   }
   function markCard(index) {
     pendingCard = index;
@@ -775,11 +778,12 @@
     modal('选择操作','<div class="choices">'+modes.map(m=>`<button data-mode="${m}">${m}</button>`).join('')+'</div>');
   }
   function showTake() {
-    const { target, name, visible, hidden } = step;
-    const choices = visible.map((c,i)=>cardOption('take',i,c,target.gear.includes(c) ? '装备区' : '判定区'));
-    if (hidden) choices.unshift(cardOption('take',-1,null,'随机手牌'));
-    cardDialog(cardName(name)+' · '+target.name,`选择要${step.gain ? '获得' : '弃置'}的牌。`,choices,
-      step.optional ? '<button class="skip-card" data-take="-2">停止取牌</button>' : '');
+    const { target, name, visible, handCount, action } = step;
+    const choices = Array.from({length:handCount},(_,i)=>cardOption('hand-index',i,null,'手牌 '+(i+1)));
+    choices.push(...visible.map((c,i)=>cardOption('take',i,c,target.gear.includes(c) ? '装备区' : '判定区')));
+    const hint = handCount ? '手牌按原顺序编号。' : '';
+    cardDialog(cardName(name)+' · '+target.name,`选择要${action}的牌。${hint}`,choices,
+      step.optional ? '<button class="skip-card" data-take="stop">停止取牌</button>' : '');
   }
   function showPlayer(p) {
     const hidden = !revealed(p);
@@ -866,6 +870,7 @@
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
       <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。打开记录或规则会暂停对局。</p>
+      <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
       <p>使用【借刀杀人】时，先点装备武器的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
       <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点击身份徽章可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
       <button class="secondary wide" data-catalog>查看全部牌效</button>
@@ -1077,8 +1082,9 @@
       panel.close();
       advance(choice);
     }
-    if ('take' in data) {
-      const choice = data.take === '-2' ? false : step.visible[Number(data.take)] || null;
+    if ('handIndex' in data || 'take' in data) {
+      const choice = 'handIndex' in data ? {handIndex:Number(data.handIndex)}
+        : data.take === 'stop' ? false : step.visible[Number(data.take)];
       panel.close();
       advance(choice);
     }
