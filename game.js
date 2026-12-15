@@ -201,11 +201,14 @@ const ZhuLu = (() => {
     order(first) {
       return [...this.players.slice(first.id), ...this.players.slice(0, first.id)].filter(p => p.alive);
     }
+    claimFixesDistance(p,q) {
+      const claim = this.activeDeclaration;
+      return !!claim && !claim.resolution && p!==q && ((q===claim.target && claim.believers.has(p)) ||
+        (p===claim.target && claim.believers.has(q)));
+    }
     distance(p, q) {
       if (p === q) return 0;
-      const claim = this.activeDeclaration;
-      if (claim && ((q===claim.target && claim.believers.has(p)) ||
-          (p===claim.target && claim.believers.has(q)))) return 1;
+      if (this.claimFixesDistance(p,q)) return 1;
       if (has(q,'驽马')) return 1;
       const alive = this.living;
       const diff = Math.abs(alive.indexOf(p) - alive.indexOf(q));
@@ -1132,7 +1135,7 @@ const ZhuLu = (() => {
       p.linked = false;
       p.timeMarks = 0;
       if (this.hasSilence(p)) for (const c of area(p)) this.conceal(c);
-      this.unload(p);
+      yield* this.unload(p);
       this.removeEffects(p);
       const hand = p.hand.splice(0);
       const discarded = [...hand,...p.gear.splice(0),...p.delays.splice(0)];
@@ -1209,12 +1212,18 @@ const ZhuLu = (() => {
       yield* this.loseHp(p,amount,'毒');
     }
 
-    unload(p) {
-      if (this.quietPlay || this.hasSilence(p)) for (const c of p.cargo) this.conceal(c);
-      const cargo = p.cargo.splice(0);
-      this.discard.push(...cargo);
-      if (cargo.length) this.record(`${p.name} 弃置了 ${cargo.length} 张存牌`,null,p,null,cargo);
+    *unload(p) {
       if (this.active === p) this.stored = false;
+      if (!p.cargo.length) return;
+      const cargo = p.cargo.splice(0);
+      const hidden = this.quietPlay || this.hasSilence(p);
+      for (const c of cargo) {
+        if (hidden) this.conceal(c);
+        else this.concealed.delete(c);
+      }
+      this.discard.push(...cargo);
+      this.record(`${p.name} 弃置了 ${cargo.length} 张存牌`,null,p,null,cargo);
+      if (!hidden && p.alive) yield* this.poison(p,cargo.filter(c=>c.name==='毒').length);
     }
 
     *store(p,card) {
@@ -1235,7 +1244,7 @@ const ZhuLu = (() => {
     }
 
     *lostGear(p,c) {
-      if (c.name === '木牛流马') this.unload(p);
+      if (c.name === '木牛流马') yield* this.unload(p);
       if (c.name === '白银狮子' && p.alive && p.hp < p.max) {
         yield* this.heal(p,p,`${p.name} 失去${this.isHidden(c) ? '暗置装备' : c.name}，体力 +1`);
       }
@@ -1274,7 +1283,15 @@ const ZhuLu = (() => {
       const key = cards[card.name].slot;
       if (!equipmentSlots.includes(key)) throw new Error('无效的装备栏');
       const old = slot(p,key);
-      if (old) yield* this.drop(p,[old]);
+      if (old) {
+        yield* this.drop(p,[old]);
+        // Publicly discarded cargo can kill the wearer before replacement.
+        if (!p.alive) {
+          this.discard.push(card);
+          this.record(`${p.name} 已阵亡，待装备的牌进入弃牌堆`,null,p,null,[card]);
+          return;
+        }
+      }
       p.gear.push(card);
       if (isShip(card)) {
         for (const guard of this.order(p)) {
@@ -1356,8 +1373,11 @@ const ZhuLu = (() => {
       }
       for (const c of gear) yield* this.lostGear(target,c);
       for (const card of chosen) {
-        const hidden = !visible.includes(card);
-        const label = hidden ? '一张手牌' : `「${cardName(card.name)}」`;
+        // A visible choice need not be a public transfer. Never put the
+        // stolen face into the motion cue, log or replay for 顺手牵羊.
+        const hand = !visible.includes(card);
+        const hidden = hand || name==='夺粮';
+        const label = hand ? '一张手牌' : hidden ? '一张牌' : `「${cardName(card.name)}」`;
         yield this.event(`${p.name} 获得了${target.name}的${label}`,target,hidden ? null : card,moveCue(target,p));
       }
       return chosen.length;
@@ -1542,7 +1562,7 @@ const ZhuLu = (() => {
         }
         case '互市': {
           const count = yield* this.take(p,q,name,true);
-          if (!count) break;
+          if (!count || !q.alive || !p.alive || this.winner) break;
           const pool = p.hand.slice();
           const score = c => c.name==='毒' ? -1 : value(c);
           const suggested = pool.slice().sort((a,b)=>score(a)-score(b)).slice(0,count);

@@ -9,7 +9,7 @@
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
-  const speeds = [1, 0.5, 2, 4];
+  const speeds = [1, 2, 4, 0.5];
   let required = false, minimized = false;
   let seatRequest = null, cardPicks = [], pendingCard = null;
   const panel = $('panel');
@@ -335,6 +335,7 @@
     const active = !game.winner && game.active === p && p.alive;
     const measuring = seatRequest?.title==='寂静' && p.alive && p!==me;
     const distance = measuring ? game.distance(me,p) : null;
+    const fixed = measuring && game.claimFixesDistance(me,p);
     const outside = measuring && !game.inAttackRange(me,p);
     const order = seatRequest?.title === '赎女' || plan()?.victims ? targets.indexOf(p)+1 : 0;
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
@@ -342,12 +343,12 @@
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      prediction(p),measuring && '距离 '+distance+(outside?'，超出攻击范围':''),
+      prediction(p),measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
-      ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">距离 ${distance}${outside?' ×':''}</span>` : ''}
+      ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
     </button>`;
   }
@@ -894,7 +895,7 @@
     const choices = backs.map((_,i)=>cardOption(multi ? 'option' : 'hand-index',i,null,'手牌 '+(i+1)));
     choices.push(...visible.map((c,i)=>cardOption(multi ? 'option' : 'take',multi ? handCount+i : i,c,
       target.gear.includes(c) ? equippedCaption(c) : '判定区')));
-    const hint = handCount ? '手牌按原顺序编号。' : '';
+    const hint = (handCount ? '手牌按原顺序编号。' : '') + (name==='夺粮' ? '取牌时不公开牌面。' : '');
     const reason = multi ? '可选至多两张牌，再交还等量手牌。' : `选择要${action}的牌。`;
     cardDialog(cardName(name)+' · '+target.name,reason+hint,choices,
       step.optional ? '<button class="skip-card" data-take="stop">不取牌</button>' : '',false,
@@ -922,7 +923,7 @@
   }
   function showPlayer(p) {
     const hidden = !revealed(p);
-    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}</dd>` : '';
+    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
       <div class="profile">
         ${general(p,true)}
@@ -1005,10 +1006,10 @@
       <h3>混合牌库</h3>
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。想暗送时，先选【信鸽】点「装备」，再选要送的手牌，点「信鸽」、选人并确认。每个出牌阶段限一次，无需「赠」标记。</p>
-      <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
+      <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。存牌公开弃置时，每张【毒】令当时的装备者失去 1 点体力。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 1×、0.5×、2×、4× 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
+      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
       <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
       <p>使用【借刀杀人】时，先点装备武器的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
       <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点击身份徽章可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>

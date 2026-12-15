@@ -199,6 +199,37 @@ test('趁火打劫只选手牌，展示并交出所选位置的同一张牌',()=
   assert.deepEqual(q.hand,[a,c]);
 });
 
+test('顺手牵羊选牌仍能看公开区域，转移和回放对旁观者隐藏所有牌面',()=>{
+  for (const [zone,name] of [['hand','毒'],['gear','八卦阵'],['delays','围城']]) {
+    const g=setup(), [,p,q]=g.players;
+    const taken=deck.find(c=>c.name===name);
+    q[zone]=[taken];
+    p.hand=[deck.find(c=>c.name==='夺粮')];
+    const before=g.log.length;
+    let moved=false;
+    exhaust(g.play(p,p.hand[0],[q]),req=>{
+      if (req.type==='take') {
+        assert.deepEqual(req.visible,zone==='hand'?[]:[taken]);
+        return zone==='hand'?{handIndex:0}:taken;
+      }
+      if (req.cue?.kind==='move') {
+        moved=true;
+        assert.equal(req.card,null);
+        assert.deepEqual(req.cue,{kind:'move',from:q.id,to:p.id,count:1});
+      }
+    });
+    assert.ok(moved);
+    assert.deepEqual(p.hand,[taken]);
+    assert.deepEqual(q[zone],[]);
+    assert.equal(q.hp,q.max);
+    for (const entry of g.log.slice(before)) {
+      assert.notEqual(entry.cardId,taken.id);
+      assert.ok(!entry.text.includes(taken.label));
+      assert.ok(!entry.discardIds?.includes(taken.id));
+    }
+  }
+});
+
 test('顺手牵羊、信鸽用牌背转移手牌，公开赠予展示牌面', () => {
   const g = setup();
   const [p,q] = g.players;
@@ -1061,7 +1092,7 @@ test('木牛流马限存一次，转移携带存牌，不能占用已有宝具�
   assert.deepEqual(g.discard,[dodge,heal]);
 });
 
-test('木牛流马被取走、替换、弃置或随角色阵亡，存牌弃置且不触发手牌毒', () => {
+test('木牛流马被取走、替换或拆除时公开弃毒扣血，阵亡清理不重复扣血', () => {
   for (const kind of ['夺粮','拆营','替换','阵亡']) {
     const g=setup(), [p,q]=g.players, ox=card('木牛流马'),poison=card('毒');
     q.gear.push(ox);
@@ -1073,10 +1104,69 @@ test('木牛流马被取走、替换、弃置或随角色阵亡，存牌弃置�
     else if (kind==='替换') exhaust(g.equip(q,card('信鸽')));
     else exhaust(g.take(p,q,kind),req=>req.visible?.[0]);
     assert.deepEqual(q.cargo,[]);
-    assert.equal(q.hp,kind==='阵亡' ? 0 : q.max);
+    assert.equal(q.hp,kind==='阵亡' ? 0 : q.max-1);
     assert.equal(g.discard.filter(c=>c===poison).length,1);
     assert.equal(p.hand.includes(ox),kind==='夺粮');
   }
+});
+
+test('木牛流马暗存、转移不失去体力，多张毒公开弃置时由当前装备者结算引蜂衣',()=>{
+  const g=setup(), [p,q]=g.players;
+  const ox=card('木牛流马'), poisons=deck.filter(c=>c.name==='毒').slice(0,2);
+  p.gear=[ox]; p.hand=[poisons[0]];
+  q.gear=[card('引蜂衣')]; q.hp=q.max=5;
+  exhaust(g.play(p,poisons[0],[],'木牛流马'),req=>req.type==='pick'?q:null);
+  assert.deepEqual(q.cargo,[poisons[0]]);
+  assert.deepEqual([p.hp,q.hp],[p.max,q.max]);
+  g.active=q;
+  q.hand=[poisons[1]];
+  exhaust(g.play(q,poisons[1],[],'木牛流马'));
+  assert.equal(q.hp,5);
+  exhaust(g.drop(q,[ox]));
+  assert.deepEqual([p.hp,q.hp],[p.max,1]);
+  const discarded=g.log.findIndex(e=>e.text.includes('张存牌'));
+  assert.deepEqual(g.log[discarded].discardIds,poisons.map(c=>c.id));
+  assert.match(g.log[discarded+1].text,/因毒失去 4 点体力/);
+});
+
+test('寂静暗弃木牛存牌不扣血，同组可见、组外不可见',()=>{
+  const g=setup(), [p,q,r]=g.players;
+  const [ox]=q.gear=[card('木牛流马')];
+  const [poison]=q.cargo=[deck.find(c=>c.name==='毒')];
+  g.phase='出牌'; g.active=q; g.silence={owner:q,group:[q,r]};
+  exhaust(g.drop(q,[ox]));
+  assert.equal(q.hp,q.max);
+  assert.ok(g.isHidden(poison,p));
+  assert.ok(!g.isHidden(poison,r));
+  assert.deepEqual(g.log.at(-1).discardIds,[null]);
+});
+
+test('换宝具时木牛弃毒先结算濒死，获救后继续装备，阵亡时新宝具也进入弃牌堆',()=>{
+  for (const save of [false,true]) {
+    const g=setup(), [p,q]=g.players;
+    const ox=card('木牛流马'), next=card('信鸽'), poison=card('毒');
+    q.hp=1; q.gear=[ox]; q.cargo=[poison]; q.hand=[next];
+    if (save) p.hand=[card('药')];
+    exhaust(g.play(q,next,[]),req=>req.type==='reply'?reply(req):null);
+    assert.equal(q.alive,save);
+    assert.deepEqual(q.gear,save?[next]:[]);
+    assert.deepEqual(q.cargo,[]);
+    assert.equal(g.discard.includes(next),!save);
+    assert.equal(g.discard.filter(c=>c===poison).length,1);
+  }
+});
+
+test('推心置腹取走木牛流马，若弃毒导致对方阵亡则不再要求交还',()=>{
+  const g=setup(), [p,q]=g.players;
+  const [ox]=q.gear=[card('木牛流马')];
+  q.hp=1; q.cargo=[card('毒')];
+  exhaust(g.single(p,q,'互市'),req=>{
+    assert.notEqual(req.type,'multi');
+    if (req.type==='take') return [ox];
+  });
+  assert.equal(q.alive,false);
+  assert.deepEqual(p.hand,[ox]);
+  assert.deepEqual(q.hand,[]);
 });
 
 test('木牛存牌可在空手时使用，不能重铸、赠予或当作方天画戟的最后手牌', () => {
@@ -2421,8 +2511,7 @@ function nolandGame(role='主') {
   return g;
 }
 
-function makeClaim(g,target,number,believers) {
-  const [owner]=g.players;
+function makeClaim(g,target,number,believers,owner=g.players[0]) {
   exhaust(g.declare(owner),req=>{
     if (req.type!=='pick') return;
     if (req.p!==owner) return believers.includes(req.p) ? '相信' : '怀疑';
@@ -2469,6 +2558,21 @@ test('大话双向固定距离为1，不影响其他配对、自己或死亡后�
   assert.ok(g.distance(r,target)>1 && g.distance(p,target)>1);
   p.alive=false;
   assert.ok(g.distance(target,q)>1);
+});
+
+test('四号位相信八号位会首死，七号位先阵亡后距离恢复为三，寂静无法选中八号位',()=>{
+  const g=setup(), [,tiger,doctor,believer,,owner,first,target]=g.players;
+  owner.skills=['大话','欺君','金乡'];
+  believer.skills=['寂静'];
+  makeClaim(g,target,1,[tiger,doctor,believer],owner);
+  assert.equal(g.claimFixesDistance(believer,target),true);
+  assert.equal(g.distance(believer,target),1);
+  assert.ok(g.silenceGroups(believer).flat().includes(target));
+  exhaust(g.die(first,null));
+  assert.equal(g.claimFixesDistance(believer,target),false);
+  assert.equal(g.distance(believer,target),3);
+  assert.equal(g.distance(target,believer),3);
+  assert.ok(!g.silenceGroups(believer).flat().includes(target));
 });
 
 test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，随后正常摸两张',()=>{
