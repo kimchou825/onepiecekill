@@ -456,7 +456,7 @@ const ZhuLu = (() => {
 
     // A single decision can refer to a card, a seat or a named alternative.
     // The browser only receives legal choices. A null option means decline.
-    *choose(p, title, reason, options, suggested = options[0], optional = false) {
+    *choose(p, title, reason, options, suggested = options[0], optional = false, promptCard = null) {
       if (!options.length) return null;
       if (!optional && options.length === 1) return options[0];
       const labels = options.map(o => {
@@ -466,7 +466,7 @@ const ZhuLu = (() => {
         if (this.isHidden(o,p) && !p.hand.includes(o)) return '暗牌 ' + (options.indexOf(o)+1);
         return (p.gear.includes(o) ? '装备区 · ' : '') + cardLabel(o);
       });
-      const pick = yield { type:'pick', p, title:cardName(title), reason, options, labels, suggested, optional };
+      const pick = yield { type:'pick', p, title:cardName(title), reason, options, labels, suggested, optional, promptCard };
       if (options.includes(pick)) return pick;
       return optional ? null : options[0];
     }
@@ -488,7 +488,7 @@ const ZhuLu = (() => {
         if (card.name !== '毒' || !p.hand.includes(card)) continue;
         const others = this.living.filter(q => q !== p && this.canTarget(p,q));
         const enemy = others.slice().sort((a,b) => threat(this,p,b)-threat(this,p,a))[0];
-        const q = yield* this.choose(p,'摸到毒',cardLabel(card)+' · 现在转交不损失体力，或放弃转交并保留此牌。',others,enemy,true);
+        const q = yield* this.choose(p,'摸到毒',cardLabel(card)+' · 现在转交不损失体力，或放弃转交并保留此牌。',others,enemy,true,card);
         if (q) {
           q.hand.push(remove(p.hand,card));
           yield this.event(`${p.name} 将刚获得的毒转交给${q.name}`,q,card,moveCue(p,q));
@@ -1308,6 +1308,29 @@ const ZhuLu = (() => {
     return suspect ? 0.5 - q.support : 1.5 - q.support / 3;
   }
 
+  // Seat requests retain the original options. In particular, 寂静 expects
+  // the actual array supplied by the engine, regardless of selection order.
+  function seatSelection(request, chosen) {
+    const {type,options} = request;
+    if (!['pick','multi'].includes(type) || !options?.length) return null;
+    if (Array.isArray(options[0])) {
+      const compatible = options.filter(group=>chosen.every(t=>group.includes(t)));
+      const answer = compatible.find(group=>group.length===chosen.length && group.every(t=>chosen.includes(t)));
+      const next = compatible.filter(group=>group.length===chosen.length+1);
+      const targets = [...new Set([...chosen,...next.flat()])];
+      return {targets,answer,max:Math.max(...options.map(group=>group.length))};
+    }
+    if (!options[0].hand) return null;
+    const max = request.count ?? 1;
+    const valid = chosen.length >= (request.min ?? 1) && chosen.length <= max &&
+      new Set(chosen).size === chosen.length && chosen.every(t=>options.includes(t));
+    return {
+      targets:max>1 && chosen.length===max ? chosen : options,
+      answer:valid ? (type==='multi' ? chosen : chosen[0]) : undefined,
+      max
+    };
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
@@ -1421,7 +1444,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, bot, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, bot, seatSelection, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;

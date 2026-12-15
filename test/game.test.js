@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, bot, cards, deck, identities, range, limit } = require('../game');
+const { Game, bot, seatSelection, cards, deck, identities, range, limit } = require('../game');
 
 function seeded(seed) {
   return () => {
@@ -1614,4 +1614,55 @@ test('静组外看不到赎女展示的牌，组内可见，只有一名其他�
     });
     assert.ok(shown && g.ransomDue);
   }
+});
+
+test('牌桌选择寂静时只高亮能接续的座位，逆序点选也能提交原有连续组',()=>{
+  const g=expansion(), [p,q,,,,,,last]=g.players;
+  const run=g.offerSilence(p);
+  const request=run.next().value;
+  const plan=chosen=>seatSelection(request,chosen);
+  assert.deepEqual(new Set(plan([]).targets),new Set([last,p,q]));
+  assert.deepEqual(new Set(plan([q]).targets),new Set([p,q]));
+  assert.equal(plan([last,q]).answer,undefined);
+  assert.equal(plan([p,p]).answer,undefined);
+  assert.ok(plan([last,q]).targets.includes(p));
+  const answer=plan([q,p,last]).answer;
+  assert.deepEqual(answer,[last,p,q]);
+  assert.ok(request.options.includes(answer));
+  assert.equal(g.silence,null);
+  run.next(answer);
+  assert.equal(g.silence.group,answer);
+});
+
+test('起手多张毒逐张高亮，查看或改选期间不移牌，转交及保留分别结算',()=>{
+  const g=setup(), [p,q,r]=g.players;
+  const [a,b]=deck.filter(c=>c.name==='毒');
+  p.hand=[a,b];
+  const run=g.run();
+  const first=run.next().value;
+  assert.equal(first.promptCard,a);
+  assert.ok(!seatSelection(first,[]).targets.includes(p));
+  assert.equal(seatSelection(first,[p]).answer,undefined);
+  assert.equal(seatSelection(first,[r]).answer,r);
+  assert.deepEqual(p.hand,[a,b]);
+  run.next(seatSelection(first,[q]).answer);
+  const second=run.next().value;
+  assert.equal(second.promptCard,b);
+  run.next(null);
+  assert.ok(p.hand.includes(b));
+  assert.deepEqual(q.hand,[a]);
+  assert.deepEqual(r.hand,[]);
+});
+
+test('牌桌多选保留赎女点选顺序、橘园允许少选，牌和文字保留原有选择方式',()=>{
+  const g=orangeGame(),[p,q,r]=g.players;
+  const request={type:'multi',options:[q,r],min:2,count:2};
+  assert.equal(seatSelection(request,[q]).answer,undefined);
+  assert.equal(seatSelection(request,[q,q]).answer,undefined);
+  assert.equal(seatSelection(request,[p,r]).answer,undefined);
+  assert.deepEqual(seatSelection(request,[r,q]).answer,[r,q]);
+  assert.deepEqual(seatSelection({...request,min:1},[r]).answer,[r]);
+  assert.equal(seatSelection({...request,options:[card('攻')]},[]),null);
+  assert.equal(seatSelection({type:'pick',options:['发动']},[]),null);
+  assert.equal(seatSelection({type:'play',p},[]),null);
 });

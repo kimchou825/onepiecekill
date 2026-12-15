@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, seatSelection, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
@@ -9,7 +9,8 @@
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
-  let required = false;
+  let required = false, minimized = false;
+  let seatRequest = null, cardPicks = [];
   const panel = $('panel');
 
   function dial() {
@@ -67,6 +68,9 @@
     mode = null;
     selected = [];
     targets = [];
+    minimized = false;
+    seatRequest = null;
+    cardPicks = [];
     let result = stream.next(answer);
     // Wait on human decisions. Action events provide the pacing for bots.
     while (!result.done && result.value.type !== 'event' && result.value.p !== me) {
@@ -87,6 +91,11 @@
   function schedule() {
     clearTimeout(timer);
     if (panel.open || (game.winner && step.type !== 'event')) return;
+    if (!auto && (minimized || seatRequest)) return;
+    if (!auto && seatSelection(step,[])) {
+      if (step.title === '寂静' || step.title === '橘园') return askSkill();
+      return beginSeats(step);
+    }
     if (step.type === 'multi' && !auto) return showMulti();
     if (step.cue?.kind === 'showHand' && !auto) {
       modal('赎女 · 展示手牌',`<p>${step.focus.name} 的手牌共 ${step.cue.cards.length} 张</p>
@@ -104,12 +113,19 @@
   function myTurn() {
     return !game.winner && !auto && step.p === me;
   }
+  function beginSeats(request) {
+    seatRequest = request;
+    resetChoice();
+  }
   function plan() {
+    if (seatRequest) return seatSelection(seatRequest,targets);
     return myTurn() && step.type === 'play' && selected.length ? game.plan(me,selected[0],mode) : null;
   }
   function isTarget(p) { return plan()?.targets.includes(p); }
   function ready() {
+    if (minimized) return true;
     if (!myTurn()) return false;
+    if (seatRequest) return !!plan().answer;
     if (step.type === 'discard') return selected.length === step.count;
     if (step.type === 'reply') return !!selected.length;
     const choice = plan();
@@ -121,12 +137,26 @@
   }
   function accept() {
     if (!ready()) return;
+    if (minimized) {
+      minimized = false;
+      render();
+      return schedule();
+    }
+    if (seatRequest) {
+      const answer = plan().answer;
+      return playSoundAndAdvance(seatRequest.skill ? {skill:seatRequest.skill,target:answer} : answer);
+    }
     if (step.type === 'discard') playSoundAndAdvance(selected);
     else if (step.type === 'reply') playSoundAndAdvance(selected[0]);
     else playSoundAndAdvance({ card: selected[0], targets, mode });
   }
   function pass() {
     if (!myTurn()) return;
+    if (seatRequest?.skill) {
+      seatRequest = null;
+      return resetChoice();
+    }
+    if (seatRequest) return seatRequest.optional ? playSoundAndAdvance(null) : resetChoice();
     if (step.type === 'discard') return resetChoice();
     if (['reply','play'].includes(step.type)) playSoundAndAdvance(null);
   }
@@ -137,7 +167,7 @@
     render();
   }
   function selectCard(card) {
-    if (!myTurn() || (step.type === 'reply' && !step.options.includes(card)) ||
+    if (!myTurn() || minimized || seatRequest || (step.type === 'reply' && !step.options.includes(card)) ||
         (step.type === 'discard' && !me.hand.includes(card))) return;
     hideTip();
     tone('select');
@@ -231,6 +261,7 @@
 
   function seat(p) {
     const active = !game.winner && game.active === p && p.alive;
+    const order = seatRequest?.title === '赎女' ? targets.indexOf(p)+1 : 0;
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
@@ -240,7 +271,7 @@
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
-      ${targets.includes(p) ? '<em>'+icon('check')+'</em>' : ''}
+      ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
     </button>`;
   }
   // Built-in card illustrations from noname; user-selected illustrations override them.
@@ -369,12 +400,35 @@
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion ? ' as-peach' : '';
     const dim = myTurn() && ((step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
-    const glow = myTurn() && step.type === 'reply' && !dim;
+    const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
     return `<button class="card${convertedClass}${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
       data-card="${c.id}" aria-label="${stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,conversion)}</button>`;
   }
+  function seatPrompt() {
+    const {title,reason,promptCard} = seatRequest;
+    const {max,answer} = plan();
+    const count = targets.length;
+    const half = Math.floor(me.hand.length/2);
+    const hints = {
+      寂静:count && !answer ? '请选择连续角色' : `可含自己 · 连续选择 ${count}/${max} 人`,
+      橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
+      寻医:'选择体力值为 1 的角色',
+      藏孤:'选择体力值为 1 或没有手牌的其他角色',
+      赎女:`先给 ${half} 张，再给 ${me.hand.length-half} 张 · 已选 ${count}/2 人`,
+      藏子:'选择一人回复体力并获得遗留手牌',
+      侠客:'可再选一名毛皮族角色，放弃则仅自己获得',
+      自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp} 次，体力上限变为 1` : '可选一人增加体力上限并回复体力'
+    };
+    if (promptCard) {
+      const action = count ? '转交给'+targets[0].name : '点高亮武将安全转交，或保留';
+      return [title,`${promptCard.suit}${promptCard.rank} · ${action}`];
+    }
+    return [title,hints[title] || reason];
+  }
   function prompt() {
     if (game.winner) return ['对局结束','查看结算'];
+    if (minimized) return [step.title || cardName(step.name) || '展示手牌','选择已保留，点「继续」返回'];
+    if (seatRequest) return seatPrompt();
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
@@ -407,7 +461,7 @@
     return [cardName(selected[0].name),cards[selected[0].name].text];
   }
   function previewAttack() {
-    if (!targets.length || (mode && mode !== '丈八蛇矛')) return;
+    if (seatRequest || !targets.length || (mode && mode !== '丈八蛇矛')) return;
     const name = mode ? '攻' : selected[0].name;
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
@@ -437,10 +491,11 @@
     const top = game.discard.at(-1);
     $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
+    gameBoard.classList.toggle('selecting-seats',!!seatRequest);
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name => skills[name].startsWith('限定技')).map(name => {
-      const ready = myTurn() && step.type === 'play' && game.skillTargets(me,name).length;
+      const ready = myTurn() && !seatRequest && step.type === 'play' && game.skillTargets(me,name).length;
       const tag = me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
@@ -460,6 +515,14 @@
       step.type === 'reply' ? '打出' : mode ? '确认' : selected[0]?.name === '连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : '结束回合';
+    $('pass').hidden = minimized;
+    if (minimized) $('accept').textContent = '继续';
+    if (seatRequest) {
+      const poison = !!seatRequest.promptCard;
+      $('accept').textContent = poison ? '转交' : seatRequest.skill ? '确认发动' : '确认';
+      $('pass').textContent = poison ? '保留' : seatRequest.skill ? '取消' : seatRequest.optional ? '放弃' : '重选';
+      $('pass').disabled = !seatRequest.optional && !seatRequest.skill && !targets.length;
+    }
     $('auto').innerHTML = icon('bot') + (auto ? '取消托管' : '托管');
     $('auto').setAttribute('aria-pressed',auto);
     $('speed').innerHTML = icon('fast') + speed + '×';
@@ -471,16 +534,20 @@
     clearTimeout(timer);
     hideTip();
     required = lock;
-    $('close').hidden = lock;
+    $('close').setAttribute('aria-label',lock ? '暂时收起，查看牌桌' : '关闭');
+    $('close').title = lock ? '暂时收起，查看牌桌' : '关闭';
     $('dialog-name').textContent = name;
     $('content').innerHTML = body;
     if (!panel.open) panel.showModal();
     $('content').scrollTop = 0;
   }
   function close() {
-    if (required) return;
     hideTip();
     panel.close();
+    if (required) {
+      minimized = true;
+      render();
+    }
     schedule();
   }
   function heroTags(h) {
@@ -578,10 +645,14 @@
         `<button class="primary wide" data-skill="赎女" data-recipient="${me.id}">确认发动</button>`);
       return;
     }
-    const hint = name === '自陨' ? `<p>${skillInline(`发动后先对自己造成 ${me.hp-1} 点火焰伤害，再对目标使用 ${me.hp} 张【火杀】。结算后你的体力上限变为 1。`)}</p>` : '';
-    modal(name+' · 选择目标',hint+'<div class="choices">'+options.map(p=>
-        `<button data-skill="${name}" data-recipient="${p.id}"><span>${p.name}${p===me ? '（我）':''}</span><small>体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</small></button>`
-      ).join('')+'</div>');
+    beginSeats({type:'pick',title:name,skill:name,options});
+  }
+  function askSkill() {
+    const reason = step.title === '寂静'
+      ? `攻击范围 ${range(me)}，可选择包括自己在内的至多 ${me.hp} 名连续角色。`
+      : step.reason;
+    modal('是否发动「'+step.title+'」？',`<p>${skillInline(reason)}</p>
+      <div class="decision"><button data-decline>放弃</button><button data-begin>发动</button></div>`,true);
   }
   function showResult() {
     const won = game.winner.includes(me.role);
@@ -591,40 +662,35 @@
       <button class="primary wide" data-new>再来一局</button>`);
   }
   function showMulti() {
-    const seats = !!step.options[0].hand;
-    const choices = step.options.map((o,i) => {
-      const label = seats ? o.name : cardName(o.name)+' '+o.suit+o.rank;
-      const content = seats ? `<span>${o.name}${o===me?'（自己）':''}</span><small>体力 ${o.hp} / ${o.max}</small>` : face(o);
-      return `<button data-option="${i}" aria-pressed="false" aria-label="${label}">${content}</button>`;
-    });
+    const choices = step.options.map((c,i) =>
+      `<button data-option="${i}" aria-pressed="${cardPicks.includes(c)}" aria-label="${cardName(c.name)} ${c.suit}${c.rank}">${face(c)}</button>`);
     modal(step.title,`<p>${skillInline(step.reason)}</p>
-      <div class="${seats ? 'share-seats' : 'share-cards'}">${choices.join('')}</div>
-      <div class="share-actions">${step.optional ? '<button data-decline>放弃</button>' : ''}
-      <button data-confirm disabled>确认（0 / ${step.count}）</button></div>`,true);
-    const picks = [];
+      <div class="share-cards">${choices.join('')}</div>
+      <div class="share-actions"><button data-confirm></button></div>`,true);
     const confirm = panel.querySelector('[data-confirm]');
+    const update = () => {
+      confirm.disabled = cardPicks.length < step.min;
+      confirm.textContent = `确认（${cardPicks.length} / ${step.count}）`;
+    };
+    update();
     for (const button of panel.querySelectorAll('[data-option]')) {
       button.onclick = () => {
         const option = step.options[button.dataset.option];
-        const index = picks.indexOf(option);
-        if (index >= 0) picks.splice(index,1);
-        else if (picks.length < step.count) picks.push(option);
+        const index = cardPicks.indexOf(option);
+        if (index >= 0) cardPicks.splice(index,1);
+        else if (cardPicks.length < step.count) cardPicks.push(option);
         else return;
         button.setAttribute('aria-pressed',index < 0);
-        if (seats && step.title === '赎女') {
-          for (const seat of panel.querySelectorAll('[data-option]')) {
-            const order = picks.indexOf(step.options[seat.dataset.option]);
-            if (order < 0) delete seat.dataset.order;
-            else seat.dataset.order = order+1;
-          }
-        }
-        confirm.disabled = picks.length < step.min;
-        confirm.textContent = `确认（${picks.length} / ${step.count}）`;
+        update();
       };
     }
-    confirm.onclick = () => { panel.close(); advance(picks); };
+    confirm.onclick = () => { panel.close(); advance(cardPicks); };
   }
   function showPick() {
+    if (step.optional && step.options.length===1 && step.options[0]==='发动') {
+      return modal(step.title,`<p>${skillInline(step.reason)}</p>
+        <div class="decision"><button data-decline>放弃</button><button data-pick="0">发动</button></div>`,true);
+    }
     modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices">'+
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(label)}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
@@ -733,6 +799,7 @@
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
       <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。长按手牌或牌库中的牌图可查看牌效，轻点其他位置收起。电脑上也可悬停手牌查看牌效，悬停武将查看技能。打开记录或规则会暂停对局。</p>
+      <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点击身份徽章可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
       <button class="secondary wide" data-catalog>查看全部牌效</button>
       <h3>自备牌图</h3>
       <p>按牌名给图片命名，例如「顺手牵羊.png」或「杀.png」。可多选 PNG、JPG、WebP。仅在本页使用，刷新后清空。</p>
@@ -867,7 +934,8 @@
   });
   gameBoard.addEventListener('click',e=>{
     const seat = e.target.closest('[data-seat]');
-    if (seat) selectSeat(game.players[seat.dataset.seat]);
+    if (seat && seatRequest && e.target.closest('.badge')) showPlayer(game.players[seat.dataset.seat]);
+    else if (seat) selectSeat(game.players[seat.dataset.seat]);
     else if (e.target.closest('.table') && !e.target.closest('button') && selected.length) resetChoice();
   });
   const artView = $('art-view');
@@ -913,6 +981,10 @@
       close();
       useMode(data.mode);
     }
+    if ('begin' in data) {
+      panel.close();
+      beginSeats(step);
+    }
     if ('continue' in data || 'decline' in data) {
       panel.close();
       advance(null);
@@ -938,6 +1010,8 @@
   $('auto').onclick = () => {
     if (game.winner) return showResult();
     auto = !auto;
+    seatRequest = null;
+    minimized = false;
     resetChoice();
     schedule();
   };
@@ -969,7 +1043,7 @@
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') hideTip();
     if (panel.open) return;
-    if (e.key === 'Escape') resetChoice();
+    if (e.key === 'Escape') seatRequest?.skill ? pass() : resetChoice();
     if (e.key === 'Enter' && ready() && !e.target.closest('button')) accept();
   });
 
