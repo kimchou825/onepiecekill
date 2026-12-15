@@ -218,6 +218,9 @@ const ZhuLu = (() => {
       if (!q.alive || this.protected(q)) return false;
       return p !== this.active || this.phase !== '出牌' || !this.hasSilence(p) || this.hasSilence(q);
     }
+    inAttackRange(p,q) {
+      return p.alive && q.alive && this.distance(p,q) <= range(p);
+    }
     silenceGroups(p) {
       const alive = this.living, n = p.hp;
       if (!p.skills.includes('寂静') || !p.alive || n < 1) return [];
@@ -226,7 +229,7 @@ const ZhuLu = (() => {
       for (const first of alive) {
         const group = [];
         for (const q of this.order(first)) {
-          if (group.length === n || this.distance(p,q) > range(p)) break;
+          if (group.length === n || !this.inAttackRange(p,q)) break;
           group.push(q);
           if (group.length < alive.length || first === p) groups.push(group.slice());
         }
@@ -239,9 +242,11 @@ const ZhuLu = (() => {
       const score = group => group.reduce((sum,t) =>
         sum + (t === p || this.protected(t) ? -1 : threat(this,p,t)),0);
       const best = groups.slice().sort((a,b) => score(b)-score(a))[0];
-      const group = yield* this.choose(p,'寂静',`体力 ${p.hp} · 范围 ${range(p)}。可包括自己，选择至多 ${p.hp} 名连续角色，或放弃。`,
+      const group = yield* this.choose(p,'寂静',`攻击范围 ${range(p)}。所有目标均须在范围内，可含自己，至多选 ${p.hp} 名连续角色。`,
         groups,score(best)>0 ? best : null,true);
-      if (!group) return;
+      // A pending choice must still be a legal interval at resolution.
+      if (!group || !this.silenceGroups(p).some(current =>
+        current.length === group.length && current.every((t,i) => t === group[i]))) return;
       this.silence = {owner:p,group};
       yield this.event(`${p.name} 发动寂静，${group.map(t=>t.name).join('、')}获得「静」`,p,null,
         {kind:'status',label:'静'});
@@ -530,8 +535,14 @@ const ZhuLu = (() => {
     quietFor(viewer = this.players[0]) {
       return this.quietPlay && !this.hasSilence(viewer);
     }
-    record(text) {
-      this.log.push({ round: this.round, text });
+    record(text, card, focus, cue) {
+      // Freeze the public view now. A later shuffle can reveal a previously hidden card.
+      const entry = {round:this.round, turn:this.active.name, phase:this.extraPlay && this.phase==='出牌' ? '额外出牌' : this.phase, text};
+      if (card && Number.isInteger(card.id) && !this.isHidden(card)) entry.cardId = card.id;
+      if (focus && (cue?.kind==='loss' || cue?.kind==='recover')) {
+        entry.health = focus.hp+' / '+focus.max;
+      }
+      this.log.push(entry);
     }
     event(text, focus, card, cue) {
       const source = cue?.source ?? cue?.from ?? focus?.id;
@@ -544,7 +555,7 @@ const ZhuLu = (() => {
         cue = moveCue(actor,target === actor ? null : target);
         card = null;
       }
-      this.record(text);
+      this.record(text,card,focus,cue);
       return { type: 'event', text, focus, card, cue };
     }
     top() {
@@ -584,7 +595,7 @@ const ZhuLu = (() => {
       const ok = success(suit===c.suit ? c : {...c,suit});
       const result = c.suit+c.rank+(suit===c.suit ? '' : '（失感视为♥）');
       const label = this.isHidden(delay) ? '暗牌' : this.equipmentName(p,reason);
-      this.record(`${p.name} 的${cardName(label)}判定为 ${this.quietFor() ? '暗牌' : result}，${ok ? '通过' : '未通过'}。`);
+      this.record(`${p.name} 的${cardName(label)}判定为 ${this.quietFor() ? '暗牌' : result}，${ok ? '通过' : '未通过'}。`,c);
       return ok;
     }
 
@@ -704,7 +715,7 @@ const ZhuLu = (() => {
         if (name === '解毒') return q.hp < q.max;
         if (name === '火计') return q.hand.some(c => c !== card);
         if (q === p) return false;
-        if (def.attack) return this.distance(p,q) <= range(p);
+        if (def.attack) return this.inAttackRange(p,q);
         if (name === '索贡') return q.hand.length;
         if (['夺粮','断粮','互市'].includes(name) && this.distance(p,q) > 1) return false;
         if (['夺粮','拆营','互市'].includes(name) && !area(q).length) return false;
@@ -716,7 +727,7 @@ const ZhuLu = (() => {
 
     inReach(p,chooser = p) {
       return this.living.filter(q => q !== p && this.canTarget(chooser,q) && this.canTarget(p,q) &&
-        this.distance(p,q) <= range(p));
+        this.inAttackRange(p,q));
     }
 
     massTargets(p,name,targets = []) {
@@ -1688,7 +1699,10 @@ const ZhuLu = (() => {
       // An empty hand is still a play phase. Only a pass ends it voluntarily.
       while (p.alive && !this.winner) {
         const action = yield { type: 'play', p, remaining };
-        if (!action) break;
+        if (!action) {
+          this.record(p.name+' 结束出牌阶段。');
+          break;
+        }
         if (action.skill) {
           yield* this.activate(p,action.skill,action.target);
           continue;

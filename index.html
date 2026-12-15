@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#081a1b">
   <title>逐鹿 · 军争八人场</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=4ac15757ff82">
+  <link rel="stylesheet" href="style.css?v=3d1f2ebfec96">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -110,7 +110,10 @@
         <div id="opponents"></div>
       </div>
       <div class="toolbar">
-        <button id="log"><svg><use href="#history"/></svg><span>对局记录</span><svg><use href="#chevron"/></svg></button>
+        <div class="reviews">
+          <button id="log" aria-label="对局记录"><svg><use href="#history"/></svg><span>记录</span></button>
+          <button id="replay" aria-label="对局回放"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/><path d="M10 8v8l6-4Z" fill="currentColor"/></svg>回放</button>
+        </div>
         <div id="status" role="status" aria-live="polite"></div>
         <div class="auto">
           <button id="speed" title="切换电脑行动速度"></button>
@@ -121,12 +124,12 @@
     <section class="dock" aria-label="我的操作区">
       <div id="mine"></div>
       <div id="skills" aria-label="武将技能"></div>
-      <div id="hand" aria-label="手牌"></div>
       <div id="controls">
         <button class="primary" id="accept"></button>
         <button class="secondary" id="extra" hidden></button>
         <button class="secondary" id="pass"></button>
       </div>
+      <div id="hand" aria-label="手牌"></div>
     </section>
     <div id="effects" aria-hidden="true"></div>
   </main>
@@ -140,8 +143,8 @@
   </dialog>
   <div id="tip" role="tooltip" hidden></div>
   <script src="deck.js?v=423b156f38b0"></script>
-  <script src="game.js?v=126c68657808"></script>
+  <script src="game.js?v=c7a5a9081340"></script>
   <script src="motion.js?v=d7e02ed19ca8"></script>
-  <script src="app.js?v=2c37a26b3eb6"></script>
+  <script src="app.js?v=1a0efbbad9b8"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
+  const speeds = [1, 0.5, 2, 4];
   let required = false, minimized = false;
   let seatRequest = null, cardPicks = [], pendingCard = null;
   const panel = $('panel');
@@ -107,8 +108,11 @@
     if (step.type === 'pick' && !auto) return showPick();
     if (step.type === 'take' && !auto) return showTake();
     if (step.type === 'event' || auto) {
-      const delay = step.type === 'event' && step.text.includes('阵亡') ? 1400 :
-        auto || game.active !== me ? 1050 : 810;
+      // Bot responses during the human turn need the same reading time.
+      const actor = step.cue?.source ?? step.cue?.from ?? step.focus?.id;
+      const automated = auto || game.active !== me || (actor!=null && actor!==me.id);
+      const delay = step.type === 'event' && step.text.includes('阵亡') ? 2400 :
+        automated ? (step.text?.length > 24 ? 2300 : 1800) : 810;
       timer = setTimeout(() => {
         const answer = bot(game,step);
         if (step.type === 'play' && step.p === me && !answer) {
@@ -331,16 +335,21 @@
 
   function seat(p) {
     const active = !game.winner && game.active === p && p.alive;
+    const measuring = seatRequest?.title==='寂静' && p.alive && p!==me;
+    const distance = measuring ? game.distance(me,p) : null;
+    const outside = measuring && !game.inAttackRange(me,p);
     const order = seatRequest?.title === '赎女' || plan()?.victims ? targets.indexOf(p)+1 : 0;
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
+      measuring && '距离 '+distance+(outside?'，超出攻击范围':''),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
+      ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">距离 ${distance}${outside?' ×':''}</span>` : ''}
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
     </button>`;
   }
@@ -483,7 +492,7 @@
     const hints = {
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
       隐居:'选择一名其他角色猜测真实花色',
-      寂静:count && !answer ? '请选择连续角色' : `可含自己 · 连续选择 ${count}/${max} 人`,
+      寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选择 '+count+'/'+max+' 人'}`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
       共处:'选择一名不同种族的角色，其将先对你使用【杀】',
       寻医:'选择体力值为 1 的角色',
@@ -745,9 +754,7 @@
     beginSeats({type:'pick',title:name,skill:name,options});
   }
   function askSkill(action = 'data-begin') {
-    const reason = step.title === '寂静'
-      ? `攻击范围 ${range(me)}，可选择包括自己在内的至多 ${me.hp} 名连续角色。`
-      : step.reason.replace(/。是否发动？$/,'。');
+    const reason = step.reason.replace(/。是否发动？$/,'。');
     modal('是否发动「'+step.title+'」？',`<p>${skillInline(reason)}</p>
       <div class="decision"><button data-decline>放弃</button><button ${action}>发动</button></div>`,true);
   }
@@ -756,6 +763,7 @@
     const team = {主忠:'船长与忠臣',反:'反贼',内:'内奸'}[game.winner];
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
       <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
+      <button class="secondary wide" data-replay>对局回放</button>
       <button class="primary wide" data-new>再来一局</button>`);
   }
   function showMulti() {
@@ -965,7 +973,7 @@
       <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。打开记录或规则会暂停对局。</p>
+      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 1×、0.5×、2×、4× 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
       <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
       <p>使用【借刀杀人】时，先点装备武器的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
       <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点击身份徽章可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
@@ -979,6 +987,52 @@
       </div>
       <p id="art-status" role="status">已配置 ${art.size} 种牌图。</p>
     `);
+  }
+  function showReplay() {
+    const entries = game.log, last = entries.length-1;
+    const rows = entries.map((e,i)=>`<button data-step="${i}">
+      <small>${i+1}</small><span>${e.text}</span>
+    </button>`).reverse();
+    modal('对局回放',`<section class="replay">
+      <div id="review-focus" aria-live="polite"></div>
+      <div class="transport">
+        <input id="seek" type="range" min="0" max="${last}" value="${last}" aria-label="回放进度">
+        <button id="previous">上一步</button><button id="next">下一步</button>
+        <button id="latest">最新</button><button id="resume">${game.winner ? '返回结算' : '回到对局'}</button>
+      </div>
+      <div id="timeline" aria-label="本局操作，最新在前">${rows.join('')}</div>
+    </section>`);
+    const timeline = $('timeline'), seek = $('seek');
+    let current;
+    function jump(index) {
+      hideTip();
+      const i = Math.max(0,Math.min(last,index)), entry = entries[i];
+      const card = deck[entry.cardId];
+      current?.removeAttribute('aria-current');
+      current = timeline.children[last-i];
+      current.setAttribute('aria-current','step');
+      seek.value = i;
+      $('previous').disabled = i===0;
+      $('next').disabled = $('latest').disabled = i===last;
+      $('review-focus').innerHTML = `
+        ${card ? `<button class="review-card" aria-label="查看${cardName(card.name)}牌效">${face(card)}</button>` : ''}
+        <div><div class="review-meta"><b>第 ${entry.round} 轮 · ${entry.phase}</b><span>${i+1} / ${entries.length}</span></div>
+        <small>${entry.turn} 的回合</small>
+        <p>${entry.text}</p>
+        ${entry.health ? '<strong>体力 '+entry.health+'</strong>' : ''}</div>`;
+      current.scrollIntoView({block:'nearest'});
+    }
+    seek.oninput = () => jump(seek.valueAsNumber);
+    $('previous').onclick = () => jump(seek.valueAsNumber-1);
+    $('next').onclick = () => jump(seek.valueAsNumber+1);
+    $('latest').onclick = () => jump(last);
+    $('resume').onclick = () => game.winner ? showResult() : close();
+    timeline.onclick = e => {
+      const row = e.target.closest('[data-step]');
+      if (row) jump(Number(row.dataset.step));
+    };
+    jump(last);
+    seek.focus({preventScroll:true});
   }
   function showLog() {
     let last;
@@ -1124,6 +1178,10 @@
   artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
+    if (btn?.matches('.review-card')) {
+      const face = btn.querySelector('[data-inspect]');
+      return showTip(face,deck[Number(face.dataset.inspect)]);
+    }
     if (btn?.matches('.gear-slots button')) return showTip(btn,deck[Number(btn.dataset.inspect)]);
     if (isTap(e)) {
       const choice = btn?.matches('.choice-grid button');
@@ -1151,6 +1209,7 @@
       panel.close();
       advance({skill:data.skill,target:game.players[data.recipient]});
     }
+    if ('replay' in data) return showReplay();
     if ('new' in data) showNew();
     if ('catalog' in data) catalog();
     if ('art' in data) {
@@ -1209,7 +1268,7 @@
     schedule();
   };
   $('speed').onclick = () => {
-    speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+    speed = speeds[(speeds.indexOf(speed)+1) % speeds.length];
     $('speed').innerHTML = icon('fast') + speed + '×';
     TableMotion.setSpeed(speed);
     schedule();
@@ -1226,6 +1285,7 @@
   $('draw').onclick = () => catalog();
   $('discard').onclick = showDiscard;
   $('log').onclick = showLog;
+  $('replay').onclick = showReplay;
   panel.addEventListener('cancel',e=>{ e.preventDefault(); close(); });
   panel.onclick = e=>{
     if (e.target !== panel) return;

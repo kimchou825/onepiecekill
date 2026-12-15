@@ -700,6 +700,74 @@ test('寂静可放弃、单选、跨首尾选自己与上下家，按存活座�
   assert.equal(g.silence,null);
 });
 
+test('寂静逐人核对攻击距离，不能越过范围外的角色拼接连续组，确认时重新校验',()=>{
+  const g=expansion(), [p,q,r,s]=g.players;
+  p.gear=[card('青釭剑')];
+  r.gear=[card('绝影')];
+  s.gear=[card('驽马')];
+  assert.deepEqual([g.distance(p,q),g.distance(p,r),g.distance(p,s)],[1,3,1]);
+  const choices=g.offerSilence(p).next().value;
+  assert.ok(choices.options.some(group=>group.includes(s)));
+  assert.ok(choices.options.every(group=>!group.includes(r)));
+  assert.ok(!seatSelection(choices,[q]).targets.includes(s));
+  assert.equal(seatSelection(choices,[q,r,s]).answer,undefined);
+  assert.ok(!bot(g,choices)?.includes(r));
+
+  p.gear.push(card('赤兔'));
+  const run=g.offerSilence(p), request=run.next().value;
+  const answer=seatSelection(request,[s,r,q]).answer;
+  assert.deepEqual(answer,[q,r,s]);
+  p.gear.pop();
+  assert.ok(run.next(answer).done);
+  assert.equal(g.silence,null);
+
+  p.gear=[card('折戟')];
+  assert.deepEqual(g.silenceGroups(p),[[p]]);
+});
+
+test('回放按发生顺序保留回合、阶段、牌面和伤害后的体力，后续变化不改写历史',()=>{
+  const g=setup(), [p,q]=g.players;
+  g.active=p;
+  g.phase='出牌';
+  const slash=deck.find(c=>c.name==='攻');
+  p.hand=[slash];
+  exhaust(g.play(p,slash,[q]));
+  const [used,damage]=g.log.slice(-2);
+  assert.equal(used.cardId,slash.id);
+  assert.match(used.text,/使用「杀」/);
+  assert.equal(damage.health,'3 / 4');
+  g.round++;
+  g.active=q;
+  g.phase='准备';
+  g.silence={owner:q,group:[q]};
+  g.conceal(slash);
+  exhaust(g.heal(q));
+  assert.deepEqual([used.round,used.turn,used.phase,used.cardId],[1,p.name,'出牌',slash.id]);
+  assert.equal(damage.health,'3 / 4');
+  assert.equal(g.log.at(-1).health,'4 / 4');
+});
+
+test('回放不会因洗牌或解除寂静暴露暗牌，暗中转交手牌也不记录牌面',()=>{
+  const g=setup(), [me,p,q]=g.players;
+  g.active=p;
+  g.phase='出牌';
+  g.silence={owner:p,group:[p,q]};
+  const slash=deck.find(c=>c.name==='攻'), judge=deck.find(c=>c.name==='酒');
+  p.hand=[slash];
+  g.pile=[judge];
+  exhaust(g.play(p,slash,[q]));
+  g.judge(p,'八卦阵',()=>false);
+  const entries=g.log.slice(2);
+  assert.match(entries[0].text,/暗牌/);
+  assert.match(entries.at(-1).text,/判定为 暗牌/);
+  g.silence=null;
+  g.draw(me,2);
+  assert.ok(!g.isHidden(slash) && !g.isHidden(judge));
+  assert.ok(entries.every(e=>e.cardId===undefined));
+  exhaust(g.send(me,slash,p,'信鸽'));
+  assert.equal(g.log.at(-1).cardId,undefined);
+});
+
 test('静只在本人出牌阶段限制用牌，涵盖群体、赠予及借刀的第二目标', () => {
   const g = expansion();
   const [p,q,r] = g.players;
