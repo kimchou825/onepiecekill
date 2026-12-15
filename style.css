@@ -958,6 +958,17 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   object-fit: contain;
   pointer-events: none;
 }
+.illustration.emblem { inset:21% 22% auto; width:56%; height:39%; stroke-width:2.6; }
+.emblem.frost { color:#316283; }
+.emblem.guardian { color:#305748; }
+.emblem.cart { color:#784726; }
+.stored .face { border-color:#52989b; }
+.stored .ornament {
+  bottom:0; left:0; width:100%; height:auto;
+  background:#165057; color:#fff5d4; font:700 14cqw/1.25 var(--serif);
+}
+.stored .ornament::before { content:'木牛'; }
+.stored .ornament::after { display:none; }
 .face:has(.illustration) .rank,
 .face:has(.illustration) .kind,
 .face:has(.illustration) .gift-seal {

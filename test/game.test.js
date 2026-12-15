@@ -260,30 +260,35 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
   for (let i=1; i<=500; i++) {
     const g = new Game({ random:seeded(i), tutorial:i===1 });
     wins.add(exhaust(g.run(),request=>bot(g,request)));
-    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear,...p.delays])];
+    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear,...p.delays,...p.cargo])];
     assert.equal(all.length,size);
     assert.equal(new Set(all.map(c => c.id)).size,size);
   }
   assert.deepEqual(wins,new Set(['主忠','内','反']));
 });
 
-test('208 张按花色点数逐格为标准两张、军争一张、用间一张，洗牌不改牌面', () => {
-  assert.equal(deck.length,208);
-  assert.equal(new Set(deck.map(c => c.id)).size,208);
-  assert.equal(new Set(deck.map(c => c.label)).size,55);
+test('213 张保留原牌序，按印刷花色点数补入标准 EX 和军争木牛流马', () => {
+  const base = deck.slice(0,208);
+  assert.deepEqual(deck.slice(208).map(c=>[c.pack,c.suit+c.rank,c.label]),[
+    ['标准','♠2','寒冰剑'],['标准','♣2','仁王盾'],['标准','♥Q','闪电'],
+    ['标准','♦Q','无懈可击'],['军争','♦5','木牛流马']
+  ]);
+  assert.deepEqual(['标准','军争','用间'].map(pack=>deck.filter(c=>c.pack===pack).length),[108,53,52]);
+  assert.equal(deck.length,213);
+  assert.equal(new Set(deck.map(c => c.id)).size,213);
+  assert.equal(new Set(deck.map(c => c.label)).size,58);
   for (const suit of '♠♥♣♦') {
     for (const rank of 'A 2 3 4 5 6 7 8 9 10 J Q K'.split(' ')) {
-      const prints = deck.filter(c => c.suit === suit && c.rank === rank);
+      const prints = base.filter(c => c.suit === suit && c.rank === rank);
       assert.deepEqual(prints.map(c => c.pack).sort(),['标准','标准','军争','用间'].sort());
     }
   }
   assert.deepEqual(['基本','锦囊','延时','装备'].map(kind =>
-    deck.filter(c => cards[c.name].kind === kind).length),[114,57,6,31]);
+    deck.filter(c => cards[c.name].kind === kind).length),[114,58,7,34]);
   assert.equal(deck.filter(c => c.gift).length,23);
   assert.ok(deck.every(c => !c.gift || c.pack === '用间'));
-  assert.ok(deck.every(c => !['寒冰剑','仁王盾','木牛流马'].includes(c.label)));
-  assert.deepEqual(deck.filter(c=>c.label === '闪电').map(c=>c.suit+c.rank),['♠A']);
-  assert.deepEqual(deck.filter(c=>c.suit === '♦' && c.rank === 'Q').map(c=>c.label),['方天画戟','桃','火攻','闪']);
+  assert.deepEqual(deck.filter(c=>c.label === '闪电').map(c=>c.suit+c.rank),['♠A','♥Q']);
+  assert.deepEqual(deck.filter(c=>c.suit === '♦' && c.rank === 'Q').map(c=>c.label),['方天画戟','桃','火攻','闪','无懈可击']);
   assert.deepEqual(deck.filter(c=>c.suit === '♦' && c.rank === '9').map(c=>c.label),['杀','闪','酒','推心置腹']);
   assert.deepEqual(deck.filter(c=>c.suit === '♦' && c.rank === '2').map(c=>[c.label,c.gift]),
     [['闪',false],['闪',false],['桃',false],['闪',true]]);
@@ -655,4 +660,135 @@ test('藏孤只能选体力为一或空手的其他人，挡用牌与群体目�
   assert.ok(g.plan(q,card('八卦阵')).reason);
   exhaust(g.damage(p,null,1));
   assert.ok(!p.alive && !g.guard && g.canTarget(r,q));
+});
+
+test('仁王盾按实际颜色抵挡杀，红色杀和青釭剑可命中，黑色追击也会被挡', () => {
+  for (const [name,suit,w,hit] of [
+    ['攻','♣',null,false],['雷攻','♠',null,false],['刺攻','♣',null,false],
+    ['刺攻','♦',null,true],['攻','♥',null,true],['雷攻','♣','青釭剑',true]
+  ]) {
+    const g=setup(), [p,q]=g.players, c={...card(name),suit};
+    p.hand.push(c);
+    if (w) p.gear.push(card(w));
+    q.gear.push(card('仁王盾'));
+    exhaust(g.play(p,c,[q]));
+    assert.equal(q.hp,q.max-Number(hit));
+  }
+  const g=setup(),[p,q]=g.players;
+  p.gear.push(card('青龙偃月刀'));
+  p.hand.push({...card('攻'),suit:'♥'},card('雷攻'));
+  q.gear.push(card('仁王盾'));
+  q.hand.push(card('闪'));
+  exhaust(g.play(p,p.hand[0],[q]),reply);
+  assert.equal(p.hand.length,0);
+  assert.equal(q.hp,q.max);
+});
+
+test('仁王盾遇丈八蛇矛按两张牌的颜色判定，混色杀仍命中', () => {
+  for (const suit of ['♣','♥']) {
+    const g=setup(),[p,q]=g.players;
+    p.gear.push(card('丈八蛇矛'));
+    q.gear.push(card('仁王盾'));
+    p.hand.push(card('闪'),{...card('药'),suit});
+    exhaust(g.play(p,p.hand[0],[q],'丈八蛇矛'),reply);
+    assert.equal(q.hp,q.max-Number(suit==='♥'));
+  }
+});
+
+test('寒冰剑可防止全部伤害，依次弃置至多两张，不能选择判定牌', () => {
+  for (const n of [0,1,2,3]) {
+    const g=setup(),[p,q,r]=g.players;
+    p.gear.push(card('寒冰剑'));
+    p.hand.push(card('雷攻'));
+    g.boost=true;
+    q.linked=r.linked=true;
+    q.delays.push(card('围城'));
+    if (n) q.gear.push(card('八卦阵'));
+    for (let i=1;i<n;i++) q.hand.push(card('药'));
+    let takes=0;
+    exhaust(g.play(p,p.hand[0],[q]), req=>{
+      if (req.type==='take') {
+        assert.equal(req.gain,false);
+        assert.ok(!req.visible.includes(q.delays[0]));
+        takes++;
+        return req.visible[0];
+      }
+      if (req.title==='寒冰剑') return '发动';
+    });
+    assert.equal(takes,Math.min(2,n));
+    assert.equal(q.hp,n ? q.max : q.max-2);
+    assert.equal(r.hp,n ? r.max : r.max-2);
+    assert.equal(q.hand.length+q.gear.length,Math.max(0,n-2));
+    assert.equal(q.delays.length,1);
+  }
+});
+
+test('木牛流马限存一次，转移携带存牌，不能占用已有宝物的装备栏，存牌可打出', () => {
+  const g=setup(), [p,q,r]=g.players;
+  const ox=card('木牛流马'),dodge={...card('闪'),gift:true},heal=card('药');
+  p.gear.push(ox);
+  r.gear.push(card('信鸽'));
+  p.hand.push(dodge,heal);
+  exhaust(g.play(p,dodge,[],'木牛流马'));
+  assert.deepEqual(p.cargo,[dodge]);
+  assert.deepEqual(g.modes(p,dodge),[]);
+  assert.ok(!g.modes(p,heal).includes('木牛流马'));
+  assert.throws(()=>g.play(p,heal,[],'木牛流马').next(),/不能存牌/);
+  assert.ok(g.log.every(e=>!e.text.includes('闪')));
+  g.resetTurn();
+  exhaust(g.play(p,heal,[],'木牛流马'),req=>{
+    if (req.type==='pick') {
+      assert.ok(!req.options.includes(r) && !req.options.includes(p));
+      return q;
+    }
+  });
+  assert.deepEqual([p.cargo,p.gear,p.hand],[[],[],[]]);
+  assert.deepEqual(q.gear,[ox]);
+  assert.deepEqual(q.cargo,[dodge,heal]);
+  assert.equal(q.hand.length,0);
+  assert.equal(exhaust(g.reply(q,'闪','测试',p),reply),dodge);
+  q.hp--;
+  exhaust(g.play(q,heal,[]));
+  assert.equal(q.hp,q.max);
+  assert.deepEqual(q.cargo,[]);
+  assert.deepEqual(g.discard,[dodge,heal]);
+});
+
+test('木牛流马被取走、替换、弃置或随角色阵亡，存牌弃置且不触发手牌毒', () => {
+  for (const kind of ['夺粮','拆营','替换','阵亡']) {
+    const g=setup(), [p,q]=g.players, ox=card('木牛流马'),poison=card('毒');
+    q.gear.push(ox);
+    q.hand.push(poison);
+    g.active=q;
+    exhaust(g.play(q,poison,[],'木牛流马'));
+    assert.equal(q.hp,q.max);
+    if (kind==='阵亡') exhaust(g.damage(q,null,q.hp));
+    else if (kind==='替换') exhaust(g.equip(q,card('信鸽')));
+    else exhaust(g.take(p,q,kind),req=>req.visible?.[0]);
+    assert.deepEqual(q.cargo,[]);
+    assert.equal(q.hp,kind==='阵亡' ? 0 : q.max);
+    assert.equal(g.discard.filter(c=>c===poison).length,1);
+    assert.equal(p.hand.includes(ox),kind==='夺粮');
+  }
+});
+
+test('木牛存牌可在空手时使用，不能重铸、赠予或当作方天画戟的最后手牌', () => {
+  const g=setup(),[p,q]=g.players;
+  const hit={...card('攻'),gift:true},chain=card('连营');
+  p.gear.push(card('木牛流马'),card('方天画戟'));
+  p.cargo.push(hit,chain);
+  p.hand.push(card('药'));
+  assert.equal(g.plan(p,hit).max,1);
+  assert.ok(g.plan(p,hit,'赠予').reason);
+  assert.equal(g.plan(p,chain).min,1);
+  p.hand=[];
+  g.pile=[];
+  const stream=g.turn(p);
+  let tick=stream.next();
+  while(!tick.done && tick.value.type!=='play') tick=stream.next(null);
+  assert.equal(tick.value.type,'play');
+  assert.equal(p.hand.length,0);
+  assert.equal(stream.next({card:hit,targets:[q]}).value.card,hit);
+  exhaust(stream);
+  assert.equal(q.hp,q.max-1);
 });

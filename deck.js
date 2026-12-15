@@ -1,7 +1,7 @@
 'use strict';
 
-// Fixed printings for the custom table. Each rank has two base cards,
-// one 军争 card and one 用间 card. * belongs only to that giftable copy.
+// Each row has the four base printings. Append EX and 木牛流马 after
+// the grid so existing card IDs stay stable. * marks a giftable copy.
 const ZhuLuDeck = (() => {
   const ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   const packs = ['标准','标准','军争','用间'];
@@ -112,6 +112,7 @@ const ZhuLuDeck = (() => {
 
   weapon('诸葛连弩',1,'出牌阶段不限攻击次数。');
   weapon('雌雄双股剑',2,'攻击异性角色时，可令对方弃一张手牌或让你摸一张。');
+  weapon('寒冰剑',2,'杀将造成伤害时，若目标有手牌或装备，可防止此伤害，改为依次弃置其两张手牌或装备。不足两张则弃光。');
   weapon('青釭剑',2,'攻击时忽略目标的防具。');
   weapon('青龙偃月刀',3,'攻击被闪避后，可对相同目标再发动一次攻击。');
   weapon('丈八蛇矛',3,'可把两张手牌合为一次普通杀，也可用于响应。');
@@ -124,6 +125,7 @@ const ZhuLuDeck = (() => {
   weapon('七星宝刀',2,'装备时清空自己判定区的牌和其余装备。');
   weapon('倚天剑',2,'攻击造成伤害后，若已受伤，可弃一张手牌回复 1 点体力。');
   gear('八卦阵','防具','需要闪时可判定，若为红色则视为打出闪。');
+  gear('仁王盾','防具','黑色的杀对你无效，包括黑色的属性杀和刺杀。');
   gear('藤甲','防具','免疫普通杀、刺杀、南蛮入侵和万箭齐发。受到火伤害时伤害 +1。');
   gear('白银狮子','防具','每次受到的伤害至多为 1。失去这件装备时若有伤，回复 1 点体力。');
   gear('女装','防具','男性角色被攻击时判定，若为黑色，此次攻击伤害 +1。');
@@ -133,20 +135,27 @@ const ZhuLuDeck = (() => {
   gear('战象','防御坐骑','其他角色到你的距离加 1。赠予你的牌会被弃置。');
   gear('驽马','进攻坐骑','你到其他角色的距离减 1，其他角色到你的距离固定为 1。');
   gear('信鸽','宝物','每个出牌阶段可暗中交给其他角色一张手牌。');
+  gear('木牛流马','宝物','出牌阶段限一次，暗存一张手牌，随后可将此宝物连同存牌移给宝物栏为空的其他角色。存牌可使用或打出，不计入手牌。宝物离开装备区且未移入其他装备区时，弃置所有存牌。');
 
   const deck = [];
+  function print(pack,suit,rank,tag) {
+    const gift = tag.endsWith('*');
+    const label = gift ? tag.slice(0,-1) : tag;
+    const name = labels.get(label);
+    if (!name) throw new Error('未知牌名 ' + label);
+    cards[name].count++;
+    deck.push(Object.freeze({id:deck.length, pack, suit, rank, name, label, gift}));
+  }
   for (const [suit, lines] of Object.entries(rows)) {
     lines.forEach((line,i) => {
-      line.split(' ').forEach((tag,j) => {
-        const gift = tag.endsWith('*');
-        const label = gift ? tag.slice(0,-1) : tag;
-        const name = labels.get(label);
-        if (!name) throw new Error('未知牌名 ' + label);
-        cards[name].count++;
-        deck.push(Object.freeze({id:deck.length, pack:packs[j], suit, rank:ranks[i], name, label, gift}));
-      });
+      line.split(' ').forEach((tag,j) => print(packs[j],suit,ranks[i],tag));
     });
   }
+  print('标准','♠','2','寒冰剑');
+  print('标准','♣','2','仁王盾');
+  print('标准','♥','Q','闪电');
+  print('标准','♦','Q','无懈可击');
+  print('军争','♦','5','木牛流马');
   return { deck: Object.freeze(deck), cards };
 })();
 

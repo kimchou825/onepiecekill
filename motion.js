@@ -116,7 +116,7 @@ const TableMotion = (() => {
     const own = id === 0;
     if (own && hand.scrollWidth > hand.clientWidth) hand.scrollLeft = hand.scrollWidth;
     const to = point(seat(id),.6,.48);
-    const landings = own ? [...hand.querySelectorAll('.card')].slice(-count) : [];
+    const landings = own ? [...hand.querySelectorAll('.card:not(.stored)')].slice(-count) : [];
     for (let i=0; i<count; i++) {
       const card = landings[i];
       const fan = i - (count-1)/2;

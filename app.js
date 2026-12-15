@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, generals, skills, cards, cardName, deck, roles, identities, range, limit, red } = ZhuLu;
+  const { Game, bot, generals, skills, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${r}</span>`;
@@ -130,7 +130,8 @@
     render();
   }
   function selectCard(card) {
-    if (!myTurn() || (step.type === 'reply' && !step.options.includes(card))) return;
+    if (!myTurn() || (step.type === 'reply' && !step.options.includes(card)) ||
+        (step.type === 'discard' && !me.hand.includes(card))) return;
     hideTip();
     tone('select');
     mode = null;
@@ -336,23 +337,26 @@
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
     const label = cardName(c.name);
+    const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
     return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.id}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="kind">${kind}</span>
       ${c.gift ? '<span class="gift-seal">赠</span>' : ''}
-      ${img ? `<img class="illustration" alt="" src="${img}">` : ''}
+      ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       <span class="ornament"></span>
     </span>`;
   }
   function handCard(c) {
     const chosen = selected.includes(c);
-    const dim = myTurn() && step.type === 'reply' && !step.options.includes(c);
+    const stored = me.cargo.includes(c);
+    const dim = myTurn() && ((step.type === 'reply' && !step.options.includes(c)) ||
+      (step.type === 'discard' && stored));
     const glow = myTurn() && step.type === 'reply' && !dim;
-    return `<button class="card${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${cardName(c.name)} ${c.suit}${c.rank} ${c.pack}${c.gift ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c)}</button>`;
+    return `<button class="card${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
+      data-card="${c.id}" aria-label="${stored ? '木牛存牌 ' : ''}${cardName(c.name)} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c)}</button>`;
   }
   function prompt() {
     if (game.winner) return ['对局结束','查看结算'];
@@ -371,10 +375,11 @@
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予',selected[0].name === '毒' ? '公开送毒将失去体力，请选择接受者' : '请选择接受者，装备会直接穿戴'];
+    if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝物和存牌'];
     if (mode === '信鸽') return [mode,'选择一名角色，暗中交给对方此牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.max === 3) return [cardName(selected[0].name),'请选择一至三名角色作为目标'];
-    if (choice.max === 2) return ['铁索连环','选择一至两名角色，或直接重铸'];
+    if (choice.max === 2) return ['铁索连环',choice.min ? '存牌不能重铸，请选择一至两名角色' : '选择一至两名角色，或直接重铸'];
     if (choice.min) return [cardName(selected[0].name), '请选择一名高亮角色作为目标'];
     return [cardName(selected[0].name),cards[selected[0].name].text];
   }
@@ -416,9 +421,10 @@
       return `<button data-limited="${name}" class="${ready ? 'available' : ''}">${name}
         <small>${me.used.has(name) ? '已用' : ready ? '可用' : '限定'}</small></button>`;
     }).join('') : '';
-    $('hand').style.setProperty('--count',Math.max(1,me.hand.length));
-    $('hand').classList.toggle('crowded',me.hand.length > 7);
-    $('hand').innerHTML = me.alive ? me.hand.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
+    const available = playable(me);
+    $('hand').style.setProperty('--count',Math.max(1,available.length));
+    $('hand').classList.toggle('crowded',available.length > 7);
+    $('hand').innerHTML = me.alive ? available.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
       : '<div class="spectate">你已阵亡 · 正在观战</div>';
     renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
@@ -427,7 +433,7 @@
     $('accept').disabled = !ready() && !game.winner;
     $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
     $('accept').textContent = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
-      step.type === 'reply' ? '打出' : mode ? '确认' : selected[0]?.name === '连营' && !targets.length ? '重铸' : '出牌';
+      step.type === 'reply' ? '打出' : mode ? '确认' : selected[0]?.name === '连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : '结束回合';
     $('auto').innerHTML = icon('bot') + (auto ? '取消托管' : '托管');
@@ -565,7 +571,7 @@
   }
   function showTake() {
     const { target, name, visible, hidden } = step;
-    modal(cardName(name) + ' · ' + target.name,`<p>选择要${name === '拆营' ? '弃置' : '获得'}的牌。</p><div class="choices">
+    modal(cardName(name) + ' · ' + target.name,`<p>选择要${step.gain ? '获得' : '弃置'}的牌。</p><div class="choices">
       ${step.optional ? '<button data-take="-2">停止取牌</button>' : ''}
       ${hidden ? '<button data-take="-1">随机一张手牌</button>' : ''}
       ${visible.map((c,i)=>`<button data-take="${i}">${target.gear.includes(c) ? '装备区':'判定区'} · ${game.isHidden(c) ? '暗牌 '+(i+1) : cardName(c.name)+' '+c.suit+c.rank}</button>`).join('')}
@@ -584,6 +590,7 @@
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
+            ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
             ${distance}
           </dl>
@@ -644,8 +651,9 @@
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，主公击败忠臣须弃掉全部手牌和装备。</p>
       <h3>混合牌库</h3>
-      <p>标准 104 张、军争 52 张、用间 52 张。共 208 张，每种花色的每个点数恰有四张。点击牌堆可按来源查找牌名、点数和效果。</p>
+      <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。装备信鸽后可暗中交牌，若有多种操作可用，点「更多」选择。</p>
+      <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝物。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
       <p>点选手牌，再选高亮目标，最后点出牌。再次点选取消。长按手牌或牌库中的牌图可查看牌效，松手后轻点其他位置收起。电脑上，鼠标悬停手牌可看牌效，悬停武将或技能按钮可看技能说明。点击武将可查看状态或标记身份。打开记录或规则会暂停对局。</p>
@@ -669,9 +677,9 @@
     }).join(''));
     $('content').scrollTop = $('content').scrollHeight;
   }
-  function showTip(el, c = me.hand.find(card => card.id === Number(el.dataset.card))) {
+  function showTip(el, c = playable(me).find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
-    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${cards[c.name].text}${c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${cards[c.name].text}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);
@@ -776,7 +784,7 @@
   });
   $('hand').addEventListener('click', e=>{
     const el = e.target.closest('[data-card]');
-    if (el) selectCard(me.hand.find(c => c.id === Number(el.dataset.card)));
+    if (el) selectCard(playable(me).find(c => c.id === Number(el.dataset.card)));
   });
   gameBoard.addEventListener('click',e=>{
     const seat = e.target.closest('[data-seat]');

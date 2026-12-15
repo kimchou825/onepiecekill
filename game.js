@@ -39,6 +39,10 @@ const ZhuLu = (() => {
   const useCue = (p,targets) => ({ kind:'use', source:p.id, targets:targets.map(t => t.id) });
   const moveCue = (from,to,count = 1) => ({ kind:'move', from:from?.id, to:to?.id, count });
   const area = p => [...p.hand, ...p.gear, ...p.delays];
+  // Cargo is available for use and response only, never for hand costs or hand counts.
+  const playable = p => p.cargo.length ? p.hand.concat(p.cargo) : p.hand;
+  const spend = (p,c) => remove(p.cargo.includes(c) ? p.cargo : p.hand,c);
+  const black = c => c?.suit === '♠' || c?.suit === '♣';
   const slot = (p, key) => p.gear.find(c => cards[c.name].slot === key);
   const weapon = p => slot(p,'武器')?.name;
   const armor = p => slot(p,'防具')?.name;
@@ -75,7 +79,7 @@ const ZhuLu = (() => {
       this.players = seats.map((role, id) => ({
         id, role, ...names[id], used: new Set(),
         hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
-        hand: [], gear: [], delays: [], linked: false, alive: true,
+        hand: [], gear: [], delays: [], cargo: [], linked: false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
         support: role === '主' ? 5 : 0
       }));
@@ -116,6 +120,7 @@ const ZhuLu = (() => {
       this.drank = false;
       this.boost = false;
       this.sent = false;
+      this.stored = false;
       this.skipDraw = false;
       this.skipPlay = false;
     }
@@ -324,8 +329,10 @@ const ZhuLu = (() => {
 
     modes(p,c) {
       const modes = [];
+      if (p.cargo.includes(c)) return modes;
       if (c.gift) modes.push('赠予');
       if (has(p,'信鸽') && !this.sent) modes.push('信鸽');
+      if (has(p,'木牛流马') && !this.stored && p.hand.includes(c)) modes.push('木牛流马');
       if (weapon(p) === '丈八蛇矛' && p.hand.length >= 2 && this.attacks < limit(p)) modes.push('丈八蛇矛');
       return modes;
     }
@@ -333,18 +340,20 @@ const ZhuLu = (() => {
     plan(p, card, mode) {
       const no = reason => ({ reason, min: 0, max: 0, targets: [] });
       if (mode && !this.modes(p,card).includes(mode)) return no('不能进行此操作');
+      if (mode === '木牛流马') return {min:0,max:0,targets:[]};
       if (mode === '赠予' || mode === '信鸽') {
         const targets = this.living.filter(t => t !== p && this.canTarget(p,t));
         return targets.length ? { min:1, max:1, targets } : no('没有可交牌的目标');
       }
       const name = mode === '丈八蛇矛' ? '攻' : card.name;
       const def = cards[name];
-      if (def.passive) return no(card.gift ? '可点赠予，公开送出毒会失去体力' : '毒不能主动使用');
-      if (def.reply) return no(card.gift ? '响应牌，也可点赠予送给他人' : '这张牌只能在响应时使用');
+      const stored = p.cargo.includes(card);
+      if (def.passive) return no(card.gift && !stored ? '可点赠予，公开送出毒会失去体力' : '毒不能主动使用');
+      if (def.reply) return no(card.gift && !stored ? '响应牌，也可点赠予送给他人' : '这张牌只能在响应时使用');
       if (name === '药' && p.hp >= p.max) return no('体力已满，可留作救援');
       if (name === '酒' && this.drank) return no('本回合已用过酒');
       if (def.attack && this.attacks >= limit(p)) return no('本回合攻击次数已用完');
-      if (name === '连营') return { min: 0, max: 2, targets: this.living.filter(t=>this.canTarget(p,t)) };
+      if (name === '连营') return { min: stored ? 1 : 0, max: 2, targets: this.living.filter(t=>this.canTarget(p,t)) };
       if (!def.target && !def.attack && !def.replyWith && !['分粮','休整'].includes(name) &&
           !this.canTarget(p,p)) return no('藏孤保护中，不能使用以自己为目标的牌');
       if ((def.replyWith || name === '分粮') && !this.massTargets(p,name).length)
@@ -364,7 +373,7 @@ const ZhuLu = (() => {
         if (['夺粮','拆营','互市'].includes(name) && !area(q).length) return false;
         return !q.delays.some(c => c.name === name);
       });
-      const max = def.attack && weapon(p) === '方天画戟' && p.hand.length === 1 ? 3 : 1;
+      const max = def.attack && !stored && weapon(p) === '方天画戟' && p.hand.length === 1 ? 3 : 1;
       return targets.length ? { min:1, max, targets } : no('没有符合条件的目标');
     }
 
@@ -396,6 +405,7 @@ const ZhuLu = (() => {
       yield* this.drop(p,[first,second]);
       yield this.event(`${p.name} 用两张手牌发动${this.equipmentName(p,'丈八蛇矛')}`,p,null,
         target && p.alive && !this.winner ? attackCue(p,[target],'攻') : null);
+      return {name:'攻', suit:black(first) && black(second) ? first.suit : null};
     }
 
     *reply(p, need, reason, other, context = {}) {
@@ -405,13 +415,13 @@ const ZhuLu = (() => {
         yield this.event(`${p.name} 借${this.equipmentName(p,'八卦阵')}避开攻击`,p,null,{ kind:'dodge' });
         return true;
       }
-      const options = p.hand.filter(c => need === '攻' ? attack(c) : c.name === need ||
+      const options = playable(p).filter(c => need === '攻' ? attack(c) : c.name === need ||
         (need === '药' && p === other && c.name === '酒'));
       if (options.length) {
         const choice = yield { type:'reply', p, options, need, reason, other, ...context };
         if (options.includes(choice)) {
           this.concealed.delete(choice);
-          this.discard.push(remove(p.hand,choice));
+          this.discard.push(spend(p,choice));
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
           const cue = context.forced ? attackCue(p,[other],choice.name)
             : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
@@ -422,8 +432,8 @@ const ZhuLu = (() => {
       if (need === '攻' && weapon(p) === '丈八蛇矛' && p.hand.length > 1) {
         const first = yield* this.choose(p,'丈八蛇矛',reason+'。可选两张手牌代替杀，先选第一张。',p.hand,cheap(p.hand),true);
         if (first) {
-          yield* this.spear(p,first,context.forced ? other : null);
-          return p.alive && !this.winner ? {name:'攻'} : false;
+          const virtual = yield* this.spear(p,first,context.forced ? other : null);
+          return p.alive && !this.winner ? virtual : false;
         }
       }
       return false;
@@ -464,6 +474,7 @@ const ZhuLu = (() => {
       p.alive = false;
       p.linked = false;
       if (this.hasSilence(p)) for (const c of area(p)) this.conceal(c);
+      this.unload(p);
       this.removeEffects(p);
       this.discard.push(...p.hand.splice(0), ...p.gear.splice(0), ...p.delays.splice(0));
       yield this.event(`${p.name} 阵亡，身份为${roles[p.role].name}`,p);
@@ -509,7 +520,31 @@ const ZhuLu = (() => {
       if (p.hp <= 0) yield* this.dying(p,null);
     }
 
+    unload(p) {
+      if (this.quietPlay || this.hasSilence(p)) for (const c of p.cargo) this.conceal(c);
+      this.discard.push(...p.cargo.splice(0));
+      if (this.active === p) this.stored = false;
+    }
+
+    *store(p,card) {
+      if (!this.modes(p,card).includes('木牛流马')) throw new Error('不能存牌');
+      const treasure = slot(p,'宝物');
+      const label = this.equipmentName(p,treasure.name);
+      this.stored = true;
+      p.cargo.push(remove(p.hand,card));
+      yield this.event(`${p.name} 在${label}下暗存了一张牌`,p);
+      const others = this.living.filter(t => t !== p && !slot(t,'宝物'));
+      const ally = others.find(t => t === this.lord && p.role === '忠' && t.hp <= 2);
+      const q = yield* this.choose(p,'木牛流马','可将宝物和全部存牌移至其他角色的装备区，放弃则保留。',others,ally || null,true);
+      if (!q) return;
+      q.gear.push(remove(p.gear,treasure));
+      q.cargo.push(...p.cargo.splice(0));
+      this.stored = false;
+      yield this.event(`${p.name} 将${label}和存牌移给${q.name}`,q,null,moveCue(p,q));
+    }
+
     *lostGear(p,c) {
+      if (c.name === '木牛流马') this.unload(p);
       if (c.name === '白银狮子' && p.alive && p.hp < p.max) {
         this.heal(p);
         yield this.event(`${p.name} 失去${this.isHidden(c) ? '暗置装备' : c.name}，体力 +1`,p,null,{kind:'recover'});
@@ -564,13 +599,13 @@ const ZhuLu = (() => {
     }
 
     *take(p, target, name, optional = false) {
-      if (!area(target).length || !target.alive) return false;
-      const visible = [...target.gear, ...target.delays];
-      const pick = yield { type:'take', p, target, name, visible, hidden:!!target.hand.length, optional };
+      const visible = name === '寒冰剑' ? target.gear.slice() : [...target.gear, ...target.delays];
+      if (!target.alive || (!target.hand.length && !visible.length)) return false;
+      const gain = name !== '拆营' && name !== '寒冰剑';
+      const pick = yield { type:'take', p, target, name, gain, visible, hidden:!!target.hand.length, optional };
       if (optional && pick === false) return false;
       const hidden = !visible.includes(pick) && target.hand.length;
-      const card = hidden ? target.hand[Math.floor(this.random()*target.hand.length)] : pick || visible[0];
-      const gain = name !== '拆营';
+      const card = hidden ? target.hand[Math.floor(this.random()*target.hand.length)] : visible.includes(pick) ? pick : visible[0];
       if (gain) {
         const gear = target.gear.includes(card);
         const zone = hidden ? target.hand : gear ? target.gear : target.delays;
@@ -584,7 +619,7 @@ const ZhuLu = (() => {
       return true;
     }
 
-    *strike(p,q,name,n) {
+    *strike(p,q,name,n,card) {
       const w = weapon(p);
       const ignore = w === '青釭剑';
       const protection = ignore ? null : armor(q);
@@ -596,8 +631,8 @@ const ZhuLu = (() => {
         else yield* this.drawCards(p,1);
       }
       if (!p.alive || !q.alive || this.winner) return;
-      if (protection === '藤甲' && element === '普通') {
-        yield this.event(`${q.name} 的${this.equipmentName(q,'藤甲')}挡下${this.quietFor() ? '暗牌' : '「'+cardName(name)+'」'}`,q,null,{kind:'status',label:'抵挡'});
+      if ((protection === '藤甲' && element === '普通') || (protection === '仁王盾' && black(card))) {
+        yield this.event(`${q.name} 的${this.equipmentName(q,protection)}挡下${this.quietFor() ? '暗牌' : '「'+cardName(name)+'」'}`,q,null,{kind:'status',label:'抵挡'});
         return;
       }
       if (protection === '女装' && q.gender === '男' && this.judge(q,'女装',c => !red(c))) n++;
@@ -623,8 +658,16 @@ const ZhuLu = (() => {
       if (dodged) {
         if (w === '青龙偃月刀' && p.alive) {
           const next = yield* this.reply(p,'攻','可再攻击一次'+q.name,q,{forced:true});
-          if (next) yield* this.strike(p,q,next.name,1);
+          if (next) yield* this.strike(p,q,next.name,1,next);
         }
+        return;
+      }
+      if (w === '寒冰剑' && p.alive && (q.gear.length || q.hand.length) &&
+          (yield* this.confirm(p,w,'防止这次伤害，改为依次弃置对方两张手牌或装备？',
+            n === 1 && q.hp > 1 && q.gear.length + q.hand.length >= 2 && !q.linked))) {
+        yield this.event(`${p.name} 发动${this.equipmentName(p,w)}，防止了对${q.name}的伤害`,q);
+        yield* this.take(p,q,w);
+        if (!this.winner) yield* this.take(p,q,w);
         return;
       }
       if (w === '古锭刀' && !q.hand.length) n++;
@@ -643,13 +686,13 @@ const ZhuLu = (() => {
       }
     }
 
-    *attackTargets(p,targets,name,n) {
+    *attackTargets(p,targets,name,n,card) {
       if (name === '攻' && weapon(p) === '朱雀羽扇' &&
           (yield* this.confirm(p,'朱雀羽扇','将本次普通杀转为火杀？'))) name = '炎攻';
       for (const q of this.order(p)) {
         if (!targets.includes(q) || !this.canTarget(p,q) || this.winner) continue;
         this.signal(p,q,false);
-        yield* this.strike(p,q,name,n);
+        yield* this.strike(p,q,name,n,card);
       }
     }
 
@@ -716,7 +759,7 @@ const ZhuLu = (() => {
           break;
         case '借势': {
           const hit = yield* this.reply(q,'攻','攻击'+victim.name+'，或把武器交给'+p.name,victim,{forced:true});
-          if (hit) yield* this.attackTargets(q,[victim],hit.name,1);
+          if (hit) yield* this.attackTargets(q,[victim],hit.name,1,hit);
           else if (q.alive && weapon(q)) {
             const c = remove(q.gear,slot(q,'武器'));
             p.hand.push(c);
@@ -794,6 +837,7 @@ const ZhuLu = (() => {
       const q = targets[0];
       if (targets.some(t => !this.canTarget(p,t))) throw new Error('不能指定该角色');
       this.concealed.delete(card);
+      if (mode === '木牛流马') return yield* this.store(p,card);
       if (mode === '赠予' || mode === '信鸽') {
         yield* this.send(p,card,q,mode);
         return;
@@ -802,9 +846,9 @@ const ZhuLu = (() => {
       const name = virtual ? '攻' : card.name;
       const def = cards[name];
       if (virtual) {
-        yield* this.spear(p,card);
+        card = yield* this.spear(p,card);
         if (!p.alive || this.winner) return;
-      } else remove(p.hand,card);
+      } else spend(p,card);
       const uses = q ? `对${targets.map(t => t.name).join('、')}` : '';
       const recipients = def.replyWith || ['分粮','休整'].includes(name) ? this.massTargets(p,name) : targets;
       yield this.event(`${p.name} ${uses}使用「${cardName(name)}」`,q || p,virtual ? null : card,
@@ -822,7 +866,7 @@ const ZhuLu = (() => {
         this.attacks++;
         const n = this.boost ? 2 : 1;
         this.boost = false;
-        yield* this.attackTargets(p,targets,name,n);
+        yield* this.attackTargets(p,targets,name,n,card);
       } else if (name === '药') {
         this.heal(p);
         yield this.event(`${p.name} 回复 1 点体力`,p,null,{kind:'recover'});
@@ -880,7 +924,7 @@ const ZhuLu = (() => {
       this.phase = '出牌';
       if (!this.skipPlay) yield* this.offerSilence(p);
       while (!this.skipPlay && p.alive && !this.winner &&
-             (p.hand.length || p.skills.some(skill=>this.skillTargets(p,skill).length))) {
+             (p.hand.length || p.cargo.length || p.skills.some(skill=>this.skillTargets(p,skill).length))) {
         const action = yield { type: 'play', p };
         if (!action) break;
         if (action.skill) {
@@ -889,7 +933,7 @@ const ZhuLu = (() => {
         }
         const { card, targets, mode } = action;
         const plan = this.plan(p,card,mode);
-        if (!p.hand.includes(card) || plan.reason || targets.length < plan.min ||
+        if (!playable(p).includes(card) || plan.reason || targets.length < plan.min ||
             targets.length > plan.max || new Set(targets).size !== targets.length ||
             targets.some(t => !plan.targets.includes(t))) throw new Error('出牌无效');
         yield* this.play(p,card,targets,mode);
@@ -973,11 +1017,12 @@ const ZhuLu = (() => {
     const enemies = t => g.canTarget(p,t) && threat(g,p,t) > 0;
     let best = null, high = 0;
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
-    for (const card of p.hand) {
+    const available = playable(p);
+    for (const card of available) {
       if (enemy && card.name === '毒' && has(p,'信鸽') && !g.sent) {
         return {card,targets:[enemy],mode:'信鸽'};
       }
-      if (enemy && card.gift && ['引蜂衣','折戟','女装','驽马','七星宝刀'].includes(card.name) &&
+      if (enemy && card.gift && p.hand.includes(card) && ['引蜂衣','折戟','女装','驽马','七星宝刀'].includes(card.name) &&
           !enemy.gear.some(c => c.name === '战象' && !g.isHidden(c,p)) && (card.name !== '七星宝刀' || enemy.gear.length > 1)) {
         return {card,targets:[enemy],mode:'赠予'};
       }
@@ -1000,14 +1045,14 @@ const ZhuLu = (() => {
       } else if (def.attack) {
         score = 4 + (def.attack !== '普通' && (targets[0].linked || g.equipmentName(targets[0],armor(targets[0]),p) === '藤甲') ? 1 : 0);
       } else if (name === '酒') {
-        if (p.hand.some(c => attack(c) && g.plan(p,c).targets.some(enemies))) score = 6;
+        if (available.some(c => attack(c) && g.plan(p,c).targets.some(enemies))) score = 6;
       } else if (name === '连营') {
-        if (p.hand.some(c => attack(c) && attack(c) !== '普通')) {
+        if (!plan.min && available.some(c => attack(c) && attack(c) !== '普通')) {
           targets.push(...candidates.filter(t => !t.linked).slice(0,2));
         }
         score = 6;
       } else if (name === '单挑') {
-        score = p.hp > 1 || p.hand.some(attack) || !targets[0].hand.length ? 3 : 0;
+        score = p.hp > 1 || available.some(attack) || !targets[0].hand.length ? 3 : 0;
       } else if (name === '休整') {
         if (p.hp < p.max || (threat(g,p,g.lord) < 0 && g.lord.hp < 3)) score = 2;
       } else if (def.replyWith) {
@@ -1027,9 +1072,13 @@ const ZhuLu = (() => {
         return {card:cheap(p.hand),targets:[target],mode:'丈八蛇矛'};
       }
     }
+    if (!best && has(p,'木牛流马') && !g.stored && p.hand.length) {
+      const card = p.hand.find(c=>c.name === '毒') || p.hand.find(c=>cards[c.name].reply || c.name === '药');
+      if (card || p.hand.length > p.hp) return {card:card || cheap(p.hand),targets:[],mode:'木牛流马'};
+    }
     return best;
   }
-  return { Game, bot, generals, factions, skills, cards, cardName, deck, roles, identities, range, limit, red, attack };
+  return { Game, bot, generals, factions, skills, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;
