@@ -1081,6 +1081,20 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #tip b, #panel #tip b { color: var(--gold); }
 #tip { color: var(--ivory); }
 .skill-type { font:800 1em/1.2 "PingFang SC","Microsoft YaHei",sans-serif; color:#912e1b; }
+.skill-card {
+  font:800 1em/1.2 "PingFang SC","Microsoft YaHei",sans-serif;
+  white-space:nowrap; color:#143e54;
+}
+.skill-options {
+  margin:.35em 0 .15em; padding-inline-start:2.25em; border-left:2px solid #ac803b85;
+  line-height:1.65; overflow-wrap:anywhere;
+}
+.skill-options li::marker { color:#8a361c; font-weight:700; }
+#content .skill-copy .skill-options { font-size:14px; }
+#content .skill-copy p+p { margin-top:.45em; }
+#tip .skill-card { color:#ffe5a5; }
+#tip .skill-options { line-height:inherit; }
+#tip .skill-options li::marker { color:#ffb68b; }
 #tip.skill-tip {
   --rule:#cfa86752;
   width:max-content; max-width:min(390px,92vw); max-height:calc(100dvh - 12px);
@@ -1352,7 +1366,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .hero-pack summary { padding:6px 0 4px; font-size:14px; }
   .hero-picker i { font-size:12px; padding:3px; }
   #content #role-goal { margin:5px 0; font-size:12px; }
-  #content .skill-copy p { font-size:13px; }
+  #content .skill-copy p,#content .skill-copy .skill-options { font-size:13px; }
   .traits { margin:6px 0; }
   .skill-copy { padding:5px 0; }
 }

@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, generals, skills, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${r}</span>`;
@@ -478,14 +478,21 @@
     return `<div class="traits"><span class="pack-name">【${h.pack}】</span>${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
+  function skillInline(text) {
+    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|主公技|转换技|隐匿技|使命技/g,
+      token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
+  }
   function skillText(name) {
-    return skills[name].replace(/限定技|锁定技|觉醒技|主公技|转换技|隐匿技|使命技/g,
-      '<strong class="skill-type">$&</strong>');
+    const paragraphs = skills[name].split('\n').map(line=>`<p>${skillInline(line)}</p>`).join('');
+    const options = skillOptions[name];
+    if (!options) return paragraphs;
+    return paragraphs + '<ol class="skill-options">' +
+      options.map(option=>`<li>${skillInline(option)}</li>`).join('') + '</ol>';
   }
   function skillSheet(h, names = h.skills) {
     return names.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      <p>${skillText(name)}</p></section>`).join('');
+      ${skillText(name)}</section>`).join('');
   }
 
   // Changing a selection must never mutate or restart the running match.
@@ -554,11 +561,11 @@
   }
 
   function showSkill(name) {
-    if (!skills[name].startsWith('限定技')) return modal(name,`<p>${skillText(name)}</p>`);
+    if (!skills[name].startsWith('限定技')) return modal(name,skillText(name));
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     const hint = me.used.has(name) ? '本局已经发动。' :
       !myTurn() || step.type !== 'play' ? '在你的出牌阶段发动。' : '当前没有符合条件的角色。';
-    modal(name+' · 限定技',`<p>${skillText(name)}</p>${options.length ?
+    modal(name+' · 限定技',`${skillText(name)}${options.length ?
       '<h3>选择角色发动</h3><div class="choices">'+options.map(p=>
         `<button data-skill="${name}" data-recipient="${p.id}"><span>${p.name}${p===me ? '（我）':''}</span><small>体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</small></button>`
       ).join('')+'</div>' : '<p>'+hint+'</p>'}`);
@@ -571,8 +578,8 @@
       <button class="primary wide" data-new>再来一局</button>`);
   }
   function showPick() {
-    modal(step.title,'<p>'+step.reason+'</p><div class="choices">'+
-      step.labels.map((label,i)=>`<button data-pick="${i}">${label}</button>`).join('')+
+    modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices">'+
+      step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(label)}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
   }
   function useMode(next) {
@@ -623,7 +630,7 @@
       : `<p>${roles[p.role].goal}</p>`}
       ${p.linked ? '<p>连环状态</p>' : ''}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
-      ${game.hasWine(p) ? '<p>酒 · 本回合下一次杀伤害 +1</p>' : ''}
+      ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>装备与判定区</h3>
       ${effects.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
@@ -699,7 +706,7 @@
   function showTip(el, c = playable(me).find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
     const info = el.closest('#hand') && c.name === '酒' && game.wineAsPeach(me)
-      ? '鼓舞 · 你使用的酒视为桃，可回复 1 点体力或救援濒死角色。' : cards[c.name].text;
+      ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。') : cards[c.name].text;
     placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {

@@ -852,7 +852,8 @@ test('燃烧生命新增民势力知系武将，鼓舞将自己的酒视为桃�
   assert.equal(p.portrait,'assets/generals/sora.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   assert.equal(p.rarity,'稀有');
-  assert.ok(p.tags.includes('人类'));
+  assert.equal(p.alias,'杰尔马的希望');
+  assert.deepEqual(p.tags,['文斯莫克家族','人类']);
   assert.deepEqual(p.skills,['鼓舞','服药']);
   g.active=p;
   p.hp=2;
@@ -914,7 +915,9 @@ test('桃可指定回合外受伤的鼓舞角色，静和藏孤仍限制目标�
 });
 
 test('鼓舞先由技能持有者决定，再由回复来源选择奖励，也可拒绝', () => {
-  for (const reward of [null,'回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1']) {
+  const rewards=['回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1'];
+  assert.deepEqual(require('../game').skillOptions.鼓舞,rewards);
+  for (const reward of [null,...rewards]) {
     const g=supportGame(),[p,q]=g.players;
     const peach=card('药'),draw=[card('闪'),card('攻')];
     q.hand.push(peach);
@@ -926,7 +929,7 @@ test('鼓舞先由技能持有者决定，再由回复来源选择奖励，也�
       assert.equal(req.title,'鼓舞');
       who.push(req.p.id);
       if(req.p===p) return reward ? '发动' : null;
-      assert.equal(req.options.length,3);
+      assert.deepEqual(req.options,rewards);
       return reward;
     });
     assert.deepEqual(who,reward ? [p.id,q.id] : [p.id]);

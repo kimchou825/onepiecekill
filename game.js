@@ -10,8 +10,11 @@ const ZhuLu = (() => {
     内: { name: '内奸', goal: '除掉其他人，最后与主公单挑并取胜。' }
   };
   const identities = [...'主忠忠反反反反内'];
+  const skillOptions = {
+    鼓舞: ['回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1']
+  };
   const skills = {
-    鼓舞: '锁定技。你使用的【酒】视为【桃】。其他角色回合内，【桃】和【酒】可以选择你为目标。其他角色对你使用的【酒】令你本回合下一次【杀】的伤害 +1。你在回合外回复体力后，可令使你回复的角色选择一项：回复 1 点体力、摸 2 张牌，或本回合下一次造成的伤害 +1。',
+    鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色可在其回合内对你使用【桃】或【酒】。他人对你使用的【酒】令你本回合下一次【杀】的伤害 +1。\n你在回合外回复体力后，可令使你回复体力的角色选择一项。',
     服药: '回合开始时，你可以失去 1 点体力，然后将场上一张延时锦囊移到另一名角色的判定区。目的地不能已有同名牌。',
     寂静: '出牌阶段开始前，可在攻击范围内选至多 X 名连续角色（可包括自己）获得「静」。X 为你的体力值。直到你下回合开始，有「静」者在自己的出牌阶段只能指定有「静」的目标，明牌改为暗置。装备和弃牌保留暗置，只有同组角色可见。',
     寻医: '限定技。出牌阶段选一名体力为 1 的角色。从下家至自己，每个判定阶段前亮一张牌。黑牌交给该角色，红桃令其回复 1 点体力，已满则加 1 点体力上限，方块弃置。',
@@ -33,9 +36,9 @@ const ZhuLu = (() => {
     tags:['海军','能力者','人类'], ability:'射', skills:['寂静','寻医','藏孤']
   });
   generals.push({
-    name:'文斯莫克·索拉', portrait:'assets/generals/sora.jpg',
+    name:'文斯莫克·索拉', alias:'杰尔马的希望', portrait:'assets/generals/sora.jpg',
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
-    tags:['人类'], ability:'知', rarity:'稀有', skills:['鼓舞','服药']
+    tags:['文斯莫克家族','人类'], ability:'知', rarity:'稀有', skills:['鼓舞','服药']
   });
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const red = c => c.suit === '♥' || c.suit === '♦';
@@ -466,8 +469,8 @@ const ZhuLu = (() => {
       if (this.active === p || !p.skills.includes('鼓舞') || !source?.alive || this.winner) return;
       const who = source === p ? '自己' : source.name;
       if (!(yield* this.confirm(p,'鼓舞',`是否让${who}选择一项奖励？`,threat(this,p,source)<0))) return;
-      const heal = '回复 1 点体力', draw = '摸 2 张牌', damage = '本回合下一次造成的伤害 +1';
-      const choices = source.hp < source.max ? [heal,draw,damage] : [draw,damage];
+      const [heal,draw,damage] = skillOptions.鼓舞;
+      const choices = source.hp < source.max ? skillOptions.鼓舞 : skillOptions.鼓舞.slice(1);
       const canStrike = this.active === source && this.phase === '出牌' &&
         playable(source).some(c=>attack(c) && this.plan(source,c).targets.some(t=>threat(this,source,t)>0));
       const best = source.hp < source.max ? heal : canStrike ? damage : draw;
@@ -1176,7 +1179,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, bot, generals, factions, skills, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, bot, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;
