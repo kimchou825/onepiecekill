@@ -14,7 +14,7 @@ const ZhuLu = (() => {
     鼓舞: ['回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1']
   };
   const skills = {
-    藏子: '回合外，若你是伤害牌的唯一目标，当你将受到此牌造成的伤害时，你可防止此伤害，然后弃置伤害来源区域内的 1 张牌，获得 1 枚「时」标记。\n出牌阶段开始时，你失去 X 点体力，摸 X 张牌，然后移去所有「时」标记。X 为「时」标记的数量。\n阵亡时，选择一名存活角色，令其回复 1 点体力并获得你因阵亡弃置的所有手牌。',
+    藏子: '回合外，若你是伤害牌的唯一目标，当你将受到此牌造成的伤害时，你可防止此伤害，然后弃置伤害来源一张牌，获得 1 枚「时」标记。\n出牌阶段开始时，你失去 X 点体力，摸 X 张牌，然后移去所有「时」标记。X 为「时」标记的数量。\n阵亡时，选择一名存活角色，令其回复 1 点体力并获得你因阵亡弃置的所有手牌。',
     护航: '任意角色装备船只（进攻或防御坐骑）时，你可令其与你各摸 1 张牌。\n装备船只的其他角色需要打出【闪】时，你可以代打【闪】。若如此做，你可摸 2 张牌，然后将 1 张手牌放回牌堆顶。',
     侠客: '船长技，当你的体力上限变为 1 时，你可令自己与至多一名其他「毛皮族」角色获得「侠客」标签。其他角色计算到侠客的距离 +1。',
     自陨: '限定技，出牌阶段，你可对自己造成 X−1 点火焰伤害，然后对一名其他角色连续使用 X 张无距离限制的【火杀】。X 为发动时的体力值。\n结算后，你可令一名角色增加 1 点体力上限并回复 1 点体力，若其原本已受伤，则改为回复 2 点。\n然后你的体力上限变为 1，此后你手牌中的【桃】和【酒】均视为【闪】。',
@@ -633,8 +633,9 @@ const ZhuLu = (() => {
     *offerShelter(p,source,name,amount) {
       if (!name || p===this.active || !p.skills.includes('藏子') || amount<=0) return false;
       const label = this.quietFor(p) ? '暗牌' : '【'+cardName(name)+'】';
-      const reason = `${source.name}的${label}将对你造成 ${amount} 点伤害。是否防止伤害、弃置其区域内的 1 张牌并获得 1 枚「时」？当前有 ${p.timeMarks} 枚。`;
-      const recommend = amount>=p.hp || (p.timeMarks+1<p.hp && (amount>1 || area(source).length>0));
+      const canDiscard = source.hand.length + source.gear.length > 0;
+      const reason = `${source.name}的${label}将对你造成 ${amount} 点伤害。是否防止伤害${canDiscard ? '、弃置其一张牌' : ''}并获得 1 枚「时」？当前有 ${p.timeMarks} 枚。`;
+      const recommend = amount>=p.hp || (p.timeMarks+1<p.hp && (amount>1 || canDiscard));
       if (!(yield* this.confirm(p,'藏子',reason,recommend))) return false;
       yield this.event(p.name+' 发动藏子，防止了 '+amount+' 点伤害',p,null,{kind:'status',label:'藏子'});
       yield* this.take(p,source,'藏子');
@@ -837,7 +838,7 @@ const ZhuLu = (() => {
     }
 
     *take(p, target, name, optional = false) {
-      const visible = name === '寒冰剑' ? target.gear.slice() : [...target.gear, ...target.delays];
+      const visible = ['寒冰剑','藏子'].includes(name) ? target.gear.slice() : [...target.gear, ...target.delays];
       if (!target.alive || (!target.hand.length && !visible.length)) return false;
       const gain = !['拆营','寒冰剑','藏子'].includes(name);
       const pick = yield { type:'take', p, target, name, gain, visible, hidden:!!target.hand.length, optional };

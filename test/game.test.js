@@ -1337,18 +1337,18 @@ test('藏子防止整次伤害，只加一枚时，保留连环、鼓舞与未�
   assert.equal(q.gear.length,0);
 });
 
-test('藏子可弃来源的随机手牌、装备或判定牌，来源无牌也防伤并获得时',()=>{
+test('藏子只弃随机手牌或指定装备，来源只剩判定牌时仍防伤并获得时',()=>{
   const g=shelterGame(),[p,q]=g.players;
   const hand=card('闪'), gear=card('白银狮子'), delay=card('围城');
   q.hand.push(hand);q.gear.push(gear);q.delays.push(delay);q.hp--;
-  for(const toDrop of [delay,gear,hand,null]){
+  for(const toDrop of [gear,hand,null]){
     let asked=false;
     exhaust(g.strike(q,p,'攻',1,card('攻')),req=>{
       if(req.title==='藏子')return '发动';
       if(req.type!=='take')return;
       asked=true;
       assert.equal(req.p,p);assert.equal(req.target,q);assert.equal(req.gain,false);
-      assert.ok(!req.visible.includes(hand));
+      assert.deepEqual(req.visible,q.gear);
       assert.equal(req.hidden,true);
       if(toDrop===hand)return null;
       assert.ok(req.visible.includes(toDrop));
@@ -1356,8 +1356,9 @@ test('藏子可弃来源的随机手牌、装备或判定牌，来源无牌也�
     });
     assert.equal(asked,!!toDrop);
   }
-  assert.deepEqual(g.discard,[delay,gear,hand]);
-  assert.deepEqual([p.hp,p.timeMarks,q.hp],[4,4,q.max]);
+  assert.deepEqual(g.discard,[gear,hand]);
+  assert.deepEqual(q.delays,[delay]);
+  assert.deepEqual([p.hp,p.timeMarks,q.hp],[4,3,q.max]);
 });
 
 test('藏子按原始目标数判断，多目标、连环传导、体力流失和本人回合均不触发',()=>{
