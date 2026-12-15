@@ -63,4 +63,4 @@
 
 ## 在线发布
 
-[在线试玩](https://kimchou825.github.io/onepiecekill/) 由 GitHub Pages 从 `main` 分支根目录发布。合并到 `main` 后，GitHub 会自动部署。请将入口 `index.html` 与它依赖的脚本、样式、字体和图片一起提交。`.nojekyll` 让 Pages 直接提供这些静态文件。只有制作离线单文件版时才需要运行 `node build.js`。
+[在线试玩](https://kimchou825.github.io/onepiecekill/) 使用 GitHub Pages。要让主分支自动发布，请在仓库的 **Settings → Pages → Build and deployment** 中选择 **Deploy from a branch**，将分支设为 `main`，目录设为 `/ (root)`，点击 **Save**。配置生效后，每次推送到 `main` 都会触发部署。请将入口 `index.html` 与它依赖的脚本、样式、字体和图片一起提交。`.nojekyll` 让 Pages 直接提供这些静态文件。只有制作离线单文件版时才需要运行 `node build.js`。
