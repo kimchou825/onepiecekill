@@ -428,12 +428,10 @@
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
-    $('skills').innerHTML = me.alive ? me.skills.filter(name => name !== '寂静').map(name => {
-      const limited = skills[name].startsWith('限定技');
-      const ready = limited && myTurn() && step.type === 'play' && game.skillTargets(me,name).length;
-      const tag = limited ? (me.used.has(name) ? '已用' : ready ? '可用' : '限定') :
-        skills[name].startsWith('锁定技') ? '锁定' : '回合初';
-      return `<button data-ability="${name}" class="${ready ? 'available' : ''}">${name}
+    $('skills').innerHTML = me.alive ? me.skills.filter(name => skills[name].startsWith('限定技')).map(name => {
+      const ready = myTurn() && step.type === 'play' && game.skillTargets(me,name).length;
+      const tag = me.used.has(name) ? '已用' : ready ? '可用' : '限定';
+      return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
     }).join('') : '';
     const available = playable(me);
@@ -489,8 +487,8 @@
     return paragraphs + '<ol class="skill-options">' +
       options.map(option=>`<li>${skillInline(option)}</li>`).join('') + '</ol>';
   }
-  function skillSheet(h, names = h.skills) {
-    return names.map(name => `<section class="skill-copy"><b>${name}</b>
+  function skillSheet(h) {
+    return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${skillText(name)}</section>`).join('');
   }
@@ -560,15 +558,12 @@
     }
   }
 
-  function showSkill(name) {
-    if (!skills[name].startsWith('限定技')) return modal(name,skillText(name));
+  function chooseSkillTarget(name) {
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
-    const hint = me.used.has(name) ? '本局已经发动。' :
-      !myTurn() || step.type !== 'play' ? '在你的出牌阶段发动。' : '当前没有符合条件的角色。';
-    modal(name+' · 限定技',`${skillText(name)}${options.length ?
-      '<h3>选择角色发动</h3><div class="choices">'+options.map(p=>
+    if (!options.length) return;
+    modal(name+' · 选择目标','<div class="choices">'+options.map(p=>
         `<button data-skill="${name}" data-recipient="${p.id}"><span>${p.name}${p===me ? '（我）':''}</span><small>体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</small></button>`
-      ).join('')+'</div>' : '<p>'+hint+'</p>'}`);
+      ).join('')+'</div>');
   }
   function showResult() {
     const won = game.winner.includes(me.role);
@@ -669,7 +664,7 @@
   }
   function showRules() {
     modal('军争八人场',`
-      <p>你与七名电脑玩家同桌。主公身份公开，其余身份在阵亡时揭晓。主公在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览，长按武将查看标签与技能。出牌阶段可点选发光的限定技，每个限定技每局只能发动一次。</p>
+      <p>你与七名电脑玩家同桌。主公身份公开，其余身份在阵亡时揭晓。主公在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
@@ -682,7 +677,7 @@
       <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝物。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点选手牌，再选高亮目标，最后点出牌。再次点选取消。长按手牌或牌库中的牌图可查看牌效，松手后轻点其他位置收起。电脑上，鼠标悬停手牌可看牌效，悬停武将或技能按钮可看技能说明。点击武将可查看状态或标记身份。打开记录或规则会暂停对局。</p>
+      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。长按手牌或牌库中的牌图可查看牌效，轻点其他位置收起。电脑上也可悬停手牌查看牌效，悬停武将查看技能。打开记录或规则会暂停对局。</p>
       <button class="secondary wide" data-catalog>查看全部牌效</button>
       <h3>自备牌图</h3>
       <p>按牌名给图片命名，例如「顺手牵羊.png」或「杀.png」。可多选 PNG、JPG、WebP。仅在本页使用，刷新后清空。</p>
@@ -712,9 +707,8 @@
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);
     if (panel.open || !el) return hideTip();
-    const name = el.dataset.ability;
-    const p = name ? me : game.players[el.dataset.seat];
-    const body = skillSheet(p,name ? [name] : p.skills);
+    const p = game.players[el.dataset.seat];
+    const body = skillSheet(p);
     placeTip(el,`<b class="tip-heading">${p.name}</b>${body || '<span>无个人技能</span>'}`,true);
   }
   function placeTip(el,html,skill = false) {
@@ -758,12 +752,11 @@
   document.addEventListener('pointerdown',e=>{
     suppressClick = false;
     hideTip();
-    const face = e.target.closest('[data-inspect], [data-seat]');
+    const face = e.target.closest('[data-inspect]');
     if (!face || !e.isPrimary || e.button !== 0) return;
     const timer = setTimeout(()=>{
       if (!face.isConnected) return;
-      if (face.dataset.seat != null) showPlayer(game.players[face.dataset.seat]);
-      else showTip(face,deck[Number(face.dataset.inspect)]);
+      showTip(face,deck[Number(face.dataset.inspect)]);
       suppressClick = true;
     },420);
     press = { id:e.pointerId, x:e.clientX, y:e.clientY, timer };
@@ -790,16 +783,16 @@
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
   gameBoard.addEventListener('pointerover',e=>{
-    const el = e.target.closest('[data-seat],[data-ability]');
+    const el = e.target.closest('[data-seat]');
     if (e.pointerType !== 'mouse' || e.buttons || !el || el.contains(e.relatedTarget)) return;
-    const target = el.dataset.ability ? `[data-ability="${el.dataset.ability}"]` : `[data-seat="${el.dataset.seat}"]`;
+    const target = `[data-seat="${el.dataset.seat}"]`;
     if (hoverTarget === target) return;
     hideTip();
     hoverTarget = target;
     hoverTimer = setTimeout(showSkillTip,220);
   });
   gameBoard.addEventListener('pointerout',e=>{
-    const el = e.target.closest('[data-seat],[data-ability]');
+    const el = e.target.closest('[data-seat]');
     if (e.pointerType === 'mouse' && el && !el.contains(e.relatedTarget)) hideTip();
   });
   window.addEventListener('blur',hideTip);
@@ -875,7 +868,7 @@
   });
   $('skills').onclick = e => {
     const button = e.target.closest('[data-ability]');
-    if (button) showSkill(button.dataset.ability);
+    if (button && !button.disabled) chooseSkillTarget(button.dataset.ability);
   };
   $('extra').onclick = extra;
   $('accept').onclick = () => game.winner ? showResult() : accept();
