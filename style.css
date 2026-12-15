@@ -887,15 +887,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .print.red, .print i { color: #ac3428; }
 .print i { font: 700 12px/1 var(--serif); margin-left: 3px; }
-@media (max-aspect-ratio: 1/1) and (max-width: 1200px), (max-width: 700px) {
-  #controls:has(#extra:not([hidden])) button {
-    max-height: 100%;
-    width: 31%;
-    font-size: clamp(13px,3.6vw,16px);
-    letter-spacing: 0;
-    text-indent: 0;
-  }
-}
 @media (max-width: 630px) {
   .entry { grid-template-columns: 62px 1fr; gap: 12px; }
   .library-head { top: -12px; }
@@ -1212,7 +1203,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
     gap: 3%;
     padding-top: 0;
   }
-  #controls button,#controls:has(#extra:not([hidden])) button {
+  #controls button {
     width: min(31%,125px);
     height: 100%;
     max-height: none;
@@ -1447,6 +1438,21 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   }
   #hand:has(:nth-child(6):last-child) .card { --w:min(56cqh,calc((100cqw + 15px)/6)); }
   #hand:has(:nth-child(7)) .card { --gap:3px; }
+}
+
+/* Show alternate actions beside the selected card without a nested menu. */
+#modes { display:contents; }
+#controls:has(#modes:not(:empty)) { gap:min(1.6%,12px); }
+#controls:has(#modes:not(:empty)) button {
+  flex:1 1 auto; width:auto; max-width:148px; min-width:0;
+  font:600 clamp(12px,5.2cqw,18px)/1 var(--serif);
+  text-indent:0; letter-spacing:0; white-space:nowrap;
+}
+#controls [data-mode="信鸽"] {
+  background:linear-gradient(#316d63,#123b38); color:#dcfff5; border-color:#93d3b6;
+}
+#controls [data-mode="赠予"] {
+  background:linear-gradient(#93482e,#56211c); color:#ffedc9; border-color:#e4ae74;
 }
 
 /* Open hands and manual card distribution. */

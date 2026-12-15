@@ -971,14 +971,19 @@ const ZhuLu = (() => {
 
     *checkClaim(dead) {
       const claim = this.declaration;
-      if (!claim || claim.target!==dead || !claim.owner.skills.includes('欺君') ||
+      if (!claim || claim.resolution || !claim.owner.skills.includes('欺君') ||
           (!claim.owner.alive && claim.owner!==dead)) return;
-      const {owner,number,doubters,believers} = claim;
-      if (number===dead.deathOrder) {
+      const {owner,target,number,doubters,believers} = claim;
+      // Either the predicted player or the predicted position settles the claim.
+      // Lock it before any attacks or HP loss can cause another death.
+      if (target!==dead && number!==dead.deathOrder) return;
+      const correct = target===dead && number===dead.deathOrder;
+      claim.resolution = {dead,correct};
+      if (correct) {
         yield this.event(`大话 · ${dead.name}第 ${number} 位阵亡，声明应验`,owner);
         return;
       }
-      yield this.event(`欺君 · ${dead.name}第 ${dead.deathOrder} 位阵亡，声明落空`,owner,null,{kind:'status',label:'欺君'});
+      yield this.event(`欺君 · 预言${target.name}第 ${number} 位阵亡，实际第 ${dead.deathOrder} 位阵亡的是${dead.name}，声明落空`,owner,null,{kind:'status',label:'欺君'});
       const seats = this.order(this.active);
       for (const t of seats) {
         if (!owner.alive || this.winner) break;

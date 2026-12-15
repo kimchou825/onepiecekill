@@ -3062,3 +3062,48 @@ test('技能弃牌、拆牌和阵亡清理都有明细，暗中取得手牌不�
   exhaust(g.die(q,null));
   assert.ok(g.log.some(e=>e.text.includes('阵亡') && e.discardIds.includes(armor.id)));
 });
+
+test('欺君在别人先占预言名次时立即发动，目标后来阵亡不再结算',()=>{
+  const g=nolandGame(), [owner,target,other,doubter,...believers]=g.players;
+  makeClaim(g,target,1,[target,...believers]);
+  const attacks=[];
+  exhaust(g.die(other,null),req=>{
+    if (req.cue?.kind==='attack') attacks.push(req.cue.source);
+  });
+  assert.equal(target.alive,true);
+  assert.deepEqual(attacks,[doubter.id]);
+  assert.equal(owner.hp,owner.max-1);
+  assert.ok([target,...believers].every(p=>p.hp===p.max-1));
+  assert.equal(g.activeDeclaration,null);
+  assert.deepEqual(g.declaration.resolution,{dead:other,correct:false});
+  exhaust(g.die(target,null));
+  assert.equal(g.log.filter(e=>e.text.includes('声明落空')).length,1);
+  assert.equal(believers[0].hp,believers[0].max-1);
+});
+
+test('预言第二位时第一位他人阵亡不触发，惩罚导致预言目标阵亡也只结算一次',()=>{
+  const g=nolandGame(), [owner,target,first,second,...others]=g.players;
+  makeClaim(g,target,2,g.players.slice(1));
+  target.hp=1;
+  exhaust(g.die(first,null));
+  assert.equal(g.declaration.resolution,undefined);
+  assert.ok(g.activeDeclaration);
+  exhaust(g.die(second,null));
+  assert.equal(target.deathOrder,3);
+  assert.deepEqual(g.declaration.resolution,{dead:second,correct:false});
+  assert.ok(others.every(t=>t.hp===t.max-1));
+  assert.equal(g.log.filter(e=>e.text.includes('声明落空')).length,1);
+  assert.equal(g.log.filter(e=>e.text.includes('失去【大话】')).length,1);
+  assert.ok(!owner.skills.includes('大话'));
+});
+
+test('目标提前阵亡触发欺君，惩罚占用原预言名次也不会再次发动',()=>{
+  const g=nolandGame(), [,target,weak,...others]=g.players;
+  makeClaim(g,target,2,[weak,...others]);
+  weak.hp=1;
+  exhaust(g.die(target,null));
+  assert.equal(weak.deathOrder,2);
+  assert.equal(g.declaration.resolution.dead,target);
+  assert.equal(g.log.filter(e=>e.text.includes('声明落空')).length,1);
+  assert.ok(others.every(t=>t.hp===t.max-1));
+});

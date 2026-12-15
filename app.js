@@ -296,7 +296,7 @@
     }
     const claim = game.activeDeclaration;
     if (claim && p.alive) {
-      if (claim.target===p) effects.push('预'+claim.number);
+      if (claim.target===p && !claim.resolution) effects.push('预'+claim.number);
       if (claim.believers.has(p)) effects.push('信');
       if (claim.doubters.has(p)) effects.push('疑');
     }
@@ -527,8 +527,24 @@
         ? `可发动技能或点「${end}」` : `暂无手牌，请点「${end}」`];
     }
     if (!selected.length && step.remaining) return [label,`本阶段结束后还有 ${step.remaining} 个额外出牌阶段`];
-    if (!selected.length) return [label,'请选择要使用的手牌'];
+    if (!selected.length) {
+      const pigeon = me.hand.length && slot(me,'宝具')?.name==='信鸽' && !game.sent;
+      return [label,pigeon ? '选手牌后点「信鸽」可暗送一张' : '请选择要使用的手牌'];
+    }
     const choice = plan();
+    const c = selected[0];
+    if (!mode && me.hand.includes(c)) {
+      if (c.name==='信鸽' && !slot(me,'宝具') && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
+      const pigeon = slot(me,'宝具')?.name==='信鸽';
+      if (c.name==='毒') {
+        const options = [];
+        if (c.gift) options.push(game.quietPlay ? '赠予不失去体力' : '赠予会失去体力');
+        if (pigeon) options.push(game.sent ? '信鸽本阶段已用' : '信鸽暗送不失去体力');
+        else if (!c.gift) options.push('无「赠」标记，可装备信鸽后暗送');
+        return ['毒',options.join(' · ')];
+      }
+      if (choice.reason && pigeon && !game.sent) return [cardName(c.name),choice.reason+'，可用信鸽暗送'];
+    }
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
     if (choice.victims) {
       const [holder,victim] = targets;
@@ -546,10 +562,13 @@
       const effect = game.quietPlay ? '寂静 · 暗中赠予，不失去体力' : '公开赠予会失去体力';
       return ['赠予',effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
+    if (mode === '信鸽') {
+      const effect = c.name==='毒' ? '暗送毒，不失去体力' : '暗送【'+cardName(c.name)+'】';
+      return [mode,effect+' · '+(targets[0]?.name || '请选择接受者')];
+    }
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
     if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
-    if (mode === '信鸽') return [mode,'选择一名角色，暗中交给对方此牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
@@ -615,15 +634,22 @@
       : '<div class="spectate">你已阵亡 · 正在观战</div>';
     renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
-    $('extra').hidden = !modes.length;
-    $('extra').textContent = mode ? '取消' : modes.length > 1 ? '更多' : modes[0] || '';
+    $('modes').innerHTML = mode ? '<button class="secondary" data-mode="">取消</button>' :
+      modes.map(m=>`<button class="secondary" data-mode="${m}">${m}</button>`).join('');
+    $('accept').hidden = !!(modes.length && !mode && plan()?.reason);
     $('accept').disabled = !ready() && !game.winner;
     $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
     $('accept').textContent = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
       step.type === 'reply' ? '打出' : mode ? '确认' : selected[0]?.name === '连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
-    $('pass').hidden = minimized;
+    if (mode==='信鸽') $('accept').textContent = '确认暗送';
+    else if (mode==='赠予') $('accept').textContent = '确认赠予';
+    else if (!mode && myTurn() && step.type==='play' && selected.length && cards[selected[0].name].slot) {
+      $('accept').textContent = '装备';
+    }
+    // Keep the confirmation and cancellation controls distinct from ending the turn.
+    $('pass').hidden = minimized || !!mode || (modes.length>=3 && !$('accept').hidden);
     if (minimized) $('accept').textContent = '继续';
     if (seatRequest) {
       const poison = !!seatRequest.promptCard;
@@ -861,17 +887,6 @@
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(label)}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
   }
-  function useMode(next) {
-    mode = next;
-    targets = [];
-    render();
-  }
-  function extra() {
-    if (mode) return useMode(null);
-    const modes = game.modes(me,selected[0]);
-    if (modes.length === 1) return useMode(modes[0]);
-    modal('选择操作','<div class="choices">'+modes.map(m=>`<button data-mode="${m}">${m}</button>`).join('')+'</div>');
-  }
   function showTake() {
     const { target, name, visible, handCount, action } = step;
     const multi = step.count > 1;
@@ -887,15 +902,15 @@
   }
   function prediction(p) {
     const claim = game.activeDeclaration;
-    if (!p.alive || claim?.target!==p) return '';
+    if (!p.alive || claim?.target!==p || claim.resolution) return '';
     const who = claim.owner===p ? '自己' : p.name;
     return `预${claim.number} · ${claim.owner.name}发动【大话】，预测${who}会第 ${claim.number} 个阵亡。`;
   }
   function declarationInfo(p) {
     const claim = game.declaration;
     if (!claim) return '';
-    const {owner,target,number,believers,doubters} = claim;
-    const result = target.deathOrder ? `实际第 ${target.deathOrder} 位阵亡，${number===target.deathOrder ? '声明应验' : '声明落空'}。` : '';
+    const {owner,target,number,believers,doubters,resolution} = claim;
+    const result = resolution ? `实际第 ${resolution.dead.deathOrder} 位阵亡的是${resolution.dead.name}，${resolution.correct ? '声明应验' : '声明落空'}。` : '';
     const vote = believers.has(p) ? '相信' : doubters.has(p) ? '怀疑' : '';
     const names = group => [...group].map(t=>t.name+(t.alive?'':'（阵亡）')).join('、') || '无';
     const status = !owner.skills.includes('大话') ? '已失去【大话】。' : !owner.alive ? '大话已失效。' : '';
@@ -989,8 +1004,8 @@
       <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
       <h3>混合牌库</h3>
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
-      <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。装备信鸽后可暗中交牌，若有多种操作可用，点「更多」选择。</p>
-      <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
+      <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。想暗送时，先选【信鸽】点「装备」，再选要送的手牌，点「信鸽」、选人并确认。每个出牌阶段限一次，无需「赠」标记。</p>
+      <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
       <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 1×、0.5×、2×、4× 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
@@ -1256,10 +1271,6 @@
       close();
     }
     if ('pack' in data) catalog(data.pack);
-    if ('mode' in data) {
-      close();
-      useMode(data.mode);
-    }
     if ('begin' in data) {
       panel.close();
       beginSeats(step);
@@ -1284,7 +1295,15 @@
     const button = e.target.closest('[data-ability]');
     if (button && !button.disabled) chooseSkillTarget(button.dataset.ability);
   };
-  $('extra').onclick = extra;
+  $('modes').onclick = e=>{
+    const button = e.target.closest('[data-mode]');
+    if (!button || !myTurn() || step.type!=='play' || !selected.length) return;
+    hideTip();
+    tone('select');
+    mode = button.dataset.mode || null;
+    targets = [];
+    render();
+  };
   $('accept').onclick = () => game.winner ? showResult() : accept();
   $('pass').onclick = () => game.winner ? showNew() : pass();
   $('auto').onclick = () => {
