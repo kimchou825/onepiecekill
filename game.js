@@ -49,7 +49,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'佩德洛', alias:'树上的佩德洛', portrait:'assets/generals/pedro.jpg',
-    pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
+    pack:'燃烧生命', faction:'贼', baseHp:4, gender:'男',
     tags:['侠客团','毛皮族','毛茸茸公国'], ability:'斩', rarity:'稀有', skills:['护航','自陨','侠客']
   });
   generals.push({
