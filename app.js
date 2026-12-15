@@ -94,7 +94,7 @@
     if (panel.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (['寂静','橘园','共处'].includes(step.title)) return askSkill();
+      if (['寂静','橘园','共处','解放'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -243,8 +243,12 @@
   function general(p, detail = false) {
     const role = revealed(p) ? p.role : marks[p.id] || '?';
     const statuses = [...p.gear,...p.delays].map(c => game.isHidden(c) ? '暗牌' : c.name);
-    const effects = [p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+    const effects = [p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
+    if (seatRequest?.title==='解放' && p.alive && !detail) {
+      const count = game.liberationCount([p]);
+      if (count) effects.unshift('摸+'+count);
+    }
     const claim = game.activeDeclaration;
     if (claim && p.alive) {
       if (claim.target===p) effects.push('预'+claim.number);
@@ -253,7 +257,6 @@
     }
     if (p.linked) statuses.push('连环');
     if (p.faceDown) statuses.push('背面朝上');
-    if (p.tags.includes('侠客')) statuses.unshift('侠客');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
     const tags = statuses.slice(0,4).map((s,i) => i === 3 && statuses.length > 4
@@ -290,7 +293,7 @@
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,
-      p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
+      p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
@@ -419,8 +422,9 @@
   function handCard(c) {
     const chosen = selected.includes(c);
     const stored = me.cargo.includes(c);
-    const conversion = game.asDodge(me,c) ? '视为闪' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' : '';
-    const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion ? ' as-peach' : '';
+    const conversion = game.asDodge(me,c) ? '视为闪' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
+      game.suit(me,c)!==c.suit ? '视为♥' : '';
+    const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
     const dim = myTurn() && ((step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
@@ -433,6 +437,8 @@
     const count = targets.length;
     const half = Math.floor(me.hand.length/2);
     const hints = {
+      解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
+      隐居:'选择一名其他角色猜测真实花色',
       寂静:count && !answer ? '请选择连续角色' : `可含自己 · 连续选择 ${count}/${max} 人`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
       共处:'选择一名不同种族的角色，其将先对你使用【杀】',
@@ -440,7 +446,6 @@
       藏孤:'选择体力值为 1 或没有手牌的其他角色',
       赎女:`先给 ${half} 张，再给 ${me.hand.length-half} 张 · 已选 ${count}/2 人`,
       藏子:'选择一人回复体力并获得遗留手牌',
-      侠客:'可再选一名毛皮族角色，放弃则仅自己获得',
       自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp} 次，体力上限变为 1` : '可选一人增加体力上限并回复体力'
     };
     if (promptCard) {
@@ -462,11 +467,15 @@
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
-    const label = '出牌阶段';
+    const label = game.extraPlay ? '额外出牌' : '出牌阶段';
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
-    if (!playable(me).length) return [label,me.skills.some(name=>game.skillTargets(me,name).length)
-      ? '可发动技能或点「结束回合」' : '暂无手牌，请点「结束回合」'];
+    if (!playable(me).length) {
+      const end = step.remaining ? '结束阶段' : '结束回合';
+      return [label,me.skills.some(name=>game.skillTargets(me,name).length)
+        ? `可发动技能或点「${end}」` : `暂无手牌，请点「${end}」`];
+    }
+    if (!selected.length && step.remaining) return [label,`本阶段结束后还有 ${step.remaining} 个额外出牌阶段`];
     if (!selected.length) return [label,'请选择要使用的手牌'];
     const choice = plan();
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
@@ -528,9 +537,11 @@
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
-    $('skills').innerHTML = me.alive ? me.skills.filter(name => skills[name].startsWith('限定技')).map(name => {
+    $('skills').innerHTML = me.alive ? me.skills.filter(name =>
+      name==='爆笑' || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
       const ready = myTurn() && !seatRequest && step.type === 'play' && game.skillTargets(me,name).length;
-      const tag = me.used.has(name) ? '已用' : ready ? '可用' : '限定';
+      const tag = name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
+        me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
     }).join('') : '';
@@ -548,7 +559,7 @@
     $('accept').textContent = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
       step.type === 'reply' ? '打出' : mode ? '确认' : selected[0]?.name === '连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
-      step.type === 'reply' ? '放弃' : '结束回合';
+      step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
     $('pass').hidden = minimized;
     if (minimized) $('accept').textContent = '继续';
     if (seatRequest) {
@@ -589,7 +600,7 @@
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
   function skillInline(text) {
-    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|船长技|领袖技|转换技|隐匿技|使命技/g,
+    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|领袖技|转换技|隐匿技|使命技/g,
       token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name) {
@@ -603,6 +614,7 @@
     return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${name === '服毒' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
+      ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${skillText(name)}</section>`).join('');
   }
@@ -674,9 +686,9 @@
   function chooseSkillTarget(name) {
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if (name === '赎女') {
-      modal('是否发动「赎女」？',skillText(name)+
-        `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="赎女" data-recipient="${me.id}">发动</button></div>`);
+    if (name === '赎女' || name === '爆笑') {
+      modal('是否发动「'+name+'」？',skillText(name)+
+        `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
     }
     beginSeats({type:'pick',title:name,skill:name,options});
@@ -697,7 +709,7 @@
   }
   function showMulti() {
     const choices = step.options.map((c,i) =>
-      `<button data-option="${i}" aria-pressed="${cardPicks.includes(c)}" aria-label="${cardName(c.name)} ${c.suit}${c.rank}">${face(c)}</button>`);
+      `<button data-option="${i}" class="${me.gear.includes(c) ? 'gear-cost' : ''}" aria-pressed="${cardPicks.includes(c)}" aria-label="${cardName(c.name)} ${c.suit}${c.rank}">${face(c)}</button>`);
     modal(step.title,`<p>${skillInline(step.reason)}</p>
       <div class="share-cards">${choices.join('')}</div>
       <div class="share-actions"><button data-confirm></button></div>`,true);
@@ -773,7 +785,8 @@
       });
       return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
     }
-    const layout = step.title==='大话' ? (step.options.length>2 ? ' prediction' : ' votes') : '';
+    const layout = step.title==='大话' && step.options.length>2 ? ' prediction' :
+      ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
     modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices'+layout+'">'+
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(label)}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
@@ -831,7 +844,6 @@
       </div>
       ${heroTags(p)}
       ${declarationInfo(p)}
-      ${p.tags.includes('侠客') ? '<p>侠客 · 其他角色到该角色的距离 +1。</p>' : ''}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
       ${game.protected(p) ? '<p>藏孤 · 受'+game.guard.owner.name+'保护，不能成为牌的目标。</p>' : ''}
@@ -884,7 +896,7 @@
     modal('军争八人场',`
       <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
-      <p>仅船长能发动船长技和领袖技。进攻坐骑和防御坐骑暂时都算作船只。</p>
+      <p>仅船长能发动领袖技。进攻坐骑和防御坐骑暂时都算作船只。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>
@@ -922,7 +934,7 @@
   }
   function showTip(el, c = playable(me).find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
-    const inHand = me.hand.includes(c) && (el.closest('#hand') || el.closest('.choice-grid'));
+    const inHand = me.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
     const info = inHand && game.asDodge(me,c)
       ? skillInline(`自陨 · 此牌视为【闪】。${cards.闪.text}`)
       : inHand && c.name === '酒' && game.wineAsPeach(me)
@@ -930,7 +942,8 @@
         : inHand && c.name==='酒' && me.skills.includes('服毒')
           ? skillInline(me.drank ? '本回合已用过【酒】，濒死时仍可正常自救。' : '可正常使用【酒】，也可发动【服毒】视为使用【桃】，触发【庸医】。')
           : cards[c.name].text;
-    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
+    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);

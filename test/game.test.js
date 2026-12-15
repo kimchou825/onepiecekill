@@ -272,12 +272,19 @@ test('军八身份、起手牌、船长加体力与首回合', () => {
     assert.deepEqual(g.players.map(p=>p.role).sort(),identities.slice().sort());
     assert.ok(g.players.every(p => p.hand.length === 4 && p.hp === p.baseHp + Number(p === g.lord)));
     assert.equal(new Set(g.players.map(p=>p.name)).size,8);
+    // Test the base turn independent of start-of-game and extra draw skills.
+    for (const p of g.players) p.skills=[];
     const it = g.run();
     let state = it.next();
     while (state.value.type !== 'play') state = it.next(null);
     assert.equal(state.value.p,g.lord);
     assert.equal(g.lord.hand.length,6);
     const discard = it.next(null).value;
+    if (g.lord.max===6) {
+      assert.notEqual(discard.type,'discard');
+      assert.equal(g.lord.hand.length,6);
+      continue;
+    }
     assert.equal(discard.type,'discard');
     assert.equal(discard.count,6 - g.lord.max);
     it.next(g.lord.hand.filter(c => c.name !== '毒').slice(0,discard.count));
@@ -1005,6 +1012,7 @@ test('燃烧生命新增民势力知系武将，鼓舞将自己的酒视为桃�
 
 test('其他人的酒只强化受赠者本回合下一次杀，借刀可消耗，不回血也不救援', () => {
   const g=supportGame(),[p,q]=g.players,r=g.players[7];
+  r.skills=[]; // Isolate the wine bonus from the randomly seated target’s defenses.
   const wine=card('酒'),knife=card('借势');
   q.hand.push(wine,knife);
   p.gear.push(card('青釭剑'));
@@ -1226,7 +1234,7 @@ test('护航可在他人换船、收到赠船或自己装备船只时摸牌，�
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   assert.equal(require('../game').roles.主.name,'船长');
   assert.deepEqual(p.tags,['侠客团','毛皮族','毛茸茸公国']);
-  assert.deepEqual(p.skills,['护航','自陨','侠客']);
+  assert.deepEqual(p.skills,['护航','自陨']);
   g.pile=Array.from({length:9},()=>card('闪'));
   const old=card('赤兔');
   q.gear.push(old);
@@ -1360,35 +1368,16 @@ test('自陨后新旧桃酒仅在手中视为闪，不能治疗或救援，存�
   assert.deepEqual(g.discard.map(c=>c.name),['药','药','酒']);
 });
 
-test('侠客只能额外选一名毛皮族，距离只增加来向，标签不会污染下局',()=>{
-  const g=escortGame(), [p,q,r,s,t]=g.players;
-  p.hp=1;
-  r.tags.push('毛皮族');s.tags.push('毛皮族');
-  const out=g.distance(p,q), back=g.distance(q,p);
-  exhaust(g.activate(p,'自陨',q),req=>{
-    if (req.title!=='侠客') return;
-    if(req.options[0]==='发动') return '发动';
-    assert.deepEqual(req.options,[r,s]);
-    return r;
-  });
-  assert.deepEqual([p,q,r,s,t].map(x=>x.tags.includes('侠客')),[true,false,true,false,false]);
-  assert.equal(g.distance(p,q),out);
-  assert.equal(g.distance(q,p),back+1);
-  assert.equal(g.distance(q,r),2);
-  assert.equal(g.distance(r,q),1);
-  assert.equal(g.distance(p,p),0);
-  assert.ok(!escortGame().players[0].tags.includes('侠客'));
-});
-
-test('静和藏限制自陨的目标，侠客可只赋予自己',()=>{
+test('静和藏限制自陨的目标，船长自陨后不再改变距离',()=>{
   const g=escortGame(), [p,q,r,s]=g.players;
   g.silence={owner:s,group:[p,q,r]};
   g.guard={owner:s,target:r};
   assert.deepEqual(g.skillTargets(p,'自陨'),[q]);
   p.hp=1;s.tags.push('毛皮族');
-  exhaust(g.activate(p,'自陨',q),req=>req.title==='侠客' && req.options.includes('发动') ? '发动' : null);
-  assert.ok(p.tags.includes('侠客'));
-  assert.ok(!s.tags.includes('侠客'));
+  const before=g.distance(q,p);
+  exhaust(g.activate(p,'自陨',q),req=>assert.notEqual(req.title,'侠客'));
+  assert.equal(g.distance(q,p),before);
+  assert.deepEqual(p.skills,['护航','自陨']);
 });
 
 test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复两点只触发一次鼓舞',()=>{
@@ -2130,7 +2119,7 @@ test('共处只适用于指定自己的基本牌或非延时锦囊，闪电仍�
 test('共处排除已有目标、同族和不可指定者，铁索连环可多指定一人',()=>{
   const g=otohimeGame(), [p,q,r,s,t,u]=g.players;
   s.tags=['龙宫王国','人鱼'];
-  q.tags=['侠客','毛皮族'];
+  q.tags=['侠客团','毛皮族'];
   g.guard={owner:p,target:t};
   g.silence={owner:p,group:[p,q,r,s,t]};
   const c=card('连营');
@@ -2347,7 +2336,7 @@ test('诺兰度开局可声明自己、第八位，七名其他角色各表态�
 test('大话双向固定距离为1，不影响其他配对、自己或死亡后的距离',()=>{
   const g=nolandGame('忠'), [p,q,r,,,target]=g.players;
   target.gear=[card('绝影')];
-  q.tags.push('侠客');
+  q.gear.push(card('绝影'));
   makeClaim(g,target,3,[q,target]);
   assert.equal(g.distance(q,target),1);
   assert.equal(g.distance(target,q),1);
@@ -2475,4 +2464,251 @@ test('金乡也结算信鸽、赠予、毒的转交和交还手牌，战象阻�
   assert.equal(draws,3);
   exhaust(g.single(p,q,'互市'),count);
   assert.equal(draws,4);
+});
+
+function burningGame(general,role='主') {
+  const g=new Game({general,role,random:seeded(72)});
+  for (const p of g.players) {
+    p.hand=[];
+    if (p.id) {
+      p.skills=[];
+      p.tags=['人类'];
+      p.hp=p.max=4;
+    }
+  }
+  g.pile=Array.from({length:50},()=>card('闪'));
+  g.active=g.players[0];
+  g.phase='出牌';
+  return g;
+}
+
+test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种族',()=>{
+  const g=burningGame('费舍尔·泰格','忠'),[p,q]=g.players;
+  assert.deepEqual([p.alias,p.pack,p.gender,p.baseHp,p.ability,p.faction,p.rarity],
+    ['英雄泰格','燃烧生命','男',4,'打','贼','稀有']);
+  assert.deepEqual(p.tags,['太阳海贼团','鱼人','天龙人奴隶']);
+  assert.deepEqual(p.skills,['解放','不屈','除烙']);
+  q.skills=['共处'];
+  q.tags=['人鱼'];
+  assert.equal(exhaust(g.coexist(q,'药',[q]),()=>p),p);
+  const y=burningGame('霜月康家').players[0];
+  assert.deepEqual([y.alias,y.pack,y.gender,y.baseHp,y.ability,y.faction,y.rarity],
+    ['白舞大名','燃烧生命','男',5,'知','民','稀有']);
+  assert.deepEqual(y.tags,['和之国','SMILE','人类','能力者']);
+  assert.deepEqual(y.skills,['爆笑','失感','隐居']);
+});
+
+test('解放在每轮开始可选自己等任意多人，弃判定牌加实际复原人数，发动一次后不再询问',()=>{
+  const g=burningGame('费舍尔·泰格'),[p,q,r,s,t]=g.players;
+  const run=g.run(), first=run.next().value;
+  assert.equal(first.title,'解放');
+  assert.equal(first.min,1);
+  assert.equal(first.count,8);
+  let state=run.next(null);
+  for (let i=0;i<200 && state.value.title!=='解放';i++) state=run.next(state.value.type==='discard'?bot(g,state.value):null);
+  assert.equal(g.round,2);
+  assert.ok(!p.used.has('解放'));
+  p.faceDown=p.linked=q.linked=t.faceDown=true;
+  const delays=[card('断粮'),card('围城'),card('落雷')];
+  q.delays=delays.slice(0,2);
+  r.delays=delays.slice(2);
+  t.delays=[card('围城')];
+  q.gear=[card('绝影')];
+  const answer=seatSelection(state.value,[p,q,r,s]).answer;
+  assert.equal(g.liberationCount(answer),5);
+  const before=p.hand.length;
+  state=run.next(answer);
+  while (state.value.cue?.kind!=='draw') state=run.next();
+  assert.equal(p.hand.length,before+5);
+  assert.ok(delays.every(c=>g.discard.includes(c)));
+  assert.deepEqual([p.linked,p.faceDown,q.linked,q.gear.length,q.delays.length,r.delays.length,t.faceDown,t.delays.length],
+    [false,false,false,1,0,0,true,1]);
+  assert.ok(p.used.has('解放'));
+  assert.ok(g.offerLiberation(p).next().done);
+});
+
+test('不屈只在濒死有效，跳过人类和转化桃，非人类的桃救负体力，酒自救不加成',()=>{
+  const g=burningGame('费舍尔·泰格'), [p,q,r,s]=g.players;
+  p.hp=1;
+  q.hand=[card('药')];
+  r.skills=['鼓舞'];
+  r.hand=[card('酒')];
+  s.tags=['毛皮族'];
+  s.hand=[card('药')];
+  exhaust(g.damage(p,null,2),req=>{
+    if (req.type==='reply') { assert.equal(req.p,s); return reply(req); }
+  });
+  assert.deepEqual([p.alive,p.hp,q.hand.length,r.hand.length,s.hand.length],[true,1,1,1,0]);
+  exhaust(g.usePeach(s,p));
+  assert.equal(p.hp,2);
+  exhaust(g.usePeach(q,p));
+  assert.equal(p.hp,3);
+  p.hand=[card('酒')];
+  exhaust(g.damage(p,null,3),reply);
+  assert.equal(p.hp,1);
+  p.hand=[card('药')];
+  exhaust(g.damage(p,null),reply);
+  assert.equal(p.hp,2);
+});
+
+test('除烙两次跳过可分别支付手牌和装备，两个出牌阶段分别可出杀，然后才弃牌',()=>{
+  const g=burningGame('费舍尔·泰格'),[p,q]=g.players;
+  const cost=card('酒'), gear=card('绝影');
+  p.delays=[card('围城'),card('断粮')];
+  p.gear=[gear];
+  p.hand=[cost,card('攻'),card('攻'),...Array.from({length:6},()=>card('闪'))];
+  const flow=[];
+  exhaust(g.turn(p),req=>{
+    if (req.title==='除烙') {
+      if (req.options[0]==='发动') { flow.push(g.phase); return '发动'; }
+      return g.phase==='摸牌'?cost:gear;
+    }
+    if (req.type==='play') {
+      assert.ok(g.extraPlay);
+      if (g.attacks) return null;
+      flow.push('额外出牌');
+      return {card:p.hand[0],targets:[q]};
+    }
+    if (req.type==='discard') { flow.push('弃牌'); return bot(g,req); }
+  });
+  assert.deepEqual(flow,['摸牌','出牌','额外出牌','额外出牌','弃牌']);
+  assert.equal(q.hp,2);
+  assert.equal(p.hand.length,p.hp);
+  assert.ok(g.discard.includes(cost) && g.discard.includes(gear));
+});
+
+test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前，可放弃',()=>{
+  for (const tag of ['天龙人奴隶','太阳海贼团','人类']) {
+    const g=burningGame('费舍尔·泰格'),[p,q]=g.players;
+    p.hand=[card('攻')];
+    q.tags=[tag];
+    q.delays=[card('断粮')];
+    const plays=[];
+    exhaust(g.turn(q),req=>{
+      if (req.type==='play') plays.push(g.extraPlay);
+      if (req.title==='除烙') {
+        assert.equal(req.p,p);
+        assert.notEqual(tag,'人类');
+        return tag==='天龙人奴隶'?'发动':null;
+      }
+    });
+    assert.deepEqual(plays,tag==='天龙人奴隶'?[false,true]:[false]);
+  }
+  const g=burningGame('费舍尔·泰格','忠');
+  g.players[0].hand=[card('攻')];
+  assert.equal(g.offerExtraPlay(g.players[0]).next().value,false);
+});
+
+test('爆笑先插入濒死救援，再摸三弃二，可以弃装备，额外阶段不刷新',()=>{
+  const g=burningGame('霜月康家'),[p,q]=g.players;
+  const gear=card('绝影');
+  p.hp=1;
+  p.gear=[gear];
+  q.hand=[card('药')];
+  const order=[];
+  exhaust(g.activate(p,'爆笑',p),req=>{
+    if (req.type==='reply') { order.push('救援'); return reply(req); }
+    if (req.cue?.kind==='draw') order.push(req.cue.count);
+    if (req.type==='multi') {
+      assert.equal(req.count,2);
+      order.push('弃牌');
+      return [gear,p.hand[1]];
+    }
+  });
+  assert.deepEqual(order,['救援',3,'弃牌']);
+  assert.deepEqual([p.hp,p.hand.length,p.gear.length],[1,2,0]);
+  g.extraPlay=true;
+  assert.deepEqual(g.skillTargets(p,'爆笑'),[]);
+  g.resetTurn();
+  assert.deepEqual(g.skillTargets(p,'爆笑'),[p]);
+  g.active=q;
+  assert.deepEqual(g.skillTargets(p,'爆笑'),[]);
+  g.active=p;
+  exhaust(g.activate(p,'爆笑',p),req=>assert.notEqual(req.cue?.kind,'draw'));
+  assert.equal(p.alive,false);
+});
+
+test('失感让黑杀通过仁王盾、判定视为红桃，不改实体牌和转手后的花色',()=>{
+  const g=burningGame('霜月康家'),[p,q]=g.players;
+  const slash=card('攻');
+  q.gear=[card('仁王盾')];
+  p.hand=[slash];
+  exhaust(g.play(p,slash,[q]));
+  assert.equal(q.hp,3);
+  assert.equal(slash.suit,'♠');
+  assert.equal(g.suit(q,slash),'♠');
+  p.gear=[card('八卦阵')];
+  assert.ok(exhaust(g.reply(p,'闪','测试',q),reply));
+  exhaust(g.resolveDelay(p,card('围城')));
+  assert.ok(!g.skipPlay);
+  g.pile.push({...card('闪'),suit:'♣'});
+  exhaust(g.resolveDelay(p,card('断粮')));
+  assert.ok(g.skipDraw);
+  exhaust(g.resolveDelay(p,card('落雷')));
+  assert.equal(p.hp,p.max);
+  assert.equal(p.delays.length,0);
+  assert.equal(q.delays[0].name,'落雷');
+  assert.ok(g.log.some(e=>e.text.includes('失感视为♥')));
+});
+
+test('火攻展示与弃牌两侧都应用失感',()=>{
+  const g=burningGame('霜月康家'),[p,q]=g.players;
+  p.hand=[card('闪')];
+  q.hand=[{...card('攻'),suit:'♥'}];
+  exhaust(g.single(p,q,'火计'),reply);
+  assert.equal(q.hp,3);
+  p.hand=[card('闪')];
+  exhaust(g.single(q,p,'火计'),reply);
+  assert.equal(p.hp,p.max-1);
+});
+
+test('隐居猜错可放弃或弃置装备，按牌背位置或公开区域获得牌，猜前不泄露真实花色',()=>{
+  for (const zone of ['放弃','hand','gear','delays']) {
+    const g=burningGame('霜月康家'),[p,q]=g.players;
+    const secret=card('闪'),cost=card('绝影');
+    p.hand=[secret]; p.gear=[cost];
+    q.hand=[card('攻'),card('药')]; q.gear=[card('青釭剑')];q.delays=[card('围城')];
+    const take=zone==='放弃'?null:q[zone].at(-1);
+    let confirms=0;
+    exhaust(g.offerSeclusion(p),req=>{
+      if (req.type==='take') {
+        assert.equal(req.handCount,2);
+        assert.deepEqual(req.visible,[...q.gear,...q.delays]);
+        return zone==='hand'?{handIndex:1}:take;
+      }
+      if (req.type!=='pick') return;
+      if (req.p===q) {
+        assert.equal(req.promptCard,null);
+        assert.ok(!req.reason.includes(secret.suit));
+        return '是♥';
+      }
+      if (req.options[0]==='发动') return ++confirms===2 && !take?null:'发动';
+      return req.options.includes(q)?q:cost;
+    });
+    assert.equal(confirms,2);
+    assert.equal(p.hiddenMarks,0);
+    assert.deepEqual(p.hand,take?[secret,take]:[secret]);
+    assert.equal(g.discard.includes(cost),!!take);
+  }
+});
+
+test('隐居只看印刷花色，隐等于上限仍存活，超过则直接死亡并计入死亡次序',()=>{
+  const g=burningGame('霜月康家','忠'), [p,q]=g.players;
+  p.hiddenMarks=p.max-1;
+  p.hand=[card('药'),{...card('闪'),suit:'♥'}];
+  q.hand=[card('药')];
+  const guess=(c,answer)=>exhaust(g.offerSeclusion(p),req=>{
+    assert.notEqual(req.type,'reply');
+    if (req.type!=='pick') return;
+    if (req.p===q) return answer;
+    if (req.options[0]==='发动') return '发动';
+    return req.options.includes(q)?q:c;
+  });
+  guess(p.hand[0],'不是♥');
+  assert.equal(p.hiddenMarks,p.max);
+  assert.equal(p.alive,true);
+  guess(p.hand[1],'是♥');
+  assert.equal(p.alive,false);
+  assert.equal(p.deathOrder,1);
+  assert.equal(q.hand.length,1);
 });
