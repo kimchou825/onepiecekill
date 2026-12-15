@@ -156,6 +156,10 @@
   const revealed = p => p === me || p === game.lord || !p.alive || !!game.winner;
 
   // The board and the player sheet share one public face, including role guesses.
+  // Only generals with a supplied illustration replace the cloud paper.
+  const portraits = {
+    沈听澜: 'assets/generals/沈听澜.jpg'
+  };
   function nameplate(name) {
     const long = [...name].length > 4;
     const parts = name.split('·');
@@ -176,8 +180,9 @@
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
-    return `<span class="general ${faction[p.faction]}">
-      <span class="portrait" aria-hidden="true">${icon('cloud-border')}</span>
+    const portrait = portraits[p.name];
+    return `<span class="general ${faction[p.faction]}${portrait ? ' has-portrait' : ''}">
+      <span class="portrait${portrait ? ' illustrated' : ''}" aria-hidden="true">${portrait ? `<img alt="" draggable="false" src="${portrait}">` : icon('cloud-border')}</span>
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
