@@ -33,7 +33,8 @@ const ZhuLu = (() => {
     tags:['海军','能力者','人类'], ability:'射', skills:['寂静','寻医','藏孤']
   });
   generals.push({
-    name:'未命名·知', pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
+    name:'文斯莫克·索拉', portrait:'assets/generals/sora.jpg',
+    pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
     tags:['人类'], ability:'知', rarity:'稀有', skills:['鼓舞','服药']
   });
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;

@@ -804,7 +804,10 @@ function supportGame() {
 
 test('燃烧生命新增民势力知系武将，鼓舞将自己的酒视为桃，可连续回复和救援他人', () => {
   const g=supportGame(),[p,q]=g.players;
-  assert.deepEqual([p.pack,p.faction,p.max,p.ability,p.gender],['燃烧生命','民',4,'知','女']);
+  assert.deepEqual([p.name,p.pack,p.faction,p.max,p.ability,p.gender],['文斯莫克·索拉','燃烧生命','民',4,'知','女']);
+  assert.equal(p.portrait,'assets/generals/sora.jpg');
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
+  assert.equal(p.rarity,'稀有');
   assert.ok(p.tags.includes('人类'));
   assert.deepEqual(p.skills,['鼓舞','服药']);
   g.active=p;
