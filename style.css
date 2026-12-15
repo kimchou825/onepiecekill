@@ -814,7 +814,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .choices button { gap: 10px; padding: 10px 12px; }
   #dial { width: 46cqw; }
 }
-@media (max-width: 630px) and (max-aspect-ratio: 3/2) {
+@media (orientation: landscape) and (max-width: 630px) and (max-aspect-ratio: 3/2) {
   #mine .seat { width: min(106cqh,93cqw); aspect-ratio: 1.15; }
   #mine .stats { height: 23%; bottom: 3%; }
   #mine .portrait { bottom: 26%; top: 5%; }
@@ -1113,17 +1113,18 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #status span { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .seat-name.extended ~ .tags { bottom: 45%; }
 .tags small { font-size: clamp(9px,8.1cqw,14px); }
+.tags:not([data-count="0"],[data-count="1"])::after {
+  display: var(--show-count,none);
+  content: "×" attr(data-count);
+  color: #ffe7a8;
+  background: #382c21;
+  font: 600 10px/1.2 sans-serif;
+  border-radius: 2px;
+  padding: 0 3px;
+}
 @container (max-width: 110px) {
-  .tags, .seat-name.extended ~ .tags { bottom: auto; top: 22%; }
+  .tags, .seat-name.extended ~ .tags { bottom: auto; top: 22%; --show-count:block; }
   .tags small:nth-child(n+2) { display:none; }
-  .tags:not([data-count="0"],[data-count="1"])::after {
-    content: "×" attr(data-count);
-    color: #ffe7a8;
-    background: #382c21;
-    font: 600 10px/1.2 sans-serif;
-    border-radius: 2px;
-    padding: 0 3px;
-  }
   .chosen .tags { display: none; }
 }
 @container (max-width: 72px) {
@@ -1465,14 +1466,39 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   #skills button { font-size:13px; padding:4px; }
   #skills small { display:block; margin:2px 0 0; }
 }
-@media (max-width:630px) and (orientation:portrait) {
-  #mine .ability, #mine .buffs { top:33%; left:8%; font-size:10px; }
-  #mine .ability, #mine .buffs b { padding:1px; }
-  #mine .seat-name.extended + :is(.ability,.buffs) {
-    top:22%; left:auto; right:8%; font-size:11cqw;
+@media (orientation:portrait) and (max-width:630px) {
+  #controls button::after { display:none; }
+  #status strong { font-size:1.24em; }
+}
+/* In portrait mode the general spans both the action row and the hand. */
+@media (orientation:portrait) and (max-width:1200px) {
+  .game { min-height:550px; }
+  .dock, .dock:has(#skills:not(:empty)) {
+    grid-template-columns:min(28%,165px) minmax(0,1fr);
+    column-gap:2%;
   }
-  #mine .portrait.illustrated img { object-position:center 18%; }
-  #mine .seat-name.extended + .ability, #mine .seat-name.extended + .buffs b {
-    padding:0 1cqw;
+  #mine { grid-column:1; grid-row:1 / -1; padding:0; }
+  #mine .seat { width:min(62cqh,96cqw); aspect-ratio:.68; }
+  #mine .portrait.illustrated img { width:100%; height:100%; inset:0; }
+  #mine .seat-name.extended { font-size:min(12.5cqw,14px); padding-block:1.5%; }
+  #mine .ability, #mine .buffs {
+    top:27%; left:6%; font-size:clamp(10px,11cqw,14px); flex-direction:column;
   }
+  #mine .ability, #mine .buffs b { padding:1cqw; }
+  #mine .tags {
+    inset:auto 6% 42% 25%; flex-direction:row; justify-content:flex-end; --show-count:block;
+  }
+  #mine .tags small:not(:first-child) { display:none; }
+  #mine .tags:not([data-count="0"],[data-count="1"]) small { max-width:70%; }
+  #controls { grid-column:2; grid-row:1; }
+  #hand {
+    grid-column:2; overflow-x:auto; overflow-y:hidden;
+    justify-content:safe center; scrollbar-width:thin;
+  }
+  #hand .card {
+    --w:min(56cqh,max(44px,(100cqw + 3px)/var(--count) - 3px));
+    --gap:clamp(-3px,(100cqw - var(--w)*var(--count))/max(1,var(--count) - 1),3px);
+  }
+  #hand:has(:nth-child(6):last-child) .card { --w:min(56cqh,calc((100cqw + 15px)/6)); }
+  #hand:has(:nth-child(7)) .card { --gap:3px; }
 }
