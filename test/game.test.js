@@ -494,6 +494,50 @@ test('扩展包、势力、人物标签和能力随选将入局，主公加一�
   assert.equal(expansion('主').lord.max,4);
 });
 
+test('每名武将都配置性别并在选将后带入对局', () => {
+  const {generals} = require('../game');
+  for (const hero of generals) {
+    assert.ok(['男','女'].includes(hero.gender),hero.name);
+    const g = new Game({general:hero.name,role:'主',random:seeded(15)});
+    assert.equal(g.players[0].gender,hero.gender,hero.name);
+  }
+  assert.deepEqual(generals.filter(h=>h.pack==='基础' && h.gender==='女').map(h=>h.name),['甄姬','貂蝉']);
+  assert.equal(expansion().players[0].gender,'男');
+  assert.equal(supportGame().players[0].gender,'女');
+});
+
+test('雌雄双股剑只对异性询问发动，双向生效，目标可弃手牌或让使用者摸牌', () => {
+  const {generals} = require('../game');
+  const male = generals.find(h=>h.skills.includes('寂静'));
+  const female = generals.find(h=>h.skills.includes('鼓舞'));
+  const base = name => generals.find(h=>h.name===name);
+  for (const [user,target,action] of [
+    [male,female,'弃牌'], [female,male,'摸牌'], [male,female,'空手'],
+    [female,male,'放弃'], [male,base('刘备'),'不触发'], [female,base('甄姬'),'不触发']
+  ]) {
+    const g = setup(), [p,q] = g.players;
+    Object.assign(p,user);
+    Object.assign(q,target);
+    const hit=card('攻'), cost=card('酒'), draw=card('闪');
+    p.gear.push(card('雌雄双股剑'));
+    p.hand.push(hit);
+    if (action!=='空手') q.hand.push(cost);
+    g.pile=[draw];
+    const asked=[];
+    exhaust(g.play(p,hit,[q]),req=>{
+      if (req.type!=='pick') return;
+      assert.equal(req.title,'雌雄双股剑');
+      asked.push(req.p.id);
+      if (req.p===p) return action==='放弃' ? null : '发动';
+      return action==='弃牌' ? cost : null;
+    });
+    assert.deepEqual(asked,action==='不触发' ? [] : ['放弃','空手'].includes(action) ? [p.id] : [p.id,q.id]);
+    assert.deepEqual(p.hand,['摸牌','空手'].includes(action) ? [draw] : []);
+    assert.deepEqual(q.hand,['弃牌','空手'].includes(action) ? [] : [cost]);
+    assert.equal(g.discard.includes(cost),action==='弃牌');
+  }
+});
+
 test('寂静可放弃、单选、跨首尾选自己与上下家，按存活座次及当前体力限制', () => {
   const g = expansion();
   const [p,q] = g.players;
