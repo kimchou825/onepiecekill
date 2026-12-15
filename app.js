@@ -175,7 +175,64 @@
       <div class="stats"><span class="hp">${hearts}</span><span class="held">${icon('cards')}${p.hand.length}</span></div>
     </button>`;
   }
-  // User-selected illustrations stay local and use the same name across packs.
+  // Built-in card illustrations from noname; user-selected illustrations override them.
+  const defaultArt = {
+    攻: 'assets/cards/sha.png',
+    炎攻: 'assets/cards/sha.png',
+    雷攻: 'assets/cards/sha.png',
+    刺攻: 'assets/cards/cisha.png',
+    闪: 'assets/cards/shan.png',
+    药: 'assets/cards/tao.png',
+    酒: 'assets/cards/jiu.png',
+    毒: 'assets/cards/du.png',
+    整军: 'assets/cards/wuzhong.png',
+    拆营: 'assets/cards/guohe.png',
+    夺粮: 'assets/cards/shunshou.png',
+    单挑: 'assets/cards/juedou.png',
+    箭雨: 'assets/cards/wanjian.png',
+    伏兵: 'assets/cards/nanman.png',
+    休整: 'assets/cards/taoyuan.png',
+    分粮: 'assets/cards/wugu.png',
+    借势: 'assets/cards/jiedao.png',
+    驳令: 'assets/cards/wuxie.png',
+    连营: 'assets/cards/tiesuo.png',
+    火计: 'assets/cards/huogong.png',
+    易装: 'assets/cards/kaihua.png',
+    解毒: 'assets/cards/guaguliaodu.png',
+    互市: 'assets/cards/tuixinzhifu.png',
+    索贡: 'assets/cards/chenghuodajie.png',
+    围城: 'assets/cards/lebu.png',
+    断粮: 'assets/cards/bingliang.png',
+    落雷: 'assets/cards/shandian.png',
+    诸葛连弩: 'assets/cards/zhuge.png',
+    雌雄双股剑: 'assets/cards/cixiong.png',
+    青釭剑: 'assets/cards/qinggang.png',
+    青龙偃月刀: 'assets/cards/qinglong.png',
+    丈八蛇矛: 'assets/cards/zhangba.png',
+    贯石斧: 'assets/cards/guanshi.png',
+    方天画戟: 'assets/cards/fangtian.png',
+    麒麟弓: 'assets/cards/qilin.png',
+    古锭刀: 'assets/cards/guding.png',
+    朱雀羽扇: 'assets/cards/zhuque.png',
+    折戟: 'assets/cards/zheji.png',
+    七星宝刀: 'assets/cards/qixingbaodao.png',
+    倚天剑: 'assets/cards/yitianjian.png',
+    八卦阵: 'assets/cards/bagua.png',
+    藤甲: 'assets/cards/tengjia.png',
+    白银狮子: 'assets/cards/baiyin.png',
+    女装: 'assets/cards/nvzhuang.png',
+    引蜂衣: 'assets/cards/yinfengyi.png',
+    赤兔: 'assets/cards/chitu.png',
+    大宛: 'assets/cards/dawan.png',
+    紫骍: 'assets/cards/zixin.png',
+    绝影: 'assets/cards/jueying.png',
+    的卢: 'assets/cards/dilu.png',
+    爪黄飞电: 'assets/cards/zhuahuang.png',
+    骅骝: 'assets/cards/hualiu.png',
+    战象: 'assets/cards/zhanxiang.png',
+    驽马: 'assets/cards/numa.png',
+    信鸽: 'assets/cards/xinge.png'
+  };
   const art = new Map();
   function clearArt() {
     for (const url of art.values()) URL.revokeObjectURL(url);
@@ -220,11 +277,12 @@
 
   function face(c) {
     const kind = cards[c.name].kind;
+    const img = art.get(c.name) || defaultArt[c.name];
     return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="kind">${kind}</span>
       ${c.gift ? '<span class="gift-seal">赠</span>' : ''}
-      ${art.has(c.name) ? `<img class="illustration" alt="" src="${art.get(c.name)}">` : ''}
+      ${img ? `<img class="illustration" alt="" src="${img}">` : ''}
       <strong class="${c.name.length>2 ? 'long' : ''}" style="--chars:${c.name.length}">${c.name}</strong>
       <span class="ornament"></span>
     </span>`;
