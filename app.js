@@ -155,17 +155,37 @@
   const seatNumber = p => (p.id - game.lord.id + game.players.length) % game.players.length + 1;
   const revealed = p => p === me || p === game.lord || !p.alive || !!game.winner;
 
-  // The board and the player sheet share one public face, including role guesses.
-  // Only generals with a supplied illustration replace the cloud paper.
-  const portraits = {
-    沈听澜: 'assets/generals/沈听澜.jpg'
-  };
+  // Keep both ends of a long name distinguishable even on a small seat.
+  const separator = ch => ['·','・',' '].includes(ch);
+  function nameRows(chars, width) {
+    const n = chars.length;
+    if (n > width * 2) {
+      const head = chars.slice(0,width-1);
+      const tail = chars.slice(-width);
+      if (separator(head.at(-1))) head.pop();
+      if (separator(tail[0])) tail.shift();
+      return [head.join('')+'…',tail.join('')];
+    }
+    let cut = Math.ceil(n/2);
+    // Prefer a nearby word boundary without putting a separator on its own.
+    for (let i = 1; i < n-1; i++) {
+      if (separator(chars[i]) && Math.abs(i+1-n/2) <= 1.5 &&
+          Math.max(i+1,n-i-1) <= width) {
+        cut = i+1;
+        break;
+      }
+    }
+    if (separator(chars[cut]) && cut < width) cut++;
+    return [chars.slice(0,cut).join(''),chars.slice(cut).join('')];
+  }
   function nameplate(name) {
-    const long = [...name].length > 4;
-    const parts = name.split('·');
-    const body = long && parts.length === 2 && parts.every(part => [...part].length <= 4)
-      ? `<span>${parts[0]}·</span><span>${parts[1]}</span>` : name;
-    return `<span class="seat-name${long ? ' extended' : ''}">${body}</span>`;
+    const chars = [...name];
+    if (chars.length <= 4) return `<span class="seat-name">${name}</span>`;
+    const rows = width => nameRows(chars,width).map(row=>`<span>${row}</span>`).join('');
+    return `<span class="seat-name extended" title="${name}">
+      <span class="compact-name">${rows(6)}</span>
+      ${chars.length > 12 ? `<span class="wide-name">${rows(8)}</span>` : ''}
+    </span>`;
   }
   function general(p, detail = false) {
     const role = revealed(p) ? p.role : marks[p.id] || '?';
@@ -180,9 +200,10 @@
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
-    const portrait = portraits[p.name];
-    return `<span class="general ${faction[p.faction]}${portrait ? ' has-portrait' : ''}">
-      <span class="portrait${portrait ? ' illustrated' : ''}" aria-hidden="true">${portrait ? `<img alt="" draggable="false" src="${portrait}">` : icon('cloud-border')}</span>
+    return `<span class="general ${faction[p.faction]}${p.portrait ? ' has-portrait' : ''}">
+      <span class="portrait${p.portrait ? ' illustrated' : ''}" aria-hidden="true">
+        ${p.portrait ? `<img alt="" draggable="false" src="${p.portrait}">` : icon('cloud-border')}
+      </span>
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
@@ -363,6 +384,20 @@
     const name = mode ? '攻' : selected[0].name;
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
+  function renderPrompt() {
+    const [phase,hint] = prompt();
+    $('status').innerHTML = `<strong>${phase}</strong><span></span>`;
+    const message = $('status').lastElementChild;
+    message.textContent = hint;
+    // Keep the action visible when several long names compete for space.
+    const named = game.players.filter(p => [...p.name].length > 4 && hint.includes(p.name));
+    if (named.length && message.scrollHeight > message.clientHeight + 1) {
+      message.title = hint;
+      for (const p of named.sort((a,b)=>b.name.length-a.name.length)) {
+        message.textContent = message.textContent.replaceAll(p.name,seatNumber(p)+'号位');
+      }
+    }
+  }
   function render() {
     hideTip();
     TableMotion.clear();
@@ -385,8 +420,7 @@
     $('hand').classList.toggle('crowded',me.hand.length > 7);
     $('hand').innerHTML = me.alive ? me.hand.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
       : '<div class="spectate">你已阵亡 · 正在观战</div>';
-    const [phase,hint] = prompt();
-    $('status').innerHTML = `<strong>${phase}</strong><span>${hint}</span>`;
+    renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     $('extra').hidden = !modes.length;
     $('extra').textContent = mode ? '取消' : modes.length > 1 ? '更多' : modes[0] || '';
@@ -436,7 +470,10 @@
     for (const btn of panel.querySelectorAll('[data-role-choice]')) btn.setAttribute('aria-pressed',btn.dataset.roleChoice === selectedRole);
     $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配主公、忠臣、反贼或内奸。';
     $('brief').innerHTML = h ? `<header class="hero-title ${faction[h.faction]}">
-      <i>${h.faction}</i><b>${h.name}</b><span>${h.baseHp} 体力${selectedRole === '主' ? ' + 1' : ''}</span></header>
+      ${h.portrait ? `<img class="hero-art" src="${h.portrait}" alt="${h.name}插画">` : ''}
+      <div class="hero-heading"><b>${h.name.replaceAll('·','·<wbr>')}</b>
+        <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}<span>${h.baseHp} 体力${selectedRole === '主' ? ' + 1' : ''}</span></div>
+      </div></header>
       ${heroTags(h)}${skillSheet(h) || '<p>这名武将没有个人技能。</p>'}` :
       '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
     $('brief').scrollTop = 0;
@@ -456,7 +493,7 @@
           const heroes = generals.filter(h => h.pack === pack);
           return `<details class="hero-pack" ${pack === packs[0] || innerWidth >= 960 ? 'open' : ''}>
             <summary>${pack}<small>${heroes.length} 名</small></summary>
-            <div class="hero-picker">${heroes.map(h=>`<button class="${faction[h.faction]}" data-hero="${h.name}">
+            <div class="hero-picker">${heroes.map(h=>`<button class="${faction[h.faction]}${[...h.name].length > 6 ? ' long-hero' : ''}" data-hero="${h.name}">
               <i>${h.faction}</i><span>${h.name}</span></button>`).join('')}</div>
           </details>`;
         }).join('')}
@@ -474,14 +511,14 @@
       !myTurn() || step.type !== 'play' ? '在你的出牌阶段发动。' : '当前没有符合条件的角色。';
     modal(name+' · 限定技',`<p>${skills[name]}</p>${options.length ?
       '<h3>选择角色发动</h3><div class="choices">'+options.map(p=>
-        `<button data-skill="${name}" data-recipient="${p.id}">${p.name}${p===me ? '（我）':''} · 体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</button>`
+        `<button data-skill="${name}" data-recipient="${p.id}"><span>${p.name}${p===me ? '（我）':''}</span><small>体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</small></button>`
       ).join('')+'</div>' : '<p>'+hint+'</p>'}`);
   }
   function showResult() {
     const won = game.winner.includes(me.role);
     const team = {主忠:'主公与忠臣',反:'反贼',内:'内奸'}[game.winner];
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
-      <div class="results">${game.players.map(p=>`<div>${badge(p.role)}${p.name}${p===me?'（我）':''}<small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
+      <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
       <button class="primary wide" data-new>再来一局</button>`);
   }
   function showPick() {
@@ -518,6 +555,7 @@
         <div class="bio">
           <h3>${hidden ? '身份未明' : roles[p.role].name}</h3>
           <dl>
+            ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
             <dt>攻击范围</dt><dd>${range(p)}</dd>
@@ -768,6 +806,7 @@
   window.addEventListener('resize',() => {
     hideTip();
     TableMotion.clear();
+    renderPrompt();
     previewAttack();
   });
   $('volume').innerHTML = icon('sound');

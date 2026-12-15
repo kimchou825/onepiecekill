@@ -13,6 +13,8 @@ for (const file of ['deck.js','game.js','motion.js','app.js']) {
   let code = read(file);
   if (file === 'app.js') {
     code = code.replace(/assets\/cards\/[a-z0-9_]+\.png/g, file => data(file,'image/png'));
+  }
+  if (file === 'game.js') {
     code = code.replace(/assets\/generals\/[^"'\\\s]+\.(jpe?g|png|webp)/gi, (file, ext) => {
       const kind = ext.toLowerCase();
       const mime = kind === 'png' ? 'image/png' : kind === 'webp' ? 'image/webp' : 'image/jpeg';

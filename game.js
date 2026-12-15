@@ -26,7 +26,8 @@ const ZhuLu = (() => {
     tags:['人类'], ability:'', skills:[]
   }));
   generals.push({
-    name:'沈听澜', pack:'燃烧生命', faction:'军', baseHp:3, gender:'男',
+    name:'唐吉诃德·罗西南迪', alias:'柯拉松', portrait:'assets/generals/rosinante.jpg',
+    pack:'燃烧生命', faction:'军', baseHp:3, gender:'男',
     tags:['海军','能力者','人类'], ability:'射', skills:['寂静','寻医','藏孤']
   });
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;

@@ -465,7 +465,7 @@ test('丈八蛇矛消耗两张牌作一次攻击，方天画戟只对最后一�
 });
 
 function expansion(role = '忠') {
-  const g = new Game({general:'沈听澜',role,random:seeded(17)});
+  const g = new Game({general:'唐吉诃德·罗西南迪',role,random:seeded(17)});
   for (const p of g.players) p.hand = [];
   g.active = g.players[0];
   g.phase = '出牌';
@@ -480,7 +480,10 @@ test('扩展包、势力、人物标签和能力随选将入局，主公加一�
   const g = expansion();
   const p = g.players[0];
   assert.equal(new Set(g.players.map(t=>t.name)).size,8);
-  assert.deepEqual([p.name,p.pack,p.faction,p.hp,p.max,p.ability],['沈听澜','燃烧生命','军',3,3,'射']);
+  assert.deepEqual([p.name,p.pack,p.faction,p.hp,p.max,p.ability],['唐吉诃德·罗西南迪','燃烧生命','军',3,3,'射']);
+  assert.equal(p.alias,'柯拉松');
+  assert.equal(p.portrait,'assets/generals/rosinante.jpg');
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   assert.deepEqual(p.tags,['海军','能力者','人类']);
   assert.deepEqual(p.skills,['寂静','寻医','藏孤']);
   assert.equal(expansion('主').lord.max,4);
