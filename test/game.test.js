@@ -22,19 +22,124 @@ function exhaust(stream, answer = () => null) {
 }
 
 function setup() {
-  const g = new Game({role:'主', random:seeded(5)});
+  const g = new Game({role:'主', general:'刘备', random:seeded(5)});
   for (const p of g.players) p.hand = [];
   return g;
 }
 const card = name => ({ name, rank: '5', suit: '♠' });
 const reply = r => r.options?.[0];
 
+test('摸牌提示只含实际张数，重铸和体验局沿用相同事件', () => {
+  const g = setup();
+  const [p,q] = g.players;
+  g.pile = [card('闪')];
+  const drawn = g.drawCards(q,2).next().value;
+  assert.equal(drawn.focus,q);
+  assert.deepEqual(drawn.cue,{kind:'draw',count:1});
+  assert.equal(drawn.card,null);
+  assert.ok(!drawn.text.includes('闪'));
+  p.hand.push(card('连营'));
+  const recast = g.play(p,p.hand[0],[]);
+  recast.next();
+  assert.deepEqual(recast.next().value.cue,{kind:'draw',count:1});
+  const tutorial = new Game({tutorial:true,random:seeded(4)}).run();
+  assert.deepEqual(tutorial.next().value.cue,{kind:'draw',count:2});
+  assert.equal(tutorial.next().value.type,'play');
+});
+
+test('所有可主动使用的牌都按印刷牌名宣告，并提供出牌或攻击提示', () => {
+  for (const [name,def] of Object.entries(cards)) {
+    if (def.passive || def.reply) continue;
+    const g = setup();
+    const [p,q] = g.players;
+    const print = deck.find(c => c.name === name);
+    p.hand.push(print);
+    p.hp--;
+    q.hand.push(card('闪'));
+    q.gear.push(card('诸葛连弩'));
+    const plan = g.plan(p,print);
+    assert.equal(plan.reason,undefined,def.label);
+    const targets = plan.targets.slice(0,plan.min);
+    const event = g.play(p,print,targets).next().value;
+    assert.equal(event.card,print);
+    assert.ok(event.text.includes('「'+print.label+'」'));
+    assert.equal(event.cue.kind,def.attack ? 'attack' : 'use');
+    assert.equal(event.cue.source,p.id);
+    if (def.replyWith) assert.deepEqual(event.cue.targets,[1,2,3,4,5,6,7]);
+  }
+});
+
+test('顺手牵羊、信鸽用牌背转移手牌，公开赠予展示牌面', () => {
+  const g = setup();
+  const [p,q] = g.players;
+  const secret = deck.find(c => c.label === '桃' && c.gift);
+  q.hand.push(secret);
+  const take = g.take(p,q,'夺粮');
+  take.next();
+  const gain = take.next(null).value;
+  assert.deepEqual(gain.cue,{kind:'move',from:1,to:0,count:1});
+  assert.equal(gain.card,null);
+  assert.ok(!gain.text.includes(secret.label));
+  const sent = g.send(p,secret,q,'信鸽').next().value;
+  assert.deepEqual(sent.cue,{kind:'move',from:0,to:1,count:1});
+  assert.equal(sent.card,null);
+  const gift = g.send(q,secret,p,'赠予').next().value;
+  assert.equal(gift.card,secret);
+  assert.ok(gift.text.includes('「桃」'));
+});
+
+test('多目标攻击、闪和扣血分别发出提示，伤害数值按防具结算', () => {
+  const g = setup();
+  const [p,q,r,s] = g.players;
+  p.gear.push(card('方天画戟'));
+  p.hand.push(card('炎攻'));
+  q.hand.push(card('闪'));
+  r.gear.push(card('藤甲'));
+  s.gear.push(card('白银狮子'));
+  g.boost = true;
+  const cues = [];
+  exhaust(g.play(p,p.hand[0],[q,r,s]),event => {
+    if (event.cue) cues.push([event.focus.id,event.cue]);
+    return reply(event);
+  });
+  assert.deepEqual(cues,[
+    [1,{kind:'attack',source:0,targets:[1,2,3],name:'炎攻'}],
+    [1,{kind:'dodge'}],
+    [2,{kind:'loss',amount:3}],
+    [3,{kind:'loss',amount:1}]
+  ]);
+});
+
+test('借势与追击从实际出牌者连线，单挑响应和赠予不连线', () => {
+  const g = setup();
+  const [p,q,r] = g.players;
+  p.hand.push(card('借势'));
+  q.gear.push(card('青龙偃月刀'));
+  q.hand.push(card('攻'),card('雷攻'));
+  r.hand.push(card('闪'));
+  const attacks = [];
+  const answer = event => {
+    if (event.cue?.kind === 'attack') attacks.push(event.cue);
+    return event.type === 'pick' ? r : reply(event);
+  };
+  exhaust(g.play(p,p.hand[0],[q]),answer);
+  p.hand.push(card('单挑'));
+  q.hand.push(card('攻'));
+  exhaust(g.play(p,p.hand[0],[q]),answer);
+  p.hand.push({...card('攻'),gift:true});
+  exhaust(g.play(p,p.hand[0],[q],'赠予'),answer);
+  assert.deepEqual(attacks,[
+    {kind:'attack',source:1,targets:[2],name:'攻'},
+    {kind:'attack',source:1,targets:[2],name:'雷攻'}
+  ]);
+});
+
 test('军八身份、起手牌、主公加体力与首回合', () => {
   for (const role of ['主','忠','内','反','随机']) {
     const g = new Game({role,random:seeded(11)});
     if (role !== '随机') assert.equal(g.players[0].role,role);
     assert.deepEqual(g.players.map(p=>p.role).sort(),identities.slice().sort());
-    assert.ok(g.players.every(p => p.hand.length === 4 && p.hp === (p === g.lord ? 5 : 4)));
+    assert.ok(g.players.every(p => p.hand.length === 4 && p.hp === p.baseHp + Number(p === g.lord)));
     assert.equal(new Set(g.players.map(p=>p.name)).size,8);
     const it = g.run();
     let state = it.next();
@@ -43,9 +148,9 @@ test('军八身份、起手牌、主公加体力与首回合', () => {
     assert.equal(g.lord.hand.length,6);
     const discard = it.next(null).value;
     assert.equal(discard.type,'discard');
-    assert.equal(discard.count,1);
-    it.next([g.lord.hand.find(c => c.name !== '毒')]);
-    assert.equal(g.lord.hand.length,5);
+    assert.equal(discard.count,6 - g.lord.max);
+    it.next(g.lord.hand.filter(c => c.name !== '毒').slice(0,discard.count));
+    assert.equal(g.lord.hand.length,g.lord.max);
   }
 });
 
@@ -357,4 +462,168 @@ test('丈八蛇矛消耗两张牌作一次攻击，方天画戟只对最后一�
   assert.equal(g.plan(p,p.hand[0]).max,3);
   exhaust(g.play(p,p.hand[0],[q,r,s]));
   assert.deepEqual([q.hp,r.hp,s.hp],[2,3,3]);
+});
+
+function expansion(role = '忠') {
+  const g = new Game({general:'沈听澜',role,random:seeded(17)});
+  for (const p of g.players) p.hand = [];
+  g.active = g.players[0];
+  g.phase = '出牌';
+  return g;
+}
+
+test('扩展包、势力、人物标签和能力随选将入局，主公加一点体力', () => {
+  const {generals,factions} = require('../game');
+  assert.deepEqual(factions,['军','贼','民','革','政']);
+  assert.ok(generals.every(h=>h.pack && factions.includes(h.faction)));
+  assert.equal(generals.filter(h=>h.pack==='基础').length,16);
+  const g = expansion();
+  const p = g.players[0];
+  assert.equal(new Set(g.players.map(t=>t.name)).size,8);
+  assert.deepEqual([p.name,p.pack,p.faction,p.hp,p.max,p.ability],['沈听澜','燃烧生命','军',3,3,'射']);
+  assert.deepEqual(p.tags,['海军','能力者','人类']);
+  assert.deepEqual(p.skills,['寂静','寻医','藏孤']);
+  assert.equal(expansion('主').lord.max,4);
+});
+
+test('寂静可放弃、单选、跨首尾选自己与上下家，按存活座次及当前体力限制', () => {
+  const g = expansion();
+  const [p,q] = g.players;
+  const ids = () => g.silenceGroups(p).map(group=>group.map(t=>t.id).join('')).sort();
+  assert.deepEqual(ids(),['0','01','1','7','70','701']);
+  exhaust(g.offerSilence(p));
+  assert.equal(g.silence,null);
+  p.hp=2;
+  q.alive=false;
+  assert.deepEqual(ids(),['0','02','2','7','70']);
+  p.hp=1;
+  assert.deepEqual(ids(),['0','2','7']);
+  p.gear.push(card('麒麟弓'));
+  assert.equal(ids().length,7);
+  exhaust(g.offerSilence(p),r=>r.options?.find(arr=>arr.includes(p)));
+  assert.ok(g.hasSilence(p));
+  g.turn(p).next();
+  assert.equal(g.silence,null);
+});
+
+test('静只在本人出牌阶段限制用牌，涵盖群体、赠予及借刀的第二目标', () => {
+  const g = expansion();
+  const [p,q,r] = g.players;
+  g.silence={owner:p,group:[p,q]};
+  q.gear.push(card('麒麟弓'));
+  assert.deepEqual(g.plan(p,card('攻')).targets,[q]);
+  assert.deepEqual(g.plan(p,{...card('药'),gift:true},'赠予').targets,[q]);
+  assert.deepEqual(g.inReach(q,p),[p]);
+  assert.deepEqual(g.massTargets(p,'分粮'),[p,q]);
+  assert.deepEqual(g.massTargets(p,'伏兵'),[q]);
+  assert.throws(()=>g.play(p,card('攻'),[r]).next(),/不能指定/);
+  g.active=q;
+  assert.ok(!g.canTarget(q,r));
+  assert.ok(g.canTarget(p,r));
+  g.phase='判定';
+  assert.ok(g.canTarget(q,r));
+});
+
+test('静的牌面按观看者隔离，换装、弃牌、失去标记后仍暗置，重洗后清除', () => {
+  const g = expansion();
+  const [outside,p,q] = g.players;
+  g.active=p;
+  g.silence={owner:outside,group:[p,q]};
+  const armor=card('白银狮子'), other=card('藤甲'), cost=card('药');
+  p.hand.push(armor,other,cost);
+  p.hp--;
+  for (const c of [armor,other]) {
+    exhaust(g.play(p,c,[]),e=>{
+      assert.ok(!e.card);
+      assert.doesNotMatch(e.text,/白银狮子|藤甲/);
+    });
+    assert.ok(p.gear.includes(c));
+    assert.ok(g.isHidden(c,outside));
+    assert.ok(!g.isHidden(c,p) && !g.isHidden(c,q));
+  }
+  assert.equal(p.hp,p.max);
+  g.phase='弃牌';
+  exhaust(g.drop(p,[cost]));
+  g.silence=null;
+  exhaust(g.drop(p,[other]));
+  assert.deepEqual(g.discard,[armor,cost,other]);
+  assert.ok(g.discard.every(c=>g.isHidden(c) && !g.isHidden(c,q)));
+  g.silence={owner:outside,group:[outside]};
+  assert.ok(g.isHidden(armor));
+  g.pile=[];
+  for (let i=0;i<3;i++) assert.ok(!g.isHidden(g.top()));
+});
+
+test('同组能看到明细，组外无懈可击提示、记录和动画不暴露暗牌', () => {
+  const g=expansion();
+  const [me,p,q]=g.players;
+  g.active=p;
+  g.silence={owner:me,group:[p,q]};
+  me.hand.push(card('驳令'));
+  p.hand.push(card('单挑'));
+  exhaust(g.play(p,p.hand[0],[q]),e=>{
+    if (e.type==='reply') {
+      assert.match(e.reason,/暗牌/);
+      assert.equal(e.trick,null);
+      return e.options[0];
+    }
+    assert.doesNotMatch(e.text,/决斗/);
+    if (e.focus===q && /暗牌结算/.test(e.text)) {
+      assert.equal(e.card,null);
+      assert.equal(e.cue.kind,'move');
+    }
+  });
+  assert.ok(g.isHidden(g.discard.at(-1)));
+  g.silence={owner:me,group:[me,p]};
+  const c=card('麒麟弓');
+  p.hand.push(c);
+  const event=g.play(p,c,[]).next().value;
+  assert.equal(event.card,c);
+  assert.match(event.text,/麒麟弓/);
+  assert.ok(g.isHidden(c,q));
+});
+
+test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃回复或加上限、方块弃置', () => {
+  const g=expansion();
+  const [p,q]=g.players;
+  q.hp=1;
+  q.max=2;
+  assert.deepEqual(g.skillTargets(p,'寻医'),[q]);
+  exhaust(g.activate(p,'寻医',q));
+  assert.throws(()=>g.activate(p,'寻医',q).next(),/无效/);
+  const order=[...g.players.slice(1),p];
+  assert.deepEqual(g.treatment.pending,order);
+  const top=[...'♠♣♥♥♦♦♦♦'].map(suit=>({...card('闪'),suit}));
+  g.pile=top.slice().reverse();
+  for (const [i,t] of order.entries()) {
+    const first=g.turn(t).next().value;
+    assert.equal(first.card,top[i]);
+    assert.equal(g.phase,'准备');
+    assert.equal(g.beforeJudgment(t).next().done,true);
+  }
+  assert.deepEqual([q.hp,q.max],[2,3]);
+  assert.deepEqual(q.hand,top.slice(0,2));
+  assert.deepEqual(g.discard,top.slice(2));
+  assert.equal(g.treatment,null);
+});
+
+test('藏孤只能选体力为一或空手的其他人，挡用牌与群体目标，施术者阵亡时解除', () => {
+  const g=expansion();
+  const [p,q,r,s]=g.players;
+  p.hp=1;
+  q.hp=1;
+  q.hand.push(card('药'));
+  s.hand.push(card('攻'));
+  const choices=g.skillTargets(p,'藏孤');
+  assert.ok(choices.includes(q) && choices.includes(r) && !choices.includes(p) && !choices.includes(s));
+  assert.throws(()=>g.activate(p,'藏孤',p).next(),/无效/);
+  exhaust(g.activate(p,'藏孤',q));
+  assert.deepEqual(g.skillTargets(p,'藏孤'),[]);
+  assert.ok(!g.plan(s,card('单挑')).targets.includes(q));
+  assert.ok(!g.massTargets(r,'分粮').includes(q));
+  assert.ok(!g.massTargets(r,'伏兵').includes(q));
+  assert.ok(g.plan(q,card('药')).reason);
+  assert.ok(g.plan(q,card('八卦阵')).reason);
+  exhaust(g.damage(p,null,1));
+  assert.ok(!p.alive && !g.guard && g.canTarget(r,q));
 });

@@ -1,12 +1,12 @@
 'use strict';
 
 (() => {
-  const { Game, bot, cards, deck, roles, identities, range, limit, red } = ZhuLu;
+  const { Game, bot, generals, skills, cards, cardName, deck, roles, identities, range, limit, red } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${r}</span>`;
   const counts = (n, r) => `<span>${badge(r)}<b>${n}</b></span>`;
-  const faction = { 魏: 'wei', 蜀: 'shu', 吴: 'wu', 群: 'qun' };
+  const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
   let required = false;
@@ -57,10 +57,10 @@
     me = game.players[0];
     marks = {};
     stream = game.run();
-    // The first draw is already recorded. Start the introductory table
-    // on the decision itself so the cards are clickable immediately.
-    if (options.tutorial) stream.next();
+    // The opening draw flies in while the introductory hand is already playable.
+    const opening = options.tutorial && stream.next().value;
     advance();
+    if (opening) TableMotion.play(opening);
   }
   function advance(answer) {
     clearTimeout(timer);
@@ -80,8 +80,9 @@
       showResult();
       return;
     }
-    if (step.type === 'event' && audio) tone(step.text.includes('受到') ? 'damage' : 'play');
+    if (step.type === 'event' && audio) tone(step.cue?.kind === 'loss' ? 'damage' : 'play');
     render();
+    TableMotion.play(step,face);
     schedule();
   }
   function schedule() {
@@ -151,28 +152,59 @@
     render();
   }
 
+  const seatNumber = p => (p.id - game.lord.id + game.players.length) % game.players.length + 1;
+  const revealed = p => p === me || p === game.lord || !p.alive || !!game.winner;
+
+  // The board and the player sheet share one public face, including role guesses.
+  function nameplate(name) {
+    const long = [...name].length > 4;
+    const parts = name.split('·');
+    const body = long && parts.length === 2 && parts.every(part => [...part].length <= 4)
+      ? `<span>${parts[0]}·</span><span>${parts[1]}</span>` : name;
+    return `<span class="seat-name${long ? ' extended' : ''}">${body}</span>`;
+  }
+  function general(p, detail = false) {
+    const role = revealed(p) ? p.role : marks[p.id] || '?';
+    const statuses = [...p.gear,...p.delays].map(c => game.isHidden(c) ? '暗牌' : c.name);
+    const effects = [game.hasSilence(p) && '静', game.protected(p) && '藏',
+      game.treatment?.target === p && '医'].filter(Boolean);
+    if (p.linked) statuses.push('连环');
+    if (game.active === p && game.boost) statuses.push('酒');
+    const tags = statuses.slice(0,4).map((s,i) => i === 3 && statuses.length > 4
+      ? `<small>+${statuses.length-3}</small>`
+      : `<small class="${cards[s]?.kind === '装备' ? '' : 'effect'}">${cardName(s)}</small>`).join('');
+    const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
+      `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
+    const order = '一二三四五六七八'[seatNumber(p)-1];
+    return `<span class="general ${faction[p.faction]}">
+      <span class="portrait" aria-hidden="true">${icon('cloud-border')}</span>
+      <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
+      <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
+      <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
+      ${nameplate(p.name)}
+      ${effects.length ? '<span class="buffs">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
+        p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
+      ${detail ? '' : `<span class="tags" data-count="${statuses.length}">${tags}</span>`}
+      ${!p.alive ? '<strong class="fallen">阵亡</strong>' : ''}
+      <span class="stats">
+        ${badge(role)}
+        <span class="order">${order}号位</span>
+        <span class="held" title="手牌 ${p.hand.length} 张">${icon('cards')}${p.hand.length}</span>
+      </span>
+    </span>`;
+  }
+
   function seat(p) {
-    const own = p === me;
     const active = !game.winner && game.active === p && p.alive;
-    const shown = own || p === game.lord || !p.alive || game.winner;
-    const role = shown ? p.role : marks[p.id] || '?';
-    const statuses = [...p.gear.map(c=>c.name), ...p.delays.map(c=>c.name), ...(p.linked ? ['连营'] : []),
-      ...(active && game.boost ? ['酒'] : [])];
-    const tag = statuses.map(s=>`<small class="${cards[s].kind === '装备' ? '' : 'effect'}">${s}</small>`).join('');
-    const hearts = Array.from({length:p.max}, (_,i) => `<i class="${i < p.hp ? 'full' : ''}">${icon('heart')}</i>`).join('');
-    const classes = ['seat', 'seat'+p.id, faction[p.faction], !p.alive && 'dead',
-      active && 'active', isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
+    const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
+      isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
-    return `<button class="${classes}" data-seat="${p.id}" aria-label="${p.name}，${shown ? roles[role].name : '身份未知'}，体力 ${p.hp}，手牌 ${p.hand.length}">
-      <div class="portrait" aria-hidden="true"></div>
-      <i class="corner"></i><i class="corner"></i>
-      <span class="flag">${p.faction}</span>
-      ${badge(role)}
-      <div class="tags">${tag}</div>
-      ${!p.alive ? '<strong>阵亡</strong>' : ''}
+    const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
+      p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length].join('，');
+    return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
+      ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
+      ${general(p)}
       ${targets.includes(p) ? '<em>'+icon('check')+'</em>' : ''}
-      <div class="seat-name">${p.name}${own ? '<small>我</small>' : ''}</div>
-      <div class="stats"><span class="hp">${hearts}</span><span class="held">${icon('cards')}${p.hand.length}</span></div>
     </button>`;
   }
   // Built-in card illustrations from noname; user-selected illustrations override them.
@@ -278,12 +310,15 @@
   function face(c) {
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
-    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}">
+    const label = cardName(c.name);
+    const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
+      label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
+    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.id}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="kind">${kind}</span>
       ${c.gift ? '<span class="gift-seal">赠</span>' : ''}
       ${img ? `<img class="illustration" alt="" src="${img}">` : ''}
-      <strong class="${c.name.length>2 ? 'long' : ''}" style="--chars:${c.name.length}">${c.name}</strong>
+      <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       <span class="ornament"></span>
     </span>`;
   }
@@ -292,43 +327,55 @@
     const dim = myTurn() && step.type === 'reply' && !step.options.includes(c);
     const glow = myTurn() && step.type === 'reply' && !dim;
     return `<button class="card${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${c.name} ${c.suit}${c.rank} ${c.pack}${c.gift ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c)}</button>`;
+      data-card="${c.id}" aria-label="${cardName(c.name)} ${c.suit}${c.rank} ${c.pack}${c.gift ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c)}</button>`;
   }
   function prompt() {
     if (game.winner) return ['对局结束','查看结算'];
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
-      const need = [...new Set(step.options.map(c => c.name))].join(' / ');
+      const need = [...new Set(step.options.map(c => cardName(c.name)))].join(' / ');
       return ['请响应',step.reason + ' · ' + need];
     }
     if (step.type === 'pick') return [step.title,step.reason];
-    if (step.type === 'take') return [step.name,'请选择目标区域的牌'];
+    if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = '出牌阶段';
     if (!selected.length) return [label,'请选择要使用的手牌'];
     const choice = plan();
-    if (choice.reason) return [selected[0].name,choice.reason];
-    if (targets.length) return [mode || selected[0].name,'目标 · ' + targets.map(t => t.name).join('、')];
+    if (choice.reason) return [cardName(selected[0].name),choice.reason];
+    if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予',selected[0].name === '毒' ? '公开送毒将失去体力，请选择接受者' : '请选择接受者，装备会直接穿戴'];
     if (mode === '信鸽') return [mode,'选择一名角色，暗中交给对方此牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
-    if (choice.max === 3) return [selected[0].name,'请选择一至三名角色作为目标'];
-    if (choice.max === 2) return ['连营','选择一至两名角色，或直接重铸'];
-    if (choice.min) return [selected[0].name, '请选择一名高亮角色作为目标'];
-    return [selected[0].name,cards[selected[0].name].text];
+    if (choice.max === 3) return [cardName(selected[0].name),'请选择一至三名角色作为目标'];
+    if (choice.max === 2) return ['铁索连环','选择一至两名角色，或直接重铸'];
+    if (choice.min) return [cardName(selected[0].name), '请选择一名高亮角色作为目标'];
+    return [cardName(selected[0].name),cards[selected[0].name].text];
+  }
+  function previewAttack() {
+    if (!targets.length || (mode && mode !== '丈八蛇矛')) return;
+    const name = mode ? '攻' : selected[0].name;
+    if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
   function render() {
+    hideTip();
+    TableMotion.clear();
     $('roles').innerHTML = Object.keys(roles).map(r => counts(
       identities.filter(role => role === r).length - game.players.filter(p => !p.alive && p.role === r).length, r
     )).join('');
     $('round').textContent = '第 ' + game.round + ' 轮';
     $('draw-count').textContent = game.pile.length;
     const top = game.discard.at(-1);
-    $('discard').innerHTML = (top ? face(top) : '<div class="empty">'+icon('pile')+'</div>') +
+    $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
+    $('skills').innerHTML = me.alive ? me.skills.filter(name => name !== '寂静').map(name => {
+      const ready = myTurn() && step.type === 'play' && game.skillTargets(me,name).length;
+      return `<button data-limited="${name}" class="${ready ? 'available' : ''}">${name}
+        <small>${me.used.has(name) ? '已用' : ready ? '可用' : '限定'}</small></button>`;
+    }).join('') : '';
     $('hand').style.setProperty('--count',Math.max(1,me.hand.length));
     $('hand').classList.toggle('crowded',me.hand.length > 7);
     $('hand').innerHTML = me.alive ? me.hand.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
@@ -347,6 +394,7 @@
     $('auto').innerHTML = icon('bot') + (auto ? '取消托管' : '托管');
     $('auto').setAttribute('aria-pressed',auto);
     $('speed').innerHTML = icon('fast') + speed + '×';
+    previewAttack();
   }
 
   function modal(name, body, lock = false) {
@@ -361,14 +409,68 @@
   }
   function close() {
     if (required) return;
+    hideTip();
     panel.close();
     schedule();
   }
+  function heroTags(h) {
+    return `<div class="traits"><span class="pack-name">【${h.pack}】</span>${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
+      ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
+  }
+  function skillSheet(h) {
+    return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
+      ${h.used?.has(name) ? '<small>已发动</small>' : ''}
+      <p>${skills[name]}</p></section>`).join('');
+  }
+
+  // Changing a selection must never mutate or restart the running match.
+  let selectedHero, selectedRole;
+  function updateSetup() {
+    const h = generals.find(h=>h.name === selectedHero);
+    for (const btn of panel.querySelectorAll('[data-hero]')) btn.setAttribute('aria-pressed',btn.dataset.hero === selectedHero);
+    for (const btn of panel.querySelectorAll('[data-role-choice]')) btn.setAttribute('aria-pressed',btn.dataset.roleChoice === selectedRole);
+    $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配主公、忠臣、反贼或内奸。';
+    $('brief').innerHTML = h ? `<header class="hero-title ${faction[h.faction]}">
+      <i>${h.faction}</i><b>${h.name}</b><span>${h.baseHp} 体力${selectedRole === '主' ? ' + 1' : ''}</span></header>
+      ${heroTags(h)}${skillSheet(h) || '<p>这名武将没有个人技能。</p>'}` :
+      '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
+    $('brief').scrollTop = 0;
+  }
+  const packs = [...new Set(generals.map(h => h.pack))].sort((a,b) =>
+    Number(a === '基础') - Number(b === '基础'));
   function showNew() {
-    modal('重新开局',`<p>选择你的身份。开局后会重新分配武将与手牌，当前进度将丢失。</p>
-      <div class="choices">
-        ${Object.entries(roles).map(([r,def])=>`<button data-start="${r}">${badge(r)}<div><b>${def.name}</b><span>${def.goal}</span></div></button>`).join('')}
-      </div><button class="primary wide" data-start="随机">随机身份开局</button>`);
+    selectedHero = generals.find(h => h.pack === packs[0]).name;
+    selectedRole = '随机';
+    modal('选将开局',`<div class="setup">
+      <div class="roster">
+        <div class="role-picker">${['随机',...Object.keys(roles)].map(r =>
+          `<button data-role-choice="${r}">${roles[r]?.name || r}</button>`).join('')}</div>
+        <p id="role-goal"></p>
+        <div class="pack-bar"><b>武将扩展包</b><button data-hero="随机">随机选将</button></div>
+        ${packs.map(pack => {
+          const heroes = generals.filter(h => h.pack === pack);
+          return `<details class="hero-pack" ${pack === packs[0] || innerWidth >= 960 ? 'open' : ''}>
+            <summary>${pack}<small>${heroes.length} 名</small></summary>
+            <div class="hero-picker">${heroes.map(h=>`<button class="${faction[h.faction]}" data-hero="${h.name}">
+              <i>${h.faction}</i><span>${h.name}</span></button>`).join('')}</div>
+          </details>`;
+        }).join('')}
+      </div>
+      <div id="brief"></div>
+    </div>
+    <div class="launch"><button class="secondary" data-demo>体验局</button>
+    <button class="primary" data-start>开始对局</button></div>`);
+    updateSetup();
+  }
+
+  function showSkill(name) {
+    const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
+    const hint = me.used.has(name) ? '本局已经发动。' :
+      !myTurn() || step.type !== 'play' ? '在你的出牌阶段发动。' : '当前没有符合条件的角色。';
+    modal(name+' · 限定技',`<p>${skills[name]}</p>${options.length ?
+      '<h3>选择角色发动</h3><div class="choices">'+options.map(p=>
+        `<button data-skill="${name}" data-recipient="${p.id}">${p.name}${p===me ? '（我）':''} · 体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</button>`
+      ).join('')+'</div>' : '<p>'+hint+'</p>'}`);
   }
   function showResult() {
     const won = game.winner.includes(me.role);
@@ -395,28 +497,43 @@
   }
   function showTake() {
     const { target, name, visible, hidden } = step;
-    modal(name + ' · ' + target.name,`<p>选择要${name === '拆营' ? '弃置' : '获得'}的牌。</p><div class="choices">
+    modal(cardName(name) + ' · ' + target.name,`<p>选择要${name === '拆营' ? '弃置' : '获得'}的牌。</p><div class="choices">
       ${step.optional ? '<button data-take="-2">停止取牌</button>' : ''}
       ${hidden ? '<button data-take="-1">随机一张手牌</button>' : ''}
-      ${visible.map((c,i)=>`<button data-take="${i}">${target.gear.includes(c) ? '装备区':'判定区'} · ${c.name} ${c.suit}${c.rank}</button>`).join('')}
+      ${visible.map((c,i)=>`<button data-take="${i}">${target.gear.includes(c) ? '装备区':'判定区'} · ${game.isHidden(c) ? '暗牌 '+(i+1) : cardName(c.name)+' '+c.suit+c.rank}</button>`).join('')}
     </div>`,true);
   }
   function showPlayer(p) {
-    const hidden = p !== me && p !== game.lord && p.alive && !game.winner;
+    const hidden = !revealed(p);
     const effects = [...p.gear,...p.delays];
-    const order = (p.id-game.lord.id+8)%8+1;
+    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
-      <p>${order} 号位　体力 ${Math.max(0,p.hp)} / ${p.max}　手牌 ${p.hand.length} 张</p>
-      ${hidden ? `<h3>推测身份</h3><div class="marks">${['忠','反','内','?'].map(r=>`<button data-mark="${p.id}" data-as="${r}">${badge(r)}${roles[r]?.name || '清除'}</button>`).join('')}</div>`
-      : `<h3>${roles[p.role].name}</h3><p>${roles[p.role].goal}</p>`}
-      <h3>当前状态</h3>
-      <p>攻击范围 ${range(p)}${p.alive && me.alive && p!==me ? '　与你的距离 '+ game.distance(me,p) : ''}${p.linked ? '　连营中' : ''}</p>
-      ${p===game.active ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
+      <div class="profile">
+        ${general(p,true)}
+        <div class="bio">
+          <h3>${hidden ? '身份未明' : roles[p.role].name}</h3>
+          <dl>
+            <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
+            <dt>手牌</dt><dd>${p.hand.length} 张</dd>
+            <dt>攻击范围</dt><dd>${range(p)}</dd>
+            ${distance}
+          </dl>
+        </div>
+      </div>
+      ${heroTags(p)}
+      ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
+      ${game.protected(p) ? '<p>藏孤 · 受'+game.guard.owner.name+'保护，不能成为牌的目标。</p>' : ''}
+      ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
+      ${skillSheet(p)}
+      ${hidden ? `<h3>推测身份</h3><div class="marks">${['忠','反','内','?'].map(r=>
+        `<button data-mark="${p.id}" data-as="${r}" aria-pressed="${marks[p.id] === r}">${badge(r)}${roles[r]?.name || '清除'}</button>`).join('')}</div>`
+      : `<p>${roles[p.role].goal}</p>`}
+      ${p.linked ? '<p>连环状态</p>' : ''}
+      ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次'+(game.boost ? '　已饮酒' : '')+'</p>' : ''}
       <h3>装备与判定区</h3>
-      ${effects.map(c => `<p><b>${c.name}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${effects.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
-  const displayName = c => c.label === c.name ? c.name : c.name + '（' + c.label + '）';
   function catalog(pack = '') {
     const byPack = key => deck.filter(c => !key || c.pack === key);
     const subset = byPack(pack);
@@ -428,29 +545,29 @@
       const first = prints[0];
       const tags = prints.map(c =>
         `<span class="print${red(c) ? ' red' : ''}" title="${c.pack}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('');
-      return `<article class="entry">
+      return `<article class="entry" data-key="${name}">
         <div class="sample" aria-hidden="true">${face(first)}</div>
-        <div><b>${displayName(first)}</b><small>${cards[name].kind} × ${prints.length}</small>
+        <div><b>${cardName(first.name)}</b><small>${cards[name].kind} × ${prints.length}</small>
         <p>${cards[name].text}</p>
         <div class="prints">${tags}</div></div></article>`;
     }).join('');
     modal('牌库 · 共 '+deck.length+' 张',`
       <div class="library-head">
         <div class="packs">${tabs}</div>
-        <input id="filter" type="search" placeholder="按牌名检索，如刺杀、刺攻" aria-label="检索牌名">
+        <input id="filter" type="search" placeholder="按牌名检索，如刺杀、顺手牵羊" aria-label="检索牌名">
       </div>
       <div class="entries">${rows}</div>
       <p id="empty-search" hidden>没有匹配的牌，请换个名称或牌包。</p>`);
     $('filter').oninput = () => {
       const query = $('filter').value.trim();
       const rows = [...panel.querySelectorAll('.entry')];
-      for (const row of rows) row.hidden = !row.querySelector('div > b').textContent.includes(query);
+      for (const row of rows) row.hidden = !row.dataset.key.includes(query) && !row.querySelector('div > b').textContent.includes(query);
       $('empty-search').hidden = rows.some(row => !row.hidden);
     };
   }
   function showRules() {
     modal('军争八人场',`
-      <p>你与七名电脑玩家同桌。主公身份公开，其余身份在阵亡时揭晓。全员无技能，主公 5 点体力，其余 4 点。</p>
+      <p>你与七名电脑玩家同桌。主公身份公开，其余身份在阵亡时揭晓。主公在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览，长按武将查看标签与技能，发光的限定技可在出牌阶段点选发动。</p>
       <h3>身份与胜利条件</h3>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
@@ -460,12 +577,12 @@
       <h3>混合牌库</h3>
       <p>标准 104 张、军争 52 张、用间 52 张。共 208 张，每种花色的每个点数恰有四张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。装备信鸽后可暗中交牌，若有多种操作可用，点「更多」选择。</p>
-      <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺攻被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
+      <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点选手牌，再选高亮目标，最后点出牌。再次点选取消。悬停手牌可查看牌效，点击武将可查看状态或标记身份。打开记录或规则会暂停对局。</p>
+      <p>点选手牌，再选高亮目标，最后点出牌。再次点选取消。长按手牌或牌库中的牌图可查看牌效，松手后轻点其他位置收起。鼠标悬停手牌也能查看牌效，点击武将可查看状态或标记身份。打开记录或规则会暂停对局。</p>
       <button class="secondary wide" data-catalog>查看全部牌效</button>
       <h3>自备牌图</h3>
-      <p>按牌名给图片命名，例如「攻.png」或「杀.png」。可多选 PNG、JPG、WebP。仅在本页使用，刷新后清空。</p>
+      <p>按牌名给图片命名，例如「顺手牵羊.png」或「杀.png」。可多选 PNG、JPG、WebP。仅在本页使用，刷新后清空。</p>
       <input hidden id="art-files" type="file" accept="image/png,image/jpeg,image/webp" multiple>
       <div class="art-actions">
         <button class="secondary wide" data-art>导入牌图</button>
@@ -483,23 +600,66 @@
     }).join(''));
     $('content').scrollTop = $('content').scrollHeight;
   }
-  function showTip(el) {
-    const c = me.hand.find(c => c.id === Number(el.dataset.card));
+  function showTip(el, c = me.hand.find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
     const tip = $('tip');
     const rect = el.getBoundingClientRect();
-    tip.innerHTML = `<b>${displayName(c)} · ${c.pack} ${c.suit}${c.rank}</b><span>${cards[c.name].text}${c.gift ? ' 此牌可赠予。' : ''}</span>`;
+    tip.innerHTML = `<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${cards[c.name].text}${c.gift ? ' 此牌可赠予。' : ''}</span>`;
+    if (panel.open) panel.append(tip);
     tip.hidden = false;
     tip.style.left = Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+(rect.width-tip.offsetWidth)/2))+'px';
-    tip.style.bottom = innerHeight-$('status').getBoundingClientRect().top+14+'px';
+    const top = el.closest('#hand') ? Math.min(rect.top,$('status').getBoundingClientRect().top) : rect.top;
+    const above = top - tip.offsetHeight - 12;
+    const y = above >= 6 ? above : Math.min(rect.bottom+10,innerHeight-tip.offsetHeight-6);
+    tip.style.top = Math.max(6,y)+'px';
   }
-  function hideTip() { $('tip').hidden = true; }
+  let press, suppressClick = false;
+  function hideTip() {
+    clearTimeout(press?.timer);
+    press = null;
+    const tip = $('tip');
+    tip.hidden = true;
+    if (tip.parentElement === panel) document.body.append(tip);
+  }
+  document.addEventListener('pointerdown',e=>{
+    suppressClick = false;
+    hideTip();
+    const face = e.target.closest('[data-inspect], [data-seat]');
+    if (!face || !e.isPrimary || e.button !== 0) return;
+    const timer = setTimeout(()=>{
+      if (!face.isConnected) return;
+      if (face.dataset.seat != null) showPlayer(game.players[face.dataset.seat]);
+      else showTip(face,deck[Number(face.dataset.inspect)]);
+      suppressClick = true;
+    },420);
+    press = { id:e.pointerId, x:e.clientX, y:e.clientY, timer };
+  });
+  document.addEventListener('pointermove',e=>{
+    if (press?.id === e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y) > 10) hideTip();
+  });
+  document.addEventListener('pointerup',e=>{
+    if (press?.id !== e.pointerId) return;
+    clearTimeout(press.timer);
+    press = null;
+  });
+  document.addEventListener('pointercancel',hideTip);
+  document.addEventListener('contextmenu',e=>{
+    if (e.target.closest('[data-inspect], [data-seat]')) e.preventDefault();
+  });
+  // Touch browsers may synthesize a click after a long press.
+  document.addEventListener('click',e=>{
+    if (!suppressClick || !e.detail) return;
+    suppressClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  },true);
+  document.addEventListener('scroll',hideTip,true);
   $('hand').addEventListener('pointerover', e=>{
     const button = e.target.closest('[data-card]');
     if (button && e.pointerType === 'mouse' && !button.contains(e.relatedTarget)) showTip(button);
   });
   $('hand').addEventListener('pointerout', e=>{
-    if (!e.target.closest('[data-card]')?.contains(e.relatedTarget)) hideTip();
+    if (e.pointerType === 'mouse' && !e.target.closest('[data-card]')?.contains(e.relatedTarget)) hideTip();
   });
   $('hand').addEventListener('click', e=>{
     const el = e.target.closest('[data-card]');
@@ -514,7 +674,14 @@
     const btn = e.target.closest('button');
     if (!btn) return;
     const data = btn.dataset;
-    if (data.start) start({role:data.start});
+    if (data.hero) { selectedHero = data.hero; updateSetup(); }
+    if (data.roleChoice) { selectedRole = data.roleChoice; updateSetup(); }
+    if ('start' in data) start({role:selectedRole,general:selectedHero});
+    if ('demo' in data) start({tutorial:true});
+    if (data.skill) {
+      panel.close();
+      advance({skill:data.skill,target:game.players[data.recipient]});
+    }
     if ('new' in data) showNew();
     if ('catalog' in data) catalog();
     if ('art' in data) {
@@ -548,6 +715,10 @@
       advance(choice);
     }
   });
+  $('skills').onclick = e => {
+    const button = e.target.closest('[data-limited]');
+    if (button) showSkill(button.dataset.limited);
+  };
   $('extra').onclick = extra;
   $('accept').onclick = () => game.winner ? showResult() : accept();
   $('pass').onclick = () => game.winner ? showNew() : pass();
@@ -559,7 +730,8 @@
   };
   $('speed').onclick = () => {
     speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
-    render();
+    $('speed').innerHTML = icon('fast') + speed + '×';
+    TableMotion.setSpeed(speed);
     schedule();
   };
   $('volume').onclick = () => {
@@ -573,7 +745,7 @@
   $('close').onclick = close;
   $('draw').onclick = () => catalog();
   $('discard').onclick = () => modal('弃牌堆 · '+game.discard.length+' 张',
-    game.discard.slice().reverse().map(c=>`<p class="line">${c.suit} ${c.rank}　${c.name}${c.gift ? '（赠）' : ''}　·　${c.pack}</p>`).join('') || '<p>暂无弃牌</p>');
+    game.discard.slice().reverse().map(c=>game.isHidden(c) ? '<p class="line">暗牌</p>' : `<p class="line">${game.concealed.has(c) ? '暗置 · ' : ''}${c.suit} ${c.rank}　${cardName(c.name)}${c.gift ? '（赠）' : ''}　·　${c.pack}</p>`).join('') || '<p>暂无弃牌</p>');
   $('log').onclick = showLog;
   panel.addEventListener('cancel',e=>{ e.preventDefault(); close(); });
   panel.onclick = e=>{
@@ -582,12 +754,19 @@
     if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) close();
   };
   document.addEventListener('keydown',e=>{
+    if (e.key === 'Escape') hideTip();
     if (panel.open) return;
     if (e.key === 'Escape') resetChoice();
     if (e.key === 'Enter' && ready() && !e.target.closest('button')) accept();
   });
 
+  window.addEventListener('resize',() => {
+    hideTip();
+    TableMotion.clear();
+    previewAttack();
+  });
   $('volume').innerHTML = icon('sound');
   dial();
   start({ tutorial: true });
+  showNew();
 })();
