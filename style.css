@@ -1542,3 +1542,44 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #controls:has(#pass[hidden]) #accept { font-family:var(--serif); font-weight:600; }
 .selecting-seats #controls button { letter-spacing:.04em; text-indent:0; }
 .selecting-seats #hand .card:not(.glow) { cursor:default; }
+
+
+/* Use the hand's printed faces in single-card decisions. */
+#panel:has(.choice-grid) { max-height:94dvh; width:min(506px,93vw); }
+.choice-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; }
+#content .choice-head p { margin:0; line-height:1.6; flex:1 1 auto; }
+.choice-head small { color:var(--faded); font-size:13px; }
+.choice-grid {
+  display:grid; grid-template-columns:repeat(var(--columns),minmax(0,98px));
+  justify-content:center; align-items:start; margin:16px 0 5px; gap:14px 12px;
+}
+.choice-grid button { min-width:0; border-radius:6px; text-align:center; }
+.choice-grid button:active .face, .choice-grid button:active .back { filter:brightness(.95); }
+.choice-grid .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }
+.choice-grid small { display:block; color:var(--umber); margin-top:6px; overflow-wrap:anywhere; font-size:13px; }
+.skip-card {
+  display:block; width:100%; border:1px solid var(--rule); border-radius:5px; margin-top:16px;
+  padding:8px; background:#fff7e047; font-weight:600;
+}
+@media (hover:hover) {
+  .choice-grid button:hover :is(.face,.back),.discard-grid .face:hover,.share-cards button:hover .face {
+    box-shadow:0 0 0 2px #286652,0 3px 10px #214a3e66;
+  }
+  .skip-card:hover { border-color:var(--umber); }
+}
+@media (max-width:420px) {
+  .choice-grid { gap:11px 8px; }
+  .choice-head small { font-size:12px; }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #content:has(.choice-grid) { padding-block:9px; }
+  .choice-grid { grid-template-columns:repeat(var(--columns),minmax(0,21dvh)); margin:9px 0 3px; gap:9px 12px; }
+}
+
+#content:has(.choice-grid):not(:has(.choice-grid .face)) .choice-head small { display:none; }
+.discard-grid > div { min-width:0; text-align:center; }
+.discard-grid .face { cursor:help; }
+@media (min-width:760px) {
+  #panel:has(.discard-grid) { width:min(738px,93vw); }
+  .discard-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); }
+}

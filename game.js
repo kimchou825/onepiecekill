@@ -230,11 +230,9 @@ const ZhuLu = (() => {
       // Rescue can change the table. Choose the card only after paying the cost.
       const moves = this.movableDelays(p);
       if (!moves.length) return;
-      const labels = moves.map(({from,card},i) =>
-        from.name+' · '+(this.isHidden(card,p) ? '暗牌 '+(i+1) : cardLabel(card)));
       const best = moves.find(helpful) || moves[0];
-      const picked = yield* this.choose(p,'服药','选择要移动的延时锦囊。',labels,labels[moves.indexOf(best)]);
-      const {from,card,targets} = moves[labels.indexOf(picked)];
+      const picked = yield* this.choose(p,'服药','选择要移动的延时锦囊。',moves.map(m=>m.card),best.card);
+      const {from,card,targets} = moves.find(m=>m.card===picked);
       const enemy = targets.slice().sort((a,b)=>threat(this,p,b)-threat(this,p,a))[0];
       const to = yield* this.choose(p,'服药','选择移入谁的判定区。',targets,enemy);
       to.delays.push(remove(from.delays,card));
@@ -458,7 +456,8 @@ const ZhuLu = (() => {
     // The browser only receives legal choices. A null option means decline.
     *choose(p, title, reason, options, suggested = options[0], optional = false, promptCard = null) {
       if (!options.length) return null;
-      if (!optional && options.length === 1) return options[0];
+      // Even the last player may inspect the remaining harvest card.
+      if (!optional && options.length === 1 && title !== '分粮') return options[0];
       const labels = options.map(o => {
         if (typeof o === 'string') return o;
         if (Array.isArray(o)) return o.map(t => t.name + (t === p ? '（自己）' : '')).join(' → ');
@@ -555,13 +554,21 @@ const ZhuLu = (() => {
       if (name === '落雷') return p.delays.some(c => c.name === name)
         ? no('判定区已有闪电') : {min:0,max:0,targets:[]};
       if (!def.target && !def.attack) return { min: 0, max: 0, targets: [] };
+      if (name === '借势') {
+        const victims = new Map();
+        for (const holder of this.living) {
+          if (holder === p || !weapon(holder) || !this.canTarget(p,holder)) continue;
+          const inRange = this.inReach(holder,p);
+          if (inRange.length) victims.set(holder,inRange);
+        }
+        return victims.size ? {min:2,max:2,targets:[...victims.keys()],victims} : no('没有能出杀的持武器角色');
+      }
       const targets = this.living.filter(q => {
         if (!this.canTarget(p,q)) return false;
         if (name === '解毒') return q.hp < q.max;
         if (name === '火计') return q.hand.some(c => c !== card);
         if (q === p) return false;
         if (def.attack) return this.distance(p,q) <= range(p);
-        if (name === '借势') return weapon(q) && this.inReach(q,p).length;
         if (name === '索贡') return q.hand.length;
         if (['夺粮','断粮','互市'].includes(name) && this.distance(p,q) > 1) return false;
         if (['夺粮','拆营','互市'].includes(name) && !area(q).length) return false;
@@ -657,6 +664,7 @@ const ZhuLu = (() => {
         return c.name === need || (need === '药' && c.name === '酒' && (p === other || this.wineAsPeach(p)));
       });
       if (options.length) {
+        if (context.escort && !(yield* this.confirm(p,'护航',reason+'。',threat(this,p,other)<0))) return false;
         const choice = yield { type:'reply', p, options, need, reason, other, ...context };
         if (options.includes(choice)) {
           this.concealed.delete(choice);
@@ -1042,13 +1050,7 @@ const ZhuLu = (() => {
       this.discard.push(...pool);
     }
 
-    *single(p,q,name) {
-      let victim;
-      if (name === '借势') {
-        const options = this.inReach(q,p);
-        const best = options.slice().sort((a,b) => threat(this,p,b)-threat(this,p,a))[0];
-        victim = yield* this.choose(p,name,'指定让'+q.name+'攻击的角色。',options,best);
-      }
+    *single(p,q,name,victim) {
       if (q) this.signal(p,q,name === '解毒');
       if (yield* this.cancel(name,q || p)) return;
       switch (name) {
@@ -1145,6 +1147,8 @@ const ZhuLu = (() => {
       const q = targets[0];
       if (!mode && this.asDodge(p,card)) throw new Error('自陨后的桃和酒只能视为闪');
       if (targets.some(t => !this.canTarget(p,t))) throw new Error('不能指定该角色');
+      if (card.name === '借势' && !mode && !validTargets(this.plan(p,card),targets))
+        throw new Error('借刀杀人需要依次指定持武器的其他角色和其能攻击的角色');
       this.concealed.delete(card);
       if (mode === '木牛流马') return yield* this.store(p,card);
       if (mode === '赠予' || mode === '信鸽') {
@@ -1160,9 +1164,11 @@ const ZhuLu = (() => {
         if (!p.alive || this.winner) return;
       } else spend(p,card);
       const uses = q ? `对${targets.map(t => t.name).join('、')}` : '';
+      const announce = name === '借势' ? `${p.name} 使用「借刀杀人」，令${q.name}对${targets[1].name}使用【杀】` :
+        `${p.name} ${uses}使用「${converted ? '酒（视为桃）' : cardName(name)}」`;
       const recipients = def.replyWith || ['分粮','休整'].includes(name) ? this.massTargets(p,name) : targets;
-      yield this.event(`${p.name} ${uses}使用「${converted ? '酒（视为桃）' : cardName(name)}」`,q || p,virtual ? null : card,
-        def.attack ? attackCue(p,targets,name) : useCue(p,recipients));
+      yield this.event(announce,q || p,virtual ? null : card,
+        def.attack ? attackCue(p,targets,name) : useCue(p,name === '借势' ? [q] : recipients));
       if (def.slot) {
         yield* this.equip(p,card);
         return;
@@ -1190,7 +1196,7 @@ const ZhuLu = (() => {
       } else if (['连营','休整','分粮'].includes(name) || def.replyWith) {
         yield* this.mass(p,name,targets);
       } else {
-        yield* this.single(p,q,name);
+        yield* this.single(p,q,name,targets[1]);
       }
       if (!virtual) this.discard.push(card);
     }
@@ -1255,9 +1261,7 @@ const ZhuLu = (() => {
         }
         const { card, targets, mode } = action;
         const plan = this.plan(p,card,mode);
-        if (!playable(p).includes(card) || plan.reason || targets.length < plan.min ||
-            targets.length > plan.max || new Set(targets).size !== targets.length ||
-            targets.some(t => !plan.targets.includes(t))) throw new Error('出牌无效');
+        if (!playable(p).includes(card) || !validTargets(plan,targets)) throw new Error('出牌无效');
         yield* this.play(p,card,targets,mode);
       }
       if (this.winner || !p.alive) return;
@@ -1306,6 +1310,13 @@ const ZhuLu = (() => {
     if (q === g.lord) return -10;
     const suspect = g.living.some(t => t !== p && t.support < -1);
     return suspect ? 0.5 - q.support : 1.5 - q.support / 3;
+  }
+
+  function validTargets(plan,targets) {
+    if (!plan || plan.reason || targets.length < plan.min || targets.length > plan.max ||
+        new Set(targets).size !== targets.length) return false;
+    if (plan.victims) return !!plan.victims.get(targets[0])?.includes(targets[1]);
+    return targets.every(t=>plan.targets.includes(t));
   }
 
   // Seat requests retain the original options. In particular, 寂静 expects
@@ -1398,7 +1409,16 @@ const ZhuLu = (() => {
         ? plan.targets.filter(t => threat(g,p,t)<0).sort((a,b) => a.hp-b.hp)
         : plan.targets.filter(enemies).sort((a,b) => priority(b)-priority(a));
       const aid = plan.healing && candidates.length && candidates[0].hp < p.hp;
-      const targets = plan.min || aid ? candidates.slice(0,plan.max) : [];
+      const targets = !plan.victims && (plan.min || aid) ? candidates.slice(0,plan.max) : [];
+      if (plan.victims) {
+        for (const holder of candidates) {
+          const victim = plan.victims.get(holder).filter(enemies).sort((a,b)=>priority(b)-priority(a))[0];
+          if (victim) {
+            targets.push(holder,victim);
+            break;
+          }
+        }
+      }
       if (targets.length < plan.min) continue;
       let score = 0;
       if (def.slot) {
@@ -1444,7 +1464,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, bot, seatSelection, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, bot, validTargets, seatSelection, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;

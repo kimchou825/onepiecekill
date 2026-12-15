@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, bot, seatSelection, cards, deck, identities, range, limit } = require('../game');
+const { Game, bot, validTargets, seatSelection, cards, deck, identities, range, limit } = require('../game');
 
 function seeded(seed) {
   return () => {
@@ -59,7 +59,7 @@ test('所有可主动使用的牌都按印刷牌名宣告，并提供出牌或�
     q.gear.push(card('诸葛连弩'));
     const plan = g.plan(p,print);
     assert.equal(plan.reason,undefined,def.label);
-    const targets = plan.targets.slice(0,plan.min);
+    const targets = plan.victims ? [q,plan.victims.get(q)[0]] : plan.targets.slice(0,plan.min);
     const event = g.play(p,print,targets).next().value;
     assert.equal(event.card,print);
     assert.ok(event.text.includes('「'+print.label+'」'));
@@ -122,7 +122,7 @@ test('借势与追击从实际出牌者连线，单挑响应和赠予不连线',
     if (event.cue?.kind === 'attack') attacks.push(event.cue);
     return event.type === 'pick' ? r : reply(event);
   };
-  exhaust(g.play(p,p.hand[0],[q]),answer);
+  exhaust(g.play(p,p.hand[0],[q,r]),answer);
   p.hand.push(card('单挑'));
   q.hand.push(card('攻'));
   exhaust(g.play(p,p.hand[0],[q]),answer);
@@ -885,7 +885,7 @@ test('其他人的酒只强化受赠者本回合下一次杀，借刀可消耗�
   assert.ok(g.hasWine(p) && !g.hasWine(q));
   assert.ok(g.plan(q,card('酒')).reason);
   const hp=r.hp;
-  exhaust(g.play(q,knife,[p]),req=>req.type==='pick' ? r : reply(req));
+  exhaust(g.play(q,knife,[p,r]),reply);
   assert.equal(r.hp,hp-2);
   assert.ok(!g.boost);
   q.hand.push(card('酒'));
@@ -1144,7 +1144,7 @@ test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃�
   assert.equal(q.hp,4);
   assert.equal(p.hand.length,1);
   assert.equal(q.hand.length,0);
-  exhaust(g.mass(r,'箭雨',[]),req=>req.escort ? req.options[0] : null);
+  exhaust(g.mass(r,'箭雨',[]),req=>req.escort ? req.options[0] : req.title==='护航' && req.reason.includes('可替') ? '发动' : null);
   assert.equal(q.hp,4);
   assert.equal(p.hand.length,0);
   q.gear=[];p.hand.push(card('闪'));
@@ -1224,7 +1224,7 @@ test('自陨后新旧桃酒仅在手中视为闪，不能治疗或救援，存�
   assert.equal(exhaust(g.reply(p,'药','救援',q),reply),stored);
   assert.equal(exhaust(g.reply(p,'闪','测试',q),reply),peach);
   q.gear.push(card('赤兔'));
-  assert.equal(exhaust(g.reply(q,'闪','测试',r),req=>req.escort ? wine : null),wine);
+  assert.equal(exhaust(g.reply(q,'闪','测试',r),req=>req.escort ? wine : req.reason?.includes('可替') ? '发动' : null),wine);
   assert.equal(p.hand.length,0);
   assert.deepEqual(g.discard.map(c=>c.name),['药','药','酒']);
 });
@@ -1665,4 +1665,96 @@ test('牌桌多选保留赎女点选顺序、橘园允许少选，牌和文字�
   assert.equal(seatSelection({...request,options:[card('攻')]},[]),null);
   assert.equal(seatSelection({type:'pick',options:['发动']},[]),null);
   assert.equal(seatSelection({type:'play',p},[]),null);
+});
+
+test('借刀杀人出牌前锁定持武器者与其可攻击对象，选错顺序或距离不能消耗牌',()=>{
+  const g=setup(), [p,q,r,s]=g.players;
+  const trick=card('借势'), weapon=card('诸葛连弩');
+  p.hand=[trick];
+  p.gear=[card('麒麟弓')];
+  assert.ok(g.plan(p,trick).reason);
+  q.gear=[weapon];
+  const plan=g.plan(p,trick);
+  assert.deepEqual([plan.min,plan.max],[2,2]);
+  assert.deepEqual(plan.targets,[q]);
+  assert.deepEqual(plan.victims.get(q),[p,r]);
+  for (const targets of [[],[q],[q,q],[r,q],[p,q],[q,s],[q,p,r]]) {
+    assert.equal(validTargets(plan,targets),false);
+    assert.throws(()=>g.play(p,trick,targets).next(),/借刀杀人/);
+    assert.deepEqual(p.hand,[trick]);
+  }
+  assert.ok(validTargets(plan,[q,p]));
+  assert.ok(validTargets(plan,[q,r]));
+  const action=bot(g,{type:'play',p});
+  assert.deepEqual(action.targets,[q,r]);
+  const hp=r.hp;
+  exhaust(g.play(p,trick,action.targets),req=>assert.notEqual(req.type,'pick'));
+  assert.deepEqual([r.hp,q.gear.length],[hp,0]);
+  assert.deepEqual(p.hand,[weapon]);
+  assert.deepEqual(g.discard,[trick]);
+});
+
+test('借刀杀人第二人可以是使用者，遵守静、藏及坐骑距离，无懈后不出杀也不交武器',()=>{
+  const g=expansion(), [p,q,r]=g.players;
+  const trick=card('借势'),weapon=card('诸葛连弩'),attack=card('攻');
+  p.hand=[trick];q.gear=[weapon];q.hand=[attack];
+  g.silence={owner:p,group:[p,q]};
+  assert.deepEqual(g.plan(p,trick).victims.get(q),[p]);
+  g.silence=null;
+  g.guard={owner:q,target:r};
+  assert.deepEqual(g.plan(p,trick).victims.get(q),[p]);
+  p.gear=[card('绝影')];
+  assert.ok(g.plan(p,trick).reason);
+  g.guard=null;
+  assert.deepEqual(g.plan(p,trick).victims.get(q),[r]);
+  q.gear.push(card('赤兔'));
+  assert.ok(validTargets(g.plan(p,trick),[q,p]));
+  const hp=p.hp;
+  r.hand=[card('驳令')];
+  exhaust(g.play(p,trick,[q,p]),req=>{
+    if(req.type==='reply') {
+      assert.equal(req.need,'驳令');
+      assert.equal(req.other,q);
+      return reply(req);
+    }
+  });
+  assert.equal(p.hp,hp);
+  assert.deepEqual(q.hand,[attack]);
+  assert.equal(q.gear[0],weapon);
+});
+
+test('五谷丰登依次提供剩余实体牌，最后一张也可以查看',()=>{
+  const g=setup(),[p]=g.players;
+  g.pile=deck.slice(0,8);
+  const seen=[];
+  exhaust(g.mass(p,'分粮',[]),req=>{
+    if(req.type==='pick') {
+      assert.equal(req.title,'五谷丰登');
+      assert.equal(req.options.length,8-seen.length);
+      const chosen=req.options.at(-1);
+      assert.ok(deck.includes(chosen));
+      seen.push(chosen);
+      return chosen;
+    }
+  });
+  assert.deepEqual(seen,deck.slice(0,8));
+  assert.deepEqual(g.players.map(t=>t.hand[0]),seen);
+});
+
+test('护航有可用闪时才先询问发动，放弃后原角色自己响应',()=>{
+  const g=escortGame(),[p,q,r]=g.players;
+  q.gear=[card('绝影')];
+  q.hand=[card('闪')];
+  assert.equal(g.reply(q,'闪','测试',r).next().value.p,q);
+  p.hand=[card('闪')];
+  const stream=g.reply(q,'闪','测试',r);
+  const ask=stream.next().value;
+  assert.deepEqual([ask.type,ask.p,ask.title,ask.options,ask.optional],['pick',p,'护航',['发动'],true]);
+  const normal=stream.next(null).value;
+  assert.deepEqual([normal.type,normal.p,normal.need],['reply',q,'闪']);
+  assert.equal(p.hand.length,1);
+  const next=g.reply(q,'闪','测试',r);
+  next.next();
+  const response=next.next('发动').value;
+  assert.deepEqual([response.type,response.p,response.escort],['reply',p,true]);
 });
