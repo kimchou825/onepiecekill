@@ -6,11 +6,18 @@
   <meta name="theme-color" content="#081a1b">
   <title>逐鹿 · 军争八人场</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=70bb1f10ca39">
+  <link rel="stylesheet" href="style.css?v=09199d64d308">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
     <defs>
+      <!-- Keep the 赠 strokes and border in one coordinate system on small cards. -->
+      <symbol id="gift-stamp" viewBox="0 0 40 40">
+        <rect x="1.6" y="1.6" width="36.8" height="36.8" rx="4" stroke-width="3.2"/>
+        <path stroke-width="2.2" d="M7 25V9h8.5v16M11.3 13v7Q11.3 28 7 33M12.5 28l4 4.5
+          M21 7l2.4 4M30.5 7L28 11M19 11h14v10H19zM26 11v10M21.6 14l1.7 4M30.5 14l-1.7 4
+          M20 33v-9h12v9M20 28.5h12M20 33h12"/>
+      </symbol>
       <symbol id="frost" viewBox="0 0 64 64">
         <path id="ice-arm" d="M32 2v60M24 7l8 8 8-8M24 57l8-8 8 8M26 19l6 6 6-6M26 45l6-6 6 6"/>
         <use href="#ice-arm" transform="rotate(60 32 32)"/>
@@ -135,6 +142,6 @@
   <script src="deck.js?v=1bc3f3e56b49"></script>
   <script src="game.js?v=c974257d80de"></script>
   <script src="motion.js?v=d7e02ed19ca8"></script>
-  <script src="app.js?v=4478bab95d93"></script>
+  <script src="app.js?v=ba0e3a17fa17"></script>
 </body>
 </html>

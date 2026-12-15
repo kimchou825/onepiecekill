@@ -348,7 +348,7 @@
     return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.id}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="face-meta"><span class="kind">${conversion || kind}</span>
-        ${c.gift ? '<span class="gift-seal">赠</span>' : ''}</span>
+        ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       <span class="ornament"></span>

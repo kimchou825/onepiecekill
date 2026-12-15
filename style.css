@@ -881,12 +881,9 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .face .ember,.face.red .ember { color: #be4211; }
 .face .thunder { color: #2e4a7d; }
 .gift-seal {
-  display:grid; place-items:center;
+  display:block;
   width:18cqw; height:18cqw;
   color: #a63020;
-  border: 1px solid;
-  border-radius: 13%;
-  font: 700 12cqw/1 var(--serif);
 }
 #controls:has(#extra:not([hidden])) { gap: 4%; }
 #controls:has(#extra:not([hidden])) button { max-height: 26%; }
