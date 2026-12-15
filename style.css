@@ -557,7 +557,11 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .face.red { --color: #b43428; }
 .rank { position: absolute; top: 7%; left: 9%; font: bold 19cqw/.95 Georgia,"Times New Roman",serif; }
 .rank b { font: 18cqw/1.1 Georgia,"DejaVu Sans",serif; display: block; }
-.kind { position: absolute; top: 8%; right: 10%; font: 600 10.3cqw/1.2 var(--serif); letter-spacing: .08em; color: #88775b; }
+.face-meta {
+  position:absolute; top:6%; right:10%; height:16%;
+  display:flex; align-items:center; gap:2.5cqw; white-space:nowrap; z-index:1;
+}
+.kind { font: 600 10.3cqw/1.2 var(--serif); letter-spacing: .08em; color: #88775b; }
 [data-kind="装备"] .kind { color: #37664d; }
 [data-kind="锦囊"] .kind,[data-kind="延时"] .kind { color: #5e5976; }
 .face strong { font: 32cqw/1 var(--brush); position: absolute; bottom: 15%; left: 0; width: 100%; color: #292820; }
@@ -876,17 +880,13 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .face .ember,.face.red .ember { color: #be4211; }
 .face .thunder { color: #2e4a7d; }
-.face:has(.gift-seal) .kind { right: 28%; }
 .gift-seal {
-  position: absolute;
-  top: 6%;
-  right: 8%;
-  padding: 1cqw;
+  display:grid; place-items:center;
+  width:18cqw; height:18cqw;
   color: #a63020;
   border: 1px solid;
   border-radius: 13%;
   font: 700 12cqw/1 var(--serif);
-  transform: rotate(5deg);
 }
 #controls:has(#extra:not([hidden])) { gap: 4%; }
 #controls:has(#extra:not([hidden])) button { max-height: 26%; }
@@ -969,11 +969,9 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .stored .ornament::before { content:'木牛'; }
 .stored .ornament::after { display:none; }
-.as-peach .kind { color:#913b26; font-size:0; }
-.as-peach .kind::before { content:'视为桃'; font:700 13cqw/1.2 var(--serif); }
-.face:has(.illustration) .rank,
-.face:has(.illustration) .kind,
-.face:has(.illustration) .gift-seal {
+.as-peach .kind,.as-dodge .kind { color:#913b26; font-weight:700; letter-spacing:0; }
+.as-dodge .kind { color:#1c5260; }
+.face:has(.illustration) .rank {
   z-index: 1;
   border-radius: 3px;
 }

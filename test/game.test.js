@@ -134,7 +134,7 @@ test('借势与追击从实际出牌者连线，单挑响应和赠予不连线',
   ]);
 });
 
-test('军八身份、起手牌、主公加体力与首回合', () => {
+test('军八身份、起手牌、船长加体力与首回合', () => {
   for (const role of ['主','忠','内','反','随机']) {
     const g = new Game({role,random:seeded(11)});
     if (role !== '随机') assert.equal(g.players[0].role,role);
@@ -477,7 +477,7 @@ function expansion(role = '忠') {
   return g;
 }
 
-test('扩展包、势力、人物标签和能力随选将入局，主公加一点体力', () => {
+test('扩展包、势力、人物标签和能力随选将入局，船长加一点体力', () => {
   const {generals,factions} = require('../game');
   assert.deepEqual(factions,['军','贼','民','革','政']);
   assert.ok(generals.every(h=>h.pack && factions.includes(h.faction)));
@@ -1073,4 +1073,205 @@ test('服药保持暗置状态，移动前后不向组外泄露牌面', () => {
   assert.equal(r.delays[0],delay);
   assert.ok(g.isHidden(delay,p));
   assert.ok(!g.isHidden(delay,q));
+});
+
+function escortGame(role='主') {
+  const hero = require('../game').generals.find(h=>h.skills.includes('护航'));
+  const g = new Game({general:hero.name, role, random:seeded(19)});
+  for (const t of g.players) {
+    t.hand=[];
+    if (t.id) { t.skills=[]; t.max=t.hp=4; }
+  }
+  g.active=g.players[0];
+  g.phase='出牌';
+  g.pile=[];
+  return g;
+}
+
+test('护航可在他人换船、收到赠船或自己装备船只时摸牌，可放弃，非船只不触发',()=>{
+  const g=escortGame(), [p,q]=g.players;
+  assert.deepEqual([p.pack,p.faction,p.baseHp,p.ability,p.rarity,p.gender],['燃烧生命','民',4,'斩','稀有','男']);
+  assert.equal(require('../game').roles.主.name,'船长');
+  assert.deepEqual(p.tags,['侠客团','毛皮族','毛茸茸公国']);
+  assert.deepEqual(p.skills,['护航','自陨','侠客']);
+  g.pile=Array.from({length:9},()=>card('闪'));
+  const old=card('赤兔');
+  q.gear.push(old);
+  exhaust(g.equip(q,card('大宛')),reply);
+  assert.ok(g.discard.includes(old));
+  assert.deepEqual([p.hand.length,q.hand.length],[1,1]);
+  const gift=card('战象');
+  p.hand.push(gift);
+  exhaust(g.send(p,gift,q,'赠予'),reply);
+  assert.deepEqual([p.hand.length,q.hand.length],[2,2]);
+  exhaust(g.equip(p,card('绝影')),reply);
+  exhaust(g.equip(p,card('赤兔')));
+  exhaust(g.equip(p,card('木牛流马')),reply);
+  assert.deepEqual([p.hand.length,q.hand.length],[4,2]);
+});
+
+test('护航代闪只消耗代打者的牌，摸二后可把旧手牌暗置于牌堆顶',()=>{
+  const g=escortGame(), [p,q,r]=g.players;
+  const dodge=card('闪'), old=card('药'), spare=card('闪');
+  p.hand.push(dodge,old);
+  q.hand.push(spare);
+  q.gear.push(card('赤兔'),card('绝影'));
+  const next=card('攻'), first=card('连营'), second=card('酒');
+  g.pile=[next,second,first];
+  const events=[];
+  exhaust(g.strike(r,q,'攻',1,card('攻')),req=>{
+    if (req.type==='event') { events.push(req);return; }
+    assert.equal(req.p,p);
+    if (req.type==='reply') {assert.equal(req.escort,true);return dodge;}
+    return req.options.includes(old) ? old : '发动';
+  });
+  assert.equal(q.hp,4);
+  assert.deepEqual(q.hand,[spare]);
+  assert.deepEqual(p.hand,[first,second]);
+  assert.deepEqual(g.discard,[dodge]);
+  assert.equal(g.top(),old);
+  assert.equal(g.top(),next);
+  assert.ok(events.some(e=>e.cue?.toPile && !e.card && !e.text.includes('桃')));
+});
+
+test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃奖励，无船不能代闪',()=>{
+  const g=escortGame(), [p,q,r]=g.players;
+  p.hand.push(card('闪'));q.hand.push(card('闪'));
+  q.gear.push(card('绝影'));
+  exhaust(g.strike(r,q,'攻',1,card('攻')),req=>req.escort ? null : reply(req));
+  assert.equal(q.hp,4);
+  assert.equal(p.hand.length,1);
+  assert.equal(q.hand.length,0);
+  exhaust(g.mass(r,'箭雨',[]),req=>req.escort ? req.options[0] : null);
+  assert.equal(q.hp,4);
+  assert.equal(p.hand.length,0);
+  q.gear=[];p.hand.push(card('闪'));
+  assert.equal(exhaust(g.reply(q,'闪','测试',r),reply),false);
+});
+
+test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻击不占次数，受伤者回二',()=>{
+  const g=escortGame(), [p,ally,,,q]=g.players;
+  p.hp=3;ally.hp=2;g.attacks=1;
+  q.hand.push(card('闪'));
+  assert.ok(g.distance(p,q)>1);
+  assert.ok(g.skillTargets(p,'自陨').includes(q));
+  assert.ok(!g.skillTargets(p,'自陨').includes(p));
+  const attacks=[];
+  exhaust(g.activate(p,'自陨',q),req=>{
+    if (req.cue?.kind==='attack') {
+      assert.equal(p.hp,1);
+      assert.equal(req.card,null);
+      attacks.push(req.cue.name);
+    }
+    if (req.title==='自陨') return ally;
+    if (req.type==='reply') return req.options[0];
+  });
+  assert.deepEqual(attacks,['炎攻','炎攻','炎攻']);
+  assert.equal(g.attacks,1);
+  assert.equal(q.hp,2);
+  assert.deepEqual([ally.hp,ally.max],[4,5]);
+  assert.deepEqual([p.hp,p.max],[1,1]);
+  assert.equal(p.tags.includes('侠客'),false);
+  assert.throws(()=>g.activate(p,'自陨',ally).next(),/无效/);
+  assert.ok(!g.discard.some(c=>c.name==='炎攻'));
+});
+
+test('自陨可在一点体力发动，无自伤或连环传导，满体力者只回复一点，非船长不能发动侠客',()=>{
+  const g=escortGame('忠'), [p,q,r]=g.players;
+  p.hp=1;p.linked=r.linked=true;
+  exhaust(g.activate(p,'自陨',q),req=>{
+    assert.notEqual(req.title,'侠客');
+    if(req.title==='自陨')return r;
+  });
+  assert.equal(p.linked,true);
+  assert.equal(q.hp,3);
+  assert.deepEqual([r.hp,r.max],[5,5]);
+  assert.equal(p.max,1);
+  assert.ok(!p.tags.includes('侠客'));
+});
+
+test('自陨目标阵亡停止追加火杀，发动者因火焰伤害阵亡则中止后续结算',()=>{
+  const g=escortGame(), [p,q]=g.players;
+  q.hp=1;
+  let attacks=0;
+  exhaust(g.activate(p,'自陨',q),req=>{ if(req.cue?.kind==='attack') attacks++; });
+  assert.equal(attacks,1);
+  assert.ok(!q.alive);
+  assert.equal(p.max,1);
+  const h=escortGame(), [owner,other]=h.players;
+  owner.gear.push(card('藤甲'));
+  exhaust(h.activate(owner,'自陨',other));
+  assert.ok(!owner.alive);
+  assert.equal(owner.max,5);
+  assert.equal(other.hp,4);
+});
+
+test('自陨后新旧桃酒仅在手中视为闪，不能治疗或救援，存牌保留原效果，也能护航',()=>{
+  const g=escortGame(), [p,q,r]=g.players;
+  const peach=card('药'), wine=card('酒'), stored=card('药');
+  p.hand.push(peach);
+  p.hp=1;
+  exhaust(g.activate(p,'自陨',q));
+  g.resetTurn();
+  g.pile.push(wine);g.draw(p,1);
+  assert.ok(g.plan(p,peach).reason);
+  assert.ok(g.plan(p,wine).reason);
+  assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
+  assert.equal(exhaust(g.reply(p,'药','救援',q),reply),false);
+  p.cargo.push(stored);
+  assert.equal(exhaust(g.reply(p,'药','救援',q),reply),stored);
+  assert.equal(exhaust(g.reply(p,'闪','测试',q),reply),peach);
+  q.gear.push(card('赤兔'));
+  assert.equal(exhaust(g.reply(q,'闪','测试',r),req=>req.escort ? wine : null),wine);
+  assert.equal(p.hand.length,0);
+  assert.deepEqual(g.discard.map(c=>c.name),['药','药','酒']);
+});
+
+test('侠客只能额外选一名毛皮族，距离只增加来向，标签不会污染下局',()=>{
+  const g=escortGame(), [p,q,r,s,t]=g.players;
+  p.hp=1;
+  r.tags.push('毛皮族');s.tags.push('毛皮族');
+  const out=g.distance(p,q), back=g.distance(q,p);
+  exhaust(g.activate(p,'自陨',q),req=>{
+    if (req.title!=='侠客') return;
+    if(req.options[0]==='发动') return '发动';
+    assert.deepEqual(req.options,[r,s]);
+    return r;
+  });
+  assert.deepEqual([p,q,r,s,t].map(x=>x.tags.includes('侠客')),[true,false,true,false,false]);
+  assert.equal(g.distance(p,q),out);
+  assert.equal(g.distance(q,p),back+1);
+  assert.equal(g.distance(q,r),2);
+  assert.equal(g.distance(r,q),1);
+  assert.equal(g.distance(p,p),0);
+  assert.ok(!escortGame().players[0].tags.includes('侠客'));
+});
+
+test('静和藏限制自陨的目标，侠客可只赋予自己',()=>{
+  const g=escortGame(), [p,q,r,s]=g.players;
+  g.silence={owner:s,group:[p,q,r]};
+  g.guard={owner:s,target:r};
+  assert.deepEqual(g.skillTargets(p,'自陨'),[q]);
+  p.hp=1;s.tags.push('毛皮族');
+  exhaust(g.activate(p,'自陨',q),req=>req.title==='侠客' && req.options.includes('发动') ? '发动' : null);
+  assert.ok(p.tags.includes('侠客'));
+  assert.ok(!s.tags.includes('侠客'));
+});
+
+test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复两点只触发一次鼓舞',()=>{
+  const g=escortGame('忠'),[p,q,r,s]=g.players;
+  p.hp=3;p.linked=r.linked=true;
+  q.hp=q.max=6;
+  s.skills=['鼓舞'];s.hp=2;
+  g.boost=true;g.wineTarget=p;
+  let asked=0;
+  exhaust(g.activate(p,'自陨',q),req=>{
+    if (req.title==='自陨') return s;
+    if (req.title==='鼓舞') { assert.equal(req.p,s); asked++; }
+  });
+  assert.equal(asked,1);
+  assert.equal(q.hp,2);
+  assert.deepEqual([r.hp,r.linked,p.linked],[2,false,false]);
+  assert.deepEqual([s.hp,s.max],[4,5]);
+  assert.equal(g.boost,false);
 });

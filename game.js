@@ -4,16 +4,19 @@
 // for one seat. The browser and the simulation tests drive the same rules.
 const ZhuLu = (() => {
   const roles = {
-    主: { name: '主公', goal: '存活并消灭全部反贼和内奸。' },
-    忠: { name: '忠臣', goal: '保护主公，协助消灭全部反贼和内奸。' },
-    反: { name: '反贼', goal: '击败主公，防止内奸独自取胜。' },
-    内: { name: '内奸', goal: '除掉其他人，最后与主公单挑并取胜。' }
+    主: { name: '船长', goal: '存活并消灭全部反贼和内奸。' },
+    忠: { name: '忠臣', goal: '保护船长，协助消灭全部反贼和内奸。' },
+    反: { name: '反贼', goal: '击败船长，防止内奸独自取胜。' },
+    内: { name: '内奸', goal: '除掉其他人，最后与船长单挑并取胜。' }
   };
   const identities = [...'主忠忠反反反反内'];
   const skillOptions = {
     鼓舞: ['回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1']
   };
   const skills = {
+    护航: '任意角色装备船只（进攻或防御坐骑）时，你可令其与你各摸 1 张牌。\n装备船只的其他角色需要打出【闪】时，你可以代打【闪】。若如此做，你可摸 2 张牌，然后将 1 张手牌放回牌堆顶。',
+    侠客: '船长技，当你的体力上限变为 1 时，你可令自己与至多一名其他「毛皮族」角色获得「侠客」标签。其他角色计算到侠客的距离 +1。',
+    自陨: '限定技，出牌阶段，你可对自己造成 X−1 点火焰伤害，然后对一名其他角色连续使用 X 张无距离限制的【火杀】。X 为发动时的体力值。\n结算后，你可令一名角色增加 1 点体力上限并回复 1 点体力，若其原本已受伤，则改为回复 2 点。\n然后你的体力上限变为 1，此后你手牌中的【桃】和【酒】均视为【闪】。',
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色可在其回合内对你使用【桃】或【酒】。他人对你使用的【酒】令你本回合下一次【杀】的伤害 +1。\n你在回合外回复体力后，可令使你回复体力的角色选择一项。',
     服药: '回合开始时，你可以失去 1 点体力，然后将场上一张延时锦囊移到另一名角色的判定区。目的地不能已有同名牌。',
     寂静: '出牌阶段开始前，可在攻击范围内选至多 X 名连续角色（可包括自己）获得「静」。X 为你的体力值。直到你下回合开始，有「静」者在自己的出牌阶段只能指定有「静」的目标，明牌改为暗置。装备和弃牌保留暗置，只有同组角色可见。',
@@ -40,7 +43,12 @@ const ZhuLu = (() => {
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
     tags:['文斯莫克家族','人类'], ability:'知', rarity:'稀有', skills:['鼓舞','服药']
   });
+  generals.push({
+    name:'岚舟', pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
+    tags:['侠客团','毛皮族','毛茸茸公国'], ability:'斩', rarity:'稀有', skills:['护航','自陨','侠客']
+  });
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
+  const isShip = c => ['进攻坐骑','防御坐骑'].includes(cards[c.name].slot);
   const red = c => c.suit === '♥' || c.suit === '♦';
   const attack = c => cards[c.name].attack;
   const attackCue = (p,targets,name) => ({
@@ -87,7 +95,7 @@ const ZhuLu = (() => {
       const names = tutorial ? generals : shuffle(generals.filter(h => h !== chosen),random);
       if (!tutorial && chosen) names.unshift(chosen);
       this.players = seats.map((role, id) => ({
-        id, role, ...names[id], used: new Set(),
+        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(),
         hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], linked: false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
@@ -122,7 +130,7 @@ const ZhuLu = (() => {
         for (const p of this.players) this.draw(p, 4);
       }
       this.record('八人入座，各摸四张起始手牌。');
-      this.record(`${this.lord.name} 亮明主公身份，先行出牌。`);
+      this.record(`${this.lord.name} 亮明船长身份，先行出牌。`);
     }
 
     resetTurn() {
@@ -146,7 +154,8 @@ const ZhuLu = (() => {
       const alive = this.living;
       const diff = Math.abs(alive.indexOf(p) - alive.indexOf(q));
       return Math.max(1, Math.min(diff, alive.length - diff)
-        + Number(!!slot(q,'防御坐骑')) - Number(!!slot(p,'进攻坐骑')));
+        + Number(!!slot(q,'防御坐骑')) - Number(!!slot(p,'进攻坐骑'))
+        + Number(q.tags.includes('侠客')));
     }
     hasSilence(p) { return !!this.silence?.group.includes(p); }
     protected(p) { return this.guard?.target === p && this.guard.owner.alive; }
@@ -224,16 +233,55 @@ const ZhuLu = (() => {
           !p.skills.includes(skill) || p.used.has(skill)) return [];
       if (skill === '寻医') return this.living.filter(t => t.hp === 1);
       if (skill === '藏孤') return this.living.filter(t => t !== p && (t.hp === 1 || !t.hand.length));
+      if (skill === '自陨') return this.living.filter(t => t !== p && this.canTarget(p,t));
       return [];
     }
     *activate(p,skill,target) {
       if (!this.skillTargets(p,skill).includes(target)) throw new Error('技能或目标无效');
       p.used.add(skill);
+      if (skill === '自陨') return yield* this.lastStand(p,target);
       if (skill === '寻医') {
         const order = this.order(p);
         this.treatment = {owner:p,target,pending:[...order.slice(1),p]};
       } else this.guard = {owner:p,target};
       yield this.event(`${p.name} 对${target.name}发动「${skill}」`,target,null,{kind:'status',label:skill});
+    }
+    *lastStand(p,target) {
+      const x = p.hp;
+      yield this.event(`${p.name} 发动自陨，X 为 ${x}`,p,null,{kind:'status',label:'自陨'});
+      if (x > 1) yield* this.damage(p,p,x-1,'火');
+      // Virtual attacks have no physical suit, cost or normal attack quota.
+      for (let i=1; i<=x && p.alive && !this.winner && this.canTarget(p,target); i++) {
+        yield this.event(`${p.name} 对${target.name}使用「火杀」（${i}/${x}）`,target,null,attackCue(p,[target],'炎攻'));
+        yield* this.attackTargets(p,[target],'炎攻',this.attackPower(p),{name:'炎攻'});
+      }
+      if (!p.alive || this.winner) return;
+      const allies = this.living.filter(t=>t!==p && threat(this,p,t)<0);
+      const best = allies.sort((a,b)=>a.hp-b.hp)[0] || null;
+      const recipient = yield* this.choose(p,'自陨','可令一名角色增加 1 点体力上限，并回复 1 点体力（原本受伤则回复 2 点）。',this.living,best,true);
+      if (recipient) {
+        const amount = recipient.hp < recipient.max ? 2 : 1;
+        recipient.max++;
+        yield* this.heal(recipient,p,`${recipient.name} 因自陨增加 1 点体力上限，回复 ${amount} 点体力`,
+          null,{kind:'recover',label:'+'+amount},amount);
+      }
+      p.dodgeConversion = true;
+      const changed = p.max !== 1;
+      p.max = p.hp = 1;
+      yield this.event(`${p.name} 的体力上限变为 1，手牌中的桃、酒均视为闪`,p,null,{kind:'status',label:'上限 1'});
+      if (changed) yield* this.offerChivalry(p);
+    }
+    *offerChivalry(p) {
+      if (p.max !== 1 || p !== this.lord || !p.skills.includes('侠客')) return;
+      if (!(yield* this.confirm(p,'侠客','是否获得「侠客」标签，并可额外选择一名毛皮族角色？'))) return;
+      const others = this.living.filter(t=>t!==p && t.tags.includes('毛皮族') && !t.tags.includes('侠客'));
+      const ally = others.find(t=>threat(this,p,t)<0) || null;
+      const extra = yield* this.choose(p,'侠客','可额外选择一名毛皮族角色，放弃则仅自己获得。',others,ally,true);
+      for (const t of [p,extra]) {
+        if (!t || t.tags.includes('侠客')) continue;
+        t.tags.push('侠客');
+        yield this.event(t.name+' 获得「侠客」，其他角色到其距离 +1',t,null,{kind:'status',label:'侠客'});
+      }
     }
     *beforeJudgment(p) {
       const task = this.treatment;
@@ -387,6 +435,9 @@ const ZhuLu = (() => {
     }
 
     wineAsPeach(p) { return p.skills.includes('鼓舞'); }
+    asDodge(p,c) {
+      return !!p.dodgeConversion && (c.name === '药' || c.name === '酒') && p.hand.includes(c);
+    }
     hasWine(p) { return this.boost && this.wineTarget === p; }
     attackPower(p) {
       if (!this.hasWine(p)) return 1;
@@ -401,6 +452,7 @@ const ZhuLu = (() => {
         const targets = this.living.filter(t => t !== p && this.canTarget(p,t));
         return targets.length ? { min:1, max:1, targets } : no('没有可交牌的目标');
       }
+      if (!mode && this.asDodge(p,card)) return no('自陨 · 这张手牌视为闪，只能在响应时打出');
       const name = mode === '丈八蛇矛' ? '攻' : card.name;
       const def = cards[name];
       const stored = p.cargo.includes(card);
@@ -462,9 +514,9 @@ const ZhuLu = (() => {
       const weight = target === this.lord ? 3 : Math.sign(target.support) * 0.8;
       p.support = Math.max(-5, Math.min(5, p.support + (helpful ? weight : -weight)));
     }
-    *heal(p,source=p,text=p.name+' 回复 1 点体力',card=null,cue={kind:'recover'}) {
+    *heal(p,source=p,text=p.name+' 回复 1 点体力',card=null,cue={kind:'recover'},amount=1) {
       if (!p.alive || p.hp >= p.max) return;
-      p.hp++;
+      p.hp = Math.min(p.max,p.hp+amount);
       yield this.event(text,p,card,cue);
       if (this.active === p || !p.skills.includes('鼓舞') || !source?.alive || this.winner) return;
       const who = source === p ? '自己' : source.name;
@@ -492,15 +544,40 @@ const ZhuLu = (() => {
       return {name:'攻', suit:black(first) && black(second) ? first.suit : null};
     }
 
+    *escort(target) {
+      for (const guard of this.order(target)) {
+        if (guard === target || !guard.skills.includes('护航')) continue;
+        const dodge = yield* this.reply(guard,'闪',`护航 · 可替${target.name}打出【闪】`,target,{escort:true});
+        if (!dodge) continue;
+        this.signal(guard,target,true);
+        if (yield* this.confirm(guard,'护航','是否摸 2 张牌，然后将 1 张手牌放回牌堆顶？')) {
+          yield* this.drawCards(guard,2);
+          const card = yield* this.choose(guard,'护航','选择 1 张手牌暗置于牌堆顶。',guard.hand,cheap(guard.hand));
+          if (card) {
+            this.pile.push(remove(guard.hand,card));
+            yield this.event(guard.name+' 将一张手牌放回牌堆顶',guard,null,{...moveCue(guard,null),toPile:true});
+          }
+        }
+        return dodge;
+      }
+      return false;
+    }
     *reply(p, need, reason, other, context = {}) {
       if (this.quietFor(p)) reason = reason.replace(/「[^」]+」/g,'暗牌');
-      if (need === '闪' && !context.ignore && armor(p) === '八卦阵' &&
+      if (need === '闪' && !context.escort && !context.ignore && armor(p) === '八卦阵' &&
           (yield* this.confirm(p,'八卦阵',reason+'。是否先尝试判定？')) && this.judge(p,'八卦阵',red)) {
         yield this.event(`${p.name} 借${this.equipmentName(p,'八卦阵')}避开攻击`,p,null,{ kind:'dodge' });
         return true;
       }
-      const options = playable(p).filter(c => need === '攻' ? attack(c) : c.name === need ||
-        (need === '药' && c.name === '酒' && (p === other || this.wineAsPeach(p))));
+      if (need === '闪' && !context.escort && p.gear.some(isShip)) {
+        const dodge = yield* this.escort(p);
+        if (dodge) return dodge;
+      }
+      const options = playable(p).filter(c => {
+        if (this.asDodge(p,c)) return need === '闪';
+        if (need === '攻') return attack(c);
+        return c.name === need || (need === '药' && c.name === '酒' && (p === other || this.wineAsPeach(p)));
+      });
       if (options.length) {
         const choice = yield { type:'reply', p, options, need, reason, other, ...context };
         if (options.includes(choice)) {
@@ -509,9 +586,11 @@ const ZhuLu = (() => {
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
           const cue = context.forced ? attackCue(p,[other],choice.name)
             : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
-          const label = need === '药' && choice.name === '酒' && this.wineAsPeach(p)
+          const label = need === '闪' && choice.name !== '闪' ? cardName(choice.name)+'（视为闪）' :
+            need === '药' && choice.name === '酒' && this.wineAsPeach(p)
             ? '酒（视为桃）' : cardName(choice.name);
-          yield this.event(`${p.name} 打出「${label}」`,p,choice,cue);
+          const action = context.escort ? '发动护航，替'+other.name+'打出' : '打出';
+          yield this.event(`${p.name} ${action}「${label}」`,p,choice,cue);
           return choice;
         }
       }
@@ -659,6 +738,20 @@ const ZhuLu = (() => {
       const old = slot(p,cards[card.name].slot);
       if (old) yield* this.drop(p,[old]);
       p.gear.push(card);
+      if (isShip(card)) {
+        for (const guard of this.order(p)) {
+          if (!guard.skills.includes('护航')) continue;
+          const reason = guard===p ? '你装备了船只，是否摸 2 张牌？' :
+            `${p.name} 装备了船只，是否令其与你各摸 1 张牌？`;
+          if (!(yield* this.confirm(guard,'护航',reason,threat(this,guard,p)<0))) continue;
+          yield this.event(guard.name+' 发动护航',guard,null,{kind:'status',label:'护航'});
+          if (guard===p) yield* this.drawCards(p,2);
+          else {
+            yield* this.drawCards(p,1);
+            yield* this.drawCards(guard,1);
+          }
+        }
+      }
       if (card.name === '七星宝刀') {
         const rest = [...p.delays,...p.gear.filter(c => c !== card)];
         if (rest.length) {
@@ -922,6 +1015,7 @@ const ZhuLu = (() => {
 
     *play(p, card, targets, mode) {
       const q = targets[0];
+      if (!mode && this.asDodge(p,card)) throw new Error('自陨后的桃和酒只能视为闪');
       if (targets.some(t => !this.canTarget(p,t))) throw new Error('不能指定该角色');
       this.concealed.delete(card);
       if (mode === '木牛流马') return yield* this.store(p,card);
@@ -1088,7 +1182,7 @@ const ZhuLu = (() => {
     if (type === 'pick') return request.suggested ?? null;
     if (type === 'reply') {
       const friendly = threat(g,p,other) < 0;
-      if (request.need === '药' && !friendly) return null;
+      if ((request.escort || request.need === '药') && !friendly) return null;
       if (request.need === '驳令') {
         if (!request.trick) return null;
         const beneficial = ['休整','整军','解毒','易装','分粮'].includes(request.trick) ||
@@ -1106,6 +1200,13 @@ const ZhuLu = (() => {
     }
     if (type !== 'play') return null;
     for (const skill of p.skills) {
+      if (skill === '自陨') {
+        const target = g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0 && t.hp<=p.hp)
+          .sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
+        if (target && (p.hp===1 || threat(g,p,target)>=5) && !p.linked &&
+            !(armor(p)==='藤甲' && p.hp>1) && !p.inspired) return {skill,target};
+        continue;
+      }
       // A permanent protection is safe for the AI only on a known ally.
       const target = g.skillTargets(p,skill).filter(t => skill === '藏孤'
         ? p.role === '忠' && t === g.lord : threat(g,p,t) < 0)

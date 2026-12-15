@@ -4,7 +4,7 @@
   const { Game, bot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
-  const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${r}</span>`;
+  const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
   const counts = (n, r) => `<span>${badge(r)}<b>${n}</b></span>`;
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
@@ -193,6 +193,7 @@
     const effects = [game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (p.linked) statuses.push('连环');
+    if (p.tags.includes('侠客')) statuses.unshift('侠客');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
     const tags = statuses.slice(0,4).map((s,i) => i === 3 && statuses.length > 4
@@ -337,7 +338,7 @@
     if (input.isConnected) $('art-clear').disabled = !art.size;
   }
 
-  function face(c) {
+  function face(c, conversion = '') {
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
     const label = cardName(c.name);
@@ -346,8 +347,8 @@
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
     return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.id}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
-      <span class="kind">${kind}</span>
-      ${c.gift ? '<span class="gift-seal">赠</span>' : ''}
+      <span class="face-meta"><span class="kind">${conversion || kind}</span>
+        ${c.gift ? '<span class="gift-seal">赠</span>' : ''}</span>
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       <span class="ornament"></span>
@@ -356,19 +357,20 @@
   function handCard(c) {
     const chosen = selected.includes(c);
     const stored = me.cargo.includes(c);
-    const converted = c.name === '酒' && game.wineAsPeach(me);
+    const conversion = game.asDodge(me,c) ? '视为闪' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' : '';
+    const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion ? ' as-peach' : '';
     const dim = myTurn() && ((step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && step.type === 'reply' && !dim;
-    return `<button class="card${converted ? ' as-peach' : ''}${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${converted ? '酒视为桃 ' : ''}${stored ? '木牛存牌 ' : ''}${cardName(c.name)} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c)}</button>`;
+    return `<button class="card${convertedClass}${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
+      data-card="${c.id}" aria-label="${stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,conversion)}</button>`;
   }
   function prompt() {
     if (game.winner) return ['对局结束','查看结算'];
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
-      const need = [...new Set(step.options.map(c => cardName(c.name)))].join(' / ');
+      const need = [...new Set(step.options.map(c => game.asDodge(me,c) ? '闪' : cardName(c.name)))].join(' / ');
       return ['请响应',step.reason + ' · ' + need];
     }
     if (step.type === 'pick') return [step.title,step.reason];
@@ -477,7 +479,7 @@
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
   function skillInline(text) {
-    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|主公技|转换技|隐匿技|使命技/g,
+    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|船长技|转换技|隐匿技|使命技/g,
       token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name) {
@@ -498,7 +500,7 @@
   function updateSetup() {
     for (const btn of panel.querySelectorAll('[data-hero]')) btn.setAttribute('aria-pressed',btn.dataset.hero === selectedHero);
     for (const btn of panel.querySelectorAll('[data-role-choice]')) btn.setAttribute('aria-pressed',btn.dataset.roleChoice === selectedRole);
-    $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配主公、忠臣、反贼或内奸。';
+    $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配船长、忠臣、反贼或内奸。';
     previewHero(selectedHero);
   }
   function previewHero(name) {
@@ -561,13 +563,14 @@
   function chooseSkillTarget(name) {
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    modal(name+' · 选择目标','<div class="choices">'+options.map(p=>
+    const hint = name === '自陨' ? `<p>${skillInline(`发动后先对自己造成 ${me.hp-1} 点火焰伤害，再对目标使用 ${me.hp} 张【火杀】。结算后你的体力上限变为 1。`)}</p>` : '';
+    modal(name+' · 选择目标',hint+'<div class="choices">'+options.map(p=>
         `<button data-skill="${name}" data-recipient="${p.id}"><span>${p.name}${p===me ? '（我）':''}</span><small>体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</small></button>`
       ).join('')+'</div>');
   }
   function showResult() {
     const won = game.winner.includes(me.role);
-    const team = {主忠:'主公与忠臣',反:'反贼',内:'内奸'}[game.winner];
+    const team = {主忠:'船长与忠臣',反:'反贼',内:'内奸'}[game.winner];
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
       <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
       <button class="primary wide" data-new>再来一局</button>`);
@@ -616,6 +619,8 @@
         </div>
       </div>
       ${heroTags(p)}
+      ${p.tags.includes('侠客') ? '<p>侠客 · 其他角色到该角色的距离 +1。</p>' : ''}
+      ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
       ${game.protected(p) ? '<p>藏孤 · 受'+game.guard.owner.name+'保护，不能成为牌的目标。</p>' : ''}
       ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
@@ -664,13 +669,14 @@
   }
   function showRules() {
     modal('军争八人场',`
-      <p>你与七名电脑玩家同桌。主公身份公开，其余身份在阵亡时揭晓。主公在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
+      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
+      <p>仅船长能发动船长技。进攻坐骑和防御坐骑暂时都算作船只。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
-      <p>每人起手四张，主公先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。弃牌后手牌数不能超过当前体力。</p>
+      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。弃牌后手牌数不能超过当前体力。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
-      <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，主公击败忠臣须弃掉全部手牌和装备。</p>
+      <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <h3>混合牌库</h3>
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。装备信鸽后可暗中交牌，若有多种操作可用，点「更多」选择。</p>
@@ -700,8 +706,11 @@
   }
   function showTip(el, c = playable(me).find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
-    const info = el.closest('#hand') && c.name === '酒' && game.wineAsPeach(me)
-      ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。') : cards[c.name].text;
+    const inHand = el.closest('#hand');
+    const info = inHand && game.asDodge(me,c)
+      ? skillInline(`自陨 · 此牌视为【闪】。${cards.闪.text}`)
+      : inHand && c.name === '酒' && game.wineAsPeach(me)
+        ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。') : cards[c.name].text;
     placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
