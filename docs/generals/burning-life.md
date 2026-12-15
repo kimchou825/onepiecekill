@@ -18,7 +18,7 @@
 
 ## 唐吉诃德·罗西南迪
 
-柯拉松 · 男 · 海军 / 能力者 / 人类 · [查看插画](../../assets/generals/rosinante.jpg)
+柯拉松 · 男 · 史诗 · 海军 / 能力者 / 人类 · [查看插画](../../assets/generals/rosinante.jpg)
 
 ### 寂静
 
