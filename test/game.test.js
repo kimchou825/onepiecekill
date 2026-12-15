@@ -1443,3 +1443,175 @@ test('藏子阵亡时没有手牌也回复，受赠者满体力也能收牌',()=
     assert.equal(q.hand.length,Number(full));
   }
 });
+
+function orangeGame() {
+  const g=new Game({general:'贝尔梅尔',role:'忠',random:seeded(31)});
+  for (const t of g.players) {
+    t.hand=[];
+    if (t.id) t.skills=[];
+  }
+  g.pile=[];
+  g.phase='出牌';
+  g.active=g.players[0];
+  return g;
+}
+
+test('贝尔梅尔随燃烧生命入局，赎女仅自己出牌阶段可用且每局一次',()=>{
+  const g=orangeGame(),[p,q]=g.players;
+  assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
+    ['橘子守护','燃烧生命','民',4,'女','知','普通']);
+  assert.deepEqual(p.tags,['人类','东海']);
+  assert.deepEqual(p.skills,['橘园','赎女']);
+  assert.equal(p.portrait,'assets/generals/bellemere.jpg');
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
+  g.phase='摸牌';
+  assert.deepEqual(g.skillTargets(p,'赎女'),[]);
+  g.phase='出牌';
+  assert.throws(()=>exhaust(g.activate(p,'赎女',q)),/无效/);
+  exhaust(g.activate(p,'赎女',p));
+  g.resetTurn();
+  assert.throws(()=>exhaust(g.activate(p,'赎女',p)),/无效/);
+  assert.ok(!orangeGame().players[0].used.has('赎女'));
+});
+
+test('橘园按杀的实际伤害决定上限，可少选，仅体力为 1 时可选自己',()=>{
+  const g=orangeGame(),[p,q,r,t]=g.players;
+  p.hp=r.hp=t.hp=2;
+  p.inspired=1;
+  q.gear.push(card('藤甲'));
+  let calls=0;
+  exhaust(g.strike(p,q,'炎攻',1,card('炎攻')),req=>{
+    if (req.type!=='multi') return;
+    calls++;
+    assert.deepEqual([req.title,req.min,req.count,q.hp],['橘园',1,3,q.max-3]);
+    assert.ok(!req.options.includes(p));
+    return [r,t];
+  });
+  assert.deepEqual([r.hp,t.hp,p.hp,calls],[3,3,2,1]);
+  p.hp=1;
+  r.gear.push(card('白银狮子'));
+  exhaust(g.strike(p,r,'雷攻',3,card('雷攻')),req=>{
+    if(req.type==='multi') {
+      assert.equal(req.count,1);
+      assert.ok(req.options.includes(p));
+      return [p];
+    }
+  });
+  assert.deepEqual([p.hp,r.hp],[2,2]);
+});
+
+test('橘园可放弃，闪避、防止伤害和非杀伤害均不询问，连环只计对他人造成的伤害',()=>{
+  const g=orangeGame(),[p,q,r]=g.players;
+  const never=req=>{assert.notEqual(req.title,'橘园');return reply(req);};
+  q.hand=[card('闪')];
+  exhaust(g.strike(p,q,'攻',1,card('攻')),never);
+  q.skills=['藏子'];
+  exhaust(g.strike(p,q,'刺攻',1,card('刺攻')),never);
+  assert.equal(q.timeMarks,1);
+  exhaust(g.damage(q,p,1,'火',{trick:true}),never);
+  q.skills=[];
+  p.linked=q.linked=r.linked=true;
+  let count=0;
+  exhaust(g.strike(p,q,'雷攻',1,card('雷攻')),req=>{if(req.title==='橘园')count++;});
+  assert.equal(count,2);
+  assert.deepEqual([p.hp,q.hp,r.hp],[3,q.max-2,r.max-1]);
+});
+
+test('赎女只摸足并展示手牌，奇数按选人顺序分配，保留装备和木牛存牌',()=>{
+  for (const n of [3,10,11]) {
+    const g=orangeGame(),[p,q,r]=g.players;
+    p.hand=Array.from({length:n},()=>card('闪'));
+    p.gear=[card('木牛流马')];p.cargo=[card('药')];
+    q.hp--;r.hp--;
+    g.pile=Array.from({length:10},()=>card('攻'));
+    let hand,chosen;
+    exhaust(g.activate(p,'赎女',p),req=>{
+      if(req.cue?.kind==='showHand') {
+        hand=req.cue.cards;
+        assert.deepEqual(hand,p.hand);
+        assert.equal(hand.length,Math.max(n,10));
+      }
+      if(req.type!=='multi')return;
+      if(req.optional) {
+        assert.equal(req.count,2);
+        assert.ok(!req.options.includes(p));
+        return [r,q];
+      }
+      assert.equal(req.count,5);
+      chosen=hand.slice(-5);
+      return chosen;
+    });
+    assert.deepEqual(r.hand,chosen);
+    assert.deepEqual(q.hand,hand.slice(0,-5));
+    assert.deepEqual([p.hand.length,p.gear.length,p.cargo.length,q.hp,r.hp,g.pile.length],[0,1,1,q.max,r.max,Math.min(10,n)]);
+    assert.equal(new Set([...q.hand,...r.hand]).size,hand.length);
+  }
+});
+
+test('赎女拒绝重复和非法目标、重复选牌或把存牌当手牌分配',()=>{
+  for (const bad of ['自己','重复','存牌','同一张牌']) {
+    const g=orangeGame(),[p,q,r]=g.players;
+    p.hand=Array.from({length:10},()=>card('攻'));
+    p.cargo=[card('闪')];
+    assert.throws(()=>exhaust(g.activate(p,'赎女',p),req=>{
+      if(req.type!=='multi')return;
+      if(req.optional)return bad==='自己'?[p,q]:bad==='重复'?[q,q]:[q,r];
+      return [...p.hand.slice(0,4),bad==='存牌'?p.cargo[0]:p.hand[0]];
+    }),/选择无效/);
+    assert.deepEqual([p.hand.length,q.hand.length,r.hand.length],[10,0,0]);
+  }
+});
+
+test('赎女放弃分牌后可继续行动，按阶段结束时体力扣至濒死，获救再摸原 X 张',()=>{
+  const g=orangeGame(),[p]=g.players;
+  p.hp=2;
+  const peach=card('药');
+  p.hand=[peach,card('酒')];
+  g.pile=Array.from({length:11},()=>card('闪'));
+  const results=[];
+  exhaust(g.turn(p),req=>{
+    if(req.type==='play') {
+      if (!p.used.has('赎女'))return {skill:'赎女',target:p};
+      if(p.hand.includes(peach))return {card:peach,targets:[]};
+    }
+    if(req.type==='multi')return null;
+    if(req.cue?.kind==='loss')results.push([g.phase,'失去',req.cue.amount,p.hp]);
+    if(req.type==='reply'){results.push([g.phase,'救援',p.hp]);return reply(req);}
+    if(req.cue?.kind==='draw' && results.length)results.push([g.phase,'摸牌',req.cue.count,p.hp]);
+    if(req.type==='discard')return bot(g,req);
+  });
+  assert.deepEqual(results,[['出牌','失去',3,0],['出牌','救援',0],['出牌','摸牌',3,1]]);
+  assert.deepEqual([p.alive,p.hp,p.hand.length,g.ransomDue],[true,1,1,false]);
+});
+
+test('赎女分完手牌立即结束阶段，未获救不摸牌，不进入弃牌阶段',()=>{
+  const g=orangeGame(),[p,q,r]=g.players;
+  g.pile=Array.from({length:16},()=>card('闪'));
+  exhaust(g.turn(p),req=>{
+    if(req.type==='play')return {skill:'赎女',target:p};
+    if(req.type==='multi')return req.optional?[q,r]:req.options.slice(0,5);
+    assert.notEqual(req.type,'discard');
+  });
+  assert.deepEqual([p.alive,p.hand.length,q.hand.length,r.hand.length,g.pile.length],[false,0,5,5,6]);
+});
+
+test('静组外看不到赎女展示的牌，组内可见，只有一名其他角色时不能分牌',()=>{
+  for(const shared of [false,true]) {
+    const g=orangeGame(),[me,p]=g.players;
+    for(const t of g.players.slice(2)) t.alive=false;
+    g.active=p;
+    p.skills=['赎女'];
+    p.hand=[card('药'),card('闪')];
+    g.silence={owner:me,group:shared?[me,p]:[p]};
+    let shown=false;
+    exhaust(g.activate(p,'赎女',p),req=>{
+      assert.notEqual(req.type,'multi');
+      if (req.text?.includes('展示')) {
+        shown=true;
+        assert.equal(req.text.includes('桃'),shared);
+        assert.equal(!!req.cue?.cards,shared);
+      }
+    });
+    assert.ok(shown && g.ransomDue);
+  }
+});

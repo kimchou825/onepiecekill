@@ -87,6 +87,13 @@
   function schedule() {
     clearTimeout(timer);
     if (panel.open || (game.winner && step.type !== 'event')) return;
+    if (step.type === 'multi' && !auto) return showMulti();
+    if (step.cue?.kind === 'showHand' && !auto) {
+      modal('赎女 · 展示手牌',`<p>${step.focus.name} 的手牌共 ${step.cue.cards.length} 张</p>
+        <div class="share-cards">${step.cue.cards.map(c=>face(c)).join('')}</div>
+        <button class="primary wide" data-continue>继续</button>`,true);
+      return;
+    }
     if (step.type === 'pick' && !auto) return showPick();
     if (step.type === 'take' && !auto) return showTake();
     if (step.type === 'event' || auto) {
@@ -374,10 +381,11 @@
       const need = [...new Set(step.options.map(c => game.asDodge(me,c) ? '闪' : cardName(c.name)))].join(' / ');
       return ['请响应',step.reason + ' · ' + need];
     }
-    if (step.type === 'pick') return [step.title,step.reason];
+    if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = '出牌阶段';
+    if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
     if (!selected.length) return [label,'请选择要使用的手牌'];
     const choice = plan();
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
@@ -565,6 +573,11 @@
   function chooseSkillTarget(name) {
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
+    if (name === '赎女') {
+      modal('赎女 · 限定技',skillText(name)+
+        `<button class="primary wide" data-skill="赎女" data-recipient="${me.id}">确认发动</button>`);
+      return;
+    }
     const hint = name === '自陨' ? `<p>${skillInline(`发动后先对自己造成 ${me.hp-1} 点火焰伤害，再对目标使用 ${me.hp} 张【火杀】。结算后你的体力上限变为 1。`)}</p>` : '';
     modal(name+' · 选择目标',hint+'<div class="choices">'+options.map(p=>
         `<button data-skill="${name}" data-recipient="${p.id}"><span>${p.name}${p===me ? '（我）':''}</span><small>体力 ${p.hp} / ${p.max} · 手牌 ${p.hand.length}</small></button>`
@@ -576,6 +589,40 @@
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
       <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
       <button class="primary wide" data-new>再来一局</button>`);
+  }
+  function showMulti() {
+    const seats = !!step.options[0].hand;
+    const choices = step.options.map((o,i) => {
+      const label = seats ? o.name : cardName(o.name)+' '+o.suit+o.rank;
+      const content = seats ? `<span>${o.name}${o===me?'（自己）':''}</span><small>体力 ${o.hp} / ${o.max}</small>` : face(o);
+      return `<button data-option="${i}" aria-pressed="false" aria-label="${label}">${content}</button>`;
+    });
+    modal(step.title,`<p>${skillInline(step.reason)}</p>
+      <div class="${seats ? 'share-seats' : 'share-cards'}">${choices.join('')}</div>
+      <div class="share-actions">${step.optional ? '<button data-decline>放弃</button>' : ''}
+      <button data-confirm disabled>确认（0 / ${step.count}）</button></div>`,true);
+    const picks = [];
+    const confirm = panel.querySelector('[data-confirm]');
+    for (const button of panel.querySelectorAll('[data-option]')) {
+      button.onclick = () => {
+        const option = step.options[button.dataset.option];
+        const index = picks.indexOf(option);
+        if (index >= 0) picks.splice(index,1);
+        else if (picks.length < step.count) picks.push(option);
+        else return;
+        button.setAttribute('aria-pressed',index < 0);
+        if (seats && step.title === '赎女') {
+          for (const seat of panel.querySelectorAll('[data-option]')) {
+            const order = picks.indexOf(step.options[seat.dataset.option]);
+            if (order < 0) delete seat.dataset.order;
+            else seat.dataset.order = order+1;
+          }
+        }
+        confirm.disabled = picks.length < step.min;
+        confirm.textContent = `确认（${picks.length} / ${step.count}）`;
+      };
+    }
+    confirm.onclick = () => { panel.close(); advance(picks); };
   }
   function showPick() {
     modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices">'+
@@ -865,6 +912,10 @@
     if ('mode' in data) {
       close();
       useMode(data.mode);
+    }
+    if ('continue' in data || 'decline' in data) {
+      panel.close();
+      advance(null);
     }
     if ('pick' in data) {
       const choice = step.options[Number(data.pick)] ?? null;

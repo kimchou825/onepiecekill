@@ -14,6 +14,8 @@ const ZhuLu = (() => {
     鼓舞: ['回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1']
   };
   const skills = {
+    橘园: '当你使用【杀】对其他角色造成伤害后，你可以选择至多 X 名其他角色，令其各回复 1 点体力。若你的体力值为 1，你也可以选择自己。X 为此次伤害值。',
+    赎女: '限定技，出牌阶段，你可以将手牌摸至 10 张并展示所有手牌，然后可以将所有手牌尽量平均分给两名其他角色，令其各回复 1 点体力。\n本阶段结束时，无论是否分牌，你都失去 X 点体力，然后摸 X 张牌。X 为此阶段结束时你失去体力前的体力值。',
     藏子: '回合外，若你是伤害牌的唯一目标，当你将受到此牌造成的伤害时，你可防止此伤害，然后弃置伤害来源一张牌，获得 1 枚「时」标记。\n出牌阶段开始时，你失去 X 点体力，摸 X 张牌，然后移去所有「时」标记。X 为「时」标记的数量。\n阵亡时，选择一名存活角色，令其回复 1 点体力并获得你因阵亡弃置的所有手牌。',
     护航: '任意角色装备船只（进攻或防御坐骑）时，你可令其与你各摸 1 张牌。\n装备船只的其他角色需要打出【闪】时，你可以代打【闪】。若如此做，你可摸 2 张牌，然后将 1 张手牌放回牌堆顶。',
     侠客: '船长技，当你的体力上限变为 1 时，你可令自己与至多一名其他「毛皮族」角色获得「侠客」标签。其他角色计算到侠客的距离 +1。',
@@ -52,6 +54,11 @@ const ZhuLu = (() => {
     name:'波特卡斯·D·露玖', alias:'温慈母亲', portrait:'assets/generals/rouge.jpg',
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
     tags:['人类'], ability:'知', rarity:'稀有', skills:['藏子']
+  });
+  generals.push({
+    name:'贝尔梅尔', alias:'橘子守护', portrait:'assets/generals/bellemere.jpg',
+    pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
+    tags:['人类','东海'], ability:'知', rarity:'普通', skills:['橘园','赎女']
   });
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const isShip = c => ['进攻坐骑','防御坐骑'].includes(cards[c.name].slot);
@@ -149,6 +156,7 @@ const ZhuLu = (() => {
       this.stored = false;
       this.skipDraw = false;
       this.skipPlay = false;
+      this.ransomDue = false;
     }
     get living() { return this.players.filter(p => p.alive); }
     order(first) {
@@ -240,11 +248,13 @@ const ZhuLu = (() => {
       if (skill === '寻医') return this.living.filter(t => t.hp === 1);
       if (skill === '藏孤') return this.living.filter(t => t !== p && (t.hp === 1 || !t.hand.length));
       if (skill === '自陨') return this.living.filter(t => t !== p && this.canTarget(p,t));
+      if (skill === '赎女') return [p];
       return [];
     }
     *activate(p,skill,target) {
       if (!this.skillTargets(p,skill).includes(target)) throw new Error('技能或目标无效');
       p.used.add(skill);
+      if (skill === '赎女') return yield* this.ransom(p);
       if (skill === '自陨') return yield* this.lastStand(p,target);
       if (skill === '寻医') {
         const order = this.order(p);
@@ -252,6 +262,60 @@ const ZhuLu = (() => {
       } else this.guard = {owner:p,target};
       yield this.event(`${p.name} 对${target.name}发动「${skill}」`,target,null,{kind:'status',label:skill});
     }
+    *orchard(p,amount) {
+      const options = this.living.filter(t => t !== p || p.hp === 1);
+      const count = Math.min(amount,options.length);
+      if (!count || !options.some(t => t.hp < t.max)) return;
+      const allies = options.filter(t => t.hp < t.max && threat(this,p,t)<0)
+        .sort((a,b) => a.hp-b.hp || threat(this,p,a)-threat(this,p,b)).slice(0,count);
+      const reason = `【杀】造成了 ${amount} 点伤害。可选至多 ${count} 人，各回复 1 点体力。${p.hp===1?'可选择自己。':''}`;
+      const targets = yield* this.chooseMany(p,'橘园',reason,options,count,allies.length ? allies : null,true,1);
+      for (const t of targets) {
+        if (t.hp < t.max) this.signal(p,t,true);
+        yield* this.heal(t,p,`${t.name} 因橘园回复 1 点体力`);
+      }
+    }
+
+    *ransom(p) {
+      this.ransomDue = true;
+      yield this.event(p.name+' 发动赎女',p,null,{kind:'status',label:'赎女'});
+      if (p.hand.length < 10) yield* this.drawCards(p,10-p.hand.length);
+      const hand = p.hand.slice();
+      if (this.quietFor()) {
+        yield this.event(`${p.name} 展示了 ${hand.length} 张暗牌`,p);
+      } else {
+        yield this.event(p.name+' 展示手牌 '+hand.map(cardLabel).join('、'),p,null,{kind:'showHand',cards:hand});
+      }
+      const options = this.living.filter(t => t !== p);
+      if (options.length < 2 || hand.length < 2) return;
+      const count = Math.floor(hand.length/2);
+      const allies = options.filter(t => threat(this,p,t)<0).sort((a,b)=>b.hp-a.hp);
+      const reason = `依次选择两名其他角色。你挑选 ${count} 张给第一人，余下 ${hand.length-count} 张给第二人，两人各回复 1 点体力。放弃分牌仍须在阶段结束时失去全部体力。`;
+      const targets = yield* this.chooseMany(p,'赎女',reason,options,2,allies.length>=2 ? allies.slice(-2) : null,true);
+      if (!targets.length) return;
+      const [first,second] = targets;
+      const give = yield* this.chooseMany(p,'赎女',`选择 ${count} 张交给${first.name}，其余 ${hand.length-count} 张交给${second.name}。`,
+        hand,count,hand.slice(0,count));
+      const rest = hand.filter(c => !give.includes(c));
+      p.hand.length = 0;
+      first.hand.push(...give);
+      second.hand.push(...rest);
+      for (const [t,n] of [[first,give.length],[second,rest.length]]) {
+        this.signal(p,t,true);
+        yield this.event(`${p.name} 将 ${n} 张手牌交给${t.name}`,t,null,moveCue(p,t,n));
+      }
+      for (const t of targets) yield* this.heal(t,p,t.name+' 因赎女回复 1 点体力');
+    }
+
+    *settleRansom(p) {
+      this.ransomDue = false;
+      const x = p.hp;
+      p.hp -= x;
+      yield this.event(`${p.name} 因赎女失去 ${x} 点体力`,p,null,{kind:'loss',amount:x});
+      yield* this.dying(p,null);
+      if (p.alive && !this.winner) yield* this.drawCards(p,x);
+    }
+
     *lastStand(p,target) {
       const x = p.hp;
       yield this.event(`${p.name} 发动自陨，X 为 ${x}`,p,null,{kind:'status',label:'自陨'});
@@ -409,6 +473,14 @@ const ZhuLu = (() => {
 
     *confirm(p, title, reason, recommend = true) {
       return !!(yield* this.choose(p,title,reason,['发动'],recommend ? '发动' : null,true));
+    }
+
+    *chooseMany(p,title,reason,options,count,suggested,optional = false,min = count) {
+      const picks = yield { type:'multi', p, title, reason, options, count, min, suggested, optional };
+      if (!picks && optional) return [];
+      if (!Array.isArray(picks) || picks.length < min || picks.length > count || new Set(picks).size !== picks.length ||
+          !picks.every(o => options.includes(o))) throw new Error(title+'选择无效');
+      return picks;
     }
 
     *offerPoison(p, drawn) {
@@ -730,9 +802,12 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element + '属性'}伤害`,p,null,
         { kind:'loss', amount:n });
       if (p.hp <= 0) yield* this.dying(p,source);
+      if (options.slash && source !== p && source.alive && !this.winner && source.skills.includes('橘园')) {
+        yield* this.orchard(source,n);
+      }
       if (link && !options.spreading) {
         for (const q of this.order(this.active)) {
-          if (q.linked && !this.winner) yield* this.damage(q,source,n,element,{spreading:true,trick:options.trick});
+          if (q.linked && !this.winner) yield* this.damage(q,source,n,element,{spreading:true,trick:options.trick,slash:options.slash});
         }
       }
       return true;
@@ -910,7 +985,7 @@ const ZhuLu = (() => {
         return;
       }
       if (w === '古锭刀' && !q.hand.length) n++;
-      const dealt = yield* this.damage(q,p,n,element,{ignore,bow:w==='麒麟弓',soleCard:soleTarget && name});
+      const dealt = yield* this.damage(q,p,n,element,{ignore,bow:w==='麒麟弓',slash:true,soleCard:soleTarget && name});
       if (!dealt) return;
       if (w === '倚天剑' && p.alive && p.hp < p.max && !this.winner) {
         const cost = yield* this.choose(p,w,'可弃一张手牌回复 1 点体力。',p.hand,cheap(p.hand),true);
@@ -1186,6 +1261,8 @@ const ZhuLu = (() => {
         yield* this.play(p,card,targets,mode);
       }
       if (this.winner || !p.alive) return;
+      if (this.ransomDue) yield* this.settleRansom(p);
+      if (this.winner || !p.alive) return;
       this.phase = '弃牌';
       const count = p.hand.length - p.hp;
       if (count > 0) {
@@ -1233,7 +1310,7 @@ const ZhuLu = (() => {
 
   function bot(g, request) {
     const { p, type, options, other } = request;
-    if (type === 'pick') return request.suggested ?? null;
+    if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
       const friendly = threat(g,p,other) < 0;
       if ((request.escort || request.need === '药') && !friendly) return null;
@@ -1254,6 +1331,14 @@ const ZhuLu = (() => {
     }
     if (type !== 'play') return null;
     for (const skill of p.skills) {
+      if (skill === '赎女') {
+        // Save the limited skill for a short hand and a credible chance of rescue.
+        if (p.hp === 1 && p.hand.length <= 2 && g.skillTargets(p,skill).length &&
+            (p.hand.some(c => ['药','酒'].includes(c.name)) || g.living.some(t => t!==p && threat(g,p,t)<0))) {
+          return {skill,target:p};
+        }
+        continue;
+      }
       if (skill === '自陨') {
         const target = g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0 && t.hp<=p.hp)
           .sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
@@ -1271,7 +1356,9 @@ const ZhuLu = (() => {
     let best = null, high = 0;
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
     const available = playable(p);
+    const rescue = g.ransomDue && available.find(c => c.name === '酒' || c.name === '药');
     for (const card of available) {
+      if (card === rescue) continue;
       if (enemy && card.name === '毒' && has(p,'信鸽') && !g.sent) {
         return {card,targets:[enemy],mode:'信鸽'};
       }
