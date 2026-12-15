@@ -23,6 +23,8 @@ const ZhuLu = (() => {
     自陨: '限定技，出牌阶段，你可以对自己造成X-1点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名角色增加一点体力上限并回复一点体力，若其体力值不等于体力上限，则回复的体力+1。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值）。',
     侠客: '船长技，当你的体力上限变为1时，你可以令你自己与至多一名拥有“毛皮族”特征的玩家获得“侠客”标签，其他角色计算到侠客的距离+1。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源一张牌并获得一个“时”标记，出牌阶段开始时，你失去X点体力，并摸X张牌，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
+    庸医: '锁定技，当你使用【桃】时，进行一次判定，\n若为♥，此【桃】回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，你失去一点体力。',
+    服毒: '当你使用【酒】时，你可以视为对一名角色使用【桃】，并令其复原角色牌，然后你获得一个“毒”标记，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
     橘园: '当你使用【杀】对别人造成伤害后，你可以选择除你以外的至多X名角色（若你的体力值为1，则可以选择自己），令其回复一点体力。（X为此杀造成的伤害值）',
     赎女: '限定技，出牌阶段，你可以将手牌摸至十张并展示，然后你可以选择将手牌平均分给其他两个角色，被选择的两名角色回复一点体力。\n当前阶段结束时，你扣除X点体力（X为你的体力值），并摸X张牌。'
   };
@@ -59,6 +61,11 @@ const ZhuLu = (() => {
     name:'贝尔梅尔', alias:'橘子守护', portrait:'assets/generals/bellemere.jpg',
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
     tags:['人类','东海'], ability:'知', rarity:'普通', skills:['橘园','赎女']
+  });
+  generals.push({
+    name:'希鲁鲁克', alias:'庸医', portrait:'assets/generals/hiriluk.jpg',
+    pack:'燃烧生命', faction:'民', baseHp:5, gender:'男',
+    tags:['磁鼓王国','人类'], ability:'知', rarity:'史诗', skills:['庸医','服毒']
   });
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const isShip = c => ['进攻坐骑','防御坐骑'].includes(cards[c.name].slot);
@@ -108,9 +115,9 @@ const ZhuLu = (() => {
       const names = tutorial ? generals : shuffle(generals.filter(h => h !== chosen),random);
       if (!tutorial && chosen) names.unshift(chosen);
       this.players = seats.map((role, id) => ({
-        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0,
+        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0, poisonMarks:0,
         hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
-        hand: [], gear: [], delays: [], cargo: [], linked: false, alive: true,
+        hand: [], gear: [], delays: [], cargo: [], linked: false, faceDown:false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
         support: role === '主' ? 5 : 0
       }));
@@ -147,9 +154,11 @@ const ZhuLu = (() => {
     }
 
     resetTurn() {
-      for (const p of this.players) p.inspired = 0;
+      for (const p of this.players) {
+        p.inspired = 0;
+        p.drank = false;
+      }
       this.attacks = 0;
-      this.drank = false;
       this.wineTarget = this.active;
       this.boost = false;
       this.sent = false;
@@ -441,12 +450,17 @@ const ZhuLu = (() => {
       }
       return count;
     }
-    judge(p, reason, success, delay) {
+    judgmentCard() {
       const c = this.top();
-      if (!c) return false;
+      if (!c) return null;
       this.discard.push(c);
-      const ok = success(c);
       if (this.quietPlay) this.conceal(c);
+      return c;
+    }
+    judge(p, reason, success, delay) {
+      const c = this.judgmentCard();
+      if (!c) return false;
+      const ok = success(c);
       const label = this.isHidden(delay) ? '暗牌' : this.equipmentName(p,reason);
       this.record(`${p.name} 的${cardName(label)}判定为 ${this.quietFor() ? '暗牌' : c.suit+c.rank}，${ok ? '通过' : '未通过'}。`);
       return ok;
@@ -537,13 +551,14 @@ const ZhuLu = (() => {
       if (def.reply) return no(card.gift && !stored ? '响应牌，也可点赠予送给他人' : '这张牌只能在响应时使用');
       if (name === '药' || name === '酒') {
         const healing = name === '药' || this.wineAsPeach(p);
-        if (!healing && this.drank) return no('本回合已用过酒');
+        if (!healing && p.drank) return no('本回合已用过酒');
         const self = this.canTarget(p,p) && (!healing || p.hp < p.max);
         const targets = this.living.filter(t => t !== p && t !== this.active && t.skills.includes('鼓舞') &&
           (!healing || t.hp < t.max) && this.canTarget(p,t));
-        if (!self && !targets.length) return no(!this.canTarget(p,p) ? '藏孤保护中，不能指定自己' :
+        const conversion = !healing && this.poisonTargets(p).length > 0;
+        if (!self && !targets.length && !conversion) return no(!this.canTarget(p,p) ? '藏孤保护中，不能指定自己' :
           '体力已满，可留作救援');
-        return { min:self ? 0 : 1, max:targets.length ? 1 : 0, targets, healing };
+        return { min:self || conversion ? 0 : 1, max:targets.length ? 1 : 0, targets, healing, conversion };
       }
       if (def.attack && this.attacks >= limit(p)) return no('本回合攻击次数已用完');
       if (name === '连营') return { min: stored ? 1 : 0, max: 2, targets: this.living.filter(t=>this.canTarget(p,t)) };
@@ -621,6 +636,56 @@ const ZhuLu = (() => {
       }
     }
 
+    poisonTargets(p) {
+      if (p.drank || !p.skills.includes('服毒')) return [];
+      return this.living.filter(t=>this.canTarget(p,t));
+    }
+
+    *convertWine(p, targets, rescue = false) {
+      if (!targets.length) return null;
+      const allies = targets.filter(t=>threat(this,p,t)<0 && (t.hp<t.max || t.linked)).sort((a,b)=>a.hp-b.hp);
+      const best = allies[0] || targets[0];
+      const reason = rescue ? `视为使用【桃】救援${best===p?'自己':best.name}` : '视为对一名角色使用【桃】（可选满体力角色）';
+      const recommend = rescue ? best!==p : !!allies.length && p.hp>p.poisonMarks+1;
+      const fallback = (rescue ? best!==p : !this.canTarget(p,p)) ? '放弃则保留【酒】。' : '放弃则正常使用【酒】。';
+      if (!(yield* this.confirm(p,'服毒',reason+'，触发【庸医】并复原角色牌。消耗本回合的用酒次数，你将获得 1 枚「毒」，共 '+(p.poisonMarks+1)+' 枚。'+fallback,recommend))) return null;
+      if (rescue) return best;
+      return yield* this.choose(p,'服毒','选择一名角色使用【桃】并复原角色牌。',targets,best);
+    }
+
+    *usePeach(p, target, converted = false) {
+      const judgment = p.skills.includes('庸医') ? this.judgmentCard() : null;
+      if (judgment) {
+        yield this.event(`${p.name} 的庸医判定为 ${judgment.suit}${judgment.rank}`,p,judgment,
+          {...useCue(p,[]),reveal:true});
+      }
+      const suit = judgment?.suit;
+      // A spade interrupts the peach. Finish even a nested rescue before resuming it.
+      if (suit==='♠') yield* this.loseHp(p,1,'庸医');
+      if (this.winner) return;
+      const dying = target.hp <= 0;
+      const recovery = suit==='♥' ? (dying ? 2-target.hp : 2) : 1;
+      const amount = target.alive ? Math.min(target.max-target.hp,recovery) : 0;
+      const message = dying ? `${p.name} 救援${p===target?'自己':target.name}，体力 +${amount}` :
+        `${target.name} 回复 ${amount} 点体力`;
+      yield* this.heal(target,p,message,null,{kind:'recover',label:'+'+amount},amount);
+      if (suit==='♣' && amount>0 && target.alive && target.hand.length && !this.winner) {
+        const cost = yield* this.choose(target,'庸医','♣ 判定，请弃置一张手牌。',target.hand,cheap(target.hand));
+        yield* this.drop(target,[cost]);
+        yield this.event(target.name+' 因庸医弃置一张手牌',target,null,moveCue(target,null));
+      }
+      if (!converted || this.winner) return;
+      if (target.alive && (target.linked || target.faceDown)) {
+        target.linked = false;
+        target.faceDown = false;
+        yield this.event(target.name+' 复原角色牌',target,null,{kind:'status',label:'复原'});
+      }
+      if (p.alive) {
+        p.poisonMarks++;
+        yield this.event(`${p.name} 发动服毒，现有 ${p.poisonMarks} 枚「毒」`,p,null,{kind:'status',label:'毒 +1'});
+      }
+    }
+
     *spear(p, first, target) {
       const second = yield* this.choose(p,'丈八蛇矛','再选一张手牌合为普通杀。',p.hand.filter(c => c !== first),cheap(p.hand.filter(c => c !== first)));
       yield* this.drop(p,[first,second]);
@@ -658,26 +723,35 @@ const ZhuLu = (() => {
         const dodge = yield* this.escort(p);
         if (dodge) return dodge;
       }
+      const canConvert = need==='药' && !context.skipConversion && !p.drank && p.skills.includes('服毒');
       const options = playable(p).filter(c => {
         if (this.asDodge(p,c)) return need === '闪';
         if (need === '攻') return attack(c);
-        return c.name === need || (need === '药' && c.name === '酒' && (p === other || this.wineAsPeach(p)));
+        return c.name === need || (need === '药' && c.name === '酒' && (p === other || this.wineAsPeach(p) || canConvert));
       });
       if (options.length) {
         if (context.escort && !(yield* this.confirm(p,'护航',reason+'。',threat(this,p,other)<0))) return false;
         const choice = yield { type:'reply', p, options, need, reason, other, ...context };
         if (options.includes(choice)) {
+          let converted = false;
+          if (canConvert && choice.name==='酒') {
+            converted = !!(yield* this.convertWine(p,[other],true));
+            if (converted) p.drank = true;
+            else if (p!==other) return yield* this.reply(p,need,reason,other,{...context,skipConversion:true});
+          }
           this.concealed.delete(choice);
-          this.discard.push(spend(p,choice));
+          spend(p,choice);
+          // A rescue card stays in resolution and cannot be reshuffled into its own judgment.
+          if (!context.rescue) this.discard.push(choice);
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
           const cue = context.forced ? attackCue(p,[other],choice.name)
             : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
           const label = need === '闪' && choice.name !== '闪' ? cardName(choice.name)+'（视为闪）' :
-            need === '药' && choice.name === '酒' && this.wineAsPeach(p)
+            need === '药' && choice.name === '酒' && (converted || this.wineAsPeach(p))
             ? '酒（视为桃）' : cardName(choice.name);
           const action = context.escort ? '发动护航，替'+other.name+'打出' : '打出';
           yield this.event(`${p.name} ${action}「${label}」`,p,choice,cue);
-          return choice;
+          return context.rescue ? {card:choice,converted} : choice;
         }
       }
       if (need === '攻' && weapon(p) === '丈八蛇矛' && p.hand.length > 1) {
@@ -752,11 +826,19 @@ const ZhuLu = (() => {
     *dying(p, source) {
       for (const rescuer of this.order(this.active)) {
         if (!this.canTarget(rescuer,p)) continue;
-        while (p.hp <= 0) {
+        while (p.hp <= 0 && rescuer.alive) {
           const reason = `${p.name} 濒死，还需 ${1-p.hp} 点回复`;
-          if (!(yield* this.reply(rescuer, '药', reason, p))) break;
-          this.signal(rescuer, p, true);
-          yield* this.heal(p,rescuer,`${rescuer.name} 救援${p === rescuer ? '自己' : p.name}，体力 +1`);
+          const aid = yield* this.reply(rescuer,'药',reason,p,{rescue:true});
+          if (!aid) break;
+          this.signal(rescuer,p,true);
+          if (aid.card.name==='药' || aid.converted || this.wineAsPeach(rescuer)) {
+            yield* this.usePeach(rescuer,p,aid.converted);
+          } else {
+            yield* this.heal(p,rescuer,rescuer.name+' 用酒自救，体力 +1');
+          }
+          this.discard.push(aid.card);
+          // Nested dying can already have killed this player or ended the game.
+          if (!p.alive || this.winner) return;
         }
         if (p.hp > 0) return;
       }
@@ -788,13 +870,16 @@ const ZhuLu = (() => {
     *damage(p, source, n = 1, element = '普通', options = {}) {
       if (!p.alive || this.winner) return;
       const bonus = n>0 ? source?.inspired || 0 : 0;
-      n += bonus;
+      // Propagated damage already carries the original source's modifiers.
+      const poison = n>0 && !options.spreading ? source?.poisonMarks || 0 : 0;
+      n += bonus + poison;
       const protection = options.ignore ? null : armor(p);
       if (protection === '引蜂衣' && options.trick) n++;
       if (protection === '藤甲' && element === '火') n++;
       if (protection === '白银狮子') n = Math.min(n,1);
       // Only the original sole target qualifies. Chain propagation never carries this flag.
       if (options.soleCard && (yield* this.offerShelter(p,source,options.soleCard,n))) return false;
+      if (poison) this.record(`${source.name} 的服毒令本次伤害 +${poison}。`);
       if (bonus) {
         this.record(`${source.name} 的鼓舞令本次伤害 +${bonus}。`);
         source.inspired = 0;
@@ -821,12 +906,16 @@ const ZhuLu = (() => {
       return true;
     }
 
-    *poison(p,count) {
-      if (!count || !p.alive || this.winner) return;
-      const amount = count * (armor(p) === '引蜂衣' ? 2 : 1);
+    *loseHp(p,amount,reason) {
+      if (!amount || !p.alive || this.winner) return;
       p.hp -= amount;
-      yield this.event(`${p.name} 因毒失去 ${amount} 点体力`,p,null,{ kind:'loss', amount });
+      yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,{kind:'loss',amount});
       if (p.hp <= 0) yield* this.dying(p,null);
+    }
+
+    *poison(p,count) {
+      const amount = count * (armor(p) === '引蜂衣' ? 2 : 1);
+      yield* this.loseHp(p,amount,'毒');
     }
 
     unload(p) {
@@ -1154,7 +1243,7 @@ const ZhuLu = (() => {
     }
 
     *play(p, card, targets, mode) {
-      const q = targets[0];
+      let q = targets[0];
       if (!mode && this.asDodge(p,card)) throw new Error('自陨后的桃和酒只能视为闪');
       if (targets.some(t => !this.canTarget(p,t))) throw new Error('不能指定该角色');
       if (card.name === '借势' && !mode && !validTargets(this.plan(p,card),targets))
@@ -1166,7 +1255,14 @@ const ZhuLu = (() => {
         return;
       }
       const virtual = mode === '丈八蛇矛';
-      const converted = !virtual && card.name === '酒' && this.wineAsPeach(p);
+      const wine = !virtual && card.name === '酒';
+      const poisonTarget = wine && (yield* this.convertWine(p,this.poisonTargets(p)));
+      if (poisonTarget) {
+        q = poisonTarget;
+        targets = [q];
+        p.drank = true;
+      } else if (wine && !q && !this.canTarget(p,p)) return;
+      const converted = wine && (!!poisonTarget || this.wineAsPeach(p));
       const name = virtual ? '攻' : converted ? '药' : card.name;
       const def = cards[name];
       if (virtual) {
@@ -1194,9 +1290,9 @@ const ZhuLu = (() => {
         yield* this.attackTargets(p,targets,name,n,card);
       } else if (name === '药') {
         if (q) this.signal(p,q,true);
-        yield* this.heal(q || p,p);
+        yield* this.usePeach(p,q || p,!!poisonTarget);
       } else if (name === '酒') {
-        this.drank = this.boost = true;
+        p.drank = this.boost = true;
         this.wineTarget = q || p;
       } else if (name === '连营' && !q) {
         this.discard.push(card);
@@ -1286,6 +1382,9 @@ const ZhuLu = (() => {
         yield* this.drop(p,chosen);
         yield this.event(`${p.name} 弃置了 ${count} 张牌`,p,null,moveCue(p,null,count));
       }
+      if (p.poisonMarks && p.alive && !this.winner) {
+        yield* this.loseHp(p,p.poisonMarks,'服毒');
+      }
       this.phase = '结束';
     }
 
@@ -1365,6 +1464,9 @@ const ZhuLu = (() => {
         const shouldBlock = friendly !== beneficial;
         if (shouldBlock === request.cancelled) return null;
       }
+      if (request.need==='药' && p!==other && p.skills.includes('服毒')) {
+        return options.find(c=>c.name==='药') || options[0];
+      }
       return options.find(c => c.name === '酒') || options[0];
     }
     if (type === 'discard') {
@@ -1443,7 +1545,8 @@ const ZhuLu = (() => {
       } else if (name === '酒' && plan.healing) {
         score = 9;
       } else if (name === '酒') {
-        if (available.some(c => attack(c) && g.plan(p,c).targets.some(enemies))) score = 6;
+        if (plan.conversion && p.hp>p.poisonMarks+1 && g.poisonTargets(p).some(t=>threat(g,p,t)<0 && (t.hp<t.max || t.linked))) score = 7;
+        else if (g.canTarget(p,p) && available.some(c => attack(c) && g.plan(p,c).targets.some(enemies))) score = 6;
       } else if (name === '连营') {
         if (!plan.min && available.some(c => attack(c) && attack(c) !== '普通')) {
           targets.push(...candidates.filter(t => !t.linked).slice(0,2));

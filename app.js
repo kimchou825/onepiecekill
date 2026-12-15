@@ -243,9 +243,10 @@
   function general(p, detail = false) {
     const role = revealed(p) ? p.role : marks[p.id] || '?';
     const statuses = [...p.gear,...p.delays].map(c => game.isHidden(c) ? '暗牌' : c.name);
-    const effects = [p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+    const effects = [p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (p.linked) statuses.push('连环');
+    if (p.faceDown) statuses.push('背面朝上');
     if (p.tags.includes('侠客')) statuses.unshift('侠客');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
@@ -283,7 +284,7 @@
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,
-      p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
+      p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
@@ -455,6 +456,7 @@
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = '出牌阶段';
+    if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
     if (!playable(me).length) return [label,me.skills.some(name=>game.skillTargets(me,name).length)
       ? '可发动技能或点「结束回合」' : '暂无手牌，请点「结束回合」'];
@@ -473,6 +475,8 @@
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
+      if (choice.conversion) return ['酒','出牌后可发动「服毒」，改用【桃】'];
+      if (me.skills.includes('庸医') && choice.healing) return ['桃','使用时先进行「庸医」判定'];
       const title = converted ? '鼓舞 · 酒视为桃' : cardName(selected[0].name);
       if (!choice.targets.length) return [title,choice.healing ? '回复 1 点体力' : cards.酒.text];
       const hint = choice.healing ? '回复 1 点体力' : '本回合下一次杀伤害 +1';
@@ -591,6 +595,7 @@
   function skillSheet(h) {
     return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
+      ${name === '服毒' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${skillText(name)}</section>`).join('');
   }
@@ -814,6 +819,7 @@
       ${hidden ? `<h3>推测身份</h3><div class="marks">${['忠','反','内','?'].map(r=>
         `<button data-mark="${p.id}" data-as="${r}" aria-pressed="${marks[p.id] === r}">${badge(r)}${roles[r]?.name || '清除'}</button>`).join('')}</div>`
       : `<p>${roles[p.role].goal}</p>`}
+      ${p.skills.includes('服毒') ? '<p>本回合用酒次数 · '+(p.drank ? '已用' : '可用')+'，濒死自救不受此限制。</p>' : ''}
       ${p.linked ? '<p>连环状态</p>' : ''}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
@@ -899,7 +905,10 @@
     const info = inHand && game.asDodge(me,c)
       ? skillInline(`自陨 · 此牌视为【闪】。${cards.闪.text}`)
       : inHand && c.name === '酒' && game.wineAsPeach(me)
-        ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。') : cards[c.name].text;
+        ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
+        : inHand && c.name==='酒' && me.skills.includes('服毒')
+          ? skillInline(me.drank ? '本回合已用过【酒】，濒死时仍可正常自救。' : '可正常使用【酒】，也可发动【服毒】视为使用【桃】，触发【庸医】。')
+          : cards[c.name].text;
     placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
