@@ -413,8 +413,7 @@ const ZhuLu = (() => {
         const count=t.delays.length;
         if (count) {
           discarded+=count;
-          yield* this.drop(t,t.delays.slice());
-          yield this.event(`解放 · ${t.name}弃置 ${count} 张判定牌`,t,null,moveCue(t,null,count));
+          yield* this.drop(t,t.delays.slice(),{message:`解放 · ${t.name}弃置 ${count} 张判定牌`});
         }
         if (yield* this.restore(t)) restored++;
       }
@@ -446,8 +445,7 @@ const ZhuLu = (() => {
       if (!pool.length) return;
       const costs = pool.length<=2 ? pool : yield* this.chooseMany(p,'爆笑','弃置两张牌，可选手牌和装备牌。',pool,2,
         pool.slice().sort((a,b)=>value(a)-value(b)).slice(0,2));
-      yield* this.drop(p,costs);
-      yield this.event(`${p.name}因爆笑弃置 ${costs.length} 张牌`,p,null,moveCue(p,null,costs.length));
+      yield* this.drop(p,costs,{message:`${p.name}因爆笑弃置 ${costs.length} 张牌`});
     }
 
     *offerSeclusion(p) {
@@ -535,16 +533,24 @@ const ZhuLu = (() => {
     quietFor(viewer = this.players[0]) {
       return this.quietPlay && !this.hasSilence(viewer);
     }
-    record(text, card, focus, cue) {
+    record(text, card, focus, cue, discarded) {
       // Freeze the public view now. A later shuffle can reveal a previously hidden card.
       const entry = {round:this.round, turn:this.active.name, phase:this.extraPlay && this.phase==='出牌' ? '额外出牌' : this.phase, text};
       if (card && Number.isInteger(card.id) && !this.isHidden(card)) entry.cardId = card.id;
       if (focus && (cue?.kind==='loss' || cue?.kind==='recover')) {
         entry.health = focus.hp+' / '+focus.max;
       }
+      if (discarded?.length) {
+        // Only keep the faces visible at discard time. Never recheck a reshuffled card.
+        const visible = discarded.map(c=>this.isHidden(c) ? null : c);
+        entry.summary = text;
+        entry.discardIds = visible.map(c=>c?.id ?? null);
+        const names = visible.map(c=>c ? cardLabel(c) : '暗牌');
+        entry.text += ' · '+(visible.some(Boolean) ? names.join('、') : '暗牌');
+      }
       this.log.push(entry);
     }
-    event(text, focus, card, cue) {
+    event(text, focus, card, cue, discarded) {
       const source = cue?.source ?? cue?.from ?? focus?.id;
       const quiet = this.quietPlay && (source === this.active.id || cue?.kind === 'move' || cue?.reveal);
       if (card && quiet) this.conceal(card);
@@ -555,7 +561,7 @@ const ZhuLu = (() => {
         cue = moveCue(actor,target === actor ? null : target);
         card = null;
       }
-      this.record(text,card,focus,cue);
+      this.record(text,card,focus,cue,discarded);
       return { type: 'event', text, focus, card, cue };
     }
     top() {
@@ -810,8 +816,7 @@ const ZhuLu = (() => {
       yield* this.heal(target,p,message,null,{kind:'recover',label:'+'+amount},amount);
       if (suit==='♣' && amount>0 && target.alive && target.hand.length && !this.winner) {
         const cost = yield* this.choose(target,'庸医','♣ 判定，请弃置一张手牌。',target.hand,cheap(target.hand));
-        yield* this.drop(target,[cost]);
-        yield this.event(target.name+' 因庸医弃置一张手牌',target,null,moveCue(target,null));
+        yield* this.drop(target,[cost],{message:target.name+' 因庸医弃置一张手牌'});
       }
       if (!converted || this.winner) return;
       yield* this.restore(target);
@@ -1043,8 +1048,7 @@ const ZhuLu = (() => {
       if (pick===lose) yield* this.loseHp(source,1,'感化');
       else {
         const chosen = yield* this.chooseMany(source,'感化','弃置两张手牌，然后继续结算伤害。',source.hand.slice(),2,costs);
-        yield* this.drop(source,chosen);
-        yield this.event(source.name+' 因感化弃置两张手牌',source,null,moveCue(source,null,2));
+        yield* this.drop(source,chosen,{message:source.name+' 因感化弃置两张手牌'});
       }
       return false;
     }
@@ -1126,8 +1130,10 @@ const ZhuLu = (() => {
       this.unload(p);
       this.removeEffects(p);
       const hand = p.hand.splice(0);
-      this.discard.push(...hand, ...p.gear.splice(0), ...p.delays.splice(0));
-      yield this.event(`${p.name} 阵亡，身份为${roles[p.role].name}`,p);
+      const discarded = [...hand,...p.gear.splice(0),...p.delays.splice(0)];
+      this.discard.push(...discarded);
+      const cleanup = discarded.length ? `，弃置 ${discarded.length} 张牌` : '';
+      yield this.event(`${p.name} 阵亡，身份为${roles[p.role].name}${cleanup}`,p,null,null,discarded);
       if (p.skills.includes('藏子')) yield* this.bequeath(p,hand);
       if (!this.lord.alive) {
         this.winner = this.living.length === 1 && this.living[0].role === '内' ? '内' : '反';
@@ -1200,7 +1206,9 @@ const ZhuLu = (() => {
 
     unload(p) {
       if (this.quietPlay || this.hasSilence(p)) for (const c of p.cargo) this.conceal(c);
-      this.discard.push(...p.cargo.splice(0));
+      const cargo = p.cargo.splice(0);
+      this.discard.push(...cargo);
+      if (cargo.length) this.record(`${p.name} 弃置了 ${cargo.length} 张存牌`,null,p,null,cargo);
       if (this.active === p) this.stored = false;
     }
 
@@ -1230,7 +1238,7 @@ const ZhuLu = (() => {
 
     // Remove the whole cost before resolving triggers. No card used to
     // pay the cost can be selected again during a dying response.
-    *drop(p,list) {
+    *drop(p,list,{message,by} = {}) {
       const equipment = list.filter(c => p.gear.includes(c));
       const hidden = this.quietPlay || this.hasSilence(p);
       const poison = hidden ? 0 : list.filter(c => p.hand.includes(c) && c.name === '毒').length;
@@ -1240,8 +1248,20 @@ const ZhuLu = (() => {
         else if (zone === p.hand) this.concealed.delete(c);
         this.discard.push(remove(zone,c));
       }
+      // Snapshot before equipment loss or poison can start a nested resolution.
+      // Keep the original animation timing and avoid a second log row for the same cost.
+      let notice;
+      if (by) {
+        const card = list[0];
+        notice = this.event(`${by.name} 弃置了${p.name}的「${cardLabel(card)}」`,p,card,moveCue(p,null));
+      } else if (message) {
+        notice = this.event(message,p,null,moveCue(p,null,list.length),list);
+      } else if (list.length) {
+        this.record(`${p.name} 弃置了 ${list.length} 张牌`,null,p,null,list);
+      }
       for (const c of equipment) yield* this.lostGear(p,c);
       yield* this.poison(p,poison);
+      if (notice) yield notice;
     }
 
     *equip(p,card) {
@@ -1268,8 +1288,7 @@ const ZhuLu = (() => {
       if (card.name === '七星宝刀') {
         const rest = [...p.delays,...p.gear.filter(c => c !== card)];
         if (rest.length) {
-          yield* this.drop(p,rest);
-          yield this.event(`${p.name} 清除了其余装备和判定牌`,p);
+          yield* this.drop(p,rest,{message:`${p.name} 清除了其余装备和判定牌`});
         }
       }
     }
@@ -1288,7 +1307,7 @@ const ZhuLu = (() => {
       const publicPoison = card.name === '毒' && !this.quietPlay;
       if (has(q,'战象')) {
         this.discard.push(card);
-        yield this.event(`${this.equipmentName(q,'战象')}阻止了赠予，弃置「${cardName(card.name)}」`,q,card,moveCue(p,null));
+        yield this.event(`${this.equipmentName(q,'战象')}阻止了赠予，弃置「${cardLabel(card)}」`,q,card,moveCue(p,null));
       } else {
         yield this.event(`${p.name} 向${q.name}赠予「${cardName(card.name)}」`,q,card,moveCue(p,q));
         if (cards[card.name].slot) yield* this.equip(q,card);
@@ -1321,20 +1340,20 @@ const ZhuLu = (() => {
       const gain = !['拆营','寒冰剑','藏子'].includes(name);
       const chosen = yield* this.chooseTargetCards(p,target,name,visible,gain ? '获得' : '弃置',optional,name==='互市' ? 2 : 1);
       if (!chosen.length) return false;
-      if (gain) {
-        const gear = chosen.filter(c=>target.gear.includes(c));
-        for (const card of chosen) {
-          const zone = target.hand.includes(card) ? target.hand : gear.includes(card) ? target.gear : target.delays;
-          p.hand.push(remove(zone,card));
-        }
-        for (const c of gear) yield* this.lostGear(target,c);
-      } else {
-        yield* this.drop(target,chosen);
+      if (!gain) {
+        yield* this.drop(target,chosen,{by:p});
+        return chosen.length;
       }
+      const gear = chosen.filter(c=>target.gear.includes(c));
       for (const card of chosen) {
-        const hidden = gain && !visible.includes(card);
+        const zone = target.hand.includes(card) ? target.hand : gear.includes(card) ? target.gear : target.delays;
+        p.hand.push(remove(zone,card));
+      }
+      for (const c of gear) yield* this.lostGear(target,c);
+      for (const card of chosen) {
+        const hidden = !visible.includes(card);
         const label = hidden ? '一张手牌' : `「${cardName(card.name)}」`;
-        yield this.event(`${p.name} ${gain ? '获得' : '弃置'}了${target.name}的${label}`,target,hidden ? null : card,moveCue(target,gain ? p : null));
+        yield this.event(`${p.name} 获得了${target.name}的${label}`,target,hidden ? null : card,moveCue(target,p));
       }
       return chosen.length;
     }
@@ -1445,6 +1464,7 @@ const ZhuLu = (() => {
         }
       }
       this.discard.push(...pool);
+      if (pool.length) this.record(`剩余 ${pool.length} 张牌进入弃牌堆`,null,p,null,pool);
     }
 
     *single(p,q,name,victim,soleTarget = true) {
@@ -1496,7 +1516,7 @@ const ZhuLu = (() => {
           const c = yield* this.choose(q,name,'可安全弃一张毒。',poisons,poisons[0],true);
           if (c) {
             this.discard.push(remove(q.hand,c));
-            yield this.event(`${q.name} 解除了毒`,q,c);
+            yield this.event(`${q.name} 安全弃置「${cardLabel(c)}」`,q,c);
           }
           break;
         }
@@ -1694,8 +1714,7 @@ const ZhuLu = (() => {
         const chosen = yield { type: 'discard', p, count };
         if (new Set(chosen).size !== count || chosen.length !== count ||
             !chosen.every(c => p.hand.includes(c))) throw new Error('弃牌无效');
-        yield* this.drop(p,chosen);
-        yield this.event(`${p.name} 弃置了 ${count} 张牌`,p,null,moveCue(p,null,count));
+        yield* this.drop(p,chosen,{message:`${p.name} 弃置了 ${count} 张牌`});
       }
       if (p.poisonMarks && p.alive && !this.winner) {
         yield* this.loseHp(p,p.poisonMarks,'服毒');

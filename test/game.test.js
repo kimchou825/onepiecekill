@@ -2993,3 +2993,72 @@ test('寂静组外看不到判定牌、花色和装备名，组内正常翻开',
     assert.equal(g.log.at(-1).cardId,inside ? c.id : undefined);
   }
 });
+
+test('弃牌阶段回放按选择顺序记录牌面、花色点数，保留同名牌和编号 0',()=>{
+  const g=setup(), p=g.lord;
+  const [a,b]=deck.filter(c=>c.name==='攻' && !c.gift);
+  const chosen=[b,deck[0],a];
+  p.hand=[...chosen,...deck.filter(c=>c.name==='闪').slice(0,p.hp)];
+  g.pile=[];
+  exhaust(g.turn(p),req=>req.type==='discard' ? chosen : null);
+  const records=g.log.filter(e=>e.discardIds);
+  assert.equal(records.length,1);
+  assert.equal(records[0].phase,'弃牌');
+  assert.deepEqual(records[0].discardIds,chosen.map(c=>c.id));
+  assert.ok(records[0].text.includes(chosen.map(c=>c.suit+c.rank+' '+c.label).join('、')));
+});
+
+test('弃牌回放按离手时的权限冻结暗牌，组外无法从混合弃牌或洗牌后获知牌面',()=>{
+  for (const inside of [true,false]) {
+    const g=setup(), [me,p]=g.players;
+    const hidden=deck.find(c=>c.name==='赤兔');
+    const open=deck.find(c=>c.name==='药');
+    p.gear=[hidden]; p.hand=[open];
+    g.silence={owner:p,group:inside ? [me,p] : [p]};
+    g.conceal(hidden);
+    g.silence=null;
+    exhaust(g.drop(p,[open,hidden]));
+    const record=g.log.at(-1);
+    g.pile=[];
+    g.draw(me,2);
+    assert.ok(!g.isHidden(hidden));
+    assert.deepEqual(record.discardIds,[open.id,inside ? hidden.id : null]);
+    assert.ok(record.text.includes(open.suit+open.rank+' 桃'));
+    assert.equal(record.text.includes('赤兔'),inside);
+    assert.equal(record.text.includes('暗牌'),!inside);
+    if (!inside) assert.ok(!record.text.includes(hidden.suit+hidden.rank));
+  }
+});
+
+test('弃牌明细先于毒引发的体力流失，暗弃没有牌名、花色或牌号',()=>{
+  const g=setup(), [,p]=g.players;
+  const [a,b]=deck.filter(c=>c.name==='毒');
+  p.hand=[a,b];
+  exhaust(g.drop(p,[a]));
+  assert.deepEqual(g.log.at(-2).discardIds,[a.id]);
+  assert.match(g.log.at(-1).text,/因毒失去/);
+  g.silence={owner:p,group:[p]};
+  exhaust(g.drop(p,[b]));
+  const record=g.log.at(-1);
+  assert.deepEqual(record.discardIds,[null]);
+  assert.doesNotMatch(record.text,/毒|[♥♦♠♣]/);
+});
+
+test('技能弃牌、拆牌和阵亡清理都有明细，暗中取得手牌不当作弃牌',()=>{
+  const g=setup(), [p,q]=g.players;
+  const [a,b,c,d]=deck.filter(c=>c.name==='闪');
+  const armor=deck.find(c=>c.name==='八卦阵');
+  q.hand=[a,b,c,d]; q.gear=[armor];
+  exhaust(g.take(p,q,'夺粮'),()=>({handIndex:0}));
+  assert.ok(!g.log.at(-1).discardIds && !g.log.at(-1).cardId);
+  assert.doesNotMatch(g.log.at(-1).text,/闪|[♥♦♠♣]/);
+  const before=g.log.length;
+  exhaust(g.take(p,q,'拆营'),()=>({handIndex:0}));
+  assert.equal(g.log.length,before+1);
+  assert.equal(g.log.at(-1).cardId,b.id);
+  assert.ok(g.log.at(-1).text.includes(b.suit+b.rank+' 闪'));
+  exhaust(g.single(q,q,'易装'),req=>req.type==='pick' ? req.options[0] : null);
+  assert.ok(g.log.some(e=>e.discardIds?.join() === [c.id,d.id].join()));
+  exhaust(g.die(q,null));
+  assert.ok(g.log.some(e=>e.text.includes('阵亡') && e.discardIds.includes(armor.id)));
+});

@@ -342,7 +342,7 @@
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      measuring && '距离 '+distance+(outside?'，超出攻击范围':''),
+      prediction(p),measuring && '距离 '+distance+(outside?'，超出攻击范围':''),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
@@ -885,6 +885,12 @@
       step.optional ? '<button class="skip-card" data-take="stop">不取牌</button>' : '',false,
       multi ? [...backs,...visible] : null);
   }
+  function prediction(p) {
+    const claim = game.activeDeclaration;
+    if (!p.alive || claim?.target!==p) return '';
+    const who = claim.owner===p ? '自己' : p.name;
+    return `预${claim.number} · ${claim.owner.name}发动【大话】，预测${who}会第 ${claim.number} 个阵亡。`;
+  }
   function declarationInfo(p) {
     const claim = game.declaration;
     if (!claim) return '';
@@ -893,8 +899,9 @@
     const vote = believers.has(p) ? '相信' : doubters.has(p) ? '怀疑' : '';
     const names = group => [...group].map(t=>t.name+(t.alive?'':'（阵亡）')).join('、') || '无';
     const status = !owner.skills.includes('大话') ? '已失去【大话】。' : !owner.alive ? '大话已失效。' : '';
-    return `<section class="skill-copy"><b>开局声明${vote ? ' · '+vote : ''}</b>
-      <p>${owner.name}声明${target===owner ? '自己' : target.name}将第 ${number} 位阵亡。${result}${status}</p>
+    const statement = prediction(p) || `${owner.name}声明${target===owner ? '自己' : target.name}将第 ${number} 位阵亡。`;
+    return `<section class="skill-copy"><b>大话 · 开局声明${vote ? ' · '+vote : ''}</b>
+      <p>${statement}${result}${status}</p>
       ${p===owner ? '<p>相信 · '+names(believers)+'</p><p>怀疑 · '+names(doubters)+'</p>' : ''}
     </section>`;
   }
@@ -917,8 +924,8 @@
         </div>
       </div>
       ${heroTags(p)}
-      ${gearPanel(p)}
       ${declarationInfo(p)}
+      ${gearPanel(p)}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
       ${game.protected(p) ? '<p>藏孤 · 受'+game.guard.owner.name+'保护，不能成为牌的目标。</p>' : ''}
@@ -1001,6 +1008,11 @@
       <p id="art-status" role="status">已配置 ${art.size} 种牌图。</p>
     `);
   }
+  function reviewCard(id) {
+    const c = deck[id];
+    if (!c) return `<span class="back" role="img" aria-label="暗牌">${icon('crest')}</span>`;
+    return `<button class="review-card" aria-label="查看${cardName(c.name)} ${c.suit}${c.rank}牌效">${face(c)}</button>`;
+  }
   function showReplay() {
     const entries = game.log, last = entries.length-1;
     const rows = entries.map((e,i)=>`<button data-step="${i}">
@@ -1020,7 +1032,7 @@
     function jump(index) {
       hideTip();
       const i = Math.max(0,Math.min(last,index)), entry = entries[i];
-      const card = deck[entry.cardId];
+      const discarded = entry.discardIds;
       current?.removeAttribute('aria-current');
       current = timeline.children[last-i];
       current.setAttribute('aria-current','step');
@@ -1028,10 +1040,11 @@
       $('previous').disabled = i===0;
       $('next').disabled = $('latest').disabled = i===last;
       $('review-focus').innerHTML = `
-        ${card ? `<button class="review-card" aria-label="查看${cardName(card.name)}牌效">${face(card)}</button>` : ''}
+        ${entry.cardId!==undefined ? reviewCard(entry.cardId) : ''}
         <div><div class="review-meta"><b>第 ${entry.round} 轮 · ${entry.phase}</b><span>${i+1} / ${entries.length}</span></div>
         <small>${entry.turn} 的回合</small>
-        <p>${entry.text}</p>
+        <p>${entry.summary || entry.text}</p>
+        ${discarded ? `<div class="review-discards" aria-label="本次弃牌">${discarded.map(reviewCard).join('')}</div>` : ''}
         ${entry.health ? '<strong>体力 '+entry.health+'</strong>' : ''}</div>`;
       current.scrollIntoView({block:'nearest'});
     }
@@ -1076,7 +1089,9 @@
     if (panel.open || !el) return hideTip();
     const p = game.players[el.dataset.seat];
     const gear = gearSummary(p);
-    const body = (gear ? '<div class="gear-hover">'+gear+'</div>' : '')+skillSheet(p);
+    const mark = prediction(p);
+    const body = (mark ? '<p>'+mark+'</p>' : '')+
+      (gear ? '<div class="gear-hover">'+gear+'</div>' : '')+skillSheet(p);
     placeTip(el,`<b class="tip-heading">${p.name}</b>${body || '<span>无个人技能</span>'}`,true);
   }
   function placeTip(el,html,skill = false) {

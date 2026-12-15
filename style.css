@@ -1628,19 +1628,27 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #panel:has(.replay) { width:min(94vw,580px); max-height:92dvh; }
 #content:has(.replay) { padding:0; overflow:hidden; }
 .replay {
-  display:grid; grid-template-rows:minmax(132px,auto) auto minmax(0,1fr);
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(132px,auto) auto minmax(0,1fr);
   height:min(66dvh,570px); padding:0 18px 10px;
 }
 #review-focus {
   display:flex; gap:16px; align-items:center; padding:12px 2px;
   border-bottom:1px solid var(--rule);
 }
-#review-focus > div { flex:1; max-height:23dvh; overflow:auto; }
+#review-focus > div { flex:1; min-width:0; max-height:29dvh; overflow:auto; }
 .review-meta { display:flex; align-items:center; justify-content:space-between; }
 .review-meta span,.replay small { color:var(--faded); font:13px/1.5 var(--serif); }
 #review-focus p { line-height:1.5; margin:5px 0 0; font-weight:600; }
-#review-focus strong { color:#245945; font-size:14px; }
+#review-focus > div > strong { color:#245945; font-size:14px; }
 .review-card { width:72px; flex:none; }
+.review-discards {
+  display:flex; gap:7px; padding:6px 3px; overflow-x:auto;
+  scrollbar-width:thin; scrollbar-color:#a58a61 transparent;
+}
+.review-discards :is(.review-card,.back) {
+  width:clamp(44px,8dvh,62px); height:auto; aspect-ratio:.707; flex:none;
+}
+.review-discards .back { box-shadow:0 2px 4px #23130877; }
 .transport {
   display:grid; grid-template-columns:1fr 1fr .8fr 1.3fr; gap:5px 8px; padding:6px 0 12px;
 }
@@ -1672,8 +1680,9 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
     height:73dvh; padding:8px 12px; gap:0 14px;
     grid-template-columns:1fr 1fr; grid-template-rows:minmax(0,1fr) auto;
   }
-  #review-focus { padding:4px 0; gap:10px; }
+  #review-focus { padding:4px 0; gap:10px; min-width:0; min-height:0; }
   #review-focus > div { max-height:100%; }
+  #review-focus:has(.review-discards) p { margin-top:0; font-size:14px; line-height:1.35; }
   .review-card { width:min(16dvh,70px); }
   .transport { padding:4px 0; gap:4px; }
   .transport button { font-size:12px; min-height:31px; }
