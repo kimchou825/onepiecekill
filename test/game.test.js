@@ -1090,7 +1090,9 @@ function escortGame(role='主') {
 
 test('护航可在他人换船、收到赠船或自己装备船只时摸牌，可放弃，非船只不触发',()=>{
   const g=escortGame(), [p,q]=g.players;
-  assert.deepEqual([p.pack,p.faction,p.baseHp,p.ability,p.rarity,p.gender],['燃烧生命','民',4,'斩','稀有','男']);
+  assert.deepEqual([p.name,p.pack,p.faction,p.baseHp,p.ability,p.rarity,p.gender],['佩德洛','燃烧生命','民',4,'斩','稀有','男']);
+  assert.equal(p.portrait,'assets/generals/pedro.jpg');
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   assert.equal(require('../game').roles.主.name,'船长');
   assert.deepEqual(p.tags,['侠客团','毛皮族','毛茸茸公国']);
   assert.deepEqual(p.skills,['护航','自陨','侠客']);
