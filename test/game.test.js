@@ -226,7 +226,7 @@ test('负体力允许连续救援，击败反贼摸三张，误杀忠臣清空�
   const loyal = g.players.find(q=>q.role === '忠');
   rebel.hp = 1;
   p.hand.push(card('药'),card('药'));
-  exhaust(g.damage(rebel,p,2),reply);
+  exhaust(g.damage(rebel,p,2),req=>req.type==='reply' ? reply(req) : null);
   assert.equal(rebel.hp,1);
   assert.equal(p.hand.length,0);
   exhaust(g.damage(rebel,p));
@@ -791,4 +791,236 @@ test('木牛存牌可在空手时使用，不能重铸、赠予或当作方天�
   assert.equal(stream.next({card:hit,targets:[q]}).value.card,hit);
   exhaust(stream);
   assert.equal(q.hp,q.max-1);
+});
+
+function supportGame() {
+  const hero = require('../game').generals.find(h=>h.skills.includes('鼓舞'));
+  const g = new Game({general:hero.name,role:'忠',random:seeded(41)});
+  for (const t of g.players) t.hand=[];
+  g.active=g.players[1];
+  g.phase='出牌';
+  return g;
+}
+
+test('燃烧生命新增民势力知系武将，鼓舞将自己的酒视为桃，可连续回复和救援他人', () => {
+  const g=supportGame(),[p,q]=g.players;
+  assert.deepEqual([p.pack,p.faction,p.max,p.ability,p.gender],['燃烧生命','民',4,'知','女']);
+  assert.ok(p.tags.includes('人类'));
+  assert.deepEqual(p.skills,['鼓舞','服药']);
+  g.active=p;
+  p.hp=2;
+  p.hand.push(card('酒'),card('酒'),card('酒'));
+  for (let i=0;i<2;i++) {
+    const c=p.hand[0];
+    assert.equal(g.plan(p,c).healing,true);
+    exhaust(g.play(p,c,[]),req=>assert.notEqual(req.type,'pick'));
+    assert.ok(!g.boost && !g.drank);
+  }
+  assert.equal(p.hp,4);
+  assert.ok(g.plan(p,p.hand[0]).reason);
+  q.hp=1;
+  exhaust(g.damage(q,null),reply);
+  assert.equal(q.hp,1);
+  assert.equal(p.hand.length,0);
+});
+
+test('其他人的酒只强化受赠者本回合下一次杀，借刀可消耗，不回血也不救援', () => {
+  const g=supportGame(),[p,q]=g.players,r=g.players[7];
+  const wine=card('酒'),knife=card('借势');
+  q.hand.push(wine,knife);
+  p.gear.push(card('青釭剑'));
+  p.hand.push(card('攻'));
+  assert.deepEqual(g.plan(q,wine).targets,[p]);
+  p.hp=2;
+  exhaust(g.play(q,wine,[p]),req=>assert.notEqual(req.type,'pick'));
+  assert.equal(p.hp,2);
+  assert.ok(g.hasWine(p) && !g.hasWine(q));
+  assert.ok(g.plan(q,card('酒')).reason);
+  const hp=r.hp;
+  exhaust(g.play(q,knife,[p]),req=>req.type==='pick' ? r : reply(req));
+  assert.equal(r.hp,hp-2);
+  assert.ok(!g.boost);
+  q.hand.push(card('酒'));
+  p.hp=1;
+  exhaust(g.damage(p,null),reply);
+  assert.equal(p.alive,false);
+  assert.equal(q.hand.length,1);
+});
+
+test('桃可指定回合外受伤的鼓舞角色，静和藏孤仍限制目标，酒可指定满血角色', () => {
+  const g=supportGame(),[p,q]=g.players;
+  const peach=card('药');
+  assert.ok(g.plan(q,peach).reason);
+  p.hp--;
+  assert.deepEqual(g.plan(q,peach).targets,[p]);
+  assert.equal(g.plan(q,peach).min,1);
+  q.hp--;
+  assert.equal(g.plan(q,peach).min,0);
+  g.silence={owner:p,group:[q]};
+  assert.deepEqual(g.plan(q,peach).targets,[]);
+  g.silence=null;
+  g.guard={owner:q,target:p};
+  assert.deepEqual(g.plan(q,card('酒')).targets,[]);
+  g.guard=null;
+  g.active=p;
+  assert.deepEqual(g.plan(q,peach).targets,[]);
+});
+
+test('鼓舞先由技能持有者决定，再由回复来源选择奖励，也可拒绝', () => {
+  for (const reward of [null,'回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1']) {
+    const g=supportGame(),[p,q]=g.players;
+    const peach=card('药'),draw=[card('闪'),card('攻')];
+    q.hand.push(peach);
+    g.pile=draw.slice().reverse();
+    p.hp--;q.hp--;
+    const who=[];
+    exhaust(g.play(q,peach,[p]),req=>{
+      if(req.type!=='pick') return;
+      assert.equal(req.title,'鼓舞');
+      who.push(req.p.id);
+      if(req.p===p) return reward ? '发动' : null;
+      assert.equal(req.options.length,3);
+      return reward;
+    });
+    assert.deepEqual(who,reward ? [p.id,q.id] : [p.id]);
+    assert.equal(p.hp,p.max);
+    assert.equal(q.hp,q.max-Number(reward!=='回复 1 点体力'));
+    assert.deepEqual(q.hand,reward==='摸 2 张牌' ? draw : []);
+    assert.equal(q.inspired,Number(reward==='本回合下一次造成的伤害 +1'));
+  }
+});
+
+test('鼓舞可由群体、刮骨疗毒、寻医和连续濒死救援触发，满体力加上限不触发', () => {
+  for(const name of ['休整','解毒','寻医','救援','上限']) {
+    const g=supportGame(),[p,q,r]=g.players;
+    p.hp=name==='上限' ? p.max : 1;
+    g.active=r;
+    const owners=[];
+    const choose=req=>{
+      if(req.type==='reply') return req.options[0];
+      if(req.title==='鼓舞') {
+        if(req.p===p) return '发动';
+        owners.push(req.p.id);
+        assert.ok(!req.options.includes('回复 1 点体力'));
+        return '本回合下一次造成的伤害 +1';
+      }
+    };
+    if(name==='寻医'||name==='上限') {
+      g.treatment={owner:q,target:p,pending:[r]};
+      g.pile=[{...card('闪'),suit:'♥'}];
+      exhaust(g.beforeJudgment(r),choose);
+    } else if(name==='救援') {
+      q.hand.push(card('药'),card('药'));
+      exhaust(g.damage(p,null,2),choose);
+    } else {
+      const c=card(name);
+      q.hand.push(c);
+      exhaust(g.play(q,c,name==='解毒'?[p]:[]),choose);
+    }
+    assert.deepEqual(owners,name==='上限' ? [] : name==='救援' ? [q.id,q.id] : [q.id]);
+    assert.equal(q.inspired,owners.length);
+  }
+});
+
+test('鼓舞只在实际造成伤害时消耗，可强化锦囊，体力流失不消耗，回合结束清空', () => {
+  const g=supportGame(),[p,q,r]=g.players;
+  q.inspired=1;
+  q.hand.push(card('攻'),card('单挑'));
+  r.hand.push(card('闪'));
+  exhaust(g.play(q,q.hand[0],[r]),reply);
+  assert.equal(q.inspired,1);
+  exhaust(g.poison(r,1));
+  assert.equal(q.inspired,1);
+  const hp=r.hp;
+  exhaust(g.play(q,q.hand[0],[r]));
+  assert.equal(r.hp,hp-2);
+  assert.equal(q.inspired,0);
+  const stream=g.turn(q);
+  stream.next();
+  p.inspired=1;
+  exhaust(stream,req=>req.type==='discard' ? req.p.hand.slice(0,req.count) : null);
+  assert.equal(p.inspired,0);
+});
+
+test('服药先失去体力再移动，能移走自己将要判定的牌，排除原位置和重复牌', () => {
+  const g=supportGame(),[p,q,r]=g.players;
+  const c=card('围城');
+  assert.equal(g.offerMedicine(p).next().done,true);
+  p.delays.push(c);
+  q.delays.push(card('围城'));
+  r.delays.push(card('断粮'));
+  const stream=g.turn(p);
+  const ask=stream.next().value;
+  assert.equal(ask.title,'服药');
+  assert.equal(p.hp,4);
+  assert.equal(stream.next('发动').value.cue.kind,'loss');
+  assert.equal(p.hp,3);
+  const pick=stream.next().value;
+  assert.equal(pick.options.length,3);
+  const move=stream.next(pick.options[0]).value;
+  assert.ok(!move.options.includes(p) && !move.options.includes(q) && move.options.includes(r));
+  assert.equal(stream.next(r).value.card,c);
+  assert.deepEqual(p.delays,[]);
+  assert.equal(r.delays.at(-1),c);
+  assert.equal(stream.next().value.cue.kind,'draw');
+});
+
+test('服药可放弃，1 体力时先求救，存活才移动，失去体力不受伤害加成', () => {
+  for (const action of ['放弃','阵亡','自救']) {
+    const g=supportGame(), [p,q,r]=g.players, c=card('落雷');
+    g.active=p;
+    p.hp=1;
+    p.inspired=1;
+    q.delays.push(c);
+    if(action==='自救') p.hand.push(card('酒'));
+    exhaust(g.offerMedicine(p),req=>{
+      if(req.type==='reply') return req.options[0];
+      if(req.type!=='pick') return;
+      if(req.optional) return action==='放弃' ? null : '发动';
+      assert.equal(p.hp,1);
+      return r;
+    });
+    assert.equal(p.alive,action!=='阵亡');
+    assert.equal(p.inspired,1);
+    assert.equal(r.delays.includes(c),action==='自救');
+    assert.equal(q.delays.includes(c),action!=='自救');
+  }
+});
+
+test('鼓舞摸两张的动画与手牌一致，第二张为毒时也能安全转交', () => {
+  const g=supportGame(),[p,q,r]=g.players;
+  const poison=card('毒'),dodge=card('闪');
+  p.hp--;
+  g.pile=[poison,dodge];
+  const draws=[];
+  exhaust(g.heal(p,q),req=>{
+    if(req.cue?.kind==='draw') draws.push([req.focus.id,req.cue.count]);
+    if(req.title==='鼓舞') return req.p===p ? '发动' : '摸 2 张牌';
+    if(req.title==='摸到毒') return r;
+  });
+  assert.deepEqual(draws,[[q.id,2]]);
+  assert.deepEqual(q.hand,[dodge]);
+  assert.deepEqual(r.hand,[poison]);
+  assert.equal(q.hp,q.max);
+});
+
+test('服药保持暗置状态，移动前后不向组外泄露牌面', () => {
+  const g=supportGame(),[p,q,r]=g.players;
+  const delay=card('断粮');
+  g.silence={owner:q,group:[q]};
+  g.conceal(delay);
+  q.delays.push(delay,card('围城'));
+  exhaust(g.offerMedicine(p),req=>{
+    if(req.optional) return '发动';
+    if(req.options?.includes(r)) return r;
+    if(req.labels) {
+      assert.match(req.labels[0],/暗牌/);
+      assert.doesNotMatch(req.labels[0],/兵粮寸断|♠/);
+      return req.options[0];
+    }
+    if(req.cue?.kind==='move') assert.equal(req.card,null);
+  });
+  assert.equal(r.delays[0],delay);
+  assert.ok(g.isHidden(delay,p));
+  assert.ok(!g.isHidden(delay,q));
 });

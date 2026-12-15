@@ -193,7 +193,8 @@
     const effects = [game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (p.linked) statuses.push('连环');
-    if (game.active === p && game.boost) statuses.push('酒');
+    if (game.hasWine(p)) statuses.unshift('酒');
+    if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
     const tags = statuses.slice(0,4).map((s,i) => i === 3 && statuses.length > 4
       ? `<small>+${statuses.length-3}</small>`
       : `<small class="${cards[s]?.kind === '装备' ? '' : 'effect'}">${cardName(s)}</small>`).join('');
@@ -355,11 +356,12 @@
   function handCard(c) {
     const chosen = selected.includes(c);
     const stored = me.cargo.includes(c);
+    const converted = c.name === '酒' && game.wineAsPeach(me);
     const dim = myTurn() && ((step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && step.type === 'reply' && !dim;
-    return `<button class="card${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${stored ? '木牛存牌 ' : ''}${cardName(c.name)} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c)}</button>`;
+    return `<button class="card${converted ? ' as-peach' : ''}${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
+      data-card="${c.id}" aria-label="${converted ? '酒视为桃 ' : ''}${stored ? '木牛存牌 ' : ''}${cardName(c.name)} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c)}</button>`;
   }
   function prompt() {
     if (game.winner) return ['对局结束','查看结算'];
@@ -381,6 +383,13 @@
     if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝物和存牌'];
     if (mode === '信鸽') return [mode,'选择一名角色，暗中交给对方此牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
+    if (choice.healing !== undefined) {
+      const converted = choice.healing && selected[0].name === '酒';
+      const title = converted ? '鼓舞 · 酒视为桃' : cardName(selected[0].name);
+      if (!choice.targets.length) return [title,choice.healing ? '回复 1 点体力' : cards.酒.text];
+      const hint = choice.healing ? '回复 1 点体力' : '本回合下一次杀伤害 +1';
+      return [title,(choice.min ? '选择高亮角色' : '直接使用给自己，或选择高亮角色')+' · '+hint];
+    }
     if (choice.max === 3) return [cardName(selected[0].name),'请选择一至三名角色作为目标'];
     if (choice.max === 2) return ['铁索连环',choice.min ? '存牌不能重铸，请选择一至两名角色' : '选择一至两名角色，或直接重铸'];
     if (choice.min) return [cardName(selected[0].name), '请选择一名高亮角色作为目标'];
@@ -420,9 +429,12 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name => name !== '寂静').map(name => {
-      const ready = myTurn() && step.type === 'play' && game.skillTargets(me,name).length;
-      return `<button data-limited="${name}" class="${ready ? 'available' : ''}">${name}
-        <small>${me.used.has(name) ? '已用' : ready ? '可用' : '限定'}</small></button>`;
+      const limited = skills[name].startsWith('限定技');
+      const ready = limited && myTurn() && step.type === 'play' && game.skillTargets(me,name).length;
+      const tag = limited ? (me.used.has(name) ? '已用' : ready ? '可用' : '限定') :
+        skills[name].startsWith('锁定技') ? '锁定' : '回合初';
+      return `<button data-ability="${name}" class="${ready ? 'available' : ''}">${name}
+        <small>${tag}</small></button>`;
     }).join('') : '';
     const available = playable(me);
     $('hand').style.setProperty('--count',Math.max(1,available.length));
@@ -501,10 +513,11 @@
   function heroChoice(h) {
     const chars = [...h.name];
     const title = chars.length > 5 ? nameRows(chars,5).join('<br>') : h.name;
-    return `<button class="${faction[h.faction]}${h.portrait ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
+    const showFrame = h.portrait || h.skills.length;
+    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
       ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
       <i>${h.faction}</i><span>${title}</span>
-      ${h.portrait ? icon('check') : ''}</button>`;
+      ${showFrame ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))].sort((a,b) =>
     Number(a === '基础') - Number(b === '基础'));
@@ -541,6 +554,7 @@
   }
 
   function showSkill(name) {
+    if (!skills[name].startsWith('限定技')) return modal(name,`<p>${skillText(name)}</p>`);
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     const hint = me.used.has(name) ? '本局已经发动。' :
       !myTurn() || step.type !== 'play' ? '在你的出牌阶段发动。' : '当前没有符合条件的角色。';
@@ -608,7 +622,9 @@
         `<button data-mark="${p.id}" data-as="${r}" aria-pressed="${marks[p.id] === r}">${badge(r)}${roles[r]?.name || '清除'}</button>`).join('')}</div>`
       : `<p>${roles[p.role].goal}</p>`}
       ${p.linked ? '<p>连环状态</p>' : ''}
-      ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次'+(game.boost ? '　已饮酒' : '')+'</p>' : ''}
+      ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
+      ${game.hasWine(p) ? '<p>酒 · 本回合下一次杀伤害 +1</p>' : ''}
+      ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>装备与判定区</h3>
       ${effects.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
@@ -682,12 +698,14 @@
   }
   function showTip(el, c = playable(me).find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
-    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${cards[c.name].text}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    const info = el.closest('#hand') && c.name === '酒' && game.wineAsPeach(me)
+      ? '鼓舞 · 你使用的酒视为桃，可回复 1 点体力或救援濒死角色。' : cards[c.name].text;
+    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);
     if (panel.open || !el) return hideTip();
-    const name = el.dataset.limited;
+    const name = el.dataset.ability;
     const p = name ? me : game.players[el.dataset.seat];
     const body = skillSheet(p,name ? [name] : p.skills);
     placeTip(el,`<b class="tip-heading">${p.name}</b>${body || '<span>无个人技能</span>'}`,true);
@@ -765,16 +783,16 @@
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
   gameBoard.addEventListener('pointerover',e=>{
-    const el = e.target.closest('[data-seat],[data-limited]');
+    const el = e.target.closest('[data-seat],[data-ability]');
     if (e.pointerType !== 'mouse' || e.buttons || !el || el.contains(e.relatedTarget)) return;
-    const target = el.dataset.limited ? `[data-limited="${el.dataset.limited}"]` : `[data-seat="${el.dataset.seat}"]`;
+    const target = el.dataset.ability ? `[data-ability="${el.dataset.ability}"]` : `[data-seat="${el.dataset.seat}"]`;
     if (hoverTarget === target) return;
     hideTip();
     hoverTarget = target;
     hoverTimer = setTimeout(showSkillTip,220);
   });
   gameBoard.addEventListener('pointerout',e=>{
-    const el = e.target.closest('[data-seat],[data-limited]');
+    const el = e.target.closest('[data-seat],[data-ability]');
     if (e.pointerType === 'mouse' && el && !el.contains(e.relatedTarget)) hideTip();
   });
   window.addEventListener('blur',hideTip);
@@ -849,8 +867,8 @@
     }
   });
   $('skills').onclick = e => {
-    const button = e.target.closest('[data-limited]');
-    if (button) showSkill(button.dataset.limited);
+    const button = e.target.closest('[data-ability]');
+    if (button) showSkill(button.dataset.ability);
   };
   $('extra').onclick = extra;
   $('accept').onclick = () => game.winner ? showResult() : accept();

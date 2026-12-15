@@ -969,6 +969,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .stored .ornament::before { content:'木牛'; }
 .stored .ornament::after { display:none; }
+.as-peach .kind { color:#913b26; font-size:0; }
+.as-peach .kind::before { content:'视为桃'; font:700 13cqw/1.2 var(--serif); }
 .face:has(.illustration) .rank,
 .face:has(.illustration) .kind,
 .face:has(.illustration) .gift-seal {
@@ -1376,6 +1378,10 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   box-shadow:0 2px 4px #40250352;
 }
 .art-choice img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.hero-picker .art-choice:not(:has(img)) {
+  background:var(--grain),linear-gradient(150deg,#fcf5df,#d5bd8b);
+  background-blend-mode:multiply;
+}
 .hero-picker .art-choice span {
   position:absolute; bottom:0; inset-inline:0; padding:14% 1px 6%;
   background:linear-gradient(transparent,#0a172ae6 38%,#091324);
