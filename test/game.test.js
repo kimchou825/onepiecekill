@@ -915,7 +915,7 @@ test('桃可指定回合外受伤的鼓舞角色，静和藏孤仍限制目标�
 });
 
 test('鼓舞先由技能持有者决定，再由回复来源选择奖励，也可拒绝', () => {
-  const rewards=['回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1'];
+  const rewards=['回复一点体力','摸2张牌','本回合下一次造成的伤害+1'];
   assert.deepEqual(require('../game').skillOptions.鼓舞,rewards);
   for (const reward of [null,...rewards]) {
     const g=supportGame(),[p,q]=g.players;
@@ -934,9 +934,9 @@ test('鼓舞先由技能持有者决定，再由回复来源选择奖励，也�
     });
     assert.deepEqual(who,reward ? [p.id,q.id] : [p.id]);
     assert.equal(p.hp,p.max);
-    assert.equal(q.hp,q.max-Number(reward!=='回复 1 点体力'));
-    assert.deepEqual(q.hand,reward==='摸 2 张牌' ? draw : []);
-    assert.equal(q.inspired,Number(reward==='本回合下一次造成的伤害 +1'));
+    assert.equal(q.hp,q.max-Number(reward!=='回复一点体力'));
+    assert.deepEqual(q.hand,reward==='摸2张牌' ? draw : []);
+    assert.equal(q.inspired,Number(reward==='本回合下一次造成的伤害+1'));
   }
 });
 
@@ -951,8 +951,8 @@ test('鼓舞可由群体、刮骨疗毒、寻医和连续濒死救援触发，�
       if(req.title==='鼓舞') {
         if(req.p===p) return '发动';
         owners.push(req.p.id);
-        assert.ok(!req.options.includes('回复 1 点体力'));
-        return '本回合下一次造成的伤害 +1';
+        assert.ok(!req.options.includes('回复一点体力'));
+        return '本回合下一次造成的伤害+1';
       }
     };
     if(name==='寻医'||name==='上限') {
@@ -1045,7 +1045,7 @@ test('鼓舞摸两张的动画与手牌一致，第二张为毒时也能安全�
   const draws=[];
   exhaust(g.heal(p,q),req=>{
     if(req.cue?.kind==='draw') draws.push([req.focus.id,req.cue.count]);
-    if(req.title==='鼓舞') return req.p===p ? '发动' : '摸 2 张牌';
+    if(req.title==='鼓舞') return req.p===p ? '发动' : '摸2张牌';
     if(req.title==='摸到毒') return r;
   });
   assert.deepEqual(draws,[[q.id,2]]);

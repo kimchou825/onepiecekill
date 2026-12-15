@@ -5,7 +5,7 @@ const path = require('node:path');
 const { localAsset } = require('./versions');
 const read = file => fs.readFileSync(path.join(__dirname,file),'utf8');
 const data = (file, mime) => 'data:' + mime + ';base64,' + fs.readFileSync(path.join(__dirname,file)).toString('base64');
-const css = read('style.css').replace(/assets\/[a-z]+\.woff/g, file => data(file,'font/woff'));
+const css = read('style.css').replace(/(assets\/[a-z]+\.woff)(?:\?v=[a-f0-9]+)?/g, (_,file) => data(file,'font/woff'));
 const licenses = ['assets/OFL.txt','assets/OFL-ZhiMangXing.txt'].map(read).join('\n');
 let html = read('index.html')
   .replace(localAsset, '$1$2"')
