@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, bot, validTargets, seatSelection, cards, deck, identities, range, limit } = require('../game');
+const { Game, bot, validTargets, seatSelection, equipmentSlots, slot, cards, deck, identities, range, limit } = require('../game');
 
 function seeded(seed) {
   return () => {
@@ -398,6 +398,10 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
   for (let i=1; i<=500; i++) {
     const g = new Game({ random:seeded(i), tutorial:i===1 });
     wins.add(exhaust(g.run(),request=>bot(g,request)));
+    for (const p of g.players) {
+      assert.equal(new Set(p.gear.map(c=>cards[c.name].slot)).size,p.gear.length);
+      assert.ok(p.gear.length<=5);
+    }
     const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear,...p.delays,...p.cargo])];
     assert.equal(all.length,size);
     assert.equal(new Set(all.map(c => c.id)).size,size);
@@ -515,7 +519,7 @@ test('赠予按实体牌标记，战象阻挡，装备直接进入装备区并�
   assert.deepEqual(q.hand,[]);
   assert.ok(g.discard.includes(poison));
   q.hp = 3;
-  q.gear = [card('白银狮子'),card('赤兔'),card('诸葛连弩')];
+  q.gear = ['白银狮子','赤兔','诸葛连弩','信鸽','绝影'].map(card);
   q.delays.push(card('围城'));
   exhaust(g.play(p,gift,[q],'赠予'));
   assert.deepEqual(q.gear,[gift]);
@@ -905,10 +909,63 @@ test('寒冰剑可防止全部伤害，依次弃置至多两张，不能选择�
   }
 });
 
-test('木牛流马限存一次，转移携带存牌，不能占用已有宝物的装备栏，存牌可打出', () => {
+test('五种装备可同时使用，装满后换装只弃同栏旧牌，判定区不占装备栏',()=>{
+  const g=setup(), p=g.players[0], q=g.players[3];
+  assert.deepEqual(equipmentSlots,['武器','防具','进攻船','防御船','宝具']);
+  assert.deepEqual(new Set(Object.values(cards).filter(c=>c.kind==='装备').map(c=>c.slot)),new Set(equipmentSlots));
+  const delay=card('围城');
+  p.delays.push(delay);
+  const wear=c=>{
+    p.hand.push(c);
+    assert.ok(validTargets(g.plan(p,c),[]));
+    exhaust(g.play(p,c,[]));
+  };
+  for (const c of ['信鸽','绝影','青釭剑','赤兔','仁王盾'].map(card)) wear(c);
+  assert.equal(p.gear.length,5);
+  assert.deepEqual(g.discard,[]);
+  assert.equal(range(p),2);
+  assert.equal(g.distance(p,q),2);
+  assert.equal(g.distance(q,p),4);
+  exhaust(g.attackTargets(q,[p],'攻',1,card('攻')));
+  assert.equal(p.hp,p.max);
+  assert.ok(g.modes(p,card('闪')).includes('信鸽'));
+  for (const c of ['木牛流马','的卢','丈八蛇矛','大宛','八卦阵'].map(card)) {
+    const key=cards[c.name].slot, old=slot(p,key);
+    const rest=p.gear.filter(item=>item!==old);
+    wear(c);
+    assert.equal(slot(p,key),c);
+    assert.deepEqual(p.gear,[...rest,c]);
+    assert.equal(g.discard.at(-1),old);
+  }
+  assert.deepEqual(p.delays,[delay]);
+  assert.equal(g.discard.length,5);
+});
+
+test('麒麟弓可从两艘船中指定一艘弃置，另一艘及其他三栏继续生效',()=>{
+  for (const key of ['进攻船','防御船']) {
+    const g=setup(), p=g.players[0], q=g.players[3];
+    p.gear=['信鸽','绝影','青釭剑','赤兔','仁王盾'].map(card);
+    q.gear=[card('麒麟弓')];
+    const ship=slot(p,key), rest=p.gear.filter(c=>c!==ship);
+    exhaust(g.damage(p,q,1,'普通',{bow:true}),req=>{
+      if (req.title==='麒麟弓') {
+        assert.deepEqual(req.options,[slot(p,'防御船'),slot(p,'进攻船')]);
+        return ship;
+      }
+    });
+    assert.deepEqual(g.discard,[ship]);
+    assert.deepEqual(p.gear,rest);
+    assert.equal(g.distance(p,q),key==='进攻船'?3:2);
+    assert.equal(g.distance(q,p),key==='防御船'?3:4);
+  }
+});
+
+test('木牛流马限存一次，转移携带存牌，不能占用已有宝具的装备栏，存牌可打出', () => {
   const g=setup(), [p,q,r]=g.players;
   const ox=card('木牛流马'),dodge={...card('闪'),gift:true},heal=card('药');
   p.gear.push(ox);
+  const gear=['青釭剑','仁王盾','赤兔','绝影'].map(card);
+  q.gear.push(...gear);
   r.gear.push(card('信鸽'));
   p.hand.push(dodge,heal);
   exhaust(g.play(p,dodge,[],'木牛流马'));
@@ -920,12 +977,12 @@ test('木牛流马限存一次，转移携带存牌，不能占用已有宝物�
   g.resetTurn();
   exhaust(g.play(p,heal,[],'木牛流马'),req=>{
     if (req.type==='pick') {
-      assert.ok(!req.options.includes(r) && !req.options.includes(p));
+      assert.ok(req.options.includes(q) && !req.options.includes(r) && !req.options.includes(p));
       return q;
     }
   });
   assert.deepEqual([p.cargo,p.gear,p.hand],[[],[],[]]);
-  assert.deepEqual(q.gear,[ox]);
+  assert.deepEqual(q.gear,[...gear,ox]);
   assert.deepEqual(q.cargo,[dodge,heal]);
   assert.equal(q.hand.length,0);
   assert.equal(exhaust(g.reply(q,'闪','测试',p),reply),dodge);
@@ -1821,7 +1878,7 @@ test('借刀杀人出牌前锁定持武器者与其可攻击对象，选错顺�
   assert.deepEqual(g.discard,[trick]);
 });
 
-test('借刀杀人第二人可以是使用者，遵守静、藏及坐骑距离，无懈后不出杀也不交武器',()=>{
+test('借刀杀人第二人可以是使用者，遵守静、藏及船只距离，无懈后不出杀也不交武器',()=>{
   const g=expansion(), [p,q,r]=g.players;
   const trick=card('借势'),weapon=card('诸葛连弩'),attack=card('攻');
   p.hand=[trick];q.gear=[weapon];q.hand=[attack];

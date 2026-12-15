@@ -95,7 +95,8 @@ const ZhuLu = (() => {
   const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
-  const isShip = c => ['进攻坐骑','防御坐骑'].includes(cards[c.name].slot);
+  const equipmentSlots = Object.freeze(['武器','防具','进攻船','防御船','宝具']);
+  const isShip = c => ['进攻船','防御船'].includes(cards[c.name].slot);
   const red = c => c.suit === '♥' || c.suit === '♦';
   const attack = c => cards[c.name].attack;
   const attackCue = (p,targets,name) => ({
@@ -209,7 +210,7 @@ const ZhuLu = (() => {
       const alive = this.living;
       const diff = Math.abs(alive.indexOf(p) - alive.indexOf(q));
       return Math.max(1, Math.min(diff, alive.length - diff)
-        + Number(!!slot(q,'防御坐骑')) - Number(!!slot(p,'进攻坐骑')));
+        + Number(!!slot(q,'防御船')) - Number(!!slot(p,'进攻船')));
     }
     hasSilence(p) { return !!this.silence?.group.includes(p); }
     protected(p) { return this.guard?.target === p && this.guard.owner.alive; }
@@ -1151,8 +1152,8 @@ const ZhuLu = (() => {
         source.inspired = 0;
       }
       if (options.bow && source?.alive) {
-        const mounts = p.gear.filter(c => cards[c.name].slot.endsWith('坐骑'));
-        const pick = yield* this.choose(source,'麒麟弓','可弃置对方一匹坐骑。',mounts,mounts[0],true);
+        const ships = p.gear.filter(isShip);
+        const pick = yield* this.choose(source,'麒麟弓','可弃置对方一艘船。',ships,ships[0],true);
         if (pick) yield* this.drop(p,[pick]);
       }
       const link = p.linked && element !== '普通';
@@ -1192,14 +1193,14 @@ const ZhuLu = (() => {
 
     *store(p,card) {
       if (!this.modes(p,card).includes('木牛流马')) throw new Error('不能存牌');
-      const treasure = slot(p,'宝物');
+      const treasure = slot(p,'宝具');
       const label = this.equipmentName(p,treasure.name);
       this.stored = true;
       p.cargo.push(remove(p.hand,card));
       yield this.event(`${p.name} 在${label}下暗存了一张牌`,p);
-      const others = this.living.filter(t => t !== p && !slot(t,'宝物'));
+      const others = this.living.filter(t => t !== p && !slot(t,'宝具'));
       const ally = others.find(t => t === this.lord && p.role === '忠' && t.hp <= 2);
-      const q = yield* this.choose(p,'木牛流马','可将宝物和全部存牌移至其他角色的装备区，放弃则保留。',others,ally || null,true);
+      const q = yield* this.choose(p,'木牛流马','可将宝具和全部存牌移至其他角色的装备区，放弃则保留。',others,ally || null,true);
       if (!q) return;
       q.gear.push(remove(p.gear,treasure));
       q.cargo.push(...p.cargo.splice(0));
@@ -1230,7 +1231,9 @@ const ZhuLu = (() => {
 
     *equip(p,card) {
       if (this.quietPlay) this.conceal(card);
-      const old = slot(p,cards[card.name].slot);
+      const key = cards[card.name].slot;
+      if (!equipmentSlots.includes(key)) throw new Error('无效的装备栏');
+      const old = slot(p,key);
       if (old) yield* this.drop(p,[old]);
       p.gear.push(card);
       if (isShip(card)) {
@@ -1899,7 +1902,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, bot, validTargets, seatSelection, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, bot, validTargets, seatSelection, equipmentSlots, slot, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;

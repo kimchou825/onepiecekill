@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, validTargets, seatSelection, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, validTargets, seatSelection, equipmentSlots, slot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
@@ -231,18 +231,62 @@
     if (separator(chars[cut]) && cut < width) cut++;
     return [chars.slice(0,cut).join(''),chars.slice(cut).join('')];
   }
-  function nameplate(name) {
+  const slotMarks = {武器:'武',防具:'防',进攻船:'−1',防御船:'+1',宝具:'宝'};
+  const slotLabel = key => key==='进攻船' || key==='防御船' ? key+' '+slotMarks[key] : key;
+
+  // Concealed equipment contributes to the total without disclosing its slot.
+  function visibleGear(p,key) {
+    const card = slot(p,key);
+    return card && !game.isHidden(card) ? card : null;
+  }
+  function gearStrip(p) {
+    if (!p.gear.length) return '';
+    return '<span class="gear-strip" aria-hidden="true">'+equipmentSlots.map(key=>{
+      const c = visibleGear(p,key);
+      return `<i${c ? ' class="filled"' : ''}>${c ? slotMarks[key] : '·'}</i>`;
+    }).join('')+'</span>';
+  }
+  function gearSummary(p) {
+    return p.gear.map(c=>game.isHidden(c) ? '暗置装备' :
+      slotLabel(cards[c.name].slot)+' '+cardName(c.name)).join(' · ');
+  }
+  function gearPanel(p) {
+    const hidden = p.gear.filter(c=>game.isHidden(c)).length;
+    const cells = equipmentSlots.map(key=>{
+      const c = visibleGear(p,key);
+      const label = `<span>${slotLabel(key)}</span>`;
+      if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
+      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+cardName(c.name);
+      return `<button data-inspect="${c.id}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${cards[c.name].text}">
+        ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
+      </button>`;
+    }).join('');
+    return `<section class="gear-panel">
+      <header>装备区 · ${p.gear.length}/${equipmentSlots.length}${hidden ? '　暗置 '+hidden+' 件' : ''}
+      <small>${p.gear.length>hidden ? '点装备查看牌效' : '每栏限一件'}</small></header>
+      <div class="gear-slots">${cells}</div>
+    </section>`;
+  }
+  function equipHint(p,c) {
+    const key = cards[c.name].slot;
+    if (c.name==='七星宝刀') return '武器 · 将清空其余装备和判定区';
+    const old = visibleGear(p,key);
+    return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
+  }
+  function nameplate(name,strip) {
     const chars = [...name];
-    if (chars.length <= 4) return `<span class="seat-name">${name}</span>`;
+    if (chars.length <= 4) return `<span class="seat-name">${strip}${name}</span>`;
     const rows = width => nameRows(chars,width).map(row=>`<span>${row}</span>`).join('');
-    return `<span class="seat-name extended">
+    return `<span class="seat-name extended">${strip}
       <span class="compact-name">${rows(6)}</span>
       ${chars.length > 12 ? `<span class="wide-name">${rows(8)}</span>` : ''}
     </span>`;
   }
   function general(p, detail = false) {
     const role = revealed(p) ? p.role : marks[p.id] || '?';
-    const statuses = [...p.gear,...p.delays].map(c => game.isHidden(c) ? '暗牌' : c.name);
+    const statuses = p.delays.map(c => game.isHidden(c) ? '暗牌' : c.name);
+    const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
+    if (hiddenGear) statuses.push('暗装×'+hiddenGear);
     const effects = [p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (seatRequest?.title==='解放' && p.alive && !detail) {
@@ -261,7 +305,7 @@
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
     const tags = statuses.slice(0,4).map((s,i) => i === 3 && statuses.length > 4
       ? `<small>+${statuses.length-3}</small>`
-      : `<small class="${cards[s]?.kind === '装备' ? '' : 'effect'}">${cardName(s)}</small>`).join('');
+      : `<small class="effect">${cardName(s)}</small>`).join('');
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
@@ -272,7 +316,7 @@
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
-      ${nameplate(p.name)}
+      ${nameplate(p.name,detail?'':gearStrip(p))}
       ${effects.length ? '<span class="buffs">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
         p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${detail ? '' : `<span class="tags" data-count="${statuses.length}">${tags}</span>`}
@@ -292,7 +336,7 @@
       isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
-      p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,
+      p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
@@ -484,9 +528,16 @@
       return ['借刀杀人',!holder ? '① 选择装备武器的其他角色' :
         !victim ? '② 选择'+holder.name+'能攻击的角色' : holder.name+' 对'+victim.name+'使用【杀】'];
     }
+    const selectedGear = cards[selected[0].name].slot;
+    if (mode==='赠予' && targets.length && selectedGear) {
+      const t = targets[0];
+      const blocked = visibleGear(t,'防御船')?.name==='战象';
+      return ['赠予',t.name+' · '+(blocked ? '战象会弃置赠牌' : equipHint(t,selected[0]))];
+    }
+    if (!mode && selectedGear) return [cardName(selected[0].name),equipHint(me,selected[0])];
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予',selected[0].name === '毒' ? '公开送毒将失去体力，请选择接受者' : '请选择接受者，装备会直接穿戴'];
-    if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝物和存牌'];
+    if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
     if (mode === '信鸽') return [mode,'选择一名角色，暗中交给对方此牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
@@ -732,6 +783,9 @@
     }
     confirm.onclick = () => { panel.close(); advance(cardPicks); };
   }
+  function equippedCaption(c) {
+    return game.isHidden(c) ? '装备区' : slotLabel(cards[c.name].slot);
+  }
   function cardOption(action,index,card,caption = '') {
     const hidden = !card || (game.isHidden(card,me) && !(action==='pick' && me.hand.includes(card)));
     const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank;
@@ -780,7 +834,7 @@
     if (step.options[0]?.name && cards[step.options[0].name]) {
       const choices = step.options.map((c,i)=>{
         const owner = game.players.find(t=>t.delays.includes(c));
-        const caption = owner ? owner.name : me.gear.includes(c) ? '装备区' : '';
+        const caption = owner ? owner.name : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
         return cardOption('pick',i,c,caption);
       });
       return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
@@ -805,7 +859,7 @@
   function showTake() {
     const { target, name, visible, handCount, action } = step;
     const choices = Array.from({length:handCount},(_,i)=>cardOption('hand-index',i,null,'手牌 '+(i+1)));
-    choices.push(...visible.map((c,i)=>cardOption('take',i,c,target.gear.includes(c) ? '装备区' : '判定区')));
+    choices.push(...visible.map((c,i)=>cardOption('take',i,c,target.gear.includes(c) ? equippedCaption(c) : '判定区')));
     const hint = handCount ? '手牌按原顺序编号。' : '';
     cardDialog(cardName(name)+' · '+target.name,`选择要${action}的牌。${hint}`,choices,
       step.optional ? '<button class="skip-card" data-take="stop">停止取牌</button>' : '');
@@ -825,7 +879,6 @@
   }
   function showPlayer(p) {
     const hidden = !revealed(p);
-    const effects = [...p.gear,...p.delays];
     const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
       <div class="profile">
@@ -843,6 +896,7 @@
         </div>
       </div>
       ${heroTags(p)}
+      ${gearPanel(p)}
       ${declarationInfo(p)}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
@@ -857,8 +911,8 @@
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
-      <h3>装备与判定区</h3>
-      ${effects.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      <h3>判定区</h3>
+      ${p.delays.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '') {
@@ -874,7 +928,7 @@
         `<span class="print${red(c) ? ' red' : ''}" title="${c.pack}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('');
       return `<article class="entry" data-key="${name}">
         <div class="sample" aria-hidden="true">${face(first)}</div>
-        <div><b>${cardName(first.name)}</b><small>${cards[name].kind} × ${prints.length}</small>
+        <div><b>${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
         <p>${cards[name].text}</p>
         <div class="prints">${tags}</div></div></article>`;
     }).join('');
@@ -896,16 +950,19 @@
     modal('军争八人场',`
       <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
-      <p>仅船长能发动领袖技。进攻坐骑和防御坐骑暂时都算作船只。</p>
+      <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
+      <h3>装备区</h3>
+      <p>每人最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
+      <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
       <h3>混合牌库</h3>
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。装备信鸽后可暗中交牌，若有多种操作可用，点「更多」选择。</p>
-      <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝物。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
+      <p>装备木牛流马后，点选手牌，再点「木牛流马」或从「更多」中选择。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
       <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。打开记录或规则会暂停对局。</p>
@@ -943,13 +1000,16 @@
           ? skillInline(me.drank ? '本回合已用过【酒】，濒死时仍可正常自救。' : '可正常使用【酒】，也可发动【服毒】视为使用【桃】，触发【庸医】。')
           : cards[c.name].text;
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
-    placeTip(el,`<b>${cardName(c.name)} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    const gear = cards[c.name].slot;
+    const label = gear ? ' · '+slotLabel(gear) : '';
+    placeTip(el,`<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);
     if (panel.open || !el) return hideTip();
     const p = game.players[el.dataset.seat];
-    const body = skillSheet(p);
+    const gear = gearSummary(p);
+    const body = (gear ? '<div class="gear-hover">'+gear+'</div>' : '')+skillSheet(p);
     placeTip(el,`<b class="tip-heading">${p.name}</b>${body || '<span>无个人技能</span>'}`,true);
   }
   function placeTip(el,html,skill = false) {
@@ -1064,6 +1124,7 @@
   artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
+    if (btn?.matches('.gear-slots button')) return showTip(btn,deck[Number(btn.dataset.inspect)]);
     if (isTap(e)) {
       const choice = btn?.matches('.choice-grid button');
       if (choice) markCard([...btn.parentElement.children].indexOf(btn));

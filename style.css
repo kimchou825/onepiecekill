@@ -1618,3 +1618,53 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   content:'装备区'; position:absolute; z-index:1; bottom:100%; left:5%; right:5%;
   border-radius:3px; background:#264e45; color:#fff0cf; font:600 11px/1.4 var(--serif);
 }
+
+/* The five slots stay attached to the name even when it wraps. */
+.seat-name:has(.gear-strip) { overflow:visible; }
+.gear-strip {
+  position:absolute; bottom:100%; inset-inline:0;
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
+  background:#191c1bde; border-block:1px solid #e3c187ad;
+  letter-spacing:0; font:700 clamp(8px,10cqw,14px)/1.3 var(--serif);
+  color:#d5c7a4b8; text-shadow:none;
+}
+.gear-strip i { font-style:normal; text-align:center; }
+.gear-strip i+i { border-left:1px solid #e3c18759; }
+.gear-strip .filled { background:#644025; color:#fff2cb; }
+.gear-strip i:nth-child(3),.gear-strip i:nth-child(4) {
+  font-family:Arial,sans-serif; font-variant-numeric:tabular-nums;
+  display:grid; place-items:center;
+}
+.gear-strip i.filled:is(:nth-child(3),:nth-child(4)) { background:#135355; }
+.gear-strip i.filled:last-child { background:#51355b; }
+.general:has(.gear-strip) .tags:not(:empty) {
+  inset:21% 6% auto auto; max-width:65%; --show-count:block;
+}
+.general:has(.gear-strip) .tags small:nth-child(n+2) { display:none; }
+.gear-hover { margin-top:6px; color:#91e2d0; font-size:13px; }
+.gear-panel { margin:10px 0 12px; container-type:inline-size; }
+.gear-panel header {
+  display:flex; align-items:baseline; justify-content:space-between;
+  font:700 15px/1.5 var(--serif); color:var(--umber); margin-bottom:5px;
+}
+.gear-panel header small { color:#796145; font:12px/1.4 var(--serif); }
+.gear-slots { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:1.2cqw; }
+.gear-slots > * {
+  display:flex; flex-direction:column; align-items:stretch; padding:0;
+  border-radius:5px; overflow:hidden; border:1px solid #b69261;
+  color:#362311; background:#fffbef80; text-align:center;
+  font:600 clamp(11px,3.75cqw,15px)/1.25 var(--serif);
+}
+.gear-slots > div { background:#ad8c5520; border-color:#b7966d85; color:#88755a; }
+.gear-slots span { font-size:clamp(10px,3.45cqw,13px); line-height:1.9; background:#7a613d19; }
+.gear-slots button span { color:#fff2cf; background:#674022; }
+.gear-slots button:is(:nth-child(3),:nth-child(4)) span { background:#235c58; }
+.gear-slots button:last-child span { background:#614268; }
+.gear-slots strong {
+  display:grid; place-items:center; flex:1; min-height:2.8em;
+  padding:4px 2px 0; overflow-wrap:anywhere; text-wrap:balance;
+}
+.gear-slots small { font:600 13px/1.5 Georgia,serif; padding-bottom:3px; }
+.gear-slots > div small { margin:auto; font:500 13px/3.5 var(--serif); }
+.gear-slots .red { color:#a62e1f; }
+.gear-slots button:hover { outline:1px solid #996432; }
