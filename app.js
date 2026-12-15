@@ -190,7 +190,7 @@
   function general(p, detail = false) {
     const role = revealed(p) ? p.role : marks[p.id] || '?';
     const statuses = [...p.gear,...p.delays].map(c => game.isHidden(c) ? '暗牌' : c.name);
-    const effects = [game.hasSilence(p) && '静', game.protected(p) && '藏',
+    const effects = [p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (p.linked) statuses.push('连环');
     if (p.tags.includes('侠客')) statuses.unshift('侠客');
@@ -228,7 +228,8 @@
       isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
-      p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length].join('，');
+      p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,
+      p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
@@ -492,6 +493,7 @@
   function skillSheet(h) {
     return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
+      ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${skillText(name)}</section>`).join('');
   }
 

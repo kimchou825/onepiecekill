@@ -14,6 +14,7 @@ const ZhuLu = (() => {
     鼓舞: ['回复 1 点体力','摸 2 张牌','本回合下一次造成的伤害 +1']
   };
   const skills = {
+    藏子: '回合外，若你是伤害牌的唯一目标，当你将受到此牌造成的伤害时，你可防止此伤害，然后弃置伤害来源区域内的 1 张牌，获得 1 枚「时」标记。\n出牌阶段开始时，你失去 X 点体力，摸 X 张牌，然后移去所有「时」标记。X 为「时」标记的数量。\n阵亡时，选择一名存活角色，令其回复 1 点体力并获得你因阵亡弃置的所有手牌。',
     护航: '任意角色装备船只（进攻或防御坐骑）时，你可令其与你各摸 1 张牌。\n装备船只的其他角色需要打出【闪】时，你可以代打【闪】。若如此做，你可摸 2 张牌，然后将 1 张手牌放回牌堆顶。',
     侠客: '船长技，当你的体力上限变为 1 时，你可令自己与至多一名其他「毛皮族」角色获得「侠客」标签。其他角色计算到侠客的距离 +1。',
     自陨: '限定技，出牌阶段，你可对自己造成 X−1 点火焰伤害，然后对一名其他角色连续使用 X 张无距离限制的【火杀】。X 为发动时的体力值。\n结算后，你可令一名角色增加 1 点体力上限并回复 1 点体力，若其原本已受伤，则改为回复 2 点。\n然后你的体力上限变为 1，此后你手牌中的【桃】和【酒】均视为【闪】。',
@@ -46,6 +47,11 @@ const ZhuLu = (() => {
   generals.push({
     name:'佩德洛', portrait:'assets/generals/pedro.jpg', pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
     tags:['侠客团','毛皮族','毛茸茸公国'], ability:'斩', rarity:'稀有', skills:['护航','自陨','侠客']
+  });
+  generals.push({
+    name:'波特卡斯·D·露玖', alias:'温慈母亲', portrait:'assets/generals/rouge.jpg',
+    pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
+    tags:['人类'], ability:'知', rarity:'稀有', skills:['藏子']
   });
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const isShip = c => ['进攻坐骑','防御坐骑'].includes(cards[c.name].slot);
@@ -95,7 +101,7 @@ const ZhuLu = (() => {
       const names = tutorial ? generals : shuffle(generals.filter(h => h !== chosen),random);
       if (!tutorial && chosen) names.unshift(chosen);
       this.players = seats.map((role, id) => ({
-        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(),
+        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0,
         hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], linked: false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
@@ -624,6 +630,44 @@ const ZhuLu = (() => {
       return cancelled;
     }
 
+    *offerShelter(p,source,name,amount) {
+      if (!name || p===this.active || !p.skills.includes('藏子') || amount<=0) return false;
+      const label = this.quietFor(p) ? '暗牌' : '【'+cardName(name)+'】';
+      const reason = `${source.name}的${label}将对你造成 ${amount} 点伤害。是否防止伤害、弃置其区域内的 1 张牌并获得 1 枚「时」？当前有 ${p.timeMarks} 枚。`;
+      const recommend = amount>=p.hp || (p.timeMarks+1<p.hp && (amount>1 || area(source).length>0));
+      if (!(yield* this.confirm(p,'藏子',reason,recommend))) return false;
+      yield this.event(p.name+' 发动藏子，防止了 '+amount+' 点伤害',p,null,{kind:'status',label:'藏子'});
+      yield* this.take(p,source,'藏子');
+      p.timeMarks++;
+      yield this.event(p.name+' 获得 1 枚「时」，现有 '+p.timeMarks+' 枚',p,null,{kind:'status',label:'时 +1'});
+      return true;
+    }
+
+    *settleTime(p) {
+      const count = p.timeMarks;
+      if (!count) return;
+      p.hp -= count;
+      yield this.event(`${p.name} 因藏子失去 ${count} 点体力`,p,null,{kind:'loss',amount:count});
+      if (p.hp <= 0) yield* this.dying(p,null);
+      if (!p.alive || this.winner) return;
+      yield* this.drawCards(p,count);
+      p.timeMarks = 0;
+      yield this.event(p.name+' 移去所有「时」标记',p,null,{kind:'status',label:'时清零'});
+    }
+
+    *bequeath(p,hand) {
+      const candidates = this.living;
+      const score = t => threat(this,p,t) - Number(t.hp<t.max);
+      const best = candidates.slice().sort((a,b)=>score(a)-score(b))[0];
+      const recipient = yield* this.choose(p,'藏子',`令一名角色回复 1 点体力并获得你留下的 ${hand.length} 张手牌。`,candidates,best);
+      if (!recipient) return;
+      yield* this.heal(recipient,p,recipient.name+' 因藏子回复 1 点体力');
+      if (hand.length) {
+        for (const c of hand) recipient.hand.push(remove(this.discard,c));
+        yield this.event(`${recipient.name} 获得${p.name}留下的 ${hand.length} 张手牌`,recipient,null,moveCue(p,recipient,hand.length));
+      }
+    }
+
     *dying(p, source) {
       for (const rescuer of this.order(this.active)) {
         if (!this.canTarget(rescuer,p)) continue;
@@ -637,11 +681,14 @@ const ZhuLu = (() => {
       }
       p.alive = false;
       p.linked = false;
+      p.timeMarks = 0;
       if (this.hasSilence(p)) for (const c of area(p)) this.conceal(c);
       this.unload(p);
       this.removeEffects(p);
-      this.discard.push(...p.hand.splice(0), ...p.gear.splice(0), ...p.delays.splice(0));
+      const hand = p.hand.splice(0);
+      this.discard.push(...hand, ...p.gear.splice(0), ...p.delays.splice(0));
       yield this.event(`${p.name} 阵亡，身份为${roles[p.role].name}`,p);
+      if (p.skills.includes('藏子')) yield* this.bequeath(p,hand);
       if (!this.lord.alive) {
         this.winner = this.living.length === 1 && this.living[0].role === '内' ? '内' : '反';
       } else if (!this.living.some(q => q.role === '内' || q.role === '反')) {
@@ -659,15 +706,23 @@ const ZhuLu = (() => {
 
     *damage(p, source, n = 1, element = '普通', options = {}) {
       if (!p.alive || this.winner) return;
-      if (source?.inspired && n > 0) {
-        n += source.inspired;
-        this.record(`${source.name} 的鼓舞令本次伤害 +${source.inspired}。`);
-        source.inspired = 0;
-      }
+      const bonus = n>0 ? source?.inspired || 0 : 0;
+      n += bonus;
       const protection = options.ignore ? null : armor(p);
       if (protection === '引蜂衣' && options.trick) n++;
       if (protection === '藤甲' && element === '火') n++;
       if (protection === '白银狮子') n = Math.min(n,1);
+      // Only the original sole target qualifies. Chain propagation never carries this flag.
+      if (options.soleCard && (yield* this.offerShelter(p,source,options.soleCard,n))) return false;
+      if (bonus) {
+        this.record(`${source.name} 的鼓舞令本次伤害 +${bonus}。`);
+        source.inspired = 0;
+      }
+      if (options.bow) {
+        const mounts = p.gear.filter(c => cards[c.name].slot.endsWith('坐骑'));
+        const pick = yield* this.choose(source,'麒麟弓','可弃置对方一匹坐骑。',mounts,mounts[0],true);
+        if (pick) yield* this.drop(p,[pick]);
+      }
       const link = p.linked && element !== '普通';
       if (link) p.linked = false;
       p.hp -= n;
@@ -679,6 +734,7 @@ const ZhuLu = (() => {
           if (q.linked && !this.winner) yield* this.damage(q,source,n,element,{spreading:true,trick:options.trick});
         }
       }
+      return true;
     }
 
     *poison(p,count) {
@@ -783,7 +839,7 @@ const ZhuLu = (() => {
     *take(p, target, name, optional = false) {
       const visible = name === '寒冰剑' ? target.gear.slice() : [...target.gear, ...target.delays];
       if (!target.alive || (!target.hand.length && !visible.length)) return false;
-      const gain = name !== '拆营' && name !== '寒冰剑';
+      const gain = !['拆营','寒冰剑','藏子'].includes(name);
       const pick = yield { type:'take', p, target, name, gain, visible, hidden:!!target.hand.length, optional };
       if (optional && pick === false) return false;
       const hidden = !visible.includes(pick) && target.hand.length;
@@ -801,7 +857,7 @@ const ZhuLu = (() => {
       return true;
     }
 
-    *strike(p,q,name,n,card) {
+    *strike(p,q,name,n,card,soleTarget = true) {
       const w = weapon(p);
       const ignore = w === '青釭剑';
       const protection = ignore ? null : armor(q);
@@ -853,12 +909,8 @@ const ZhuLu = (() => {
         return;
       }
       if (w === '古锭刀' && !q.hand.length) n++;
-      if (w === '麒麟弓') {
-        const mounts = q.gear.filter(c => cards[c.name].slot.endsWith('坐骑'));
-        const pick = yield* this.choose(p,w,'可弃置对方一匹坐骑。',mounts,mounts[0],true);
-        if (pick) yield* this.drop(q,[pick]);
-      }
-      yield* this.damage(q,p,n,element,{ignore});
+      const dealt = yield* this.damage(q,p,n,element,{ignore,bow:w==='麒麟弓',soleCard:soleTarget && name});
+      if (!dealt) return;
       if (w === '倚天剑' && p.alive && p.hp < p.max && !this.winner) {
         const cost = yield* this.choose(p,w,'可弃一张手牌回复 1 点体力。',p.hand,cheap(p.hand),true);
         if (cost) {
@@ -874,7 +926,7 @@ const ZhuLu = (() => {
       for (const q of this.order(p)) {
         if (!targets.includes(q) || !this.canTarget(p,q) || this.winner) continue;
         this.signal(p,q,false);
-        yield* this.strike(p,q,name,n,card);
+        yield* this.strike(p,q,name,n,card,targets.length===1);
       }
     }
 
@@ -908,7 +960,7 @@ const ZhuLu = (() => {
             yield this.event(`${t.name} 取得「${cardName(choice.name)}」`,t,choice,moveCue(null,t));
           }
         } else if (!(yield* this.reply(t,def.replyWith,`${p.name} 使用「${cardName(name)}」，将造成 1 点伤害`,p))) {
-          yield* this.damage(t,p,1,'普通',{trick:true});
+          yield* this.damage(t,p,1,'普通',{trick:true,soleCard:eligible.length===1 && name});
         }
       }
       this.discard.push(...pool);
@@ -932,7 +984,7 @@ const ZhuLu = (() => {
           while (yield* this.reply(one,'攻',`与${two.name}决斗，需打出一张杀`,two)) {
             [one,two] = [two,one];
           }
-          yield* this.damage(one,two,1,'普通',{trick:true});
+          yield* this.damage(one,two,1,'普通',{trick:true,soleCard:one===q && name});
           break;
         }
         case '拆营': case '夺粮':
@@ -957,7 +1009,7 @@ const ZhuLu = (() => {
           const cost = yield* this.choose(p,name,blind ? '对方展示暗牌。可弃一张牌，花色相同才造成火伤害。' : '可弃一张 '+shown.suit+' 对'+q.name+'造成火伤害。',matching,cheap(matching),true);
           if (cost) {
             yield* this.drop(p,[cost]);
-            if (cost.suit === shown.suit) yield* this.damage(q,p,1,'火',{trick:true});
+            if (cost.suit === shown.suit) yield* this.damage(q,p,1,'火',{trick:true,soleCard:name});
           }
           break;
         }
@@ -1006,7 +1058,7 @@ const ZhuLu = (() => {
           if (choice === '交出此牌') {
             p.hand.push(remove(q.hand,shown));
             if (shown.name === '毒') yield* this.poison(q,1);
-          } else yield* this.damage(q,p,1,'普通',{trick:true});
+          } else yield* this.damage(q,p,1,'普通',{trick:true,soleCard:name});
           break;
         }
         default: throw new Error('缺少牌效 '+name);
@@ -1116,6 +1168,7 @@ const ZhuLu = (() => {
       if (!this.skipDraw) yield* this.drawCards(p,2);
       this.phase = '出牌';
       if (!this.skipPlay) yield* this.offerSilence(p);
+      if (!this.skipPlay && p.alive && !this.winner) yield* this.settleTime(p);
       while (!this.skipPlay && p.alive && !this.winner &&
              (p.hand.length || p.cargo.length || p.skills.some(skill=>this.skillTargets(p,skill).length))) {
         const action = yield { type: 'play', p };
