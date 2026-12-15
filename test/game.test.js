@@ -217,7 +217,7 @@ test('多目标攻击、闪和扣血分别发出提示，伤害数值按防具�
   q.hand.push(card('闪'));
   r.gear.push(card('藤甲'));
   s.gear.push(card('白银狮子'));
-  g.boost = true;
+  g.wineTargets.add(p);
   const cues = [];
   exhaust(g.play(p,p.hand[0],[q,r,s]),event => {
     if (event.cue) cues.push([event.focus.id,event.cue]);
@@ -312,7 +312,7 @@ test('闪抵消攻击，酒加伤，属性伤害沿连营只传递一遍', () =>
   exhaust(g.play(p,p.hand[0],[]));
   exhaust(g.play(p,p.hand[0],[q]));
   assert.ok([q,t,u].every(x => x.hp === x.max-2 && !x.linked));
-  assert.equal(g.boost,false);
+  assert.equal(g.hasWine(p),false);
 });
 
 test('连续驳令消耗目标最后一张手牌，取牌安全结束', () => {
@@ -866,7 +866,7 @@ test('寒冰剑可防止全部伤害，依次弃置至多两张，不能选择�
     const g=setup(),[p,q,r]=g.players;
     p.gear.push(card('寒冰剑'));
     p.hand.push(card('雷攻'));
-    g.boost=true;
+    g.wineTargets.add(p);
     q.linked=r.linked=true;
     q.delays.push(card('围城'));
     if (n) q.gear.push(card('八卦阵'));
@@ -984,7 +984,7 @@ test('燃烧生命新增民势力知系武将，鼓舞将自己的酒视为桃�
     const c=p.hand[0];
     assert.equal(g.plan(p,c).healing,true);
     exhaust(g.play(p,c,[]),req=>assert.notEqual(req.type,'pick'));
-    assert.ok(!g.boost && !p.drank);
+    assert.ok(!g.wineTargets.size && !p.drank);
   }
   assert.equal(p.hp,4);
   assert.ok(g.plan(p,p.hand[0]).reason);
@@ -1009,7 +1009,7 @@ test('其他人的酒只强化受赠者本回合下一次杀，借刀可消耗�
   const hp=r.hp;
   exhaust(g.play(q,knife,[p,r]),reply);
   assert.equal(r.hp,hp-2);
-  assert.ok(!g.boost);
+  assert.ok(!g.wineTargets.size);
   q.hand.push(card('酒'));
   p.hp=1;
   exhaust(g.damage(p,null),reply);
@@ -1387,7 +1387,7 @@ test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复两�
   p.hp=3;p.linked=r.linked=true;
   q.hp=q.max=6;
   s.skills=['鼓舞'];s.hp=2;
-  g.boost=true;g.wineTarget=p;
+  g.wineTargets.add(p);
   let asked=0;
   exhaust(g.activate(p,'自陨',q),req=>{
     if (req.title==='自陨') return s;
@@ -1397,7 +1397,7 @@ test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复两�
   assert.equal(q.hp,2);
   assert.deepEqual([r.hp,r.linked,p.linked],[2,false,false]);
   assert.deepEqual([s.hp,s.max],[4,5]);
-  assert.equal(g.boost,false);
+  assert.equal(g.hasWine(p),false);
 });
 
 function shelterGame() {
@@ -1999,7 +1999,7 @@ test('服毒可指定满血角色，解除连环和翻面，保留区域，按�
   exhaust(g.play(p,p.hand[0],[]),convertFor(q));
   assert.deepEqual([q.hp,q.linked,q.faceDown,q.hand.length,q.gear.length,q.delays.length],
     [q.max,false,false,1,1,1]);
-  assert.deepEqual([p.drank,g.boost,p.poisonMarks],[true,false,1]);
+  assert.deepEqual([p.drank,g.hasWine(p),p.poisonMarks],[true,false,1]);
   assert.match(g.plan(p,p.hand[0]).reason,/已用过酒/);
   g.resetTurn();
   p.hp=2;
@@ -2081,4 +2081,205 @@ test('每次弃牌阶段结束按毒标记失去体力，无需弃牌也结算�
   }
   assert.deepEqual(flow,[['弃牌',3,2],'弃牌',['弃牌',1,3]]);
   assert.equal(p.poisonMarks,2);
+});
+
+function otohimeGame() {
+  const g = new Game({general:'乙姬',role:'忠',random:seeded(53)});
+  for (const t of g.players) {
+    t.hand = [];
+    if (t.id) {
+      t.skills = [];
+      t.tags = ['人类'];
+      t.hp = t.max = 4;
+    }
+  }
+  g.active = g.players[0];
+  g.phase = '出牌';
+  g.pile = Array.from({length:24},()=>card('闪'));
+  return g;
+}
+
+test('共处只适用于指定自己的基本牌或非延时锦囊，闪电仍只有原牌',()=>{
+  const g=otohimeGame(), [p,q]=g.players;
+  assert.equal(p.name,'乙姬');
+  assert.equal(p.max,3);
+  assert.deepEqual(p.skills,['感化','共处','遇害']);
+  assert.match(require('../game').skills.共处,/基本牌或非延时锦囊牌/);
+  const lightning=card('落雷');
+  q.skills=['鼓舞'];
+  q.hp--;
+  for (const [c,targets] of [[lightning,[]],[card('诸葛连弩'),[]],[card('连营'),[]],
+    [card('药'),[q]],[card('分粮'),[]]]) {
+    p.hand=[c];
+    exhaust(g.play(p,c,targets),req=>assert.notEqual(req.title,'共处'));
+  }
+  assert.deepEqual(g.players.flatMap(t=>t.delays),[lightning]);
+  assert.equal(p.delays[0],lightning);
+  assert.equal(q.hp,q.max);
+});
+
+test('共处排除已有目标、同族和不可指定者，铁索连环可多指定一人',()=>{
+  const g=otohimeGame(), [p,q,r,s,t,u]=g.players;
+  s.tags=['龙宫王国','人鱼'];
+  q.tags=['侠客','毛皮族'];
+  g.guard={owner:p,target:t};
+  g.silence={owner:p,group:[p,q,r,s,t]};
+  const c=card('连营');
+  p.hand=[c,card('闪')];
+  exhaust(g.play(p,c,[p,r]),req=>{
+    if (req.title==='共处') {
+      assert.ok(req.optional);
+      assert.deepEqual(seatSelection(req,[]).targets,[q]);
+      return seatSelection(req,[q]).answer;
+    }
+    if (req.type==='reply') return reply(req);
+  });
+  assert.deepEqual([p,q,r,s,t,u].map(x=>x.linked),[true,true,true,false,false,false]);
+});
+
+test('满血异族可成为桃的额外目标，遇害无距离限制且可闪避，先结算杀再回血',()=>{
+  const g=otohimeGame(), p=g.active, q=g.players[4];
+  p.hp=2;
+  const peach=card('药'), dodge=card('闪');
+  p.hand=[peach,dodge];
+  assert.ok(g.distance(q,p)>range(q));
+  let strikes=0;
+  exhaust(g.play(p,peach,[]),req=>{
+    if (req.title==='共处') return q;
+    if (req.cue?.kind==='attack') {
+      strikes++;
+      assert.equal(req.cue.source,q.id);
+      assert.equal(p.hp,2);
+    }
+    if (req.type==='reply') return reply(req);
+    assert.notEqual(req.title,'感化');
+  });
+  assert.equal(strikes,1);
+  assert.equal(p.hp,3);
+  assert.equal(q.hp,4);
+  assert.equal(g.attacks,0);
+  assert.ok(g.discard.includes(dodge));
+});
+
+test('遇害未闪避时感化由伤害来源选择，先摸两张，再分别结算无中生有',()=>{
+  const g=otohimeGame(), [p,q]=g.players;
+  const c=card('整军');
+  p.hand=[c];
+  const steps=[];
+  exhaust(g.play(p,c,[]),req=>{
+    if (req.title==='共处') return q;
+    if (req.title!=='感化') return;
+    steps.push(req.p.id);
+    if (req.p===p) return '发动';
+    assert.equal(p.hand.length,0);
+    assert.equal(q.hand.length,0);
+    assert.equal(req.options.length,3);
+    return req.options[1];
+  });
+  assert.deepEqual(steps,[p.id,q.id]);
+  assert.deepEqual([p.hp,p.hand.length,q.hand.length],[3,2,4]);
+  assert.equal(g.discard.filter(x=>x===c).length,1);
+});
+
+test('感化取消属性伤害，来源回血，不传导也不消耗鼓舞；可放弃，无来源不询问',()=>{
+  const g=otohimeGame(), [p,q,r]=g.players;
+  p.linked=r.linked=true;
+  q.hp=2;
+  q.inspired=1;
+  exhaust(g.damage(p,q,1,'火'),req=>req.title==='感化' ? reply(req) : null);
+  assert.deepEqual([p.hp,q.hp,r.hp,q.inspired,p.linked],[3,3,4,1,true]);
+  exhaust(g.damage(p,null),req=>assert.notEqual(req.title,'感化'));
+  exhaust(g.damage(p,r));
+  assert.equal(p.hp,1);
+});
+
+test('感化选失去体力时先插入来源的濒死救援，再结算原伤害',()=>{
+  const g=otohimeGame(), [p,q]=g.players;
+  q.hp=1;
+  q.hand=[card('酒')];
+  let saved=false;
+  exhaust(g.damage(p,q),req=>{
+    if (req.title==='感化') return req.p===p ? '发动' : req.options[2];
+    if (req.type==='reply') {
+      assert.deepEqual([p.hp,q.hp],[3,0]);
+      saved=true;
+      return reply(req);
+    }
+  });
+  assert.ok(saved);
+  assert.deepEqual([p.hp,q.hp,q.hand.length],[2,1,0]);
+});
+
+test('感化第四项由伤害来源选两张手牌，不能用装备抵扣',()=>{
+  const g=otohimeGame(), [p,q]=g.players;
+  const a=card('攻'), b=card('药'), c=card('闪');
+  q.gear=[card('诸葛连弩')];
+  q.hand=[a,b,c];
+  exhaust(g.damage(p,q),req=>{
+    if (req.title!=='感化') return;
+    if (req.p===p) return '发动';
+    if (req.type==='multi') {
+      assert.equal(p.hp,3);
+      assert.deepEqual(req.options,[a,b,c]);
+      return [c,a];
+    }
+    return req.options[3];
+  });
+  assert.deepEqual(q.hand,[b]);
+  assert.equal(p.hp,2);
+  exhaust(g.damage(p,q),req=>{
+    if (req.title!=='感化') return;
+    if (req.p===p) return '发动';
+    assert.equal(req.options.length,3);
+    return req.options[0];
+  });
+  assert.equal(p.hp,2);
+});
+
+test('共处在濒死自救时共享桃或酒的回复效果',()=>{
+  for (const name of ['药','酒']) {
+    const g=otohimeGame(), [p,q]=g.players;
+    p.hp=1;
+    q.hp=2;
+    p.hand=[card(name),card('闪')];
+    exhaust(g.damage(p,null),req=>req.title==='共处' ? q : req.type==='reply' ? reply(req) : null);
+    assert.deepEqual([p.alive,p.hp,q.hp,g.hasWine(q)],[true,1,3,false]);
+  }
+});
+
+test('共处共享出牌阶段的酒，两人的加伤分别生效',()=>{
+  const g=otohimeGame(), [p,q]=g.players;
+  const wine=card('酒');
+  p.hand=[wine,card('闪')];
+  exhaust(g.play(p,wine,[]),req=>req.title==='共处' ? q : req.type==='reply' ? reply(req) : null);
+  assert.deepEqual([g.attackPower(p),g.attackPower(p),g.attackPower(q),g.attackPower(q)],[2,1,2,1]);
+});
+
+test('共处的额外目标可单独被无懈可击抵消',()=>{
+  const g=otohimeGame(), [p,q,r]=g.players;
+  const c=card('整军'), counter=card('驳令');
+  p.hand=[c,card('闪')];
+  r.hand=[counter];
+  exhaust(g.play(p,c,[]),req=>{
+    if (req.title==='共处') return q;
+    if (req.type==='reply' && (req.need==='闪' || req.other===q)) return reply(req);
+  });
+  assert.ok(g.discard.includes(counter));
+  assert.deepEqual([p.hand.length,q.hand.length],[2,0]);
+});
+
+test('共处让树上开花的额外目标自己选牌弃置并摸牌',()=>{
+  const g=otohimeGame(), [p,q]=g.players;
+  const c=card('易装'), equipment=card('诸葛连弩');
+  p.hand=[c,card('闪')];
+  q.gear=[equipment];
+  exhaust(g.play(p,c,[]),req=>{
+    if (req.title==='共处') return q;
+    if (req.type==='reply') return reply(req);
+    if (req.title==='树上开花') {
+      assert.equal(req.p,q);
+      return equipment;
+    }
+  });
+  assert.deepEqual([p.hand.length,q.hand.length,q.gear.length],[0,2,0]);
 });

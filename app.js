@@ -94,7 +94,7 @@
     if (panel.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (step.title === '寂静' || step.title === '橘园') return askSkill();
+      if (['寂静','橘园','共处'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -429,6 +429,7 @@
     const hints = {
       寂静:count && !answer ? '请选择连续角色' : `可含自己 · 连续选择 ${count}/${max} 人`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
+      共处:'选择一名不同种族的角色，其将先对你使用【杀】',
       寻医:'选择体力值为 1 的角色',
       藏孤:'选择体力值为 1 或没有手牌的其他角色',
       赎女:`先给 ${half} 张，再给 ${me.hand.length-half} 张 · 已选 ${count}/2 人`,
