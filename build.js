@@ -8,7 +8,7 @@ const css = read('style.css').replace('assets/ma.woff','data:font/woff;base64,' 
 let html = read('index.html')
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>\n'+css+'\n</style>')
   .replace('</body>', () => '<script type="text/plain" id="font-license">\n' + read('assets/OFL.txt') + '</script>\n</body>');
-for (const file of ['game.js','app.js']) {
+for (const file of ['deck.js','game.js','app.js']) {
   html = html.replace(`<script src="${file}"></script>`, () => `<script>\n${read(file)}\n</script>`);
 }
 const out = path.resolve(process.argv[2] || '逐鹿.html');
