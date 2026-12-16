@@ -978,6 +978,89 @@ test('藏孤只能选体力为一或空手的其他人，挡用牌与群体目�
   assert.ok(!p.alive && !g.guard && g.canTarget(r,q));
 });
 
+test('选杀时按可见防具和实际花色排除免疫目标，不影响赠予或可命中的杀',()=>{
+  const g=setup(), [p,q,,,,,,r]=g.players;
+  q.gear=[card('仁王盾')];
+  r.gear=[card('藤甲')];
+  for (const name of ['攻','刺攻','炎攻','雷攻']) for (const suit of ['♠','♣','♥','♦']) {
+    const slash={...card(name),suit,gift:true};
+    p.hand=[slash];
+    const plan=g.plan(p,slash);
+    const red=['♥','♦'].includes(suit), elemental=['炎攻','雷攻'].includes(name);
+    assert.equal(validTargets(plan,[q]),red);
+    assert.equal(validTargets(plan,[r]),elemental);
+    assert.equal(plan.blocked?.get(q),red ? undefined : '仁王盾');
+    assert.equal(plan.blocked?.get(r),elemental ? undefined : '藤甲');
+    assert.equal(!!plan.reason,!red && !elemental);
+    assert.deepEqual(g.plan(p,slash,'赠予').targets,g.players.slice(1));
+  }
+  p.skills=['失感'];
+  assert.deepEqual(g.plan(p,card('攻')).targets,[q]);
+  p.skills=[];
+  p.gear=[card('青釭剑')];
+  for (const t of [q,r]) assert.ok(validTargets(g.plan(p,card('攻')),[t]));
+  p.gear=[card('方天画戟')];
+  p.hand=[{...card('攻'),suit:'♥'}];
+  const multi=g.plan(p,p.hand[0]);
+  assert.equal(multi.max,3);
+  assert.ok(validTargets(multi,[q,g.players[2]]));
+  assert.ok(!validTargets(multi,[q,r]));
+});
+
+test('寂静暗置防具只对能看见的出牌人限制选人，组外不泄露且命中时仍抵挡',()=>{
+  for (const name of ['仁王盾','藤甲']) {
+    const g=setup(),[viewer,target,attacker]=g.players;
+    const gear=card(name), slash=card('攻');
+    target.gear=[gear];
+    g.concealed.set(gear,[viewer,target]);
+    assert.ok(!g.plan(viewer,slash).targets.includes(target));
+    const plan=g.plan(attacker,slash);
+    assert.equal(plan.blocked,undefined);
+    assert.ok(validTargets(plan,[target]));
+    attacker.hand=[slash];
+    exhaust(g.play(attacker,slash,[target]));
+    assert.equal(target.hp,target.max);
+  }
+});
+
+test('朱雀羽扇先转火杀可选藤甲，保留原颜色，确认后不重复询问',()=>{
+  const g=setup(),[p,q,,,,,,r]=g.players;
+  p.gear=[card('朱雀羽扇')];
+  q.gear=[card('藤甲')];
+  r.gear=[card('仁王盾')];
+  const slash=card('攻');
+  p.hand=[slash];
+  assert.ok(!g.plan(p,slash).targets.includes(q));
+  const fire=g.plan(p,slash,'朱雀羽扇');
+  assert.ok(validTargets(fire,[q]));
+  assert.ok(!validTargets(fire,[r]));
+  assert.ok(g.plan(p,card('刺攻'),'朱雀羽扇').reason);
+  exhaust(g.play(p,slash,[q],'朱雀羽扇'),req=>assert.notEqual(req.title,'朱雀羽扇'));
+  assert.equal(q.hp,q.max-2);
+  assert.equal(g.attacks,1);
+  assert.deepEqual(g.discard,[slash]);
+});
+
+test('丈八选目标时必须存在能穿过防具的组合，选定仁王盾后仅提供有效的第二张',()=>{
+  const g=setup(),[p,q,,,,,,r]=g.players;
+  p.gear=[card('丈八蛇矛')];
+  q.gear=[card('仁王盾')];
+  r.gear=[card('藤甲')];
+  const a=card('闪'),b=card('闪'),c={...card('药'),suit:'♥'},d={...card('酒'),suit:'♦'};
+  p.hand=[a,b];
+  const plan=()=>g.plan(p,a,'丈八蛇矛');
+  assert.ok(!validTargets(plan(),[q]));
+  p.hand.push(c,d);
+  assert.ok(validTargets(plan(),[q]));
+  assert.ok(!validTargets(plan(),[r]));
+  const play=g.play(p,a,[q],'丈八蛇矛');
+  assert.deepEqual(play.next().value.options,[c,d]);
+  play.next(c);
+  exhaust(play);
+  assert.equal(q.hp,q.max-1);
+  assert.deepEqual(p.hand,[b,d]);
+});
+
 test('仁王盾按实际颜色抵挡杀，红色杀和青釭剑可命中，黑色追击也会被挡', () => {
   for (const [name,suit,w,hit] of [
     ['攻','♣',null,false],['雷攻','♠',null,false],['刺攻','♣',null,false],

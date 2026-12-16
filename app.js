@@ -138,8 +138,7 @@
     if (seatRequest) return seatSelection(seatRequest,targets);
     return myTurn() && step.type === 'play' && selected.length ? game.plan(me,selected[0],mode) : null;
   }
-  function isTarget(p) {
-    const choice = plan();
+  function isTarget(p,choice = plan()) {
     if (choice?.victims && targets.length) {
       return p === targets[0] || choice.victims.get(targets[0]).includes(p);
     }
@@ -343,18 +342,21 @@
     const distance = measuring ? game.distance(me,p) : null;
     const fixed = measuring && game.claimFixesDistance(me,p);
     const outside = measuring && !game.inAttackRange(me,p);
-    const order = seatRequest?.title === '赎女' || plan()?.victims ? targets.indexOf(p)+1 : 0;
+    const choice = plan(), targetable = isTarget(p,choice);
+    const blocked = choice?.blocked?.get(p);
+    const order = seatRequest?.title === '赎女' || choice?.victims ? targets.indexOf(p)+1 : 0;
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
-      isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
+      targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      prediction(p),measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
+      prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
-      ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
+      ${targetable ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
+      ${blocked ? `<span class="reach outside">${blocked} ×</span>` : ''}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
     </button>`;
@@ -541,6 +543,8 @@
     }
     const choice = plan();
     const c = selected[0];
+    if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
+        game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
     if (!mode && me.hand.includes(c)) {
       if (c.name==='信鸽' && !slot(me,'宝具') && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
       const pigeon = slot(me,'宝具')?.name==='信鸽';
@@ -554,6 +558,7 @@
       if (choice.reason && pigeon && !game.sent) return [cardName(c.name),choice.reason+'，可用信鸽暗送'];
     }
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
+    if (mode==='朱雀羽扇') return ['朱雀羽扇',targets.length ? '火杀 · '+targets[0].name : '以火杀选择目标'];
     if (choice.victims) {
       const [holder,victim] = targets;
       return ['借刀杀人',!holder ? '① 选择装备武器的其他角色' :
@@ -593,8 +598,8 @@
     return [cardName(selected[0].name),cards[selected[0].name].text];
   }
   function previewAttack() {
-    if (seatRequest || !targets.length || (mode && mode !== '丈八蛇矛')) return;
-    const name = mode ? '攻' : selected[0].name;
+    if (seatRequest || !targets.length || (mode && !['丈八蛇矛','朱雀羽扇'].includes(mode))) return;
+    const name = mode==='朱雀羽扇' ? '炎攻' : mode ? '攻' : selected[0].name;
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
   function renderPrompt() {
@@ -647,7 +652,7 @@
     renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     $('modes').innerHTML = mode ? '<button class="secondary" data-mode="">取消</button>' :
-      modes.map(m=>`<button class="secondary" data-mode="${m}">${m}</button>`).join('');
+      modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m}</button>`).join('');
     $('accept').hidden = !!(modes.length && !mode && plan()?.reason);
     $('accept').disabled = !ready() && !game.winner;
     $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
@@ -656,6 +661,7 @@
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
     if (mode==='信鸽') $('accept').textContent = '确认暗送';
+    else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
     else if (!mode && myTurn() && step.type==='play' && selected.length && cards[selected[0].name].slot) {
       $('accept').textContent = '装备';
@@ -1103,6 +1109,7 @@
       <h3>装备区</h3>
       <p>每人最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
       <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
+      <p>选中【杀】时，能抵挡此牌的可见防具会标出「×」，该角色不可选。【仁王盾】挡黑色杀，【藤甲】挡普通杀和刺杀。【青釭剑】忽略防具。装备【朱雀羽扇】时，可先点「转火杀」再选目标。</p>
       <h3>混合牌库</h3>
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。想暗送时，先选【信鸽】点「装备」，再选要送的手牌，点「信鸽」、选人并确认。每个出牌阶段限一次，无需「赠」标记。</p>
