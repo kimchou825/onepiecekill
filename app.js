@@ -9,6 +9,7 @@
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
+  let matchSaved = false;
   const speeds = [1, 2, 4, 0.5];
   let required = false, minimized = false;
   let seatRequest = null, cardPicks = [], pendingCard = null;
@@ -55,6 +56,8 @@
     clearTimeout(timer);
     panel.close();
     auto = false;
+    enterBoard();
+    matchSaved = false;
     game = new Game(options);
     me = game.players[0];
     marks = {};
@@ -80,6 +83,7 @@
     }
     step = result.value;
     if (result.done) {
+      matchSaved = journal.save(game);
       auto = false;
       render();
       showResult();
@@ -92,7 +96,7 @@
   }
   function schedule() {
     clearTimeout(timer);
-    if (panel.open || (game.winner && step.type !== 'event')) return;
+    if (gameBoard.hidden || panel.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
       if (['寂静','橘园','共处','解放'].includes(step.title)) return askSkill();
@@ -718,17 +722,20 @@
     $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配船长、忠臣、反贼或内奸。';
     previewHero(selectedHero);
   }
-  function previewHero(name) {
-    const h = generals.find(h=>h.name === name);
-    $('brief').innerHTML = h ? `<header class="hero-title ${faction[h.faction]}">
+  function heroHeader(h,library=false) {
+    return `<header class="hero-title ${faction[h.faction]}">
       ${h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
         <img class="hero-art" src="${h.portrait}" alt="${h.name}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : ''}
-      <div class="hero-heading">${name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
+      <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
         <b>${h.name.replaceAll('·','·<wbr>')}</b>
-        <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}<span>${h.baseHp} 体力${selectedRole === '主' ? ' + 1' : ''}</span></div>
+        <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}<span>${h.baseHp} 体力${!library && selectedRole === '主' ? ' + 1' : ''}</span></div>
       </div></header>
-      ${heroTags(h)}${skillSheet(h) || '<p>这名武将没有个人技能。</p>'}` :
+      ${library?`<p>${h.gender} · ${h.rarity}</p>`:''}${heroTags(h)}`;
+  }
+  function previewHero(name) {
+    const h = generals.find(h=>h.name === name);
+    $('brief').innerHTML = h ? heroHeader(h)+(skillSheet(h) || '<p>这名武将没有个人技能。</p>') :
       '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
     $('brief').scrollTop = 0;
   }
@@ -742,8 +749,8 @@
       ${showFrame ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))];
-  function showNew() {
-    selectedHero = generals.find(h => h.pack === packs[0]).name;
+  function showNew(hero) {
+    selectedHero = hero || generals.find(h => h.pack === packs[0]).name;
     selectedRole = '随机';
     modal('选将开局',`<div class="setup">
       <div class="roster">
@@ -761,7 +768,8 @@
       </div>
       <div id="brief"></div>
     </div>
-    <div class="launch"><button class="secondary" data-demo>体验局</button>
+    ${ongoing()?'<p class="replace-tip">开始新对局将结束当前对局，未完成的对局不计战绩。</p>':''}
+    <div class="launch">${gameBoard.hidden?'':'<button data-home>返回首页</button>'}<button class="secondary" data-demo>体验局</button>
     <button class="primary" data-start>开始对局</button></div>`);
     updateSetup();
     for (const btn of panel.querySelectorAll('.hero-picker button')) {
@@ -794,7 +802,8 @@
     const team = {主忠:'船长与忠臣',反:'反贼',内:'内奸'}[game.winner];
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
       <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
-      <button class="secondary wide" data-replay>对局回放</button>
+      <p class="report-saved">${matchSaved?'八名武将的战绩已保存到本机。':'本局战绩只在本页有效，刷新后将丢失。'}</p>
+      <div class="result-links"><button data-home>返回首页</button><button data-replay>对局回放</button><button data-report>对局数据</button></div>
       <button class="primary wide" data-new>再来一局</button>`);
   }
   function showMulti() {
@@ -1088,7 +1097,7 @@
   }
   function showTip(el, c = playable(me).find(card => card.id === Number(el.dataset.card))) {
     if (!c) return;
-    const inHand = me.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
+    const inHand = me?.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
     const info = inHand && game.asDodge(me,c)
       ? skillInline(`自陨 · 此牌视为【闪】。${cards.闪.text}`)
       : inHand && c.name === '酒' && game.wineAsPeach(me)
@@ -1245,6 +1254,9 @@
       artView.showModal();
       return;
     }
+    if ('home' in data) return openLobby();
+    if ('report' in data) return openLobby('stats');
+    if (data.selectHero) return showNew(data.selectHero);
     if (data.hero) { selectedHero = data.hero; updateSetup(); }
     if (data.roleChoice) { selectedRole = data.roleChoice; updateSetup(); }
     if ('start' in data) start({role:selectedRole,general:selectedHero});
@@ -1322,14 +1334,19 @@
     TableMotion.setSpeed(speed);
     schedule();
   };
-  $('volume').onclick = () => {
+  function renderAudio() {
+    for (const button of [$('volume'),$('home-audio')]) {
+      button.innerHTML = icon(sound?'sound':'silent');
+      button.setAttribute('aria-label',sound?'关闭音效':'开启音效');
+    }
+  }
+  $('home-audio').onclick = $('volume').onclick = () => {
     sound = !sound;
-    $('volume').innerHTML = icon(sound?'sound':'silent');
-    $('volume').setAttribute('aria-label',sound?'关闭音效':'开启音效');
+    renderAudio();
     tone('select');
   };
   $('rules').onclick = showRules;
-  $('new').onclick = showNew;
+  $('new').onclick = ()=>showNew();
   $('close').onclick = close;
   $('draw').onclick = () => catalog();
   $('discard').onclick = showDiscard;
@@ -1343,19 +1360,190 @@
   };
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') hideTip();
-    if (panel.open) return;
+    if (panel.open || artView.open) return;
+    if (gameBoard.hidden) {
+      if (e.key==='Escape' && page!=='home') openLobby();
+      return;
+    }
     if (e.key === 'Escape') seatRequest?.skill ? pass() : resetChoice();
     if (e.key === 'Enter' && ready() && !e.target.closest('button')) accept();
   });
 
   window.addEventListener('resize',() => {
     hideTip();
+    if (gameBoard.hidden) return;
     TableMotion.clear();
     renderPrompt();
     previewAttack();
   });
-  $('volume').innerHTML = icon('sound');
+  const rulesVersion = document.querySelector('meta[name=rules-version]').content;
+  const journal = MatchStats.journal(()=>window.localStorage,rulesVersion);
+  const ranges = {0:'全部对局',30:'最近 30 局',100:'最近 100 局',current:'当前规则版'};
+  const roleNames = {all:'综合',...Object.fromEntries(Object.entries(roles).map(([r,def])=>[r,def.name]))};
+  const filters = {role:'all',scope:'all',minimum:1,limit:0};
+  const percent = entry => entry?.games ? (100*entry.wins/entry.games).toFixed(1)+'%' : '—';
+  const ongoing = () => game && !game.winner;
+  const archive = $('archive-content');
+  let page = 'home';
+
+  function openLobby(next='home') {
+    clearTimeout(timer);
+    panel.close();
+    hideTip();
+    TableMotion.clear();
+    gameBoard.hidden = true;
+    $('lobby').hidden = false;
+    page = next;
+    $('home').hidden = next!=='home';
+    $('archive').hidden = next==='home';
+    $('play-game').querySelector('span').textContent = ongoing() ? '继续游戏' : '开始游戏';
+    $('fresh').hidden = !ongoing();
+    $('archive-name').textContent = next==='library' ? '角色图鉴' : '对局数据分析';
+    $('switch-page').textContent = next==='library' ? '对局数据' : '角色图鉴';
+    archive.replaceChildren();
+    if (next==='library') showLibrary();
+    if (next==='stats') showStats();
+    window.scrollTo(0,0);
+  }
+
+  function enterBoard() {
+    $('lobby').hidden = true;
+    gameBoard.hidden = false;
+    archive.replaceChildren();
+    window.scrollTo(0,0);
+  }
+
+  function showLibrary() {
+    archive.innerHTML = `<div class="shelf-tools">
+      <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
+      <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
+        ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
+      ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
+        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(heroChoice).join('')}</div></details>`).join('')}
+      <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
+    const filter = ()=>{
+      const query = $('hero-search').value.trim().toLowerCase();
+      const camp = $('faction-filter').value;
+      for (const btn of archive.querySelectorAll('[data-hero]')) {
+        const h = generals.find(h=>h.name===btn.dataset.hero);
+        btn.hidden = (camp && camp!==h.faction) ||
+          ![h.name,h.alias,h.pack,h.ability,...h.skills,...h.tags].join(' ').toLowerCase().includes(query);
+      }
+      for (const group of archive.querySelectorAll('details')) {
+        const count = group.querySelectorAll('button:not([hidden])').length;
+        group.hidden = !count;
+        group.querySelector('small').textContent = count+' 名';
+      }
+      $('no-heroes').hidden = !!archive.querySelector('details:not([hidden])');
+    };
+    $('hero-search').oninput = filter;
+    $('faction-filter').onchange = filter;
+    filter();
+  }
+
+  function roleBreakdown(h,entries,scope) {
+    const row = role=>{
+      const entry = entries?.[role];
+      return `<tr><th>${role==='all'?'综合':roles[role].name}</th><td>${entry?.games || 0}</td>
+        <td>${entry?.wins || 0}</td><td>${percent(entry)}</td></tr>`;
+    };
+    return `<h3>身份战绩 · ${scope}</h3>
+      <table class="breakdown" aria-label="${h.name}各身份战绩"><thead><tr><th>身份</th><th>出场</th><th>胜场</th><th>胜率</th></tr></thead>
+      <tbody>${['all',...Object.keys(roles)].map(row).join('')}</tbody></table>`;
+  }
+
+  const scopeNames = {all:'全部座位',mine:'我的座位',bots:'人机座位'};
+  function showHero(h) {
+    const stats = page==='stats';
+    const scope = stats ? filters.scope : 'all';
+    const limit = stats ? filters.limit : 0;
+    const {records,warning} = journal.read();
+    const data = MatchStats.totals(journal.select(records,limit),scope);
+    const rates = roleBreakdown(h,data.get(h.name),scopeNames[scope]+(limit?' · '+ranges[limit]:''))+
+      (warning ? `<p>${warning}</p>` : '');
+    const skills = skillSheet(h);
+    modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+(stats?rates+skills:skills+rates)+
+      `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">选用此武将</button></div>`);
+  }
+
+  function showStats() {
+    const {records,warning} = journal.read();
+    const options = (key,items)=>Object.entries(items).map(([value,label])=>
+      `<option value="${value}" ${String(filters[key])===value?'selected':''}>${label}</option>`).join('');
+    archive.innerHTML = `<div class="report-top">
+      <strong>武将胜率榜</strong><span>已选 <b id="match-count"></b> 局</span>
+      <button id="save-report">导出 CSV</button></div>
+      <div class="report-tools">
+      <select data-filter="scope" aria-label="统计座位">${options('scope',scopeNames)}</select>
+      <select data-filter="limit" aria-label="对局范围">${options('limit',ranges)}</select>
+      <select data-filter="minimum" aria-label="最低出场次数">${options('minimum',{1:'出场 ≥ 1 次',5:'出场 ≥ 5 次',10:'出场 ≥ 10 次',30:'出场 ≥ 30 次'})}</select>
+      </div>
+      <div class="rank-tabs">${['all',...Object.keys(roles)].map(role=>
+        `<button data-rank="${role}">${role==='all'?'综合':badge(role)+roles[role].name}</button>`).join('')}</div>
+      <div class="rank-head"><span>排名</span><span>武将</span><span>出场</span><span>胜场</span><span>胜率 ↓</span></div>
+      <div id="leaders" aria-live="polite"></div>
+      ${warning?`<p class="save-warning">${warning}</p>`:''}
+      <p class="report-note">按获胜阵营统计，阵亡队友也计胜。胜率相同时，出场多的排在前面。点击武将查看各身份战绩。</p>
+      <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
+      <p class="report-note">战绩保存在当前浏览器，含体验局。托管仍归入我的座位。清除站点数据会删除战绩。</p>`;
+    const update = ()=>{
+      const {role,limit,minimum,scope} = filters;
+      for (const btn of archive.querySelectorAll('[data-rank]')) btn.setAttribute('aria-pressed',btn.dataset.rank===role);
+      const sample = journal.select(records,limit);
+      $('match-count').textContent = sample.length;
+      const data = MatchStats.totals(sample,scope);
+      const ranking = MatchStats.rank(generals,data,role,minimum);
+      $('save-report').disabled = !ranking.length;
+      $('save-report').onclick = ()=>{
+        const file = new Blob(['\uFEFF',MatchStats.csv(ranking,data,roleNames)],{type:'text/csv;charset=utf-8'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        const period = limit==='current' ? '规则版'+rulesVersion : ranges[limit];
+        link.download = `逐鹿-${roleNames[role]}榜-${scopeNames[scope]}-${period}-至少${minimum}次.csv`;
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      };
+      $('leaders').innerHTML = ranking.length ? ranking.map(({hero:h,games,wins},i)=>
+        `<button class="rank-row" data-hero="${h.name}">
+        <span class="place">${i+1}</span>
+        <span class="rank-hero">${h.portrait?`<img src="${h.portrait}" alt="" loading="lazy">`:''}${h.name}</span>
+        <span>${games}</span><span>${wins}</span>
+        <span class="rate">${percent({games,wins})}<i style="--rate:${100*wins/games}%"></i></span>
+        </button>`).join('') :
+        `<div class="no-games">${icon('history')}<strong>${records.length?'暂无符合条件的武将':'还没有已结算的对局'}</strong>
+          <p>${records.length?'可切换身份或调整筛选条件。':'完成第一局后，八名武将的战绩将在这里显示。'}</p>
+          <button class="secondary" data-play>${ongoing()?'继续游戏':'开始游戏'}</button></div>`;
+    };
+    for (const btn of archive.querySelectorAll('[data-rank]')) btn.onclick = ()=>{
+      filters.role = btn.dataset.rank;
+      update();
+    };
+    for (const select of archive.querySelectorAll('select')) select.onchange = ()=>{
+      const key = select.dataset.filter;
+      filters[key] = key==='scope' || select.value==='current' ? select.value : Number(select.value);
+      update();
+    };
+    update();
+  }
+  function playFromLobby() {
+    if (!ongoing()) return showNew();
+    enterBoard();
+    render();
+    schedule();
+  }
+  $('play-game').onclick = playFromLobby;
+  $('fresh').onclick = ()=>showNew();
+  $('open-library').onclick = ()=>openLobby('library');
+  $('open-stats').onclick = ()=>openLobby('stats');
+  $('back-home').onclick = $('go-home').onclick = ()=>openLobby();
+  $('switch-page').onclick = ()=>openLobby(page==='library'?'stats':'library');
+  $('home-rules').onclick = showRules;
+  archive.onclick = e=>{
+    const btn = e.target.closest('button');
+    if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
+    if (btn?.hasAttribute('data-play')) playFromLobby();
+  };
+  renderAudio();
   dial();
-  start({ tutorial: true });
-  showNew();
+  openLobby();
 })();

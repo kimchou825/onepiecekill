@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#081a1b">
+  <meta name="rules-version" content="cb1f477dac47">
   <title>逐鹿 · 军争八人场</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=5efb86afc5ae">
+  <link rel="stylesheet" href="style.css?v=ddccbb43ee0f">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -83,9 +84,40 @@
       <symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
     </defs>
   </svg>
-  <main class="game">
+  <main id="lobby">
+    <section id="home" aria-label="游戏首页">
+      <div class="rim sea-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="home-tools">
+        <button id="home-audio" aria-label="关闭音效"></button>
+        <button id="home-rules"><svg><use href="#book"/></svg>规则</button>
+      </div>
+      <div class="port-menu">
+        <h1>逐鹿</h1>
+        <div class="port-title"><i></i>军争八人场<i></i></div>
+        <button id="play-game" class="sail-button">
+          <svg viewBox="0 0 32 32"><path d="M16 3v19M13 6C6 10 8 15 4 20l9-2ZM19 4q9 6 9 16l-9-2ZM2 22q14 3 28 0l-5 5H8Z"/></svg>
+          <span>开始游戏</span><svg><use href="#chevron"/></svg>
+        </button>
+        <button id="open-library" class="sail-button"><svg><use href="#cards"/></svg>角色图鉴<svg><use href="#chevron"/></svg></button>
+        <button id="open-stats" class="sail-button">
+          <svg viewBox="0 0 24 24"><path d="M3 21V11h4v10m3 0V4h4v17m3 0v-7h4v7M1 21h22"/></svg>
+          对局数据分析<svg><use href="#chevron"/></svg>
+        </button>
+        <button id="fresh" hidden>新开对局</button>
+      </div>
+    </section>
+    <section id="archive" hidden>
+      <header class="archive-head">
+        <button id="back-home"><svg><use href="#chevron"/></svg>首页</button>
+        <h2 id="archive-name"></h2>
+        <button id="switch-page"></button>
+      </header>
+      <div id="archive-content"></div>
+    </section>
+  </main>
+  <main class="game" hidden>
     <header class="topbar">
-      <div class="brand"><svg><use href="#crest"/></svg><h1>逐鹿</h1><span>军争八人场</span></div>
+      <button id="go-home" class="brand" aria-label="返回首页" title="返回首页"><svg><use href="#crest"/></svg><span class="wordmark">逐鹿</span><span>军争八人场</span></button>
       <div id="roles" aria-label="各身份剩余人数"></div>
       <nav>
         <button id="volume" aria-label="关闭音效"></button>
@@ -145,6 +177,7 @@
   <script src="deck.js?v=d21a3084960c"></script>
   <script src="game.js?v=00e8118ead98"></script>
   <script src="motion.js?v=3e4f0b91ddce"></script>
-  <script src="app.js?v=738b5393b5a9"></script>
+  <script src="stats.js?v=6ed9d8794ac4"></script>
+  <script src="app.js?v=a5b76024ff7f"></script>
 </body>
 </html>

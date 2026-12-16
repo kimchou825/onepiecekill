@@ -5,13 +5,14 @@ const path = require('node:path');
 const { localAsset } = require('./versions');
 const read = file => fs.readFileSync(path.join(__dirname,file),'utf8');
 const data = (file, mime) => 'data:' + mime + ';base64,' + fs.readFileSync(path.join(__dirname,file)).toString('base64');
-const css = read('style.css').replace(/(assets\/[a-z]+\.woff)(?:\?v=[a-f0-9]+)?/g, (_,file) => data(file,'font/woff'));
+const css = read('style.css').replace('assets/voyage.webp',()=>data('assets/voyage.webp','image/webp'))
+  .replace(/(assets\/[a-z]+\.woff)(?:\?v=[a-f0-9]+)?/g, (_,file) => data(file,'font/woff'));
 const licenses = ['assets/OFL.txt','assets/OFL-ZhiMangXing.txt'].map(read).join('\n');
 let html = read('index.html')
   .replace(localAsset, '$1$2"')
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>\n'+css+'\n</style>')
   .replace('</body>', () => '<script type="text/plain" id="font-license">\n' + licenses + '</script>\n</body>');
-for (const file of ['deck.js','game.js','motion.js','app.js']) {
+for (const file of ['deck.js','game.js','motion.js','stats.js','app.js']) {
   let code = read(file);
   if (file === 'app.js') {
     code = code.replace(/assets\/cards\/[a-z0-9_]+\.png/g, file => data(file,'image/png'));

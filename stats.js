@@ -1,0 +1,92 @@
+'use strict';
+
+// Keep one small entry per completed match. Separate keys let two tabs finish
+// independently without a read/modify/write race on a shared leaderboard.
+const MatchStats = (() => {
+  const prefix = 'zhulu:match:1:';
+  const roles = [...'主忠反内'];
+
+  function completed(game) {
+    return ['主忠','反','内'].includes(game?.winner) && game.phase==='结算';
+  }
+  function valid(record) {
+    return Number.isFinite(record?.time) && ['主忠','反','内'].includes(record.winner) &&
+      Array.isArray(record.seats) && record.seats.length===8 &&
+      record.seats.every(s=>Array.isArray(s) && typeof s[0]==='string' && roles.includes(s[1]));
+  }
+
+  function journal(getStorage,version) {
+    const seen = new WeakMap();
+    const pending = new Map();
+    function save(game) {
+      if (!completed(game)) return false;
+      if (seen.has(game)) return seen.get(game);
+      const record = {time:Date.now(), version, winner:game.winner, seats:game.players.map(p=>[p.name,p.role])};
+      const key = prefix + (globalThis.crypto?.randomUUID?.() || record.time+'-'+Math.random());
+      try {
+        getStorage().setItem(key,JSON.stringify(record));
+      } catch {
+        pending.set(key,record);
+      }
+      const saved = !pending.has(key);
+      seen.set(game,saved);
+      return saved;
+    }
+    function read() {
+      const records = [...pending.values()];
+      let warning = pending.size ? '部分战绩只保存在本页，刷新后将丢失。' : '';
+      try {
+        const storage = getStorage();
+        for (let i=0; i<storage.length; i++) {
+          const key = storage.key(i);
+          if (!key?.startsWith(prefix)) continue;
+          let record;
+          try { record = JSON.parse(storage.getItem(key)); } catch { /* skip damaged entries */ }
+          if (valid(record)) records.push(record);
+          else warning = '部分战绩无法读取，已跳过。';
+        }
+      } catch {
+        warning = '浏览器未开放本地存储，战绩只在本页有效。';
+      }
+      return {records:records.sort((a,b)=>b.time-a.time),warning};
+    }
+    function select(records,limit) {
+      if (limit==='current') return records.filter(record=>record.version===version);
+      return limit ? records.slice(0,limit) : records;
+    }
+    return {save,read,select};
+  }
+
+  // The first seat always belongs to the local player, even during auto-play.
+  function totals(records,scope='all') {
+    const byHero = new Map();
+    for (const {winner,seats} of records) {
+      seats.forEach(([name,role],index)=>{
+        if ((scope==='mine' && index!==0) || (scope==='bots' && index===0)) return;
+        if (!byHero.has(name)) byHero.set(name,Object.fromEntries(['all',...roles].map(r=>[r,{games:0,wins:0}])));
+        for (const category of ['all',role]) {
+          const entry = byHero.get(name)[category];
+          entry.games++;
+          if (winner.includes(role)) entry.wins++;
+        }
+      });
+    }
+    return byHero;
+  }
+  function rank(heroes,byHero,role='all',minimum=1) {
+    return heroes.map(hero=>({hero,...byHero.get(hero.name)?.[role]}))
+      .filter(row=>row.games>=minimum)
+      .sort((a,b)=>b.wins*a.games-a.wins*b.games || b.games-a.games || a.hero.name.localeCompare(b.hero.name,'zh'));
+  }
+  function csv(ranking,byHero,roleNames) {
+    const categories = Object.keys(roleNames);
+    const header = ['排名','武将',...categories.flatMap(r=>['出场','胜场','胜率'].map(col=>roleNames[r]+col))];
+    const rows = ranking.map(({hero},i)=>[i+1,hero.name,...categories.flatMap(r=>{
+      const {games,wins} = byHero.get(hero.name)[r];
+      return [games,wins,games ? (wins/games*100).toFixed(2)+'%' : ''];
+    })]);
+    return [header,...rows].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  }
+  return {journal,totals,rank,csv};
+})();
+if (typeof module!=='undefined') module.exports = MatchStats;
