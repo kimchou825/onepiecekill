@@ -109,7 +109,7 @@
         <button class="primary wide" data-continue>继续</button>`,true);
       return;
     }
-    if (step.type === 'pick' && !auto) return showPick();
+    if (step.type === 'pick' && !auto && !pickingHarvest()) return showPick();
     if (step.type === 'take' && !auto) return showTake();
     if (step.type === 'event' || auto) {
       // Bot responses during the human turn need the same reading time.
@@ -148,6 +148,7 @@
   function ready() {
     if (minimized) return true;
     if (!myTurn()) return false;
+    if (pickingHarvest()) return pendingCard !== null;
     if (seatRequest) return !!plan().answer;
     if (step.type === 'discard') return selected.length === step.count;
     if (step.type === 'reply') return !!selected.length;
@@ -164,6 +165,7 @@
       render();
       return schedule();
     }
+    if (pickingHarvest()) return playSoundAndAdvance(step.options[pendingCard]);
     if (seatRequest) {
       const answer = plan().answer;
       return playSoundAndAdvance(seatRequest.skill ? {skill:seatRequest.skill,target:answer} : answer);
@@ -189,7 +191,7 @@
     render();
   }
   function selectCard(card) {
-    if (!myTurn() || minimized || seatRequest || (step.type === 'reply' && !step.options.includes(card)) ||
+    if (!myTurn() || minimized || seatRequest || pickingHarvest() || (step.type === 'reply' && !step.options.includes(card)) ||
         (step.type === 'discard' && !me.hand.includes(card))) return;
     hideTip();
     tone('select');
@@ -482,7 +484,7 @@
     const conversion = game.asDodge(me,c) ? '视为闪' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
-    const dim = myTurn() && ((step.type === 'reply' && !step.options.includes(c)) ||
+    const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
     return `<button class="card${convertedClass}${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
@@ -638,6 +640,7 @@
     $('hand').classList.toggle('crowded',available.length > 7);
     $('hand').innerHTML = me.alive ? available.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
       : '<div class="spectate">你已阵亡 · 正在观战</div>';
+    renderHarvest();
     renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     $('modes').innerHTML = mode ? '<button class="secondary" data-mode="">取消</button>' :
@@ -656,6 +659,11 @@
     }
     // Keep the confirmation and cancellation controls distinct from ending the turn.
     $('pass').hidden = minimized || !!mode || (modes.length>=3 && !$('accept').hidden);
+    if (pickingHarvest()) {
+      $('pass').hidden = true;
+      $('accept').hidden = pendingCard===null && matchMedia('(hover:hover)').matches;
+      $('accept').textContent = '确认选牌';
+    }
     if (minimized) $('accept').textContent = '继续';
     if (seatRequest) {
       const poison = !!seatRequest.promptCard;
@@ -871,6 +879,45 @@
     confirm.disabled = false;
     confirm.textContent = '确认选择 · '+options[index].getAttribute('aria-label').trim();
   }
+  function pickingHarvest() {
+    return step?.type==='pick' && game.harvest?.has(step.options[0]) && myTurn();
+  }
+  function renderHarvest() {
+    const view = $('harvest'), pool = game.harvest;
+    view.hidden = !pool?.size;
+    if (view.hidden) {
+      view.replaceChildren();
+      return;
+    }
+    view.style.setProperty('--wide-columns',pool.size);
+    const picking = pickingHarvest();
+    let remaining = 0;
+    const slots = Array.from(pool,([card,owner],i)=>{
+      if (!owner) remaining++;
+      const index = picking ? step.options.indexOf(card) : -1;
+      const label = !owner ? '' : owner===me ? '我' : seatNumber(owner)+'号位';
+      return cardOption(index<0 ? null : 'harvest',index<0 ? i : index,card,label);
+    });
+    const title = game.quietFor() ? '静 · 暗牌' : '五谷丰登';
+    const hint = picking ? '轮到你选牌' : remaining ? '依次选牌' : '选牌结束';
+    view.innerHTML = `<div class="harvest-head"><strong>${title}</strong><span>${hint}</span>
+      <small>剩余 ${remaining} / ${pool.size}</small></div>
+      <div class="choice-grid" style="--columns:${Math.min(pool.size,4)}">${slots.join('')}</div>`;
+    if (picking && pendingCard!==null) view.querySelector(`[data-harvest="${pendingCard}"]`).setAttribute('aria-pressed',true);
+  }
+  $('harvest').onclick = e=>{
+    e.stopPropagation();
+    const button = e.target.closest('[data-harvest]');
+    if (button && pickingHarvest()) {
+      pendingCard = Number(button.dataset.harvest);
+      if (!isTap(e)) return accept();
+      $('harvest').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===button));
+      $('accept').hidden = false;
+      $('accept').disabled = false;
+    }
+    const face = e.target.closest('[data-inspect]');
+    if (face && isTap(e)) showTip(face,deck[Number(face.dataset.inspect)]);
+  };
   function showDiscard() {
     const title = '弃牌堆 · '+game.discard.length+' 张';
     if (!game.discard.length) return modal(title,'<p>暂无弃牌</p>');
@@ -1185,7 +1232,7 @@
     const center = handPreview ? innerWidth/2 : rect.left + rect.width/2;
     tip.style.left = Math.max(8,Math.min(innerWidth-w-8,center-w/2))+'px';
     if (touchInput && el.closest('.choice-grid')) {
-      const box = panel.getBoundingClientRect();
+      const box = (el.closest('#harvest') || panel).getBoundingClientRect();
       if (box.top >= h+14) {
         tip.style.top = box.top-h-8+'px';
         return;

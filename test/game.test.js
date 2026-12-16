@@ -2085,6 +2085,47 @@ test('五谷丰登依次提供剩余实体牌，最后一张也可以查看',()=
   assert.deepEqual(g.players.map(t=>t.hand[0]),seen);
 });
 
+test('五谷丰登亮牌位置不变，按实体牌标记领取者，无懈跳过的份额最后弃置',()=>{
+  const g=setup(), [p,q,r]=g.players;
+  const revealed=deck.filter(c=>c.name==='攻').slice(0,3);
+  g.pile=revealed.slice().reverse();
+  p.hand=[card('驳令')];
+  const owners=[];
+  exhaust(g.mass(p,'分粮',[],[p,q,r]),req=>{
+    assert.deepEqual([...g.harvest.keys()],revealed);
+    if (req.type==='reply' && req.other===q) return req.options[0];
+    if (req.type==='pick') {
+      assert.notEqual(req.p,q);
+      if (req.p===p) return req.options[1];
+      assert.deepEqual(req.options,[revealed[0],revealed[2]]);
+      return req.options[0];
+    }
+    if (req.type==='event' && (!owners.length || req.cue?.kind==='move')) {
+      owners.push([...g.harvest.values()].map(t=>t?.id ?? null));
+    }
+  });
+  assert.deepEqual(owners,[[null,null,null],[null,p.id,null],[r.id,p.id,null]]);
+  assert.equal(g.harvest,null);
+  assert.equal(g.discard.at(-1),revealed[2]);
+});
+
+test('寂静中五谷丰登只为可选角色亮牌，组外看不到牌面',()=>{
+  const g=setup(), [me,p,q]=g.players;
+  g.phase='出牌';
+  g.active=p;
+  g.silence={owner:me,group:[p,q]};
+  exhaust(g.mass(p,'分粮'),req=>{
+    assert.equal(g.harvest.size,2);
+    for (const c of g.harvest.keys()) {
+      assert.ok(g.isHidden(c,me));
+      assert.ok(!g.isHidden(c,q));
+    }
+    if (req.type==='pick') return req.options[0];
+    assert.ok(!req.card);
+  });
+  assert.equal(g.harvest,null);
+});
+
 test('护航有可用闪时才先询问发动，放弃后原角色自己响应',()=>{
   const g=escortGame(),[p,q,r]=g.players;
   q.gear=[card('绝影')];

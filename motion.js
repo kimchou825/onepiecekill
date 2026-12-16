@@ -253,7 +253,8 @@ const TableMotion = (() => {
   }
 
   function transfer({from,to,count,toPile},card,face) {
-    const start = point(from == null ? document.querySelector('.center') : seat(from));
+    const origin = card && document.querySelector(`#harvest [data-inspect="${card.id}"]`);
+    const start = point(origin || (from == null ? document.querySelector('.center') : seat(from)));
     const end = point(toPile ? document.querySelector('#draw .back') : to == null ? document.getElementById('discard') : seat(to));
     // Cap the number of visual copies for large discards, never the game count.
     const copies = Math.min(4,count);

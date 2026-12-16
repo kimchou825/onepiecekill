@@ -153,6 +153,7 @@ const ZhuLu = (() => {
       this.active = this.lord;
       this.pile = shuffle(deck.slice(),random);
       this.discard = [];
+      this.harvest = null;
       this.log = [];
       this.round = 1;
       this.phase = '准备';
@@ -1452,6 +1453,8 @@ const ZhuLu = (() => {
           const card = this.top();
           if (card) pool.push(card);
         }
+        // Keep the reveal order stable while the legal choices shrink.
+        this.harvest = new Map(pool.map(c=>[c,null]));
         if (this.quietPlay) for (const c of pool) this.conceal(c);
         yield this.event(this.quietFor() ? '静 · 分配 '+pool.length+' 张暗牌' : '五谷丰登亮出 '+pool.map(cardLabel).join('、'),p);
       }
@@ -1470,12 +1473,14 @@ const ZhuLu = (() => {
           const choice = yield* this.choose(t,name,'选一张牌加入手牌。',pool,best);
           if (choice) {
             t.hand.push(remove(pool,choice));
+            this.harvest.set(choice,t);
             yield this.event(`${t.name} 取得「${cardName(choice.name)}」`,t,choice,moveCue(null,t));
           }
         } else if (!(yield* this.reply(t,def.replyWith,`${p.name} 使用「${cardName(name)}」，将造成 1 点伤害`,p))) {
           yield* this.damage(t,p,1,'普通',{trick:true,soleCard:eligible.length===1 && name});
         }
       }
+      if (name === '分粮') this.harvest = null;
       this.discard.push(...pool);
       if (pool.length) this.record(`剩余 ${pool.length} 张牌进入弃牌堆`,null,p,null,pool);
     }
