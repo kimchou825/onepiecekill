@@ -10,6 +10,14 @@ GitHub Pages 继续托管游戏。Netlify Functions 在生产环境接收对局�
 4. 游戏已配置生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。正式网页默认在每局结算后自动提交匿名战绩。玩家可在选将或规则中关闭统计。旧版未记录得分和击杀的对局不再入库。
 5. 仓库拥有者可打开[管理页](https://kimchou825.github.io/onepiecekill/?sync=1)，点击「GitHub 同步」查看服务状态。只读 HEAD 检查不会写入对局。实际结算后，可在「对局数据分析 → 玩家汇总」核对记录。个人和汇总分别计数。
 
+## 自动发布范围
+
+GitHub Pages 继续从 `main` 发布游戏。Netlify 通过 `netlify/ignore.sh` 比较上次构建与当前提交，覆盖一次推送中的所有提交。
+
+- 只改页面、样式、立绘、动画或文档时，跳过 Netlify 构建，现有战绩接口继续运行。
+- 修改 `netlify/`、`netlify.toml`、`stats.js`、`game.js`、`deck.js` 或 npm 依赖清单及锁文件时，重新部署后台。函数通过游戏代码校验武将名单和身份配额，按文件判断变更。新增后台依赖文件时，同步更新脚本。
+- 首次部署或无法比较提交时继续构建。单独更新令牌等环境变量后，请在 Netlify 的 Deploys 页面手动触发生产部署。
+
 ## 管理个人战绩连接
 
 1. 用自己的 GitHub 账号新建名为 `onepiecekill-stats` 的 **Private** 仓库，勾选 Add README。手机和电脑共用这个仓库。
