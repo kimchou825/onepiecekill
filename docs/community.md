@@ -8,7 +8,18 @@ GitHub Pages 继续托管游戏。Netlify Functions 在生产环境接收对局�
 2. 为后台单独[生成细粒度令牌](https://github.com/settings/personal-access-tokens/new?name=Canghai-Reports&contents=write)。在 Only select repositories 中仅选择私有的 `onepiecekill-stats`，Contents 选择 Read and write。GitHub 将权限授予整个所选仓库，请勿在里面存放其他秘密。
 3. 在 Netlify 项目中进入 **Project configuration → Environment variables → Add a variable**，名称填 `CANGHAI_STATS_TOKEN`，值填新令牌。选用可用的最小范围，仅供生产环境 Functions 使用，标记为敏感值。禁止在公开预览、未受信任的分支或外部贡献者的构建中提供令牌。保存后重新部署。不要将令牌写进网页、版本库、聊天或截图。
 4. 游戏已配置生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。正式网页默认在每局结算后自动提交匿名战绩。玩家可在选将或规则中关闭统计。旧版固定开局记录保留在仓库中，玩家汇总会过滤带有 `tutorial: true` 标记的记录。
-5. 仓库拥有者可从「对局数据分析 → 跨设备同步 → GitHub 同步」查看服务状态。只读 HEAD 检查不会写入对局。实际结算后，可在「对局数据分析 → 玩家汇总」核对记录。个人和汇总分别计数。
+5. 仓库拥有者可打开[管理页](https://kimchou825.github.io/onepiecekill/?sync=1)，点击「GitHub 同步」查看服务状态。只读 HEAD 检查不会写入对局。实际结算后，可在「对局数据分析 → 玩家汇总」核对记录。个人和汇总分别计数。
+
+## 管理个人战绩连接
+
+1. 用自己的 GitHub 账号新建名为 `onepiecekill-stats` 的 **Private** 仓库，勾选 Add README。手机和电脑共用这个仓库。
+2. 在每台设备打开[管理页](https://kimchou825.github.io/onepiecekill/?sync=1)，点击「GitHub 同步」，通过页面链接创建细粒度令牌。选择 Only select repositories，仅选 `onepiecekill-stats`，将 Contents 设为 Read and write。建议每台设备各建一个令牌，便于分别撤销。
+3. 只在自己信任的游戏页面输入令牌，点击「连接并合并战绩」。游戏直接访问 GitHub API，按对局编号合并所有本机和云端战绩。请勿将令牌发给他人或提交到代码仓库。
+4. 默认连接只在本页有效。勾选「记住连接」后，浏览器在 IndexedDB 中保存加密后的令牌和密钥。该站点同源脚本可使用授权，仅在个人设备上启用。可在游戏里「断开并忘记」，或在 GitHub 设置中撤销令牌。断开不会删除战绩。
+
+已连接时，进入数据页、对局结算或恢复联网时会尝试同步。离线战绩先保留在本机，也可点击「立即同步」补传。云端文件为私有仓库默认分支的 `matches-v1.json`，历史版本留在仓库提交中。不同设备上已结束的对局会合并去重，未结束的牌局无法跨设备续玩。
+
+日常游戏页面不显示连接入口。管理页地址只控制入口显示，查看玩家汇总仍须通过 GitHub 仓库所有者验证。
 
 ## 运行与限制
 

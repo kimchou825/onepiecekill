@@ -1620,6 +1620,9 @@
     }
   }
 
+  // This changes navigation only. Owner access still requires GitHub verification.
+  const manageSync = new URLSearchParams(location.search).get('sync') === '1';
+
   // Keep the token in this page only unless the user opts in on a trusted device.
   let syncToken='', syncMessage='个人战绩仅存本机', syncing=false, lastSync=0;
   let syncController, syncAgain=false, remembering=false;
@@ -1753,16 +1756,16 @@
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
       ${sharedRecords?'<p class="report-note">按接收时间排序，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
         '<p class="report-note">托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
-      <details class="personal-sync"><summary>跨设备同步</summary>
-      <div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
-        <span data-sync-status aria-live="polite"></span></div>
-      </details>`;
+      ${manageSync ? `<div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
+        <span data-sync-status aria-live="polite"></span></div>` : ''}`;
     if (isOwner) {
       $('personal').onclick=()=>{clearShared(); showStats();};
       $('open-shared').onclick=loadShared;
     }
-    $('open-sync').onclick=syncDialog;
-    updateSync();
+    if (manageSync) {
+      $('open-sync').onclick=syncDialog;
+      updateSync();
+    }
     const update = ()=>{
       const {role,limit,minimum,scope} = filters;
       for (const btn of archive.querySelectorAll('[data-rank]')) btn.setAttribute('aria-pressed',btn.dataset.rank===role);
@@ -1822,5 +1825,5 @@
   };
   renderAudio();
   dial();
-  openLobby();
+  openLobby(manageSync ? 'stats' : 'home');
 })();
