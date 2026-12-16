@@ -733,6 +733,35 @@ test('寂静可放弃、单选、跨首尾选自己与上下家，按存活座�
   assert.equal(g.silence,null);
 });
 
+test('寂静仅在至少三人存活时可发动，进入单挑后不再询问或接受旧选择',()=>{
+  const g=expansion('主'), [p,q,r,...rest]=g.players;
+  for (const t of rest) t.alive=false;
+  const pending=g.offerSilence(p), request=pending.next().value;
+  assert.equal(request.title,'寂静');
+  const choice=request.options.find(group=>group.length===1 && group[0]===q);
+  assert.ok(choice);
+
+  r.alive=false;
+  assert.ok(pending.next(choice).done);
+  assert.equal(g.silence,null);
+  assert.deepEqual(g.silenceGroups(p),[]);
+  assert.equal(g.playPhase(p).next().value.type,'play');
+});
+
+test('三人时已发动的寂静在单挑中按原期限解除，下一回合不能续上',()=>{
+  const g=expansion('主'), [p,q,r,...rest]=g.players;
+  for (const t of rest) t.alive=false;
+  exhaust(g.offerSilence(p),req=>req.options?.find(group=>group.length===1 && group[0]===q));
+  r.alive=false;
+  g.active=q;
+  assert.equal(g.canTarget(q,p),false);
+  exhaust(g.turn(p),req=>assert.notEqual(req.title,'寂静'));
+  assert.equal(g.hasSilence(q),false);
+  g.active=q;
+  g.phase='出牌';
+  assert.equal(g.canTarget(q,p),true);
+});
+
 test('寂静逐人核对攻击距离，不能越过范围外的角色拼接连续组，确认时重新校验',()=>{
   const g=expansion(), [p,q,r,s]=g.players;
   p.gear=[card('青釭剑')];
