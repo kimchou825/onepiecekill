@@ -23,6 +23,8 @@ const MatchStats = (() => {
         Number.isInteger(s[3]) && s[3]>=0 && s[3]<=7))) &&
       (size===2 || seats.reduce((n,s)=>n+s[3],0)<=7);
   }
+  // Only call on validated rows. Zero scores and kills are real data.
+  const scored = record => record.seats[0].length===4;
   function valid(record) {
     return Number.isFinite(record?.time) && ['主忠','反','内'].includes(record.winner) &&
       validSeats(record.seats);
@@ -46,7 +48,7 @@ const MatchStats = (() => {
       seen.set(game,saved);
       return saved;
     }
-    function read() {
+    function read({includeLegacy=false}={}) {
       const records = [...pending.values()];
       let warning = pending.size ? '部分战绩只保存在本页，刷新后将丢失。' : '';
       try {
@@ -62,7 +64,17 @@ const MatchStats = (() => {
       } catch {
         warning = '浏览器未开放本地存储，战绩只在本页有效。';
       }
-      return {records:records.sort((a,b)=>b.time-a.time),warning};
+      const visible = includeLegacy ? records : records.filter(scored);
+      return {records:visible.sort((a,b)=>b.time-a.time),warning};
+    }
+    function removeLegacy(records) {
+      const storage = getStorage();
+      for (const record of records) {
+        if (scored(record)) continue;
+        const key = prefix+record.id;
+        const current = JSON.parse(storage.getItem(key));
+        if (valid(current) && !scored(current)) storage.removeItem(key);
+      }
     }
     function select(records,limit) {
       if (limit==='current') return records.filter(record=>record.version===version);
@@ -75,7 +87,7 @@ const MatchStats = (() => {
         if (storage.getItem(key)===null) storage.setItem(key,JSON.stringify(record));
       }
     }
-    return {save,read,select,merge};
+    return {save,read,select,merge,removeLegacy};
   }
 
   // The first seat always belongs to the local player, even during auto-play.
@@ -121,6 +133,6 @@ const MatchStats = (() => {
     })]);
     return [header,...rows].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
   }
-  return {journal,totals,rank,csv,valid,validSeats,seatsFor,average};
+  return {journal,totals,rank,csv,valid,validSeats,seatsFor,average,scored};
 })();
 if (typeof module!=='undefined') module.exports = MatchStats;

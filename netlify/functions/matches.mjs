@@ -94,6 +94,8 @@ export default async function handler(request) {
     if (body.byteLength>2048) return reply(413);
     row=JSON.parse(new TextDecoder().decode(body));
     if (!valid(row)) return reply(400);
+    // Acknowledge obsolete retries so old clients can drain their queues.
+    if (!stats.scored(row)) return reply(204);
   } catch { return reply(400); }
   if (!token?.startsWith('github_pat_')) return reply(503);
   try { return await handleRepository({...row,time:Date.now()},token); }

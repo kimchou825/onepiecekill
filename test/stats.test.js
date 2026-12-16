@@ -8,11 +8,11 @@ function storage() {
   const data = new Map();
   return {
     get length(){return data.size;},
-    key:i=>[...data.keys()][i], setItem:(key,value)=>data.set(key,value), getItem:key=>data.get(key)??null
+    key:i=>[...data.keys()][i], removeItem:key=>data.delete(key), setItem:(key,value)=>data.set(key,value), getItem:key=>data.get(key)??null
   };
 }
 function match(winner) {
-  return {winner,phase:'结算',players:identities.map((role,id)=>({name:generals[id].name,role,alive:id===0}))};
+  return {winner,phase:'结算',players:identities.map((role,id)=>({name:generals[id].name,role,alive:id===0,score:0,kills:0}))};
 }
 
 test('未结束的对局不计入，结算后反复查看只记一次，重新加载后保留全部八个座位',()=>{
@@ -44,7 +44,7 @@ test('胜负依身份而非存活计算，忠臣随船长获胜，内奸单独�
     log.save(game);
     const {records} = log.read(), all = totals(records);
     for (const {name,role} of game.players) {
-      const result = {games:1,wins:Number(winner.includes(role))};
+      const result = {games:1,wins:Number(winner.includes(role)),samples:1,score:0,kills:0};
       assert.deepEqual(all.get(name).all,result);
       assert.deepEqual(all.get(name)[role],result);
     }
@@ -202,4 +202,32 @@ test('场均只使用有记录的场次，保留真实零分，按身份、座�
   const text=csv(rank(heroes,data),data,{all:'综合'});
   assert.match(text,/综合场均得分.*综合场均击杀/);
   assert.match(text,/"4.00","0.50","2"/);
+});
+
+test('旧战绩不再入榜，只有在所有者验证和同步成功后才清理旧记录，保留零分局及其他设置',async()=>{
+  const store=storage(),log=journal(()=>store,'v2');
+  log.save(match('反'));
+  const current=log.read().records[0];
+  const old={...current,id:'older',seats:current.seats.map(s=>s.slice(0,2))};
+  const key='zhulu:match:1:'+old.id;
+  store.setItem(key,JSON.stringify(old));
+  store.setItem('settings','keep');
+  assert.deepEqual(log.read().records,[current]);
+  const remote=cloud({id:1498673725},{
+    type:'file',sha:'0',encoding:'base64',
+    content:Buffer.from(JSON.stringify({format:'canghai-matches-v1',matches:[old,current]})).toString('base64')
+  });
+  await assert.rejects(cloud({id:1498673725,private:false}).run(log));
+  assert.ok(store.getItem(key));
+  assert.equal((await cloud({id:10}).run(log)).count,2);
+  assert.ok(store.getItem(key));
+  assert.equal((await remote.run(log)).count,1);
+  assert.equal(remote.counts().revision,1);
+  assert.equal(store.getItem(key),null);
+  assert.equal(store.getItem('settings'),'keep');
+  assert.deepEqual(log.read().records,[current]);
+  store.setItem(key,JSON.stringify(old));
+  assert.equal((await remote.run(log)).added,0);
+  assert.equal(remote.counts().revision,1);
+  assert.equal(store.getItem(key),null);
 });

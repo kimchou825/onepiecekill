@@ -80,12 +80,12 @@ const MatchSync = (()=>{
         records.set(row.id,row);
       }
     }
-    // Keep legacy fixed-opening records in the archive, outside balance statistics.
-    return [...records.values()].filter(row=>row.tutorial!==true).sort((a,b)=>b.time-a.time);
+    return [...records.values()].filter(row=>stats.scored(row) && row.tutorial!==true).sort((a,b)=>b.time-a.time);
   }
 
   async function sync(journal,token,options) {
     const {account,meta,api,base}=await connect(token,options);
+    const owner=meta.id===1498673725;
     for (let attempt=0;attempt<3;attempt++) {
       const info=await api(base+file);
       let remote=new Map();
@@ -95,7 +95,11 @@ const MatchSync = (()=>{
           await api(base+file,undefined,true);
         try { remote=decode(raw); } catch { throw new Error(invalid); }
       }
-      const {records,warning}=journal.read();
+      // Stale tabs can restore retired rows. Only migrate the game owner's repository.
+      const {records:all,warning}=journal.read({includeLegacy:true});
+      const records=owner ? all.filter(stats.scored) : all;
+      const originalSize=remote.size;
+      if (owner) for (const [id,row] of remote) if (!stats.scored(row)) remote.delete(id);
       if (warning) throw new Error('本机存储异常，请检查浏览器存储权限和容量。');
       const local=new Map(records.map(r=>[r.id,r]));
       const missing=[...remote.values()].filter(r=>!local.has(r.id));
@@ -105,7 +109,7 @@ const MatchSync = (()=>{
         if (other && (row.time!==other.time || row.winner!==other.winner || row.version!==other.version ||
             JSON.stringify(row.seats)!==JSON.stringify(other.seats))) throw new Error('发现冲突的对局编号，已停止同步。');
       }
-      if (additions.length || !info) {
+      if (additions.length || !info || remote.size!==originalSize) {
         const content=encode({format,matches:[...remote.values(),...additions]});
         try {
           await api(base+file,{message:'同步沧海争锋战绩',content,sha:info?.sha});
@@ -117,7 +121,8 @@ const MatchSync = (()=>{
         }
       }
       try { journal.merge(missing); } catch { throw new Error('战绩已上传，本机存储不足，无法完整下载。'); }
-      return {login:account.login,owner:meta.id===1498673725,count:remote.size+additions.length,added:additions.length,received:missing.length};
+      if (owner && all.length!==records.length) journal.removeLegacy(all);
+      return {login:account.login,owner,count:remote.size+additions.length,added:additions.length,received:missing.length};
     }
   }
 

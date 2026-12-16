@@ -1546,7 +1546,7 @@
     return `<h3>身份战绩 · ${scope}</h3>
       <table class="breakdown" aria-label="${h.name}各身份战绩"><thead><tr><th>身份</th><th>出场</th><th>胜场</th><th>胜率</th><th>场均得分</th><th>场均击杀</th></tr></thead>
       <tbody>${['all',...Object.keys(roles)].map(row).join('')}</tbody></table>
-      <small>场均统计覆盖 ${entries?.all.samples || 0} 局，旧版未记录得分和击杀的对局不计入场均。</small>`;
+      <small>场均统计覆盖 ${entries?.all.samples || 0} 局。</small>`;
   }
 
   const scopeNames = {all:'全部座位',mine:'我的座位',bots:'人机座位'};
@@ -1756,7 +1756,7 @@
         <button data-sort="rate">胜率</button><button data-sort="score">场均<wbr>得分</button><button data-sort="kills">场均<wbr>击杀</button></div>
       <div id="leaders" aria-live="polite"></div>
       ${warning?`<p class="save-warning">${warning}</p>`:''}
-      <p class="report-note">点击胜率、场均得分或场均击杀可切换排名。阵亡队友也计胜。旧战绩只计出场、胜场和胜率，无场均数据时显示「—」。</p>
+      <p class="report-note">点击胜率、场均得分或场均击杀可切换排名。阵亡队友也计胜。仅统计已记录得分和击杀的对局。</p>
       <details class="report-note scoring"><summary>八人身份局计分规则</summary>
         <p>船长胜利得 4 分，每名存活忠臣再加 2 分。单挑输给内奸得 1 分。</p>
         <p>忠臣胜利得 5 分，每名存活忠臣再加 1 分。船长和忠臣每击杀一名反贼或内奸加 1 分。</p>

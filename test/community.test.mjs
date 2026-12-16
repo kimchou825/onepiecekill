@@ -9,7 +9,7 @@ const url='https://example.netlify.app/api/matches';
 const root='https://api.github.com/repos/kimchou825/onepiecekill-stats';
 const origin='https://kimchou825.github.io';
 const row={id:'a0000000-0000-4000-8000-000000000001',version:'abcde1234567',winner:'反',
-  seats:game.identities.map((r,i)=>[game.generals[i].name,r])};
+  seats:game.identities.map((r,i)=>[game.generals[i].name,r,0,0])};
 function submit(data=row,method='POST',site=origin) {
   return handler(new Request(url,{method,headers:{origin:site,'content-type':'application/json'},
     body:method==='POST'?JSON.stringify(data):undefined}));
@@ -109,7 +109,7 @@ test('默认提交新结算，离线重试沿用同一编号，关闭上传清�
   };
   const connect=()=>Community.reporter(url,()=>store,()=>{},{uuid:()=>row.id,request});
   const client=connect();
-  const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role])=>({name,role,hand:['private']}))};
+  const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role,score,kills])=>({name,role,score,kills,hand:['private']}))};
   assert.equal(client.enabled(),true);
   await client.submit({...match,phase:'出牌'},row.version);
   assert.equal(requests.length,0);
@@ -196,7 +196,7 @@ test('损坏与被拒绝的旧记录不会阻塞新对局，未配置后台时�
     return new Response(null,{status:entry.id==='old'?400:204});
   };
   const client=endpoint=>Community.reporter(endpoint,()=>store,()=>{},{uuid:()=>row.id,request});
-  const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role])=>({name,role}))};
+  const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role,score,kills])=>({name,role,score,kills}))};
   await client('').submit(match,row.version);
   assert.equal(requests.length,0);
   await client(url).submit(match,row.version);
@@ -204,8 +204,11 @@ test('损坏与被拒绝的旧记录不会阻塞新对局，未配置后台时�
   assert.equal(data.has(prefix+row.id),false);
 });
 
-test('新旧战绩同存，上传、重试和读取保留每席得分与击杀并拒绝异常数据',async t=>{
+test('旧客户端重试不再写入，保留新战绩的零分、得分与击杀并拒绝异常数据',async t=>{
   const db=repo(t);
+  const old={...row,seats:row.seats.map(s=>s.slice(0,2))};
+  assert.equal((await submit(old)).status,204);
+  assert.equal(db.counts().writes,0);
   const next={...row,id:row.id.slice(0,-1)+'4',seats:row.seats.map(([name,role],i)=>[name,role,i,i===3?2:0])};
   assert.equal((await submit()).status,204);
   const queue=new Map();
@@ -222,7 +225,7 @@ test('新旧战绩同存，上传、重试和读取保留每席得分与击杀�
   assert.deepEqual(rows.find(r=>r.id===row.id).seats,row.seats);
   for(const stats of [[2,-1],[3,6],[1.5,1],[23,1],[0,0,1],[],[1,'2']]){
     const seats=next.seats.slice();
-    seats[0]=[...row.seats[0],...stats];
+    seats[0]=[...old.seats[0],...stats];
     assert.equal((await submit({...next,seats})).status,400);
   }
 });

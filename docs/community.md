@@ -7,7 +7,7 @@ GitHub Pages 继续托管游戏。Netlify Functions 在生产环境接收对局�
 1. 在 [现有 Netlify 项目](https://app.netlify.com/projects/canghai-stats-kimchou825) 的 Project configuration → Build & deploy → Continuous deployment 下选择 Link repository，关联游戏代码仓库 `kimchou825/onepiecekill` 的 `main` 分支，使用根目录的 `netlify.toml`。发布目录为 `netlify/public`，函数目录为 `netlify/functions`。不需要上传战绩仓库。
 2. 为后台单独[生成细粒度令牌](https://github.com/settings/personal-access-tokens/new?name=Canghai-Reports&contents=write)。在 Only select repositories 中仅选择私有的 `onepiecekill-stats`，Contents 选择 Read and write。GitHub 将权限授予整个所选仓库，请勿在里面存放其他秘密。
 3. 在 Netlify 项目中进入 **Project configuration → Environment variables → Add a variable**，名称填 `CANGHAI_STATS_TOKEN`，值填新令牌。选用可用的最小范围，仅供生产环境 Functions 使用，标记为敏感值。禁止在公开预览、未受信任的分支或外部贡献者的构建中提供令牌。保存后重新部署。不要将令牌写进网页、版本库、聊天或截图。
-4. 游戏已配置生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。正式网页默认在每局结算后自动提交匿名战绩。玩家可在选将或规则中关闭统计。旧版固定开局记录保留在仓库中，玩家汇总会过滤带有 `tutorial: true` 标记的记录。
+4. 游戏已配置生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。正式网页默认在每局结算后自动提交匿名战绩。玩家可在选将或规则中关闭统计。旧版未记录得分和击杀的对局不再入库。
 5. 仓库拥有者可打开[管理页](https://kimchou825.github.io/onepiecekill/?sync=1)，点击「GitHub 同步」查看服务状态。只读 HEAD 检查不会写入对局。实际结算后，可在「对局数据分析 → 玩家汇总」核对记录。个人和汇总分别计数。
 
 ## 管理个人战绩连接
@@ -23,7 +23,7 @@ GitHub Pages 继续托管游戏。Netlify Functions 在生产环境接收对局�
 
 ## 统计口径
 
-每席按顺序记录武将、身份、得分和击杀数。旧版的两项记录仍可读取，场均分母只包含有完整四项的出场。玩家汇总与个人战绩使用相同口径。击杀数包含误杀其他角色，排除自损及无来源死亡。实际结算公式可在数据页展开「八人身份局计分规则」查看。
+每席按顺序记录武将、身份、得分和击杀数。榜单只统计有完整四项的出场，得分或击杀数为零也计入。仓库拥有者成功同步后，本机与该仓库中缺少得分和击杀的旧记录会被清理。玩家汇总与个人战绩使用相同口径。击杀数包含误杀其他角色，排除自损及无来源死亡。实际结算公式可在数据页展开「八人身份局计分规则」查看。
 
 ## 运行与限制
 
