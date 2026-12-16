@@ -53,7 +53,7 @@ test('胜负依身份而非存活计算，忠臣随船长获胜，内奸单独�
   }
 });
 
-test('身份榜按胜率和出场数降序，过滤未出场与未达最低场次的角色，导出各身份明细',()=>{
+test('身份榜在缺少场均数据时按胜率和出场数降序，过滤未出场与未达最低场次的角色，导出各身份明细',()=>{
   const heroes = ['甲','乙','丙','丁'].map(name=>({name}));
   const records = [
     {winner:'主忠',seats:[['甲','主'],['乙','忠'],['丙','忠']]},
@@ -70,6 +70,36 @@ test('身份榜按胜率和出场数降序，过滤未出场与未达最低场�
   assert.deepEqual(rank(heroes,data).map(r=>r.games),[2,2,3]);
   const text=csv(captain,data,{主:'船长',忠:'忠臣',内:'内奸'});
   assert.match(text,/"2","甲","2","1","50.00%","1","1","100.00%","0","0",""/);
+});
+
+test('默认依次比较胜率、场均得分、场均击杀，三项相同才比较出场次数',()=>{
+  const heroes=['甲','乙','丙','丁','戊'].map(name=>({name}));
+  const data=totals([
+    {winner:'主忠',seats:[['甲','忠',6,0],['乙','忠',7,1],['丙','忠',7,2],['丁','忠',5,0],['戊','忠',7,2]]},
+    {winner:'反',seats:[['甲','忠',0,0],['乙','忠',1,1],['丙','忠',1,1],['戊','忠',1,1]]},
+    {winner:'主忠',seats:[['甲','忠',6,1],['乙','忠',7,0],['戊','忠',7,2]]},
+    {winner:'反',seats:[['甲','忠',0,0],['乙','忠',1,0],['戊','忠',1,1]]},
+    {winner:'主忠',seats:[['甲','忠',6,0]]},
+    {winner:'反',seats:[['甲','忠',0,0]]}
+  ]);
+  for (const role of ['all','忠']) {
+    assert.deepEqual(rank(heroes,data,role).map(r=>r.hero.name),['丁','戊','丙','乙','甲']);
+  }
+  const order=[{key:'score',asc:true},{key:'kills',asc:true},{key:'rate',asc:false}];
+  const custom=rank(heroes,data,'忠',1,order);
+  assert.deepEqual(custom.map(r=>r.hero.name),['甲','乙','戊','丙','丁']);
+  assert.match(csv(custom,data,{忠:'忠臣'}),/"1","甲".*\r\n"2","乙"/);
+});
+
+test('自定义排序使用未取整的场均值，升序时缺失数据仍排在零分之后',()=>{
+  const heroes=['甲','乙','丙','丁'].map(name=>({name}));
+  const data=new Map(heroes.map(({name},i)=>[name,{all:{
+    games:300,wins:100,samples:i===3?0:300,score:[301,300,0,0][i],kills:i
+  }}]));
+  assert.equal(average(data.get('甲').all,'score'),average(data.get('乙').all,'score'));
+  assert.deepEqual(rank(heroes,data).map(r=>r.hero.name),['甲','乙','丙','丁']);
+  const order=[{key:'score',asc:true},{key:'kills',asc:false},{key:'rate',asc:false}];
+  assert.deepEqual(rank(heroes,data,'all',1,order).map(r=>r.hero.name),['丙','乙','甲','丁']);
 });
 
 test('同一浏览器中的不同规则版本独立筛选，最近对局按结算时间取样',()=>{

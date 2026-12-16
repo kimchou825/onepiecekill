@@ -1519,7 +1519,8 @@
   const journal = MatchStats.journal(()=>window.localStorage,rulesVersion);
   const ranges = {0:'全部对局',30:'最近 30 局',100:'最近 100 局',current:'当前规则版'};
   const roleNames = {all:'综合',...Object.fromEntries(Object.entries(roles).map(([r,def])=>[r,def.name]))};
-  const filters = {role:'all',scope:'all',minimum:1,limit:0,metric:'rate'};
+  const sortNames = {rate:'胜率',score:'场均得分',kills:'场均击杀'};
+  const filters = {role:'all',scope:'all',minimum:1,limit:0,order:MatchStats.rankingOrder()};
   const mean = (entry,key) => MatchStats.average(entry,key) || '—';
   const percent = entry => entry?.games ? (100*entry.wins/entry.games).toFixed(1)+'%' : '—';
   const ongoing = () => game && !game.winner;
@@ -1797,13 +1798,22 @@
       <select data-filter="limit" aria-label="对局范围">${options('limit',ranges)}</select>
       <select data-filter="minimum" aria-label="最低出场次数">${options('minimum',{1:'出场 ≥ 1 次',5:'出场 ≥ 5 次',10:'出场 ≥ 10 次',30:'出场 ≥ 30 次'})}</select>
       </div>
+      <details class="rank-order">
+        <summary>调整排序 <span id="order-label"></span></summary>
+        <div class="order-options">
+          ${filters.order.map((_,i)=>`<label>第 ${i+1} 项
+            <select data-priority="${i}">${Object.entries(sortNames).map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select>
+            </label><button data-direction="${i}"></button>`).join('')}
+          <small>上一项相同时，再比较下一项。</small><button id="reset-order">恢复默认</button>
+        </div>
+      </details>
       <div class="rank-tabs">${['all',...Object.keys(roles)].map(role=>
         `<button data-rank="${role}">${role==='all'?'综合':badge(role)+roles[role].name}</button>`).join('')}</div>
       <div class="rank-head"><span>排名</span><span>武将</span><span class="stat-count">出场</span><span class="stat-count">胜场</span>
         <button data-sort="rate">胜率</button><button data-sort="score">场均<wbr>得分</button><button data-sort="kills">场均<wbr>击杀</button></div>
       <div id="leaders" aria-live="polite"></div>
       ${warning?`<p class="save-warning">${warning}</p>`:''}
-      <p class="report-note">点击胜率、场均得分或场均击杀可切换排名。阵亡队友也计胜。仅统计已记录得分和击杀的对局。</p>
+      <p class="report-note">点击指标表头可优先按该项排序，再次点击切换升降序。三项相同时，出场多的排在前面。阵亡队友也计胜。仅统计已记录得分和击杀的对局。</p>
       <details class="report-note scoring"><summary>八人身份局计分规则</summary>
         <p>船长胜利得 4 分，每名存活忠臣再加 2 分。单挑输给内奸得 1 分。</p>
         <p>忠臣胜利得 5 分，每名存活忠臣再加 1 分。船长和忠臣每击杀一名反贼或内奸加 1 分。</p>
@@ -1812,7 +1822,7 @@
         <p>其余情况基础分为 0。击杀加分与胜负无关。击杀数包括误杀其他角色，自身死亡和无来源死亡不计击杀。</p>
       </details>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
-      ${sharedRecords?'<p class="report-note">按接收时间排序，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
+      ${sharedRecords?'<p class="report-note">最近对局按接收时间选取，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
         '<p class="report-note">托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
       ${manageSync ? `<div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
         <span data-sync-status aria-live="polite"></span></div>` : ''}`;
@@ -1825,13 +1835,25 @@
       updateSync();
     }
     const update = ()=>{
-      const {role,limit,minimum,scope,metric} = filters;
-      for (const btn of archive.querySelectorAll('[data-sort]')) btn.setAttribute('aria-pressed',btn.dataset.sort===metric);
+      const {role,limit,minimum,scope,order} = filters;
+      $('order-label').textContent = order.map(({key,asc})=>sortNames[key]+(asc?'↑':'↓')).join(' › ');
+      order.forEach(({key,asc},i)=>{
+        archive.querySelector(`[data-priority="${i}"]`).value = key;
+        const btn = archive.querySelector(`[data-direction="${i}"]`);
+        btn.textContent = asc ? '升序 ↑' : '降序 ↓';
+        btn.setAttribute('aria-label',sortNames[key]+(asc?'升序，切换为降序':'降序，切换为升序'));
+      });
+      for (const btn of archive.querySelectorAll('[data-sort]')) {
+        const key = btn.dataset.sort, active = key===order[0].key;
+        btn.setAttribute('aria-pressed',active);
+        btn.dataset.arrow = active ? (order[0].asc?'↑':'↓') : '';
+        btn.setAttribute('aria-label',active ? sortNames[key]+(order[0].asc?'升序，切换为降序':'降序，切换为升序') : '优先按'+sortNames[key]+'排序');
+      }
       for (const btn of archive.querySelectorAll('[data-rank]')) btn.setAttribute('aria-pressed',btn.dataset.rank===role);
       const sample = journal.select(records,limit);
       $('match-count').textContent = sample.length;
       const data = MatchStats.totals(sample,scope);
-      const ranking = MatchStats.rank(generals,data,role,minimum,metric);
+      const ranking = MatchStats.rank(generals,data,role,minimum,order);
       $('save-report').disabled = !ranking.length;
       $('save-report').onclick = ()=>{
         const file = new Blob(['\uFEFF',MatchStats.csv(ranking,data,roleNames)],{type:'text/csv;charset=utf-8'});
@@ -1855,14 +1877,32 @@
           <button class="secondary" data-play>${ongoing()?'继续游戏':'开始游戏'}</button></div>`;
     };
     for (const btn of archive.querySelectorAll('[data-sort]')) btn.onclick = ()=>{
-      filters.metric = btn.dataset.sort;
+      const order = filters.order;
+      const i = order.findIndex(item=>item.key===btn.dataset.sort);
+      if (i===0) order[0].asc = !order[0].asc;
+      else order.unshift(...order.splice(i,1));
+      update();
+    };
+    for (const select of archive.querySelectorAll('[data-priority]')) select.onchange = ()=>{
+      const order = filters.order, i = Number(select.dataset.priority);
+      const j = order.findIndex(item=>item.key===select.value);
+      [order[i],order[j]] = [order[j],order[i]];
+      update();
+    };
+    for (const btn of archive.querySelectorAll('[data-direction]')) btn.onclick = ()=>{
+      const item = filters.order[btn.dataset.direction];
+      item.asc = !item.asc;
+      update();
+    };
+    $('reset-order').onclick = ()=>{
+      filters.order = MatchStats.rankingOrder();
       update();
     };
     for (const btn of archive.querySelectorAll('[data-rank]')) btn.onclick = ()=>{
       filters.role = btn.dataset.rank;
       update();
     };
-    for (const select of archive.querySelectorAll('select')) select.onchange = ()=>{
+    for (const select of archive.querySelectorAll('[data-filter]')) select.onchange = ()=>{
       const key = select.dataset.filter;
       filters[key] = key==='scope' || isNaN(Number(select.value)) ? select.value : Number(select.value);
       update();

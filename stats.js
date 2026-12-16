@@ -114,11 +114,25 @@ const MatchStats = (() => {
   function average(entry,metric) {
     return entry?.samples ? (entry[metric]/entry.samples).toFixed(2) : '';
   }
-  function rank(heroes,byHero,role='all',minimum=1,metric='rate') {
-    const value = row => metric==='rate' ? row.wins/row.games : row.samples ? row[metric]/row.samples : -1;
+  function rankingOrder(first='rate') {
+    return [first,...['rate','score','kills'].filter(key=>key!==first)].map(key=>({key,asc:false}));
+  }
+  function rank(heroes,byHero,role='all',minimum=1,order=rankingOrder()) {
+    if (typeof order==='string') order=rankingOrder(order);
+    // Compare raw ratios, not the rounded labels. Missing averages always sort last.
+    const value = (row,key) => key==='rate' ? row.wins/row.games : row.samples ? row[key]/row.samples : null;
     return heroes.map(hero=>({hero,...byHero.get(hero.name)?.[role]}))
       .filter(row=>row.games>=minimum)
-      .sort((a,b)=>value(b)-value(a) || b.games-a.games || a.hero.name.localeCompare(b.hero.name,'zh'));
+      .sort((a,b)=>{
+        for (const {key,asc} of order) {
+          const x=value(a,key), y=value(b,key);
+          if (x===y) continue;
+          if (x===null) return 1;
+          if (y===null) return -1;
+          return asc ? x-y : y-x;
+        }
+        return b.games-a.games || a.hero.name.localeCompare(b.hero.name,'zh');
+      });
   }
   function csv(ranking,byHero,roleNames) {
     const categories = Object.keys(roleNames);
@@ -133,6 +147,6 @@ const MatchStats = (() => {
     })]);
     return [header,...rows].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
   }
-  return {journal,totals,rank,csv,valid,validSeats,seatsFor,average,scored};
+  return {journal,totals,rank,rankingOrder,csv,valid,validSeats,seatsFor,average,scored};
 })();
 if (typeof module!=='undefined') module.exports = MatchStats;
