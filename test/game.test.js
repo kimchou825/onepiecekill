@@ -3285,3 +3285,43 @@ test('目标提前阵亡触发欺君，惩罚占用原预言名次也不会再�
   assert.equal(g.log.filter(e=>e.text.includes('声明落空')).length,1);
   assert.ok(others.every(t=>t.hp===t.max-1));
 });
+
+test('结算按胜负及存活人数计分，阵亡忠臣共享基础分，误杀只计击杀数',()=>{
+  const g=setup(),[a,b]=g.players.filter(t=>t.role==='忠'),spy=g.players.find(t=>t.role==='内');
+  const [r1,r2,r3,r4]=g.players.filter(t=>t.role==='反');
+  exhaust(g.die(r1,b));
+  exhaust(g.die(b,g.lord));
+  exhaust(g.die(r2,r3));
+  exhaust(g.die(r3,spy));
+  exhaust(g.die(r4,g.lord));
+  exhaust(g.die(spy,a));
+  g.settleScores();
+  assert.equal(g.winner,'主忠');
+  assert.deepEqual([g.lord.score,g.lord.kills],[7,2]);
+  assert.deepEqual([a.score,b.score],[7,7]);
+  assert.deepEqual([r3.score,r3.kills,spy.score],[0,1,1]);
+});
+
+test('反贼获胜，阵亡反贼同享存活分，最后一击计入，存活内奸得分',()=>{
+  const g=setup(),loyal=g.players.find(t=>t.role==='忠'),spy=g.players.find(t=>t.role==='内');
+  const [r1,r2,r3]=g.players.filter(t=>t.role==='反');
+  exhaust(g.die(loyal,r1));
+  exhaust(g.die(r1,null));
+  exhaust(g.die(r2,r2));
+  exhaust(g.damage(g.lord,r3,9));
+  g.settleScores();
+  assert.equal(g.winner,'反');
+  assert.deepEqual([r1.score,r2.score,r3.score,spy.score],[7,6,8,1]);
+  assert.equal(g.players.reduce((n,p)=>n+p.kills,0),2);
+});
+
+test('内奸胜利和单挑失败分别结算，船长存活获胜计最后一击',()=>{
+  for (const won of [true,false]) {
+    const g=setup(),spy=g.players.find(t=>t.role==='内');
+    for (const t of g.players.filter(p=>'忠反'.includes(p.role))) exhaust(g.die(t,spy));
+    if (won) exhaust(g.die(g.lord,spy));
+    else exhaust(g.die(spy,g.lord));
+    g.settleScores();
+    assert.deepEqual([spy.score,spy.kills,g.lord.score],won?[22,7,1]:[14,6,5]);
+  }
+});

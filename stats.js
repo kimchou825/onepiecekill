@@ -9,10 +9,23 @@ const MatchStats = (() => {
   function completed(game) {
     return ['主忠','反','内'].includes(game?.winner) && game.phase==='结算';
   }
+  // Old matches only recorded names and roles. Never infer zeroes for them.
+  function seatsFor(game) {
+    return game.players.map(({name,role,score,kills})=>
+      score===undefined && kills===undefined ? [name,role] : [name,role,score,kills]);
+  }
+  function validSeats(seats) {
+    if (!Array.isArray(seats) || seats.length!==8) return false;
+    const size=seats[0]?.length;
+    if (size!==2 && size!==4) return false;
+    return seats.every(s=>Array.isArray(s) && s.length===size && typeof s[0]==='string' && roles.includes(s[1]) &&
+      (size===2 || (Number.isInteger(s[2]) && s[2]>=0 && s[2]<=22 &&
+        Number.isInteger(s[3]) && s[3]>=0 && s[3]<=7))) &&
+      (size===2 || seats.reduce((n,s)=>n+s[3],0)<=7);
+  }
   function valid(record) {
     return Number.isFinite(record?.time) && ['主忠','反','内'].includes(record.winner) &&
-      Array.isArray(record.seats) && record.seats.length===8 &&
-      record.seats.every(s=>Array.isArray(s) && typeof s[0]==='string' && roles.includes(s[1]));
+      validSeats(record.seats);
   }
 
   function journal(getStorage,version) {
@@ -22,7 +35,7 @@ const MatchStats = (() => {
       if (!completed(game)) return false;
       if (seen.has(game)) return seen.get(game);
       const id = globalThis.crypto?.randomUUID?.() || Date.now()+'-'+Math.random();
-      const record = {id,time:Date.now(), version, winner:game.winner, seats:game.players.map(p=>[p.name,p.role])};
+      const record = {id,time:Date.now(), version, winner:game.winner, seats:seatsFor(game)};
       const key = prefix + id;
       try {
         getStorage().setItem(key,JSON.stringify(record));
@@ -69,32 +82,45 @@ const MatchStats = (() => {
   function totals(records,scope='all') {
     const byHero = new Map();
     for (const {winner,seats} of records) {
-      seats.forEach(([name,role],index)=>{
+      seats.forEach(([name,role,score,kills],index)=>{
         if ((scope==='mine' && index!==0) || (scope==='bots' && index===0)) return;
         if (!byHero.has(name)) byHero.set(name,Object.fromEntries(['all',...roles].map(r=>[r,{games:0,wins:0}])));
         for (const category of ['all',role]) {
           const entry = byHero.get(name)[category];
           entry.games++;
           if (winner.includes(role)) entry.wins++;
+          if (Number.isInteger(score) && Number.isInteger(kills)) {
+            entry.samples = (entry.samples || 0)+1;
+            entry.score = (entry.score || 0)+score;
+            entry.kills = (entry.kills || 0)+kills;
+          }
         }
       });
     }
     return byHero;
   }
-  function rank(heroes,byHero,role='all',minimum=1) {
+  function average(entry,metric) {
+    return entry?.samples ? (entry[metric]/entry.samples).toFixed(2) : '';
+  }
+  function rank(heroes,byHero,role='all',minimum=1,metric='rate') {
+    const value = row => metric==='rate' ? row.wins/row.games : row.samples ? row[metric]/row.samples : -1;
     return heroes.map(hero=>({hero,...byHero.get(hero.name)?.[role]}))
       .filter(row=>row.games>=minimum)
-      .sort((a,b)=>b.wins*a.games-a.wins*b.games || b.games-a.games || a.hero.name.localeCompare(b.hero.name,'zh'));
+      .sort((a,b)=>value(b)-value(a) || b.games-a.games || a.hero.name.localeCompare(b.hero.name,'zh'));
   }
   function csv(ranking,byHero,roleNames) {
     const categories = Object.keys(roleNames);
-    const header = ['排名','武将',...categories.flatMap(r=>['出场','胜场','胜率'].map(col=>roleNames[r]+col))];
+    const columns = labels => categories.flatMap(r=>labels.map(col=>roleNames[r]+col));
+    const header = ['排名','武将',...columns(['出场','胜场','胜率']),...columns(['场均得分','场均击杀','场均样本'])];
     const rows = ranking.map(({hero},i)=>[i+1,hero.name,...categories.flatMap(r=>{
       const {games,wins} = byHero.get(hero.name)[r];
       return [games,wins,games ? (wins/games*100).toFixed(2)+'%' : ''];
+    }),...categories.flatMap(r=>{
+      const entry = byHero.get(hero.name)[r];
+      return [average(entry,'score'),average(entry,'kills'),entry.samples || 0];
     })]);
     return [header,...rows].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
   }
-  return {journal,totals,rank,csv,valid};
+  return {journal,totals,rank,csv,valid,validSeats,seatsFor,average};
 })();
 if (typeof module!=='undefined') module.exports = MatchStats;

@@ -694,7 +694,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .wide { width: 100%; margin-top: 16px; height: 46px; font: 600 17px/1 var(--serif); }
 .results { display: grid; gap: 7px; grid-template-columns: repeat(2,1fr); }
 .results>div { padding: 8px; gap: 8px; font-size: 14px; }
-.results small { margin-left: auto; white-space:nowrap; }
+.results small { display:block; font-weight:400; color:#725439; white-space:nowrap; }
+.results strong { margin-left:auto; text-align:right; color:var(--umber); white-space:nowrap; }
 .results .badge { flex:none; }
 .entry { border-bottom: 1px solid var(--rule); }
 .entry small { margin-left: 8px; color: var(--faded); }
@@ -1124,6 +1125,16 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .passing-card { width: clamp(40px,9vmin,96px); }
 .passing-card .back { height: auto; width: 100%; box-shadow: 0 4px 8px #07110bd4; }
+
+/* Bound both piles to the gap between the two side seats, even when
+   a mobile browser sizes the discard face before resolving its parent. */
+@media (orientation: portrait) and (max-width:1200px) {
+  .center { width:38cqw; }
+  .piles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2cqw; }
+  .piles button { min-width:0; width:100%; }
+  .piles :is(.face,.empty,.back) { width:calc(var(--pile-h) * .707); flex:none; }
+  .piles button>span:last-child { font-size:clamp(10px,2.8cqw,15px); -webkit-text-size-adjust:100%; }
+}
 
 /* Landscape phones: five upper seats, two flanks and a thumb-accessible
    command row above the hand. Respect cutouts on both rotation directions. */
@@ -1859,8 +1870,14 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .rank-tabs button+button { border-left:1px solid #9f875c77; }
 .rank-tabs [aria-pressed=true] { color:#321f0d; background:linear-gradient(160deg,#ffe8b5,#dbac67); }
 .rank-tabs .badge { font-size:17px; width:23px; }
-.rank-head,.rank-row { width:100%; display:grid; grid-template-columns:9% 1fr 13% 13% 18%; align-items:center; text-align:center; }
-.rank-head { height:44px; font-size:14px; color:#c0cec2; }
+.rank-head,.rank-row { width:100%; display:grid; grid-template-columns:7% 1fr 9% 9% 15% 14% 14%; align-items:center; text-align:center; }
+.rank-head { height:48px; font-size:14px; color:#c0cec2; }
+.rank-head button { height:100%; line-height:1.25; }
+.rank-head button[aria-pressed=true] { color:var(--gold); box-shadow:inset 0 -2px var(--brass); }
+.rank-head button[aria-pressed=true]::after { content:'↓'; }
+.rank-hero small { display:none; }
+#archive .scoring summary { cursor:pointer; font-size:1em; padding:6px 0; width:fit-content; }
+.scoring p { margin:6px 0; }
 .rank-head span:nth-child(2),.rank-hero { text-align:left; padding-left:10px; }
 .rank-row { background:#051d1e88; border-bottom:1px solid #c7b48433; padding:9px 0; font-variant-numeric:tabular-nums; }
 .rank-row:nth-child(even) { background:#233f3b77; }
@@ -1888,7 +1905,13 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .result-links button { flex:1; padding:7px 0; border:1px solid #947340; border-radius:4px; background:#fdf2d977; color:#593615; }
 @media (max-width:680px) {
   #archive .hero-picker { grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .rank-head,.rank-row { grid-template-columns:10% 1fr 11% 11% 18%; font-size:13px; }
+  .rank-head,.rank-row { grid-template-columns:8% 1fr 17% 15% 15%; font-size:clamp(11px,3.2vw,13px); }
+  .stat-count { display:none; }
+  .rank-hero small { display:block; font:11px/1.5 sans-serif; color:#bac8bb; }
+  .rank-head button { word-break:keep-all; }
+  .rank-head button[aria-pressed=true]::after { content:none; }
+  .rank-head button[data-sort]:not([data-sort=rate]) { padding-inline:calc((100% - 2.5em) / 2); }
+  .breakdown { font-size:clamp(11px,3.3vw,14px); }
   .rank-hero { gap:7px; padding-left:5px; font-size:13px; }
   .rank-hero img { width:32px; height:42px; }
   .rank-tabs button { height:40px; font-size:14px; gap:3px; }
@@ -1901,7 +1924,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   .result-links { gap:4px; font-size:13px; }
 }
 @media (max-width:360px) {
-  .rank-tabs .badge { display:none; }
+  .rank-tabs .badge,.rank-hero img { display:none; }
+  .rank-hero { font-size:12px; }
   #archive .report-tools select { font-size:12px; }
 }
 .report-top span { margin-left:auto; }

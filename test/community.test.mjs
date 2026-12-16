@@ -203,3 +203,26 @@ test('损坏与被拒绝的旧记录不会阻塞新对局，未配置后台时�
   assert.deepEqual(requests,['old',row.id]);
   assert.equal(data.has(prefix+row.id),false);
 });
+
+test('新旧战绩同存，上传、重试和读取保留每席得分与击杀并拒绝异常数据',async t=>{
+  const db=repo(t);
+  const next={...row,id:row.id.slice(0,-1)+'4',seats:row.seats.map(([name,role],i)=>[name,role,i,i===3?2:0])};
+  assert.equal((await submit()).status,204);
+  const queue=new Map();
+  const store={get length(){return queue.size;},key:i=>[...queue.keys()][i],getItem:k=>queue.get(k),
+    setItem:(k,v)=>queue.set(k,v),removeItem:k=>queue.delete(k)};
+  const client=Community.reporter(url,()=>store,()=>{},{uuid:()=>next.id,request:(_,opts)=>submit(JSON.parse(opts.body))});
+  await client.submit({winner:row.winner,phase:'结算',players:next.seats.map(([name,role,score,kills])=>
+    ({name,role,score,kills,hand:['private']}))},next.version);
+  assert.equal(queue.size,0);
+  assert.equal((await submit(next)).status,204);
+  const rows=await MatchSync.community(db.secret);
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows.find(r=>r.id===next.id).seats,next.seats);
+  assert.deepEqual(rows.find(r=>r.id===row.id).seats,row.seats);
+  for(const stats of [[2,-1],[3,6],[1.5,1],[23,1],[0,0,1],[],[1,'2']]){
+    const seats=next.seats.slice();
+    seats[0]=[...row.seats[0],...stats];
+    assert.equal((await submit({...next,seats})).status,400);
+  }
+});

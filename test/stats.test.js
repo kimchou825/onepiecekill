@@ -2,7 +2,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {Game,bot,generals,identities} = require('../game');
-const {journal,totals,rank,csv} = require('../stats');
+const {journal,totals,rank,csv,average} = require('../stats');
 
 function storage() {
   const data = new Map();
@@ -33,7 +33,8 @@ test('未结束的对局不计入，结算后反复查看只记一次，重新�
   assert.equal(warning,'');
   assert.equal(records.length,1);
   assert.equal(records[0].winner,step.value);
-  assert.deepEqual(records[0].seats,game.players.map(p=>[p.name,p.role]));
+  assert.deepEqual(records[0].seats,game.players.map(p=>[p.name,p.role,p.score,p.kills]));
+  assert.ok(records[0].seats.every(([, ,score,kills])=>Number.isInteger(score) && Number.isInteger(kills)));
 });
 
 test('胜负依身份而非存活计算，忠臣随船长获胜，内奸单独获胜，玩家和人机可分开查看',()=>{
@@ -177,4 +178,28 @@ test('云端文件损坏、同编号战绩内容不同或本机存储不可用�
   const remote=cloud();
   await assert.rejects(remote.run(journal(()=>{throw new Error();},'v1')),/本机存储异常/);
   assert.equal(remote.counts().revision,0);
+});
+
+test('场均只使用有记录的场次，保留真实零分，按身份、座位统计并可排序导出',()=>{
+  const heroes=['甲','乙','丙'].map(name=>({name}));
+  const records=[
+    {winner:'主忠',seats:[['甲','主'],['丙','忠']]},
+    {winner:'主忠',seats:[['甲','主',8,1],['乙','忠',7,0]]},
+    {winner:'反',seats:[['乙','反',6,0],['甲','忠',0,0]]}
+  ];
+  const data=totals(records),a=data.get('甲');
+  assert.equal(a.all.games,3);
+  assert.equal(a.all.samples,2);
+  assert.equal(average(a.all,'score'),'4.00');
+  assert.equal(average(a.all,'kills'),'0.50');
+  assert.equal(average(a.忠,'score'),'0.00');
+  assert.equal(average(data.get('丙').all,'score'),'');
+  assert.equal(average(totals(records,'mine').get('甲').all,'score'),'8.00');
+  assert.equal(average(totals(records,'bots').get('甲').all,'score'),'0.00');
+  const board=metric=>rank(heroes,data,'all',1,metric).map(r=>r.hero.name);
+  assert.deepEqual(board('kills'),['甲','乙','丙']);
+  assert.deepEqual(board('score'),['乙','甲','丙']);
+  const text=csv(rank(heroes,data),data,{all:'综合'});
+  assert.match(text,/综合场均得分.*综合场均击杀/);
+  assert.match(text,/"4.00","0.50","2"/);
 });

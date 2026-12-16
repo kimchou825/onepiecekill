@@ -1120,6 +1120,8 @@ const ZhuLu = (() => {
     *die(p,source) {
       if (!p.alive || this.winner) return;
       p.alive = false;
+      // Capture the final blow before death effects and victory can end the turn.
+      if (source && source !== p) p.killedBy = source.id;
       p.deathOrder = this.players.length - this.living.length;
       p.linked = false;
       p.timeMarks = 0;
@@ -1767,6 +1769,35 @@ const ZhuLu = (() => {
       if (this.ransomDue) yield* this.settleRansom(p);
     }
 
+    settleScores() {
+      const survivors = role => this.living.filter(p=>p.role===role).length;
+      const loyal = survivors('忠'), rebels = survivors('反');
+      for (const p of this.players) {
+        const victims = this.players.filter(t=>t.killedBy===p.id);
+        p.kills = victims.length;
+        const kills = roles => victims.filter(t=>roles.includes(t.role)).length;
+        const won = this.winner.includes(p.role);
+        switch (p.role) {
+          case '主':
+            p.score = (won ? 4+2*loyal : this.winner==='内' ? 1 : 0) + kills('反内');
+            break;
+          case '忠':
+            p.score = (won ? 5+loyal : 0) + kills('反内');
+            break;
+          case '反':
+            p.score = (won ? 3*rebels : 0) + kills('忠内') + 2*kills('主');
+            break;
+          case '内': {
+            const duelLoss = this.winner==='主忠' && p.deathOrder===this.players.length-1;
+            const base = won ? 2*this.players.length : duelLoss ? this.players.length :
+              this.winner==='反' && p.alive ? 1 : 0;
+            p.score = base + kills('忠反');
+            break;
+          }
+        }
+      }
+    }
+
     *run() {
       // Snapshot before any transfer. A received card is not drawn twice.
       const initial = this.order(this.lord).map(p => [p,p.hand.slice()]);
@@ -1785,6 +1816,7 @@ const ZhuLu = (() => {
         if (!this.winner) this.round++;
       }
       this.phase = '结算';
+      this.settleScores();
       this.record('对局结束。');
       return this.winner;
     }

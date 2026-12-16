@@ -811,7 +811,7 @@
     const won = game.winner.includes(me.role);
     const team = {主忠:'船长与忠臣',反:'反贼',内:'内奸'}[game.winner];
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
-      <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
+      <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}<small>${p.alive?'存活':'阵亡'}</small></span><strong>${p.score} 分<small>击杀 ${p.kills}</small></strong></div>`).join('')}</div>
       ${matchSaved?'':'<p class="report-saved">本局战绩无法保存在本机，刷新后将丢失。</p>'}
       <div class="result-links"><button data-home>返回首页</button><button data-replay>对局回放</button><button data-report>对局数据</button></div>
       <button class="primary wide" data-new>再来一局</button>`);
@@ -1472,7 +1472,8 @@
   const journal = MatchStats.journal(()=>window.localStorage,rulesVersion);
   const ranges = {0:'全部对局',30:'最近 30 局',100:'最近 100 局',current:'当前规则版'};
   const roleNames = {all:'综合',...Object.fromEntries(Object.entries(roles).map(([r,def])=>[r,def.name]))};
-  const filters = {role:'all',scope:'all',minimum:1,limit:0};
+  const filters = {role:'all',scope:'all',minimum:1,limit:0,metric:'rate'};
+  const mean = (entry,key) => MatchStats.average(entry,key) || '—';
   const percent = entry => entry?.games ? (100*entry.wins/entry.games).toFixed(1)+'%' : '—';
   const ongoing = () => game && !game.winner;
   const archive = $('archive-content');
@@ -1539,11 +1540,13 @@
     const row = role=>{
       const entry = entries?.[role];
       return `<tr><th>${role==='all'?'综合':roles[role].name}</th><td>${entry?.games || 0}</td>
-        <td>${entry?.wins || 0}</td><td>${percent(entry)}</td></tr>`;
+        <td>${entry?.wins || 0}</td><td>${percent(entry)}</td>
+        <td>${mean(entry,'score')}</td><td>${mean(entry,'kills')}</td></tr>`;
     };
     return `<h3>身份战绩 · ${scope}</h3>
-      <table class="breakdown" aria-label="${h.name}各身份战绩"><thead><tr><th>身份</th><th>出场</th><th>胜场</th><th>胜率</th></tr></thead>
-      <tbody>${['all',...Object.keys(roles)].map(row).join('')}</tbody></table>`;
+      <table class="breakdown" aria-label="${h.name}各身份战绩"><thead><tr><th>身份</th><th>出场</th><th>胜场</th><th>胜率</th><th>场均得分</th><th>场均击杀</th></tr></thead>
+      <tbody>${['all',...Object.keys(roles)].map(row).join('')}</tbody></table>
+      <small>场均统计覆盖 ${entries?.all.samples || 0} 局，旧版未记录得分和击杀的对局不计入场均。</small>`;
   }
 
   const scopeNames = {all:'全部座位',mine:'我的座位',bots:'人机座位'};
@@ -1571,7 +1574,7 @@
     return `<details class="report-settings">
       <summary><span data-report-label>${reportLabel()}</span> · 设置</summary>
       <label><input type="checkbox" data-report-enabled ${sharing.enabled()?'checked':''}>参与武将平衡统计</label>
-      <small>结算后，通过 Netlify 将随机对局编号、规则版本、胜方和八席武将及身份发送到开发者的私有仓库。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
+      <small>结算后，通过 Netlify 将随机对局编号、规则版本、胜方和每席的武将、身份、得分和击杀数发送到开发者的私有仓库。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
       <span role="status" data-report-status></span>
     </details>`;
   }
@@ -1636,7 +1639,7 @@
       ${syncToken ? `<p>进入数据页和对局结算时自动合并。离线时先在本机保存，联网后补传。</p>
         <p>${remembering?'已在此设备记住连接。':'仅本次打开页面期间有效。'}</p>
         <div class="result-links"><button data-disconnect>断开并忘记</button><button data-sync-run>立即同步</button></div>` :
-        `<p>手机和电脑使用同一个 GitHub 账号。连接后会把本机全部已结算战绩与该账号的私有仓库双向合并，包含时间、版本、胜方和八个座位的武将及身份。</p>
+        `<p>手机和电脑使用同一个 GitHub 账号。连接后会把本机全部已结算战绩与该账号的私有仓库双向合并，包含时间、版本、胜方和各座位的武将、身份、得分和击杀数。</p>
         <ol>
           <li>首次使用时<a href="https://github.com/new?name=onepiecekill-stats&amp;visibility=private" target="_blank" rel="noopener noreferrer">创建仓库</a>，取名 <b>onepiecekill-stats</b>，选 Private 并添加 README。</li>
           <li>为本设备<a href="https://github.com/settings/personal-access-tokens/new?name=Canghai-Sync&amp;contents=write" rel="noopener noreferrer" target="_blank">创建细粒度令牌</a>。选 Only select repositories，只选该战绩仓库，将 Contents 设为 Read and write。</li>
@@ -1736,7 +1739,7 @@
     const options = (key,items)=>Object.entries(items).map(([value,label])=>
       `<option value="${value}" ${String(filters[key])===value?'selected':''}>${label}</option>`).join('');
     archive.innerHTML = `<div class="report-top">
-      <strong>武将胜率榜</strong><span>已选 <b id="match-count"></b> 局</span>
+      <strong>武将排行榜</strong><span>已选 <b id="match-count"></b> 局</span>
       <button id="save-report">导出 CSV</button></div>
       ${isOwner?`<div class="report-source">
         <button id="personal" aria-pressed="${!sharedRecords}">个人战绩</button>
@@ -1749,10 +1752,18 @@
       </div>
       <div class="rank-tabs">${['all',...Object.keys(roles)].map(role=>
         `<button data-rank="${role}">${role==='all'?'综合':badge(role)+roles[role].name}</button>`).join('')}</div>
-      <div class="rank-head"><span>排名</span><span>武将</span><span>出场</span><span>胜场</span><span>胜率 ↓</span></div>
+      <div class="rank-head"><span>排名</span><span>武将</span><span class="stat-count">出场</span><span class="stat-count">胜场</span>
+        <button data-sort="rate">胜率</button><button data-sort="score">场均<wbr>得分</button><button data-sort="kills">场均<wbr>击杀</button></div>
       <div id="leaders" aria-live="polite"></div>
       ${warning?`<p class="save-warning">${warning}</p>`:''}
-      <p class="report-note">按获胜阵营统计，阵亡队友也计胜。胜率相同时，出场多的排在前面。点击武将查看各身份战绩。</p>
+      <p class="report-note">点击胜率、场均得分或场均击杀可切换排名。阵亡队友也计胜。旧战绩只计出场、胜场和胜率，无场均数据时显示「—」。</p>
+      <details class="report-note scoring"><summary>八人身份局计分规则</summary>
+        <p>船长胜利得 4 分，每名存活忠臣再加 2 分。单挑输给内奸得 1 分。</p>
+        <p>忠臣胜利得 5 分，每名存活忠臣再加 1 分。船长和忠臣每击杀一名反贼或内奸加 1 分。</p>
+        <p>反贼胜利时每人得 3 × 存活反贼数。击杀船长加 2 分，每击杀一名忠臣或内奸加 1 分。</p>
+        <p>内奸胜利得 16 分，与船长单挑落败得 8 分，反贼获胜且自己存活得 1 分。每击杀一名忠臣或反贼加 1 分。</p>
+        <p>其余情况基础分为 0。击杀加分与胜负无关。击杀数包括误杀其他角色，自身死亡和无来源死亡不计击杀。</p>
+      </details>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
       ${sharedRecords?'<p class="report-note">按接收时间排序，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
         '<p class="report-note">托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
@@ -1767,12 +1778,13 @@
       updateSync();
     }
     const update = ()=>{
-      const {role,limit,minimum,scope} = filters;
+      const {role,limit,minimum,scope,metric} = filters;
+      for (const btn of archive.querySelectorAll('[data-sort]')) btn.setAttribute('aria-pressed',btn.dataset.sort===metric);
       for (const btn of archive.querySelectorAll('[data-rank]')) btn.setAttribute('aria-pressed',btn.dataset.rank===role);
       const sample = journal.select(records,limit);
       $('match-count').textContent = sample.length;
       const data = MatchStats.totals(sample,scope);
-      const ranking = MatchStats.rank(generals,data,role,minimum);
+      const ranking = MatchStats.rank(generals,data,role,minimum,metric);
       $('save-report').disabled = !ranking.length;
       $('save-report').onclick = ()=>{
         const file = new Blob(['\uFEFF',MatchStats.csv(ranking,data,roleNames)],{type:'text/csv;charset=utf-8'});
@@ -1783,16 +1795,21 @@
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       };
-      $('leaders').innerHTML = ranking.length ? ranking.map(({hero:h,games,wins},i)=>
+      $('leaders').innerHTML = ranking.length ? ranking.map(({hero:h,games,wins,...entry},i)=>
         `<button class="rank-row" data-hero="${h.name}">
         <span class="place">${i+1}</span>
-        <span class="rank-hero">${h.portrait?`<img src="${h.portrait}" alt="" loading="lazy">`:''}${h.name}</span>
-        <span>${games}</span><span>${wins}</span>
+        <span class="rank-hero">${h.portrait?`<img src="${h.portrait}" alt="" loading="lazy">`:''}<span>${h.name}<small>${games} 场 · ${wins} 胜</small></span></span>
+        <span class="stat-count">${games}</span><span class="stat-count">${wins}</span>
         <span class="rate">${percent({games,wins})}<i style="--rate:${100*wins/games}%"></i></span>
+        <span>${mean(entry,'score')}</span><span>${mean(entry,'kills')}</span>
         </button>`).join('') :
         `<div class="no-games">${icon('history')}<strong>${records.length?'暂无符合条件的武将':'还没有已结算的对局'}</strong>
           <p>${records.length?'可切换身份或调整筛选条件。':sharedRecords?'还没有收到玩家战绩。':'完成第一局后，八名武将的战绩将在这里显示。'}</p>
           <button class="secondary" data-play>${ongoing()?'继续游戏':'开始游戏'}</button></div>`;
+    };
+    for (const btn of archive.querySelectorAll('[data-sort]')) btn.onclick = ()=>{
+      filters.metric = btn.dataset.sort;
+      update();
     };
     for (const btn of archive.querySelectorAll('[data-rank]')) btn.onclick = ()=>{
       filters.role = btn.dataset.rank;

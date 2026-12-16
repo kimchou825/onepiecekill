@@ -3,6 +3,7 @@
 // Only new settlements enter this queue. A random ID identifies a single
 // result across retries, never a device, account or personal journal entry.
 const Community = (()=>{
+  const stats = typeof module!=='undefined' ? require('./stats') : MatchStats;
   async function ready(endpoint,request=fetch) {
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),8000);
@@ -56,7 +57,7 @@ const Community = (()=>{
       if (!enabled()) return;
       try {
         const id=uuid();
-        const row={id,version,winner:game.winner,seats:game.players.map(p=>[p.name,p.role])};
+        const row={id,version,winner:game.winner,seats:stats.seatsFor(game)};
         getStorage().setItem(queue+id,JSON.stringify(row));
       } catch { notify('无法在本机暂存本局战绩。'); return; }
       return flush();

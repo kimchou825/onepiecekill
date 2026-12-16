@@ -1,4 +1,5 @@
 import game from '../../game.js';
+import stats from '../../stats.js';
 
 export const config = {
   path:'/api/matches',
@@ -25,8 +26,7 @@ function valid(row,saved=false) {
     typeof row.id==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(row.id) &&
     typeof row.version==='string' && /^[0-9a-f]{12}$/.test(row.version) &&
     ['主忠','反','内'].includes(row.winner) &&
-    Array.isArray(row.seats) && row.seats.length===8 &&
-    row.seats.every(s=>Array.isArray(s) && s.length===2 && names.has(s[0]) && game.identities.includes(s[1])) &&
+    stats.validSeats(row.seats) && row.seats.every(s=>names.has(s[0])) &&
     new Set(row.seats.map(s=>s[0])).size===8 && row.seats.map(s=>s[1]).sort().join('')===roles;
 }
 
