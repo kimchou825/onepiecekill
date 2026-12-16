@@ -12,7 +12,7 @@ let html = read('index.html')
   .replace(localAsset, '$1$2"')
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>\n'+css+'\n</style>')
   .replace('</body>', () => '<script type="text/plain" id="font-license">\n' + licenses + '</script>\n</body>');
-for (const file of ['deck.js','game.js','motion.js','stats.js','app.js']) {
+for (const file of ['deck.js','game.js','motion.js','stats.js','sync.js','app.js']) {
   let code = read(file);
   if (file === 'app.js') {
     code = code.replace(/assets\/cards\/[a-z0-9_]+\.png/g, file => data(file,'image/png'));
@@ -26,6 +26,6 @@ for (const file of ['deck.js','game.js','motion.js','stats.js','app.js']) {
   }
   html = html.replace(`<script src="${file}"></script>`, () => `<script>\n${code}\n</script>`);
 }
-const out = path.resolve(process.argv[2] || '逐鹿.html');
+const out = path.resolve(process.argv[2] || '沧海争锋.html');
 fs.writeFileSync(out,html);
 console.log(out);

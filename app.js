@@ -84,6 +84,7 @@
     step = result.value;
     if (result.done) {
       matchSaved = journal.save(game);
+      if (syncToken) syncNow();
       auto = false;
       render();
       showResult();
@@ -803,8 +804,10 @@
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
       <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
       <p class="report-saved">${matchSaved?'八名武将的战绩已保存到本机。':'本局战绩只在本页有效，刷新后将丢失。'}</p>
+      ${syncToken?'<p data-sync-status></p>':''}
       <div class="result-links"><button data-home>返回首页</button><button data-replay>对局回放</button><button data-report>对局数据</button></div>
       <button class="primary wide" data-new>再来一局</button>`);
+    updateSync();
   }
   function showMulti() {
     const choices = step.options.map((c,i) =>
@@ -1001,7 +1004,7 @@
     };
   }
   function showRules() {
-    modal('军争八人场',`
+    modal('八人身份场',`
       <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
       <p>仅船长能发动领袖技。</p>
@@ -1254,6 +1257,8 @@
       artView.showModal();
       return;
     }
+    if ('syncRun' in data) return syncNow(!!$('sync-secret'));
+    if ('disconnect' in data) return disconnect();
     if ('home' in data) return openLobby();
     if ('report' in data) return openLobby('stats');
     if (data.selectHero) return showNew(data.selectHero);
@@ -1402,7 +1407,7 @@
     $('switch-page').textContent = next==='library' ? '对局数据' : '角色图鉴';
     archive.replaceChildren();
     if (next==='library') showLibrary();
-    if (next==='stats') showStats();
+    if (next==='stats') { showStats(); if (syncToken && !syncing) syncNow(); }
     window.scrollTo(0,0);
   }
 
@@ -1466,6 +1471,99 @@
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">选用此武将</button></div>`);
   }
 
+  // Keep the token in this page only unless the user opts in on a trusted device.
+  let syncToken='', syncMessage='仅本机', syncing=false, lastSync=0;
+  let syncController, syncAgain=false, remembering=false;
+  function updateSync() {
+    for (const el of document.querySelectorAll('[data-sync-status]')) el.textContent=syncMessage;
+    for (const el of document.querySelectorAll('[data-sync-run]')) el.disabled=syncing;
+  }
+  function syncDialog() {
+    modal('GitHub 战绩同步',`<div class="sync-box">
+      <p data-sync-status></p>
+      ${syncToken ? `<p>进入数据页和对局结算时自动合并。离线时先在本机保存，联网后补传。</p>
+        <p>${remembering?'已在此设备记住连接。':'仅本次打开页面期间有效。'}</p>
+        <div class="result-links"><button data-disconnect>断开并忘记</button><button data-sync-run>立即同步</button></div>` :
+        `<p>手机和电脑使用同一个 GitHub 账号。连接后会把本机全部已结算战绩与该账号的私有仓库双向合并，包含时间、版本、胜方和八个座位的武将及身份。</p>
+        <ol>
+          <li>首次使用时<a href="https://github.com/new?name=onepiecekill-stats&amp;visibility=private" target="_blank" rel="noopener noreferrer">创建仓库</a>，取名 <b>onepiecekill-stats</b>，选 Private 并添加 README。</li>
+          <li>为本设备<a href="https://github.com/settings/personal-access-tokens/new?name=Canghai-Sync&amp;contents=write" rel="noopener noreferrer" target="_blank">创建细粒度令牌</a>。选 Only select repositories，只选该战绩仓库，将 Contents 设为 Read and write。</li>
+        </ol>
+        <label for="sync-secret">GitHub 细粒度令牌</label>
+        <input id="sync-secret" type="password" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="github_pat_…">
+        <label class="remember"><input id="remember-sync" type="checkbox">在这台私人设备上记住连接</label>
+        <p>令牌仅发往 GitHub API。勾选后本机将加密保存，使用此浏览器的人可继续同步。请勿在公共设备上勾选。</p>
+        <button class="primary wide" data-sync-run>连接并合并战绩</button>`}
+    </div>`);
+    updateSync();
+  }
+
+  async function syncNow(connect=false) {
+    if (syncing) { syncAgain=true; return; }
+    const token=connect ? $('sync-secret').value.trim() : syncToken;
+    if (!token) {
+      if (connect) $('sync-secret').focus();
+      return;
+    }
+    const remember=connect && $('remember-sync').checked;
+    if (connect) $('sync-secret').value='';
+    syncing=true;
+    syncMessage='正在与 GitHub 同步…';
+    updateSync();
+    const controller=syncController=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),30000);
+    try {
+      const result=await MatchSync.sync(journal,token,{signal:controller.signal});
+      if (syncController!==controller) return;
+      lastSync=Date.now();
+      syncMessage=`${result.login} · 已同步 ${result.count} 局`;
+      if (remember) {
+        try { await MatchSync.credential('save',token); remembering=true; }
+        catch { syncMessage+='，此设备无法记住连接'; }
+      }
+      syncToken=token;
+      if (connect && panel.open && $('sync-secret')) syncDialog();
+      if (result.received && gameBoard.hidden && page==='stats') showStats();
+    } catch (error) {
+      if (syncController!==controller) return;
+      syncMessage=error.name==='AbortError' || error instanceof TypeError ?
+        '暂时无法连接 GitHub，战绩仍保留在本机。' : error.message;
+      if (panel.open && panel.querySelector('[data-sync-run]')) $('content').scrollTop=0;
+    } finally {
+      clearTimeout(timeout);
+      if (syncController===controller) {
+        syncing=false;
+        syncController=null;
+        updateSync();
+        if (syncAgain) { syncAgain=false; syncNow(); }
+      }
+    }
+  }
+  async function disconnect() {
+    syncController?.abort();
+    syncController=null;
+    syncing=syncAgain=false;
+    syncToken='';
+    syncMessage='已断开，保留本机和云端战绩。';
+    try { await MatchSync.credential('forget'); }
+    catch { if (remembering) syncMessage='未能清除设备授权，请在 GitHub 撤销此令牌。'; }
+    remembering=false;
+    if (panel.open && panel.querySelector('[data-disconnect]')) syncDialog();
+  }
+  function refreshCloud() {
+    if (syncToken && !syncing && Date.now()-lastSync>15000) syncNow();
+  }
+  window.addEventListener('online',()=>{ if (syncToken) syncNow(); });
+  document.addEventListener('visibilitychange',()=>{
+    if (document.visibilityState==='visible') refreshCloud();
+  });
+  MatchSync.credential('read').then(token=>{
+    if (!token || syncToken || syncing) return;
+    syncToken=token;
+    remembering=true;
+    syncNow();
+  }).catch(()=>{ /* Storage may be unavailable in private browsing. */ });
+
   function showStats() {
     const {records,warning} = journal.read();
     const options = (key,items)=>Object.entries(items).map(([value,label])=>
@@ -1473,6 +1571,8 @@
     archive.innerHTML = `<div class="report-top">
       <strong>武将胜率榜</strong><span>已选 <b id="match-count"></b> 局</span>
       <button id="save-report">导出 CSV</button></div>
+      <div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
+        <span data-sync-status aria-live="polite"></span></div>
       <div class="report-tools">
       <select data-filter="scope" aria-label="统计座位">${options('scope',scopeNames)}</select>
       <select data-filter="limit" aria-label="对局范围">${options('limit',ranges)}</select>
@@ -1485,7 +1585,9 @@
       ${warning?`<p class="save-warning">${warning}</p>`:''}
       <p class="report-note">按获胜阵营统计，阵亡队友也计胜。胜率相同时，出场多的排在前面。点击武将查看各身份战绩。</p>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
-      <p class="report-note">战绩保存在当前浏览器，含体验局。托管仍归入我的座位。清除站点数据会删除战绩。</p>`;
+      <p class="report-note">含体验局，托管仍归入我的座位。战绩默认保存在当前浏览器。跨设备查看请连接 GitHub，清除站点数据会清空本机记录。</p>`;
+    $('open-sync').onclick=syncDialog;
+    updateSync();
     const update = ()=>{
       const {role,limit,minimum,scope} = filters;
       for (const btn of archive.querySelectorAll('[data-rank]')) btn.setAttribute('aria-pressed',btn.dataset.rank===role);
@@ -1499,7 +1601,7 @@
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file);
         const period = limit==='current' ? '规则版'+rulesVersion : ranges[limit];
-        link.download = `逐鹿-${roleNames[role]}榜-${scopeNames[scope]}-${period}-至少${minimum}次.csv`;
+        link.download = `沧海争锋-${roleNames[role]}榜-${scopeNames[scope]}-${period}-至少${minimum}次.csv`;
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       };

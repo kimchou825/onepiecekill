@@ -8,7 +8,7 @@ function storage() {
   const data = new Map();
   return {
     get length(){return data.size;},
-    key:i=>[...data.keys()][i], setItem:(key,value)=>data.set(key,value), getItem:key=>data.get(key)
+    key:i=>[...data.keys()][i], setItem:(key,value)=>data.set(key,value), getItem:key=>data.get(key)??null
   };
 }
 function match(winner) {
@@ -95,4 +95,86 @@ test('禁用存储仍可查看当前页面内战绩，损坏记录不影响其�
   store.setItem('other','foo');
   assert.match(log.read().warning,/跳过/);
   assert.equal(log.read().records.length,1);
+});
+
+const {sync} = require('../sync');
+
+function cloud(metadata={},initial) {
+  const user={login:'captain',id:17};
+  const root='https://api.github.com/repos/captain/onepiecekill-stats';
+  let state=initial,revision=0,conflicts=0,access=0;
+  async function request(url,options) {
+    assert.equal(options.redirect,'error');
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.headers.Authorization,'Bearer github_pat_mock');
+    if (url==='https://api.github.com/user') return Response.json(user);
+    if (url===root) return Response.json({private:true,owner:user,name:'onepiecekill-stats',...metadata});
+    assert.equal(url,root+'/contents/matches-v1.json');
+    access++;
+    if (options.method==='GET') return state ? Response.json(state) : Response.json({},{status:404});
+    assert.equal(options.method,'PUT');
+    const {sha,content}=JSON.parse(options.body);
+    if (sha!==state?.sha) {
+      conflicts++;
+      return Response.json({},{status:409});
+    }
+    state={type:'file',sha:String(++revision),content,encoding:'base64'};
+    return Response.json({});
+  }
+  return {run:log=>sync(log,'github_pat_mock',{request}),counts:()=>({revision,conflicts,access})};
+}
+
+test('手机和电脑同时上传遇到版本冲突后重新合并，旧版战绩根据本机键名去重',async()=>{
+  const a=storage(), b=storage(), remote=cloud();
+  const phone=journal(()=>a,'v1'), pc=journal(()=>b,'v2');
+  phone.save(match('主忠'));
+  const key=a.key(0), old=JSON.parse(a.getItem(key));
+  delete old.id;
+  a.setItem(key,JSON.stringify(old));
+  pc.save(match('反'));
+  await Promise.all([remote.run(phone),remote.run(pc)]);
+  assert.equal(remote.counts().conflicts,1);
+  for (const device of [phone,pc]) {
+    assert.equal((await remote.run(device)).count,2);
+    const {records}=device.read();
+    assert.deepEqual(records.map(r=>r.version).sort(),['v1','v2']);
+    assert.equal(records.find(r=>r.version==='v1').winner,'主忠');
+    assert.equal(device.select(records,'current').length,1);
+    assert.equal((await remote.run(device)).added,0);
+  }
+  assert.equal(remote.counts().revision,2);
+  pc.save(match('内'));
+  assert.equal((await remote.run(pc)).added,1);
+  assert.equal((await remote.run(phone)).received,1);
+  assert.equal(a.length,3);
+});
+
+test('不读写公开、非本人或无写权限仓库的战绩，也不向网络发送不合规格的授权',async()=>{
+  const store=storage(), log=journal(()=>store,'v1');
+  log.save(match('反'));
+  for (const attrs of [{private:false},{owner:{id:22}},{permissions:{push:false}}]) {
+    const remote=cloud(attrs);
+    await assert.rejects(remote.run(log),/私有战绩仓库|读写权限/);
+    assert.equal(remote.counts().access,0);
+  }
+  await assert.rejects(sync(log,'invalid',{request:()=>assert.fail()}),/细粒度/);
+  await assert.rejects(sync(log,'github_pat_mock',{request:async()=>Response.json({},{status:401})}),/过期/);
+  assert.equal(store.length,1);
+});
+
+test('云端文件损坏、同编号战绩内容不同或本机存储不可用时不覆盖任何战绩',async()=>{
+  const store=storage(), log=journal(()=>store,'v1');
+  log.save(match('反'));
+  const record=log.read().records[0];
+  for (const data of [{},{format:'canghai-matches-v1',matches:[{...record,winner:'内'}]}]) {
+    const remote=cloud({},{
+      type:'file',sha:'a',encoding:'base64',content:Buffer.from(JSON.stringify(data)).toString('base64')
+    });
+    await assert.rejects(remote.run(log),/格式有误|冲突/);
+    assert.equal(remote.counts().revision,0);
+    assert.deepEqual(log.read().records,[record]);
+  }
+  const remote=cloud();
+  await assert.rejects(remote.run(journal(()=>{throw new Error();},'v1')),/本机存储异常/);
+  assert.equal(remote.counts().revision,0);
 });

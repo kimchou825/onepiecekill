@@ -21,8 +21,9 @@ const MatchStats = (() => {
     function save(game) {
       if (!completed(game)) return false;
       if (seen.has(game)) return seen.get(game);
-      const record = {time:Date.now(), version, winner:game.winner, seats:game.players.map(p=>[p.name,p.role])};
-      const key = prefix + (globalThis.crypto?.randomUUID?.() || record.time+'-'+Math.random());
+      const id = globalThis.crypto?.randomUUID?.() || Date.now()+'-'+Math.random();
+      const record = {id,time:Date.now(), version, winner:game.winner, seats:game.players.map(p=>[p.name,p.role])};
+      const key = prefix + id;
       try {
         getStorage().setItem(key,JSON.stringify(record));
       } catch {
@@ -42,7 +43,7 @@ const MatchStats = (() => {
           if (!key?.startsWith(prefix)) continue;
           let record;
           try { record = JSON.parse(storage.getItem(key)); } catch { /* skip damaged entries */ }
-          if (valid(record)) records.push(record);
+          if (valid(record)) records.push({...record,id:key.slice(prefix.length)});
           else warning = '部分战绩无法读取，已跳过。';
         }
       } catch {
@@ -54,7 +55,14 @@ const MatchStats = (() => {
       if (limit==='current') return records.filter(record=>record.version===version);
       return limit ? records.slice(0,limit) : records;
     }
-    return {save,read,select};
+    function merge(records) {
+      const storage = getStorage();
+      for (const record of records) {
+        const key = prefix+record.id;
+        if (storage.getItem(key)===null) storage.setItem(key,JSON.stringify(record));
+      }
+    }
+    return {save,read,select,merge};
   }
 
   // The first seat always belongs to the local player, even during auto-play.
@@ -87,6 +95,6 @@ const MatchStats = (() => {
     })]);
     return [header,...rows].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
   }
-  return {journal,totals,rank,csv};
+  return {journal,totals,rank,csv,valid};
 })();
 if (typeof module!=='undefined') module.exports = MatchStats;
