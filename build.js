@@ -12,7 +12,7 @@ let html = read('index.html')
   .replace(localAsset, '$1$2"')
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>\n'+css+'\n</style>')
   .replace('</body>', () => '<script type="text/plain" id="font-license">\n' + licenses + '</script>\n</body>');
-for (const file of ['deck.js','game.js','motion.js','stats.js','sync.js','app.js']) {
+for (const file of ['deck.js','game.js','motion.js','stats.js','sync.js','community.js','app.js']) {
   let code = read(file);
   if (file === 'app.js') {
     code = code.replace(/assets\/cards\/[a-z0-9_]+\.png/g, file => data(file,'image/png'));

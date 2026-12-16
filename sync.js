@@ -26,7 +26,7 @@ const MatchSync = (()=>{
     }
     return records;
   }
-  async function sync(journal,token,{request=fetch,signal}={}) {
+  async function connect(token,{request=fetch,signal}={}) {
     if (!/^github_pat_[a-zA-Z0-9_]+$/.test(token)) throw new Error('请使用细粒度令牌，仅授权私有战绩仓库。');
     async function api(path,body,raw=false) {
       const headers = {
@@ -40,7 +40,7 @@ const MatchSync = (()=>{
       });
       if (response.status===401) throw new Error('令牌无效或已过期，请重新连接。');
       if (response.status===403) throw new Error('GitHub 拒绝访问。请检查 Contents 读写权限或稍后重试。');
-      if (response.status===404 && !body && path.endsWith(file)) return null;
+      if (response.status===404 && !body && (path.endsWith(file) || path.endsWith('/contents/community-v1'))) return null;
       if (!response.ok) {
         const error = new Error(response.status===404 ? '找不到私有战绩仓库，请核对仓库名和令牌授权。' :
           'GitHub 暂时无法同步（'+response.status+'），请稍后重试。');
@@ -58,6 +58,33 @@ const MatchSync = (()=>{
       throw new Error('仅支持本人名下的私有战绩仓库，请检查仓库可见性。');
     if (meta.permissions?.push===false) throw new Error('请为战绩仓库开启 Contents 读写权限。');
 
+    return {account,meta,api,base};
+  }
+
+  async function community(token,options) {
+    const {meta,api,base}=await connect(token,options);
+    if (meta.id!==1498673725) throw new Error('仅战绩仓库所有者可查看玩家汇总。');
+    const path=base+'/contents/community-v1';
+    const files=await api(path);
+    if (files===null) return [];
+    if (!Array.isArray(files)) throw new Error(invalid);
+    const records=new Map();
+    for (const entry of files) {
+      if (!/^[a-f0-9]\.json$/.test(entry.name) || entry.type!=='file') continue;
+      const raw=await api(path+'/'+entry.name,undefined,true);
+      const data=JSON.parse(raw);
+      if (data.format!=='canghai-community-v1' || !Array.isArray(data.matches)) throw new Error(invalid);
+      for (const row of data.matches) {
+        if (!stats.valid(row) || typeof row.id!=='string' || row.id[0]!==entry.name[0] ||
+            records.has(row.id)) throw new Error(invalid);
+        records.set(row.id,row);
+      }
+    }
+    return [...records.values()].sort((a,b)=>b.time-a.time);
+  }
+
+  async function sync(journal,token,options) {
+    const {account,meta,api,base}=await connect(token,options);
     for (let attempt=0;attempt<3;attempt++) {
       const info=await api(base+file);
       let remote=new Map();
@@ -89,7 +116,7 @@ const MatchSync = (()=>{
         }
       }
       try { journal.merge(missing); } catch { throw new Error('战绩已上传，本机存储不足，无法完整下载。'); }
-      return {login:account.login,count:remote.size+additions.length,added:additions.length,received:missing.length};
+      return {login:account.login,owner:meta.id===1498673725,count:remote.size+additions.length,added:additions.length,received:missing.length};
     }
   }
 
@@ -122,6 +149,6 @@ const MatchSync = (()=>{
       }
     } finally { db.close(); }
   }
-  return {sync,credential};
+  return {sync,credential,community};
 })();
 if (typeof module!=='undefined') module.exports=MatchSync;

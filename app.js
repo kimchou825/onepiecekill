@@ -9,7 +9,7 @@
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
-  let matchSaved = false;
+  let matchSaved = false, demo = false;
   const speeds = [1, 2, 4, 0.5];
   let required = false, minimized = false;
   let seatRequest = null, cardPicks = [], pendingCard = null;
@@ -58,6 +58,7 @@
     auto = false;
     enterBoard();
     matchSaved = false;
+    demo = !!options.tutorial;
     game = new Game(options);
     me = game.players[0];
     marks = {};
@@ -84,6 +85,7 @@
     step = result.value;
     if (result.done) {
       matchSaved = journal.save(game);
+      if (!demo) sharing.submit(game,rulesVersion);
       if (syncToken) syncNow();
       auto = false;
       render();
@@ -805,9 +807,11 @@
       <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}</span><small>${p.alive?'存活':'阵亡'}</small></div>`).join('')}</div>
       <p class="report-saved">${matchSaved?'八名武将的战绩已保存到本机。':'本局战绩只在本页有效，刷新后将丢失。'}</p>
       ${syncToken?'<p data-sync-status></p>':''}
+      ${demo?'':shareControls(true)}
       <div class="result-links"><button data-home>返回首页</button><button data-replay>对局回放</button><button data-report>对局数据</button></div>
       <button class="primary wide" data-new>再来一局</button>`);
     updateSync();
+    updateSharing();
   }
   function showMulti() {
     const choices = step.options.map((c,i) =>
@@ -1257,6 +1261,7 @@
       artView.showModal();
       return;
     }
+    if ('retryShare' in data) return sharing.flush();
     if ('syncRun' in data) return syncNow(!!$('sync-secret'));
     if ('disconnect' in data) return disconnect();
     if ('home' in data) return openLobby();
@@ -1398,6 +1403,7 @@
     TableMotion.clear();
     gameBoard.hidden = true;
     $('lobby').hidden = false;
+    clearShared();
     page = next;
     $('home').hidden = next!=='home';
     $('archive').hidden = next==='home';
@@ -1412,6 +1418,7 @@
   }
 
   function enterBoard() {
+    clearShared();
     $('lobby').hidden = true;
     gameBoard.hidden = false;
     archive.replaceChildren();
@@ -1462,13 +1469,69 @@
     const stats = page==='stats';
     const scope = stats ? filters.scope : 'all';
     const limit = stats ? filters.limit : 0;
-    const {records,warning} = journal.read();
+    const {records,warning} = stats && sharedRecords ? {records:sharedRecords} : journal.read();
     const data = MatchStats.totals(journal.select(records,limit),scope);
-    const rates = roleBreakdown(h,data.get(h.name),scopeNames[scope]+(limit?' · '+ranges[limit]:''))+
+    const rates = roleBreakdown(h,data.get(h.name),(stats && sharedRecords?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
       (warning ? `<p>${warning}</p>` : '');
     const skills = skillSheet(h);
     modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+(stats?rates+skills:skills+rates)+
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">选用此武将</button></div>`);
+  }
+
+  const service=document.querySelector('meta[name=community-endpoint]').content;
+  const endpoint=/^https:\/\/[a-z0-9-]+\.netlify\.app\/api\/matches$/.test(service) ? service : '';
+  const sharing=Community.reporter(endpoint,()=>localStorage,updateSharing);
+  function shareControls(result=false) {
+    if (!endpoint) return '';
+    return `<div class="share-report">
+      <label><input type="checkbox" data-share-results ${result?'data-current':''}>
+        自愿分享${result?'本局及之后的':'之后的'}普通对局，帮助调整武将平衡</label>
+      <small>通过 Netlify 向开发者的私有仓库提交随机对局编号、规则版本、胜方和八席武将及身份。无需账号，可随时关闭。已提交的战绩会保留。</small>
+      <span data-share-status aria-live="polite"></span> <button data-retry-share hidden>重试分享</button>
+    </div>`;
+  }
+  function updateSharing() {
+    for (const input of document.querySelectorAll('[data-share-results]')) input.checked=sharing.enabled();
+    for (const el of document.querySelectorAll('[data-share-status]')) el.textContent=sharing.status();
+    for (const btn of document.querySelectorAll('[data-retry-share]')) btn.hidden=!sharing.status().includes('未完成');
+  }
+  document.addEventListener('change',e=>{
+    if (!e.target.matches('[data-share-results]')) return;
+    sharing.toggle(e.target.checked);
+    if (e.target.checked && e.target.hasAttribute('data-current') && !demo) sharing.submit(game,rulesVersion);
+  });
+  window.addEventListener('online',()=>sharing.flush());
+  window.addEventListener('storage',()=>updateSharing());
+  sharing.flush();
+
+  // Private owner report stays in memory and is never merged into the journal.
+  let isOwner=false, sharedRecords=null, reportRequest;
+  const scopes=()=>sharedRecords ? {...scopeNames,mine:'玩家座位'} : scopeNames;
+  function clearShared() {
+    reportRequest?.abort();
+    reportRequest=null;
+    sharedRecords=null;
+  }
+  async function loadShared() {
+    if (!syncToken || !isOwner || reportRequest) return;
+    const request=reportRequest=new AbortController();
+    const timer=setTimeout(()=>request.abort(),30000);
+    $('open-shared').disabled=true;
+    $('share-feedback').textContent='正在读取玩家战绩…';
+    try {
+      const rows=await MatchSync.community(syncToken,{signal:request.signal});
+      if (request!==reportRequest) return;
+      sharedRecords=rows;
+      showStats();
+    } catch {
+      if (request===reportRequest && $('share-feedback')) {
+        $('share-feedback').textContent='暂时无法读取玩家战绩，请重试。';
+        $('open-shared').disabled=false;
+      }
+    } finally {
+      clearTimeout(timer);
+      if (request===reportRequest) reportRequest=null;
+    }
   }
 
   // Keep the token in this page only unless the user opts in on a trusted device.
@@ -1522,8 +1585,11 @@
         catch { syncMessage+='，此设备无法记住连接'; }
       }
       syncToken=token;
+      const changed=isOwner!==result.owner;
+      isOwner=result.owner;
+      if (!isOwner) clearShared();
       if (connect && panel.open && $('sync-secret')) syncDialog();
-      if (result.received && gameBoard.hidden && page==='stats') showStats();
+      if ((changed || result.received) && !sharedRecords && gameBoard.hidden && page==='stats') showStats();
     } catch (error) {
       if (syncController!==controller) return;
       syncMessage=error.name==='AbortError' || error instanceof TypeError ?
@@ -1544,11 +1610,15 @@
     syncController=null;
     syncing=syncAgain=false;
     syncToken='';
+    isOwner=false;
+    clearShared();
     syncMessage='已断开，保留本机和云端战绩。';
+    if (gameBoard.hidden && page==='stats') showStats();
     try { await MatchSync.credential('forget'); }
     catch { if (remembering) syncMessage='未能清除设备授权，请在 GitHub 撤销此令牌。'; }
     remembering=false;
     if (panel.open && panel.querySelector('[data-disconnect]')) syncDialog();
+    updateSync();
   }
   function refreshCloud() {
     if (syncToken && !syncing && Date.now()-lastSync>15000) syncNow();
@@ -1565,7 +1635,7 @@
   }).catch(()=>{ /* Storage may be unavailable in private browsing. */ });
 
   function showStats() {
-    const {records,warning} = journal.read();
+    const {records,warning} = sharedRecords ? {records:sharedRecords} : journal.read();
     const options = (key,items)=>Object.entries(items).map(([value,label])=>
       `<option value="${value}" ${String(filters[key])===value?'selected':''}>${label}</option>`).join('');
     archive.innerHTML = `<div class="report-top">
@@ -1573,8 +1643,12 @@
       <button id="save-report">导出 CSV</button></div>
       <div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
         <span data-sync-status aria-live="polite"></span></div>
+      ${isOwner?`<div class="report-source">
+        <button id="personal" aria-pressed="${!sharedRecords}">个人战绩</button>
+        <button id="open-shared" aria-pressed="${!!sharedRecords}">玩家汇总${sharedRecords?' ↻':''}</button></div>
+        <small id="share-feedback" role="status"></small>`:''}
       <div class="report-tools">
-      <select data-filter="scope" aria-label="统计座位">${options('scope',scopeNames)}</select>
+      <select data-filter="scope" aria-label="统计座位">${options('scope',scopes())}</select>
       <select data-filter="limit" aria-label="对局范围">${options('limit',ranges)}</select>
       <select data-filter="minimum" aria-label="最低出场次数">${options('minimum',{1:'出场 ≥ 1 次',5:'出场 ≥ 5 次',10:'出场 ≥ 10 次',30:'出场 ≥ 30 次'})}</select>
       </div>
@@ -1585,7 +1659,14 @@
       ${warning?`<p class="save-warning">${warning}</p>`:''}
       <p class="report-note">按获胜阵营统计，阵亡队友也计胜。胜率相同时，出场多的排在前面。点击武将查看各身份战绩。</p>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
-      <p class="report-note">含体验局，托管仍归入我的座位。战绩默认保存在当前浏览器。跨设备查看请连接 GitHub，清除站点数据会清空本机记录。</p>`;
+      ${sharedRecords?'<p class="report-note">只统计玩家自愿分享的普通对局，按接收时间排序。玩家座位含托管。数据由客户端提交，供平衡调整参考。</p>':`
+      <p class="report-note">含体验局，托管仍归入我的座位。战绩默认保存在当前浏览器。跨设备查看请连接 GitHub，清除站点数据会清空本机记录。</p>
+      ${shareControls()}`}`;
+    if (isOwner) {
+      $('personal').onclick=()=>{clearShared(); showStats();};
+      $('open-shared').onclick=loadShared;
+    }
+    updateSharing();
     $('open-sync').onclick=syncDialog;
     updateSync();
     const update = ()=>{
@@ -1601,7 +1682,7 @@
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file);
         const period = limit==='current' ? '规则版'+rulesVersion : ranges[limit];
-        link.download = `沧海争锋-${roleNames[role]}榜-${scopeNames[scope]}-${period}-至少${minimum}次.csv`;
+        link.download = `沧海争锋-${sharedRecords?"玩家汇总-":""}${roleNames[role]}榜-${scopes()[scope]}-${period}-至少${minimum}次.csv`;
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       };
@@ -1613,7 +1694,7 @@
         <span class="rate">${percent({games,wins})}<i style="--rate:${100*wins/games}%"></i></span>
         </button>`).join('') :
         `<div class="no-games">${icon('history')}<strong>${records.length?'暂无符合条件的武将':'还没有已结算的对局'}</strong>
-          <p>${records.length?'可切换身份或调整筛选条件。':'完成第一局后，八名武将的战绩将在这里显示。'}</p>
+          <p>${records.length?'可切换身份或调整筛选条件。':sharedRecords?'还没有玩家分享普通对局。':'完成第一局后，八名武将的战绩将在这里显示。'}</p>
           <button class="secondary" data-play>${ongoing()?'继续游戏':'开始游戏'}</button></div>`;
     };
     for (const btn of archive.querySelectorAll('[data-rank]')) btn.onclick = ()=>{
@@ -1642,6 +1723,7 @@
   $('home-rules').onclick = showRules;
   archive.onclick = e=>{
     const btn = e.target.closest('button');
+    if (btn?.hasAttribute('data-retry-share')) return sharing.flush();
     if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
     if (btn?.hasAttribute('data-play')) playFromLobby();
   };

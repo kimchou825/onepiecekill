@@ -1883,3 +1883,14 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #sync-secret { display:block; border:1px solid #a99166; background:#fffaf1; color:#231a0a; border-radius:4px; padding:10px; width:100%; font-size:16px; margin:5px 0 12px; }
 .remember { display:flex; align-items:center; gap:5px; }
 #content [data-sync-status] { background:#29716515; color:#194d48; padding:6px 10px; border-left:2px solid #297165; font-size:14px; }
+
+.share-report { margin:12px 0; padding:10px 12px; border:1px solid #bb995666; border-radius:5px; font:14px/1.55 sans-serif; }
+.share-report label { display:flex; gap:8px; align-items:center; cursor:pointer; }
+.share-report input { width:17px; height:17px; flex:none; accent-color:#207866; }
+.share-report small { display:block; font-size:12px; opacity:.84; margin-top:4px; }
+.share-report button { text-decoration:underline; }
+.share-report [data-share-status] { font-size:13px; }
+.report-source { display:flex; border-bottom:1px solid #bc9b61a6; margin:0 0 12px; }
+.report-source button { flex:1; padding:7px 0; color:#bbccc5; }
+.report-source button[aria-pressed="true"] { box-shadow:inset 0 -2px #e2bb73; color:#ffdda2; background:#ce9f4814; }
+#share-feedback:not(:empty) { display:block; margin-bottom:10px; color:#ffdda2; }

@@ -1,0 +1,133 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import handler from '../netlify/functions/matches.mjs';
+import Community from '../community.js';
+import MatchSync from '../sync.js';
+import game from '../game.js';
+
+const url='https://example.netlify.app/api/matches';
+const root='https://api.github.com/repos/kimchou825/onepiecekill-stats';
+const origin='https://kimchou825.github.io';
+const row={id:'a0000000-0000-4000-8000-000000000001',version:'abcde1234567',winner:'反',
+  seats:game.identities.map((r,i)=>[game.generals[i].name,r])};
+function submit(data=row,method='POST',site=origin) {
+  return handler(new Request(url,{method,headers:{origin:site,'content-type':'application/json'},
+    body:method==='POST'?JSON.stringify(data):undefined}));
+}
+function repo(t,{privateRepo=true}={}) {
+  const secret='github_pat_test';
+  process.env.CANGHAI_STATS_TOKEN=secret;
+  const owner={id:1,login:'kimchou825'};
+  const meta={owner,id:1498673725,full_name:'kimchou825/onepiecekill-stats',name:'onepiecekill-stats',private:privateRepo};
+  const files=new Map();
+  let conflicts=0,writes=0;
+  t.mock.method(globalThis,'fetch',async(path,opts)=>{
+    assert.equal(opts.redirect,'error');
+    assert.equal(opts.headers.Authorization,'Bearer '+secret);
+    if (path==='https://api.github.com/user') return Response.json(owner);
+    if (path===root) return Response.json(meta);
+    if (path===root+'/contents/community-v1') return Response.json([...files.keys()].map(name=>({name,type:'file'})));
+    assert.ok(path.startsWith(root+'/contents/community-v1/'));
+    const name=path.split('/').pop();
+    assert.match(name,/^[a-f0-9]\.json$/);
+    const info=files.get(name);
+    if (opts.method==='GET') {
+      if (!info) return new Response(null,{status:404});
+      if (opts.headers.Accept.includes('raw')) return new Response(Buffer.from(info.content,'base64'));
+      return Response.json(info);
+    }
+    assert.equal(opts.method,'PUT');
+    const {sha,content}=JSON.parse(opts.body);
+    if (info?.sha!==sha) {conflicts++;return new Response(null,{status:409});}
+    files.set(name,{type:'file',content,encoding:'base64',sha:String(++writes)});
+    return Response.json({content:'private'});
+  });
+  return {files,secret,counts:()=>({writes,conflicts})};
+}
+
+test('校验来源、方法、字段、长度、身份和武将，非法请求不访问仓库',async t=>{
+  const mock=t.mock.method(globalThis,'fetch',()=>assert.fail());
+  assert.equal((await submit(row,'GET')).status,405);
+  assert.equal((await submit(row,'OPTIONS')).headers.get('Access-Control-Allow-Origin'),origin);
+  assert.equal((await submit(row,'POST','https://example.org')).status,403);
+  for (const data of [{...row,id:'../'}, {...row,version:'x'}, {...row,winner:'主'},
+    {...row,token:'abc'}, {...row,time:1}, {...row,seats:row.seats.slice(1)},
+    {...row,seats:row.seats.map(([h])=>[h,'反'])},
+    {...row,seats:row.seats.map(([,r])=>[row.seats[0][0],r])}]) {
+    assert.equal((await submit(data)).status,400);
+  }
+  assert.equal((await submit({...row,extra:'x'.repeat(2049)})).status,413);
+  delete process.env.CANGHAI_STATS_TOKEN;
+  assert.equal((await submit()).status,503);
+  assert.equal(mock.mock.callCount(),0);
+});
+
+test('拒绝写入公开仓库，不透传 GitHub 响应',async t=>{
+  const db=repo(t,{privateRepo:false});
+  const result=await submit();
+  assert.equal(result.status,503);
+  assert.equal(await result.text(),'');
+  assert.equal(db.files.size,0);
+});
+
+test('并发提交自动合并，重复提交去重，只有仓库拥有者能单独读取汇总',async t=>{
+  const db=repo(t);
+  const other={...row,id:row.id.slice(0,-1)+'2'};
+  const responses=await Promise.all([submit(),submit(other)]);
+  for (const res of responses) {
+    assert.equal(res.status,204);
+    assert.equal(await res.text(),'');
+  }
+  assert.deepEqual(db.counts(),{writes:2,conflicts:1});
+  assert.equal((await submit()).status,204);
+  assert.equal((await submit({...row,winner:'内'})).status,409);
+  assert.equal(db.counts().writes,2);
+  assert.equal((await submit({...row,id:'b'+row.id.slice(1)})).status,204);
+  const records=await MatchSync.community(db.secret);
+  assert.equal(records.length,3);
+  assert.ok(records.every(r=>r.time>0 && r.winner==='反'));
+  assert.deepEqual(records[0].seats,row.seats);
+  await assert.rejects(MatchSync.community(db.secret,{request:async path=>Response.json(
+    path.endsWith('/user') ? {id:7,login:'other'} : {private:true,owner:{id:7},id:9,name:'onepiecekill-stats'}
+  )}),/所有者/);
+  db.files.get('a.json').content='e30=';
+  assert.equal((await submit(other)).status,503);
+  assert.equal(db.counts().writes,3);
+});
+
+test('只在同意后提交新结算，离线重试沿用同一编号，关闭分享清空队列且不动个人战绩',async()=>{
+  const data=new Map([['zhulu:match:1:old','private']]);
+  const store={get length(){return data.size;},key:i=>[...data.keys()][i],getItem:k=>data.get(k),
+    setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  const requests=[];
+  let offline=true;
+  const request=async(endpoint,opts)=>{
+    requests.push({endpoint,opts});
+    if (offline) throw new Error();
+    return new Response(null,{status:204});
+  };
+  const connect=()=>Community.reporter(url,()=>store,()=>{},{uuid:()=>row.id,request});
+  const client=connect();
+  const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role])=>({name,role,hand:['private']}))};
+  await client.submit(match,row.version);
+  client.toggle(true);
+  await client.submit({...match,phase:'出牌'},row.version);
+  assert.equal(requests.length,0);
+  await client.submit(match,row.version);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].endpoint,url);
+  assert.deepEqual(JSON.parse(requests[0].opts.body),row);
+  assert.equal(requests[0].opts.credentials,'omit');
+  assert.deepEqual(requests[0].opts.headers,{'Content-Type':'application/json'});
+  offline=false;
+  await connect().flush();
+  assert.equal(requests[1].opts.body,requests[0].opts.body);
+  await client.submit(match,row.version);
+  assert.equal(requests.length,2);
+  offline=true;
+  await client.submit({...match},row.version);
+  assert.equal(data.size,3);
+  client.toggle(false);
+  await connect().flush();
+  assert.deepEqual([...data],[['zhulu:match:1:old','private']]);
+});
