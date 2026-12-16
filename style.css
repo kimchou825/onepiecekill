@@ -1897,3 +1897,21 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .report-source button { flex:1; padding:7px 0; color:#bbccc5; }
 .report-source button[aria-pressed="true"] { box-shadow:inset 0 -2px #e2bb73; color:#ffdda2; background:#ce9f4814; }
 #share-feedback:not(:empty) { display:block; margin-bottom:10px; color:#ffdda2; }
+
+/* Private identity guesses, anchored to the seat's badge. */
+.stats [data-guess] { position:relative; cursor:pointer; }
+.stats [data-guess]::after { content:''; position:absolute; inset:-5px; }
+.stats [data-guess]:hover { filter:brightness(1.3); border-color:#ffe7a4; }
+#quick-mark {
+  position:fixed; inset:auto; margin:0; width:min(252px,calc(100vw - 20px));
+  padding:7px 9px 9px; color:#ffe5b6; color-scheme:dark;
+  border:1px solid #ddbd79; background:linear-gradient(#173e38,#09211f);
+  box-shadow:0 0 0 2px #251e12, inset 0 0 0 3px #af955846,0 7px 22px #0009;
+}
+#quick-mark::backdrop { background:#0002; }
+.mark-heading { display:flex; align-items:center; justify-content:space-between; padding:0 3px 5px; font-size:14px; }
+.mark-heading button { font-size:13px; padding:3px; color:#d8e8da; text-decoration:underline; text-underline-offset:3px; }
+#quick-mark .marks { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#quick-mark .marks button { flex-direction:column; gap:3px; padding:6px 0 3px; font:14px/1.4 var(--serif); background:#fce9b809; border-color:#b591515e; box-shadow:none; }
+#quick-mark .marks button:is(:hover,[aria-pressed="true"],:focus-visible) { background:#e9c47d29; border-color:#ecc777; }
+#quick-mark .badge { width:27px; font-size:20px; }

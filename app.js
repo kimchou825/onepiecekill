@@ -4,7 +4,7 @@
   const { Game, bot, validTargets, seatSelection, equipmentSlots, slot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
-  const badge = r => `<span class="badge" data-role="${r}" title="${roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
+  const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
   const counts = (n, r) => `<span>${badge(r)}<b>${n}</b></span>`;
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
@@ -14,6 +14,7 @@
   let required = false, minimized = false;
   let seatRequest = null, cardPicks = [], pendingCard = null;
   const panel = $('panel');
+  const quickMark = $('quick-mark');
 
   function dial() {
     const lines = [];
@@ -95,7 +96,7 @@
   }
   function schedule() {
     clearTimeout(timer);
-    if (gameBoard.hidden || panel.open || (game.winner && step.type !== 'event')) return;
+    if (gameBoard.hidden || panel.open || quickMark.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
       if (['寂静','橘园','共处','解放'].includes(step.title)) return askSkill();
@@ -327,7 +328,7 @@
       ${detail ? '' : `<span class="tags" data-count="${statuses.length}">${tags}</span>`}
       ${!p.alive ? '<strong class="fallen">阵亡</strong>' : ''}
       <span class="stats">
-        ${badge(role)}
+        ${badge(role,!detail && !revealed(p))}
         <span class="order">${order}号位</span>
         <span class="held" title="手牌 ${p.hand.length} 张">${icon('cards')}${p.hand.length}</span>
       </span>
@@ -344,11 +345,12 @@
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       isTarget(p) && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
-    const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : '身份未知',
+    const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       prediction(p),measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
+      ${revealed(p)?'':'aria-keyshortcuts="M"'}
       ${isTarget(p) ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
@@ -931,6 +933,42 @@
       ${p===owner ? '<p>相信 · '+names(believers)+'</p><p>怀疑 · '+names(doubters)+'</p>' : ''}
     </section>`;
   }
+  function markChoices(p) {
+    return `<div class="marks">${['忠','反','内','?'].map(r=>
+      `<button data-mark="${p.id}" data-as="${r}" aria-pressed="${marks[p.id]===r}">${badge(r)}${roles[r]?.name || '清除'}</button>`).join('')}</div>`;
+  }
+  function setMark({mark,as}) {
+    const p=game.players[mark];
+    if (!p || revealed(p)) return;
+    if (as==='?') delete marks[p.id];
+    else marks[p.id]=as;
+    // Only refresh this seat. In-progress targets, hand and effects stay intact.
+    $('opponents').querySelector(`[data-seat="${p.id}"]`).outerHTML=seat(p);
+  }
+  function openMark(anchor) {
+    const p=game.players[anchor.closest('[data-seat]').dataset.seat];
+    if (revealed(p)) return;
+    clearTimeout(timer);
+    hideTip();
+    const rect=anchor.getBoundingClientRect();
+    quickMark.innerHTML=`<div class="mark-heading"><strong id="mark-title">${seatNumber(p)}号位 · 推测身份</strong>
+      <button data-details="${p.id}">查看武将</button></div>${markChoices(p)}`;
+    quickMark.showModal();
+    const w=quickMark.offsetWidth, h=quickMark.offsetHeight;
+    const left=Math.min(innerWidth-w-10,Math.max(10,rect.left+rect.width/2-w/2));
+    const top=rect.bottom+h+18<=innerHeight ? rect.bottom+8 : rect.top-h-8;
+    quickMark.style.left=left+'px';
+    quickMark.style.top=Math.max(10,top)+'px';
+  }
+  quickMark.onclick=e=>{
+    const btn=e.target.closest('button');
+    if (!btn && e.target!==quickMark) return;
+    quickMark.close();
+    if (btn?.hasAttribute('data-mark')) setMark(btn.dataset);
+    if (btn?.hasAttribute('data-details')) showPlayer(game.players[btn.dataset.details]);
+  };
+  quickMark.onclose=()=>schedule();
+
   function showPlayer(p) {
     const hidden = !revealed(p);
     const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}</dd>` : '';
@@ -957,8 +995,7 @@
       ${game.protected(p) ? '<p>藏孤 · 受'+game.guard.owner.name+'保护，不能成为牌的目标。</p>' : ''}
       ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
       ${skillSheet(p)}
-      ${hidden ? `<h3>推测身份</h3><div class="marks">${['忠','反','内','?'].map(r=>
-        `<button data-mark="${p.id}" data-as="${r}" aria-pressed="${marks[p.id] === r}">${badge(r)}${roles[r]?.name || '清除'}</button>`).join('')}</div>`
+      ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`
       : `<p>${roles[p.role].goal}</p>`}
       ${p.skills.includes('服毒') ? '<p>本回合用酒次数 · '+(p.drank ? '已用' : '可用')+'，濒死自救不受此限制。</p>' : ''}
       ${p.linked ? '<p>连环状态</p>' : ''}
@@ -1020,10 +1057,10 @@
       <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。存牌公开弃置时，每张【毒】令当时的装备者失去 1 点体力。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点击武将可查看技能、标签和状态，或标记身份。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
+      <p>点击武将可查看技能、标签和状态。点「？」或已标记的身份可快速改判或清除，只有自己能看到。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
       <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
       <p>使用【借刀杀人】时，先点装备武器的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
-      <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点击身份徽章可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
+      <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点「？」再选「查看武将」可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
       <button class="secondary wide" data-catalog>查看全部牌效</button>
       <h3>自备牌图</h3>
       <p>按牌名给图片命名，例如「顺手牵羊.png」或「杀.png」。可多选 PNG、JPG、WebP。仅在本页使用，刷新后清空。</p>
@@ -1225,6 +1262,8 @@
   });
   gameBoard.addEventListener('click',e=>{
     const seat = e.target.closest('[data-seat]');
+    const guess=e.target.closest('[data-guess]');
+    if (seat && guess) return openMark(guess);
     if (seat && seatRequest && e.target.closest('.badge')) showPlayer(game.players[seat.dataset.seat]);
     else if (seat) selectSeat(game.players[seat.dataset.seat]);
     else if (e.target.closest('.table') && !e.target.closest('button') && selected.length) resetChoice();
@@ -1282,8 +1321,7 @@
       $('art-status').textContent = '已清空自备牌图。';
     }
     if ('mark' in data) {
-      marks[data.mark] = data.as;
-      render();
+      setMark(data);
       close();
     }
     if ('pack' in data) catalog(data.pack);
@@ -1362,16 +1400,21 @@
   };
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') hideTip();
-    if (panel.open || artView.open) return;
+    if (panel.open || artView.open || quickMark.open) return;
     if (gameBoard.hidden) {
       if (e.key==='Escape' && page!=='home') openLobby();
       return;
+    }
+    if (e.key.toLowerCase()==='m' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const guess=e.target.closest('[data-seat]')?.querySelector('[data-guess]');
+      if (guess) return openMark(guess);
     }
     if (e.key === 'Escape') seatRequest?.skill ? pass() : resetChoice();
     if (e.key === 'Enter' && ready() && !e.target.closest('button')) accept();
   });
 
   window.addEventListener('resize',() => {
+    if (quickMark.open) quickMark.close();
     hideTip();
     if (gameBoard.hidden) return;
     TableMotion.clear();
