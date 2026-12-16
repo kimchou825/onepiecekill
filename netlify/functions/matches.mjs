@@ -2,7 +2,7 @@ import game from '../../game.js';
 
 export const config = {
   path:'/api/matches',
-  rateLimit:{windowLimit:6,windowSize:60,aggregateBy:['ip','domain']}
+  rateLimit:{action:'rate_limit',windowLimit:6,windowSize:60,aggregateBy:['ip','domain']}
 };
 
 const origin='https://kimchou825.github.io';
@@ -13,7 +13,7 @@ const roles=game.identities.slice().sort().join('');
 const format='canghai-community-v1';
 const headers={
   'Access-Control-Allow-Origin':origin,
-  'Access-Control-Allow-Methods':'POST, OPTIONS',
+  'Access-Control-Allow-Methods':'HEAD, POST, OPTIONS',
   'Access-Control-Allow-Headers':'Content-Type',
   'Cache-Control':'no-store','Vary':'Origin'
 };
@@ -32,7 +32,7 @@ function valid(row,saved=false) {
 
 // Both URL and allowed operations are fixed here. Never proxy arbitrary GitHub
 // requests, and never pass GitHub responses or diagnostic text to players.
-async function append(row,token) {
+async function handleRepository(row,token) {
   const signal=AbortSignal.timeout(12000);
   const github=(url,body)=>fetch(url,{
     method:body?'PUT':'GET',redirect:'error',signal,
@@ -43,7 +43,8 @@ async function append(row,token) {
   const check=await github(base);
   if (!check.ok) return reply(503);
   const meta=await check.json();
-  if (meta.private!==true || meta.id!==1498673725 || meta.full_name!==repository) return reply(503);
+  if (meta.private!==true || meta.id!==1498673725 || meta.full_name!==repository || meta.permissions?.push===false) return reply(503);
+  if (!row) return reply(204);
 
   // Distribute writes across 16 files. The same game always hits the same
   // shard, including after a lost response or a retry on another day.
@@ -78,6 +79,12 @@ async function append(row,token) {
 export default async function handler(request) {
   if (request.headers.get('origin')!==origin) return reply(403);
   if (request.method==='OPTIONS') return reply(204);
+  const token=globalThis.Netlify?.env?.get('CANGHAI_STATS_TOKEN') ?? process.env.CANGHAI_STATS_TOKEN;
+  if (request.method==='HEAD') {
+    if (!token?.startsWith('github_pat_')) return reply(503);
+    try { return await handleRepository(null,token); }
+    catch { return reply(503); }
+  }
   if (request.method!=='POST') return reply(405);
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||'')) return reply(415);
   if (Number(request.headers.get('content-length'))>2048) return reply(413);
@@ -88,8 +95,7 @@ export default async function handler(request) {
     row=JSON.parse(new TextDecoder().decode(body));
     if (!valid(row)) return reply(400);
   } catch { return reply(400); }
-  const token=process.env.CANGHAI_STATS_TOKEN;
   if (!token?.startsWith('github_pat_')) return reply(503);
-  try { return await append({...row,time:Date.now()},token); }
+  try { return await handleRepository({...row,time:Date.now()},token); }
   catch { return reply(503); }
 }

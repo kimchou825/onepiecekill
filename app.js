@@ -1479,11 +1479,20 @@
   }
 
   const service=document.querySelector('meta[name=community-endpoint]').content;
-  const endpoint=/^https:\/\/[a-z0-9-]+\.netlify\.app\/api\/matches$/.test(service) ? service : '';
+  const endpoint=location.origin==='https://kimchou825.github.io' && /^https:\/\/[a-z0-9-]+\.netlify\.app\/api\/matches$/.test(service) ? service : '';
   const sharing=Community.reporter(endpoint,()=>localStorage,updateSharing);
+  let readyToShare=false, checkAfter=0;
+  async function checkSharing() {
+    if (!endpoint || sharing.enabled() || Date.now()<checkAfter) return;
+    checkAfter=Date.now()+60000;
+    readyToShare=await Community.ready(endpoint);
+    if (readyToShare) checkAfter=Date.now()+300000;
+    updateSharing();
+  }
   function shareControls(result=false) {
     if (!endpoint) return '';
-    return `<div class="share-report">
+    checkSharing();
+    return `<div class="share-report" hidden>
       <label><input type="checkbox" data-share-results ${result?'data-current':''}>
         自愿分享${result?'本局及之后的':'之后的'}普通对局，帮助调整武将平衡</label>
       <small>通过 Netlify 向开发者的私有仓库提交随机对局编号、规则版本、胜方和八席武将及身份。无需账号，可随时关闭。已提交的战绩会保留。</small>
@@ -1491,7 +1500,9 @@
     </div>`;
   }
   function updateSharing() {
-    for (const input of document.querySelectorAll('[data-share-results]')) input.checked=sharing.enabled();
+    const enabled=sharing.enabled();
+    for (const el of document.querySelectorAll('.share-report')) el.hidden=!enabled && !readyToShare;
+    for (const input of document.querySelectorAll('[data-share-results]')) input.checked=enabled;
     for (const el of document.querySelectorAll('[data-share-status]')) el.textContent=sharing.status();
     for (const btn of document.querySelectorAll('[data-retry-share]')) btn.hidden=!sharing.status().includes('未完成');
   }
@@ -1500,7 +1511,11 @@
     sharing.toggle(e.target.checked);
     if (e.target.checked && e.target.hasAttribute('data-current') && !demo) sharing.submit(game,rulesVersion);
   });
-  window.addEventListener('online',()=>sharing.flush());
+  window.addEventListener('online',()=>{
+    checkAfter=0;
+    if (document.querySelector('.share-report')) checkSharing();
+    sharing.flush();
+  });
   window.addEventListener('storage',()=>updateSharing());
   sharing.flush();
 

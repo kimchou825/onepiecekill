@@ -59,6 +59,7 @@ test('校验来源、方法、字段、长度、身份和武将，非法请求�
   assert.equal((await submit({...row,extra:'x'.repeat(2049)})).status,413);
   delete process.env.CANGHAI_STATS_TOKEN;
   assert.equal((await submit()).status,503);
+  assert.equal((await submit(row,'HEAD')).status,503);
   assert.equal(mock.mock.callCount(),0);
 });
 
@@ -130,4 +131,29 @@ test('只在同意后提交新结算，离线重试沿用同一编号，关闭�
   client.toggle(false);
   await connect().flush();
   assert.deepEqual([...data],[['zhulu:match:1:old','private']]);
+});
+
+test('战绩服务就绪检查只核对私有仓库，不会添加对局或返回仓库数据',async t=>{
+  const db=repo(t);
+  const res=await submit(row,'HEAD');
+  assert.equal(res.status,204);
+  assert.equal(await res.text(),'');
+  assert.equal(db.files.size,0);
+  assert.equal(globalThis.fetch.mock.callCount(),1);
+});
+
+test('分享入口只在服务就绪时启用，探测请求无战绩、无凭据，不接受错误页面',async()=>{
+  for (const status of [200,204,404,503]) {
+    let probe;
+    const ready=await Community.ready(url,async(_,options)=>{
+      probe=options;
+      return new Response(null,{status});
+    });
+    assert.equal(ready,status===204);
+    assert.equal(probe.method,'HEAD');
+    assert.equal(probe.credentials,'omit');
+    assert.equal(probe.referrerPolicy,'no-referrer');
+    assert.equal(probe.body,undefined);
+  }
+  assert.equal(await Community.ready(url,async()=>{throw new Error();}),false);
 });

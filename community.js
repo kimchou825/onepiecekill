@@ -2,6 +2,19 @@
 
 // Separate opt-in queue. Personal sync records and credentials never enter it.
 const Community = (()=>{
+  // Check deployment without submitting a match, cookies, or a player identity.
+  async function ready(endpoint,request=fetch) {
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),8000);
+    try {
+      const response=await request(endpoint,{
+        method:'HEAD',credentials:'omit',referrerPolicy:'no-referrer',
+        redirect:'error',cache:'no-store',signal:controller.signal
+      });
+      return response.status===204;
+    } catch { return false; }
+    finally { clearTimeout(timer); }
+  }
   function reporter(endpoint,getStorage,onChange,{request=fetch,uuid=()=>crypto.randomUUID()}={}) {
     const prefix='canghai:reports:'+endpoint+':';
     const consent=prefix+'enabled';
@@ -80,6 +93,6 @@ const Community = (()=>{
     }
     return {enabled,toggle,submit,flush,status:()=>message};
   }
-  return {reporter};
+  return {reporter,ready};
 })();
 if (typeof module!=='undefined') module.exports=Community;
