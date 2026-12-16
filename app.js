@@ -703,6 +703,7 @@
   function skillSheet(h) {
     return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
+      ${name === '感化' && h.reformUsed ? '<small>本回合已发动</small>' : ''}
       ${name === '服毒' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}

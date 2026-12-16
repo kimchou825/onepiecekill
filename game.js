@@ -34,7 +34,7 @@ const ZhuLu = (() => {
     大话: '锁定技，游戏开始时，你声明一个角色和一个数字，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离视为1。\n你的摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
     欺君: '锁定技，若你选择的角色的死亡次序不是你声明的数字，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】，所有选择“相信”的角色失去一点体力。然后你失去【大话】。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
-    感化: '当你受到伤害时，你可以令伤害来源选择一项：',
+    感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
     共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
     遇害: '锁定技，当你发动【共处】时，被指定的目标视为对你使用一张无距离限制【杀】',
     橘园: '当你使用【杀】对别人造成伤害后，你可以选择除你以外的至多X名角色（若你的体力值为1，则可以选择自己），令其回复一点体力。（X为此杀造成的伤害值）',
@@ -186,6 +186,7 @@ const ZhuLu = (() => {
       for (const p of this.players) {
         p.inspired = 0;
         p.drank = false;
+        p.reformUsed = false;
       }
       this.attacks = 0;
       this.wineTargets = new Set();
@@ -1035,9 +1036,10 @@ const ZhuLu = (() => {
     }
 
     *offerReform(p,source,amount) {
-      if (!source?.alive || !p.skills.includes('感化') || amount<=0) return false;
-      const reason = `${source.name}将对你造成 ${amount} 点伤害。发动后，由其选择取消伤害并回血或摸牌，或付出代价继续造成伤害。`;
+      if (!source?.alive || !p.skills.includes('感化') || p.reformUsed || amount<=0) return false;
+      const reason = `${source.name}将对你造成 ${amount} 点伤害。【感化】每回合限一次。发动后，由其选择取消伤害并回血或摸牌，或付出代价继续造成伤害。`;
       if (!(yield* this.confirm(p,'感化',reason))) return false;
+      p.reformUsed = true;
 
       const [heal,draw,lose,discard] = skillOptions.感化;
       const options = skillOptions.感化.filter(option=>option!==discard || source.hand.length>=2);

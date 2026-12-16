@@ -2394,6 +2394,34 @@ test('遇害未闪避时感化由伤害来源选择，先摸两张，再分别�
   assert.equal(g.discard.filter(x=>x===c).length,1);
 });
 
+test('感化放弃不耗次数，换伤害来源或额外出牌阶段不刷新，其他角色回合开始时刷新',()=>{
+  const g=otohimeGame(), [p,q,r]=g.players;
+  const prompts=[];
+  const respond=req=>{
+    if (req.title!=='感化') return;
+    if (req.p!==p) return req.options[0];
+    prompts.push(g.active);
+    return prompts.length===1 ? null : '发动';
+  };
+  exhaust(g.damage(p,q),respond);
+  exhaust(g.damage(p,q),respond);
+  assert.deepEqual(prompts,[p,p]);
+  assert.equal(p.hp,2);
+  g.extraPlay=true;
+  exhaust(g.damage(p,r),respond);
+  assert.equal(prompts.length,2);
+  assert.equal(p.hp,1);
+
+  const slash=card('攻');
+  q.hand=[slash];
+  exhaust(g.turn(q),req=>{
+    if (req.type==='play' && q.hand.includes(slash)) return {card:slash,targets:[p]};
+    return respond(req);
+  });
+  assert.deepEqual(prompts,[p,p,q]);
+  assert.equal(p.hp,1);
+});
+
 test('感化取消属性伤害，来源回血，不传导也不消耗鼓舞；可放弃，无来源不询问',()=>{
   const g=otohimeGame(), [p,q,r]=g.players;
   p.linked=r.linked=true;
@@ -2440,13 +2468,16 @@ test('感化第四项由伤害来源选两张手牌，不能用装备抵扣',()=
   });
   assert.deepEqual(q.hand,[b]);
   assert.equal(p.hp,2);
+  exhaust(g.damage(p,q),req=>assert.notEqual(req.title,'感化'));
+  assert.equal(p.hp,1);
+  g.resetTurn();
   exhaust(g.damage(p,q),req=>{
     if (req.title!=='感化') return;
     if (req.p===p) return '发动';
     assert.equal(req.options.length,3);
     return req.options[0];
   });
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,1);
 });
 
 test('共处在濒死自救时共享桃或酒的回复效果',()=>{
