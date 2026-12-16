@@ -1497,6 +1497,55 @@ test('护航可在他人换船、收到赠船或自己装备船只时摸牌，�
   assert.deepEqual([p.hand.length,q.hand.length],[4,2]);
 });
 
+test('寂静中护航摸牌只看新船对护航者是否可见，含换船和赠船',()=>{
+  for (const sameGroup of [false,true]) for (const gift of [false,true]) {
+    const g=escortGame(), [guard,wearer,sender,owner]=g.players;
+    g.active=gift ? sender : wearer;
+    g.silence={owner,group:sameGroup ? [guard,wearer,sender] : [wearer,sender]};
+    const ship=card(gift ? '战象' : '赤兔');
+    if (!gift) wearer.gear.push(card('大宛'),card('绝影'));
+    g.active.hand.push(ship);
+    g.pile=[card('闪'),card('攻')];
+    const prompts=[];
+    exhaust(g.play(g.active,ship,gift ? [wearer] : [],gift ? '赠予' : null),req=>{
+      if (req.title==='护航') prompts.push(req.p);
+      return reply(req);
+    });
+    assert.ok(wearer.gear.includes(ship));
+    assert.equal(g.isHidden(ship,guard),!sameGroup);
+    assert.deepEqual(prompts,sameGroup ? [guard] : []);
+    assert.deepEqual([guard.hand.length,wearer.hand.length],sameGroup ? [1,1] : [0,0]);
+    assert.equal(g.log.some(e=>e.text.includes('发动护航')),sameGroup);
+  }
+});
+
+test('护航按技能拥有者的视角判断船只，代闪时至少要有一艘可见的船',()=>{
+  const g=escortGame(), [viewer,wearer,guard,owner]=g.players;
+  viewer.skills=[];
+  guard.skills=['护航'];
+  guard.hand=[card('闪')];
+  g.active=wearer;
+  g.silence={owner,group:[viewer,wearer]};
+  const ship=card('赤兔');
+  assert.ok(g.equip(wearer,ship).next().done);
+  assert.equal(g.isHidden(ship,viewer),false);
+  assert.equal(g.isHidden(ship,guard),true);
+  const ask=()=>g.reply(wearer,'闪','测试',owner).next().value;
+  assert.equal(ask(),false);
+  g.silence=null;
+  assert.equal(ask(),false);
+  wearer.gear.push(card('绝影'));
+  assert.equal(ask().p,guard);
+  wearer.gear.pop();
+  g.silence={owner,group:[wearer,guard]};
+  assert.equal(ask(),false);
+  const prompt=g.equip(wearer,card('大宛')).next().value;
+  assert.equal(prompt.p,guard);
+  assert.equal(prompt.title,'护航');
+  g.silence=null;
+  assert.equal(ask().p,guard);
+});
+
 test('护航代闪只消耗代打者的牌，摸二后可把旧手牌暗置于牌堆顶',()=>{
   const g=escortGame(), [p,q,r]=g.players;
   const dodge=card('闪'), old=card('药'), spare=card('闪');

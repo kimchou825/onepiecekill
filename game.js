@@ -828,6 +828,7 @@ const ZhuLu = (() => {
     *escort(target) {
       for (const guard of this.order(target)) {
         if (guard === target || !guard.skills.includes('护航')) continue;
+        if (!target.gear.some(c => isShip(c) && !this.isHidden(c,guard))) continue;
         const dodge = yield* this.reply(guard,'闪',`护航 · 可替${target.name}打出【闪】`,target,{escort:true});
         if (!dodge) continue;
         this.signal(guard,target,true);
@@ -850,7 +851,7 @@ const ZhuLu = (() => {
         yield this.event(`${p.name} 借${this.equipmentName(p,'八卦阵')}避开攻击`,p,null,{ kind:'dodge' });
         return true;
       }
-      if (need === '闪' && !context.escort && p.gear.some(isShip)) {
+      if (need === '闪' && !context.escort) {
         const dodge = yield* this.escort(p);
         if (dodge) return dodge;
       }
@@ -1286,7 +1287,7 @@ const ZhuLu = (() => {
       p.gear.push(card);
       if (isShip(card)) {
         for (const guard of this.order(p)) {
-          if (!guard.skills.includes('护航')) continue;
+          if (!guard.skills.includes('护航') || this.isHidden(card,guard)) continue;
           const reason = guard===p ? '你装备了船只，是否摸 2 张牌？' :
             `${p.name} 装备了船只，是否令其与你各摸 1 张牌？`;
           if (!(yield* this.confirm(guard,'护航',reason,threat(this,guard,p)<0))) continue;
