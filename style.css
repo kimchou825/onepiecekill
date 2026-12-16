@@ -1020,7 +1020,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .flying-card .face { transform: rotateY(180deg); }
 
-[data-inspect] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+[data-inspect],#discard,.discard-grid { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 #tip { text-align: left; font: 14px/1.55 "PingFang SC","Microsoft Yahei",sans-serif; }
 #tip b, #panel #tip b { color: var(--gold); }
 #tip { color: var(--ivory); }

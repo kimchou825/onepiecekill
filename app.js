@@ -613,16 +613,18 @@
     }
   }
   function render() {
-    // Seat buttons are rebuilt on every bot action, even while the mouse is still.
-    if (!hoverTarget && !playable(me).includes(previewCard)) hideTip();
+    const top = game.discard.at(-1);
+    // Keep the preview and its touch target stable across unrelated bot actions.
+    const inspectingTop = top && !game.isHidden(top) && top===topPreview;
+    if (!inspectingTop && !hoverTarget && !playable(me).includes(previewCard)) hideTip();
     TableMotion.clear();
     $('roles').innerHTML = Object.keys(roles).map(r => counts(
       identities.filter(role => role === r).length - game.players.filter(p => !p.alive && p.role === r).length, r
     )).join('');
     $('round').textContent = '第 ' + game.round + ' 轮';
     $('draw-count').textContent = game.pile.length;
-    const top = game.discard.at(-1);
-    $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
+    if (inspectingTop) $('discard').querySelector(':scope > span:last-child b').textContent = game.discard.length;
+    else $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
@@ -857,7 +859,7 @@
   }
   function cardDialog(title,reason,choices,skip = '',browse = false,multi = null) {
     const touch = matchMedia('(hover:none)').matches;
-    const hint = touch ? '点击查看牌效' : '悬停查看牌效';
+    const hint = touch ? (browse ? '点击或长按查看牌效' : '点击查看牌效') : '悬停查看牌效';
     const columns = Math.min(choices.length,4);
     const confirm = multi ? '<button data-confirm></button>' :
       `<button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button>`;
@@ -1104,7 +1106,7 @@
       <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。存牌公开弃置时，每张【毒】令当时的装备者失去 1 点体力。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点击武将可查看技能、标签和状态。点「？」或已标记的身份可快速改判或清除，只有自己能看到。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。弃牌堆和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
+      <p>点击武将可查看技能、标签和状态。点「？」或已标记的身份可快速改判或清除，只有自己能看到。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。轻点弃牌堆展开列表，长按堆顶或列表中的明牌可查看牌效。列表和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
       <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
       <p>使用【借刀杀人】时，先点装备武器的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
       <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点「？」再选「查看武将」可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
@@ -1254,21 +1256,49 @@
     // Some touch browsers send a MouseEvent for the synthesized click.
     return e.pointerType ? e.pointerType !== 'mouse' : e.detail > 0 && touchInput;
   }
+  function inspectFace(target) {
+    const slot = target?.closest?.('#discard, .discard-grid > div');
+    return slot ? slot.querySelector('[data-inspect]') : target?.closest?.('[data-inspect]');
+  }
+  let discardPress, topPreview, heldDiscard = false;
+  function cancelDiscardPress() {
+    clearTimeout(discardPress?.timer);
+    discardPress = null;
+  }
   function hideTip() {
+    cancelDiscardPress();
     clearTimeout(hoverTimer);
     hoverTarget = null;
-    previewCard = null;
+    topPreview = previewCard = null;
     const tip = $('tip');
     tip.hidden = true;
     if (tip.parentElement === panel) document.body.append(tip);
   }
   document.addEventListener('pointerdown',e=>{
     touchInput = e.pointerType !== 'mouse';
+    heldDiscard = false;
     hideTip();
+    if (!touchInput || !e.isPrimary || !e.target.closest('#discard, .discard-grid')) return;
+    const face = inspectFace(e.target);
+    if (!face) return;
+    const card = deck[Number(face.dataset.inspect)];
+    const onTop = !!face.closest('#discard');
+    if (onTop) topPreview = card;
+    const timer = setTimeout(()=>{
+      if (!face.isConnected) return;
+      heldDiscard = onTop;
+      showTip(face,card);
+    },420);
+    discardPress = {timer,id:e.pointerId,x:e.clientX,y:e.clientY};
   });
+  document.addEventListener('pointermove',e=>{
+    const press = discardPress;
+    if (press?.id===e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) hideTip();
+  });
+  document.addEventListener('pointerup',cancelDiscardPress);
   document.addEventListener('pointercancel',hideTip);
   document.addEventListener('contextmenu',e=>{
-    if (e.target.closest('[data-inspect], [data-seat]')) e.preventDefault();
+    if (e.target.closest('[data-inspect], [data-seat], #discard, .discard-grid')) e.preventDefault();
   });
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
@@ -1287,13 +1317,17 @@
   });
   window.addEventListener('blur',hideTip);
   document.addEventListener('pointerover',e=>{
-    const el = e.target.closest('[data-inspect]');
-    if (el && e.pointerType==='mouse' && !e.buttons && !el.contains(e.relatedTarget))
-      showTip(el,deck[Number(el.dataset.inspect)]);
+    if (e.pointerType!=='mouse' || e.buttons) return;
+    const el = inspectFace(e.target);
+    if (!el || el===inspectFace(e.relatedTarget)) return;
+    const card = deck[Number(el.dataset.inspect)];
+    if (el.closest('#discard')) topPreview = card;
+    showTip(el,card);
   });
   document.addEventListener('pointerout',e=>{
-    const el = e.target.closest('[data-inspect]');
-    if (el && e.pointerType==='mouse' && !el.contains(e.relatedTarget)) hideTip();
+    if (e.pointerType!=='mouse') return;
+    const el = inspectFace(e.target);
+    if (el && el!==inspectFace(e.relatedTarget)) hideTip();
   });
   $('hand').addEventListener('click', e=>{
     const el = e.target.closest('[data-card]');
@@ -1327,7 +1361,7 @@
     if (isTap(e)) {
       const choice = btn?.matches('.choice-grid button:not([data-option])');
       if (choice) markCard([...btn.parentElement.children].indexOf(btn));
-      const face = e.target.closest('[data-inspect]') || btn?.querySelector('[data-inspect]');
+      const face = inspectFace(e.target) || btn?.querySelector('[data-inspect]');
       if (face) showTip(face,deck[Number(face.dataset.inspect)]);
       if (choice) return;
     }
@@ -1436,7 +1470,11 @@
   $('new').onclick = ()=>showNew();
   $('close').onclick = close;
   $('draw').onclick = () => catalog();
-  $('discard').onclick = showDiscard;
+  $('discard').onclick = e=>{
+    // Touch browsers can synthesize a click after a long press.
+    if (heldDiscard && isTap(e)) return;
+    showDiscard();
+  };
   $('log').onclick = showLog;
   $('replay').onclick = showReplay;
   panel.addEventListener('cancel',e=>{ e.preventDefault(); close(); });
