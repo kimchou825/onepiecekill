@@ -96,7 +96,7 @@ test('并发提交自动合并，重复提交去重，只有仓库拥有者能�
   assert.equal(db.counts().writes,3);
 });
 
-test('只在同意后提交新结算，离线重试沿用同一编号，关闭分享清空队列且不动个人战绩',async()=>{
+test('默认提交新结算，离线重试沿用同一编号，关闭上传清空队列且不动个人战绩',async()=>{
   const data=new Map([['zhulu:match:1:old','private']]);
   const store={get length(){return data.size;},key:i=>[...data.keys()][i],getItem:k=>data.get(k),
     setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
@@ -110,8 +110,7 @@ test('只在同意后提交新结算，离线重试沿用同一编号，关闭�
   const connect=()=>Community.reporter(url,()=>store,()=>{},{uuid:()=>row.id,request});
   const client=connect();
   const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role])=>({name,role,hand:['private']}))};
-  await client.submit(match,row.version);
-  client.toggle(true);
+  assert.equal(client.enabled(),true);
   await client.submit({...match,phase:'出牌'},row.version);
   assert.equal(requests.length,0);
   await client.submit(match,row.version);
@@ -127,10 +126,22 @@ test('只在同意后提交新结算，离线重试沿用同一编号，关闭�
   assert.equal(requests.length,2);
   offline=true;
   await client.submit({...match},row.version);
-  assert.equal(data.size,3);
+  assert.equal(data.size,2);
   client.toggle(false);
   await connect().flush();
-  assert.deepEqual([...data],[['zhulu:match:1:old','private']]);
+  assert.equal(data.get('zhulu:match:1:old'),'private');
+  assert.equal([...data.keys()].some(key=>key.includes('pending:')),false);
+  const reloaded=connect();
+  assert.equal(reloaded.enabled(),false);
+  const skipped={...match};
+  await reloaded.submit(skipped,row.version);
+  reloaded.toggle(true);
+  await reloaded.submit(skipped,row.version);
+  assert.equal(requests.length,3);
+  offline=false;
+  await reloaded.submit({...match},row.version,true);
+  assert.deepEqual(JSON.parse(requests[3].opts.body),{...row,tutorial:true});
+  assert.equal(requests[3].opts.keepalive,true);
 });
 
 test('战绩服务就绪检查只核对私有仓库，不会添加对局或返回仓库数据',async t=>{
@@ -142,7 +153,7 @@ test('战绩服务就绪检查只核对私有仓库，不会添加对局或返�
   assert.equal(globalThis.fetch.mock.callCount(),1);
 });
 
-test('分享入口只在服务就绪时启用，探测请求无战绩、无凭据，不接受错误页面',async()=>{
+test('服务检查不发送战绩或凭据，不接受错误页面',async()=>{
   for (const status of [200,204,404,503]) {
     let probe;
     const ready=await Community.ready(url,async(_,options)=>{
@@ -156,4 +167,38 @@ test('分享入口只在服务就绪时启用，探测请求无战绩、无凭�
     assert.equal(probe.body,undefined);
   }
   assert.equal(await Community.ready(url,async()=>{throw new Error();}),false);
+});
+
+test('体验局独立标记，重复上传不累计，兼容原来没有标记的普通局',async t=>{
+  const db=repo(t);
+  assert.equal((await submit()).status,204);
+  const demo={...row,id:row.id.slice(0,-1)+'3',tutorial:true};
+  assert.equal((await submit(demo)).status,204);
+  assert.equal((await submit(demo)).status,204);
+  assert.equal((await submit({...row,tutorial:'yes'})).status,400);
+  assert.equal((await submit({...row,tutorial:true})).status,409);
+  assert.equal(db.counts().writes,2);
+  const records=await MatchSync.community(db.secret);
+  assert.equal(records.length,2);
+  assert.equal(records.filter(r=>r.tutorial).length,1);
+});
+
+test('损坏与被拒绝的旧记录不会阻塞新对局，未配置后台时不发送请求',async()=>{
+  const prefix='canghai:reports:'+url+':pending:';
+  const data=new Map([[prefix+'broken','{'],[prefix+'old',JSON.stringify({...row,id:'old'})]]);
+  const store={get length(){return data.size;},key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null,
+    setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  const requests=[];
+  const request=async(_,opts)=>{
+    const entry=JSON.parse(opts.body);
+    requests.push(entry.id);
+    return new Response(null,{status:entry.id==='old'?400:204});
+  };
+  const client=endpoint=>Community.reporter(endpoint,()=>store,()=>{},{uuid:()=>row.id,request});
+  const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role])=>({name,role}))};
+  await client('').submit(match,row.version);
+  assert.equal(requests.length,0);
+  await client(url).submit(match,row.version);
+  assert.deepEqual(requests,['old',row.id]);
+  assert.equal(data.has(prefix+row.id),false);
 });

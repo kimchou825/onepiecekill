@@ -1843,6 +1843,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .hero-launch { padding:16px 0 0; background:none; justify-content:center; }
 #content .replace-tip { margin:0; padding:5px 14px; font-size:12px; background:#f3d7ac; }
 #content .report-saved { font-size:13px; color:#61523d; }
+.results + .result-links { margin-top:14px; }
 .result-links button { flex:1; padding:7px 0; border:1px solid #947340; border-radius:4px; background:#fdf2d977; color:#593615; }
 @media (max-width:680px) {
   #archive .hero-picker { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -1884,12 +1885,16 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .remember { display:flex; align-items:center; gap:5px; }
 #content [data-sync-status] { background:#29716515; color:#194d48; padding:6px 10px; border-left:2px solid #297165; font-size:14px; }
 
-.share-report { margin:12px 0; padding:10px 12px; border:1px solid #bb995666; border-radius:5px; font:14px/1.55 sans-serif; }
-.share-report label { display:flex; gap:8px; align-items:center; cursor:pointer; }
-.share-report input { width:17px; height:17px; flex:none; accent-color:#207866; }
-.share-report small { display:block; font-size:12px; opacity:.84; margin-top:4px; }
-.share-report button { text-decoration:underline; }
-.share-report [data-share-status] { font-size:13px; }
+.report-settings { flex:none; font:13px/1.55 sans-serif; color:#674c2b; }
+.setup ~ .report-settings { background:#e8d4ad; padding:0 14px; max-height:32dvh; overflow:auto; border-top:1px solid var(--rule); }
+.setup ~ .report-settings + .launch { padding-top:2px; border-top:0; }
+.report-settings summary,.personal-sync summary { cursor:pointer; padding:6px 0; }
+.setup ~ .report-settings summary { text-align:center; }
+.report-settings label { display:flex; gap:8px; align-items:center; cursor:pointer; padding:4px 0; font-weight:600; }
+.report-settings input { width:16px; height:16px; flex:none; accent-color:#207866; }
+.report-settings small { display:block; font-size:12px; margin:4px 0 8px; }
+.personal-sync { color:#e3c991; font-size:14px; margin-top:12px; }
+.personal-sync .sync-bar { margin:6px 0; }
 .report-source { display:flex; border-bottom:1px solid #bc9b61a6; margin:0 0 12px; }
 .report-source button { flex:1; padding:7px 0; color:#bbccc5; }
 .report-source button[aria-pressed="true"] { box-shadow:inset 0 -2px #e2bb73; color:#ffdda2; background:#ce9f4814; }

@@ -20,7 +20,7 @@ const headers={
 const reply=status=>new Response(null,{status,headers});
 
 function valid(row,saved=false) {
-  return row && Object.keys(row).length===(saved?5:4) &&
+  return row && Object.keys(row).length===(saved?5:4)+(row.tutorial===true?1:0) &&
     (!saved || Number.isSafeInteger(row.time)) &&
     typeof row.id==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(row.id) &&
     typeof row.version==='string' && /^[0-9a-f]{12}$/.test(row.version) &&
@@ -62,7 +62,7 @@ async function handleRepository(row,token) {
           !data.matches.every(m=>valid(m,true) && m.id[0]===shard)) return reply(503);
       matches=data.matches;
       const old=matches.find(m=>m.id===row.id);
-      if (old) return reply(old.version===row.version && old.winner===row.winner &&
+      if (old) return reply(old.version===row.version && old.winner===row.winner && old.tutorial===row.tutorial &&
         JSON.stringify(old.seats)===JSON.stringify(row.seats) ? 204 : 409);
     } else if (res.status!==404) return reply(503);
     matches.push(row);

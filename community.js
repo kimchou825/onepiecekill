@@ -1,8 +1,8 @@
 'use strict';
 
-// Separate opt-in queue. Personal sync records and credentials never enter it.
+// Only new settlements enter this queue. A random ID identifies a single
+// result across retries, never a device, account or personal journal entry.
 const Community = (()=>{
-  // Check deployment without submitting a match, cookies, or a player identity.
   async function ready(endpoint,request=fetch) {
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),8000);
@@ -17,13 +17,12 @@ const Community = (()=>{
   }
   function reporter(endpoint,getStorage,onChange,{request=fetch,uuid=()=>crypto.randomUUID()}={}) {
     const prefix='canghai:reports:'+endpoint+':';
-    const consent=prefix+'enabled';
+    const preference=prefix+'enabled';
     const queue=prefix+'pending:';
-    const ids=new WeakMap();
-    let retry;
-    let controller, message='';
+    const seen=new WeakSet();
+    let retry, controller, message='', disabled=false;
     function enabled() {
-      try { return !!endpoint && getStorage().getItem(consent)==='yes'; }
+      try { return !!endpoint && !disabled && getStorage().getItem(preference)!=='no'; }
       catch { return false; }
     }
     function keys() {
@@ -35,63 +34,82 @@ const Community = (()=>{
       return result;
     }
     function notify(text) { message=text; onChange(); }
+    function stop() {
+      clearTimeout(retry);
+      controller?.abort();
+    }
     function toggle(on) {
       if (!endpoint) return;
+      disabled=!on;
+      if (!on) stop();
       try {
         const store=getStorage();
-        if (on) store.setItem(consent,'yes');
-        else {
-          clearTimeout(retry);
-          controller?.abort();
-          store.removeItem(consent);
-          for (const key of keys()) store.removeItem(key);
-        }
-        notify(on?'已开启，等待新对局结算。':'已关闭分享。');
-      } catch { notify('浏览器存储不可用，请检查设置。'); }
+        store.setItem(preference,on?'yes':'no');
+        if (!on) for (const key of keys()) store.removeItem(key);
+        disabled=false;
+        notify(on?'已开启，从下一次结算起生效。':'已关闭，已清空待上传战绩。');
+      } catch { notify('无法保存设置，请检查浏览器存储权限。'); }
     }
-    function submit(game,version) {
-      if (!enabled() || game.phase!=='结算' || !game.winner || ids.has(game)) return;
+    function submit(game,version,tutorial=false) {
+      if (game.phase!=='结算' || !game.winner || seen.has(game)) return;
+      seen.add(game);
+      if (!enabled()) return;
       try {
         const id=uuid();
         const row={id,version,winner:game.winner,seats:game.players.map(p=>[p.name,p.role])};
+        if (tutorial) row.tutorial=true;
         getStorage().setItem(queue+id,JSON.stringify(row));
-        ids.set(game,id);
-      } catch { notify('无法保存待分享的对局。'); return; }
+      } catch { notify('无法在本机暂存本局战绩。'); return; }
       return flush();
+    }
+    function later(delay) {
+      retry=setTimeout(flush,delay);
+      retry.unref?.();
     }
     async function flush() {
       if (!enabled() || controller) return;
       clearTimeout(retry);
       const run=controller=new AbortController();
-      let sent=false;
+      let sent=false, failed=false;
       try {
+        // A malformed or permanently rejected record must not block later games.
+        const skipped=new Set();
         while (enabled() && !run.signal.aborted) {
-          const key=keys()[0];
+          const key=keys().find(k=>!skipped.has(k));
           if (!key) {
-            if (sent) notify('已分享，感谢参与平衡测试。');
+            if (failed) notify('部分战绩未能上传，已保留在本机。');
+            else if (sent) notify('战绩已上传。');
             return;
           }
-          notify('正在分享战绩…');
-          const {id,version,winner,seats}=JSON.parse(getStorage().getItem(key));
+          let row;
+          try { row=JSON.parse(getStorage().getItem(key)); } catch { /* damaged local entry */ }
+          if (!row || key!==queue+row.id) { skipped.add(key); failed=true; continue; }
+          const {id,version,winner,seats}=row;
+          const payload={id,version,winner,seats};
+          if (row.tutorial===true) payload.tutorial=true;
           const timer=setTimeout(()=>run.abort(),18000);
           let response;
           try {
             response=await request(endpoint,{
               method:'POST',headers:{'Content-Type':'application/json'},
-              body:JSON.stringify({id,version,winner,seats}),signal:run.signal,
+              body:JSON.stringify(payload),signal:run.signal,keepalive:true,
               credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'
             });
           } finally { clearTimeout(timer); }
-          if (response.status===429) retry=setTimeout(flush,65000);
+          if (!enabled()) return;
+          if ([400,409,413].includes(response.status)) { skipped.add(key); failed=true; continue; }
           if (response.status!==204) throw new Error();
           getStorage().removeItem(key);
           sent=true;
         }
       } catch {
-        if (enabled()) notify('分享未完成，已保留待重试的对局。');
+        if (enabled()) {
+          notify('战绩已暂存，稍后自动重试。');
+          later(65000);
+        }
       } finally { controller=null; }
     }
-    return {enabled,toggle,submit,flush,status:()=>message};
+    return {enabled,toggle,submit,flush,stop,status:()=>message};
   }
   return {reporter,ready};
 })();

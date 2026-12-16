@@ -7,8 +7,8 @@ GitHub Pages 继续托管游戏。Netlify Functions 在生产环境接收对局�
 1. 在 [现有 Netlify 项目](https://app.netlify.com/projects/canghai-stats-kimchou825) 的 Project configuration → Build & deploy → Continuous deployment 下选择 Link repository，关联游戏代码仓库 `kimchou825/onepiecekill` 的 `main` 分支，使用根目录的 `netlify.toml`。发布目录为 `netlify/public`，函数目录为 `netlify/functions`。不需要上传战绩仓库。
 2. 为后台单独[生成细粒度令牌](https://github.com/settings/personal-access-tokens/new?name=Canghai-Reports&contents=write)。在 Only select repositories 中仅选择私有的 `onepiecekill-stats`，Contents 选择 Read and write。GitHub 将权限授予整个所选仓库，请勿在里面存放其他秘密。
 3. 在 Netlify 项目中进入 **Project configuration → Environment variables → Add a variable**，名称填 `CANGHAI_STATS_TOKEN`，值填新令牌。选用可用的最小范围，仅供生产环境 Functions 使用，标记为敏感值。禁止在公开预览、未受信任的分支或外部贡献者的构建中提供令牌。保存后重新部署。不要将令牌写进网页、版本库、聊天或截图。
-4. 游戏已配置生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。首次打开数据页或普通结算页时，正式站点会发送一个不含战绩的 HEAD 请求。仅当后台可访问指定私有仓库且返回 204 时才展示首次分享选项。此检查不写入测试数据，最终写入权限以实际分享结果为准。已开启分享的玩家在服务中断时仍能关闭分享。
-5. 通过正式游戏页面完成一局普通对局，在结算时勾选分享。查看是否提示「已分享」。用仓库拥有者的个人同步连接进入「对局数据分析 → 玩家汇总」，确认新记录出现。个人战绩与汇总独立计数。
+4. 游戏已配置生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。正式网页默认在普通局和体验局结算后自动提交匿名战绩。玩家可在选将或规则中关闭统计。体验局带有 `tutorial: true` 标记，旧记录按普通局处理。
+5. 仓库拥有者可从「对局数据分析 → 跨设备同步 → GitHub 同步」查看服务状态。只读 HEAD 检查不会写入对局。实际结算后，可在「对局数据分析 → 玩家汇总」核对记录。个人和汇总分别计数。
 
 ## 运行与限制
 
