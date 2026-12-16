@@ -104,7 +104,7 @@
     }
     if (step.type === 'multi' && !auto) return showMulti();
     if (step.cue?.kind === 'showHand' && !auto) {
-      modal('赎女 · 展示手牌',`<p>${step.focus.name} 的手牌共 ${step.cue.cards.length} 张</p>
+      modal('赎女 · 展示手牌',`${cardHeading(step.focus.name+' 的手牌共 '+step.cue.cards.length+' 张')}
         <div class="share-cards">${step.cue.cards.map(c=>face(c)).join('')}</div>
         <button class="primary wide" data-continue>继续</button>`,true);
       return;
@@ -616,7 +616,8 @@
     const top = game.discard.at(-1);
     // Keep the preview and its touch target stable across unrelated bot actions.
     const inspectingTop = top && !game.isHidden(top) && top===topPreview;
-    if (!inspectingTop && !hoverTarget && !playable(me).includes(previewCard)) hideTip();
+    const inspectingHarvest = game.harvest?.has(previewCard) && !game.isHidden(previewCard);
+    if (!inspectingTop && !inspectingHarvest && !hoverTarget && !playable(me).includes(previewCard)) hideTip();
     TableMotion.clear();
     $('roles').innerHTML = Object.keys(roles).map(r => counts(
       identities.filter(role => role === r).length - game.players.filter(p => !p.alive && p.role === r).length, r
@@ -818,10 +819,13 @@
       <div class="result-links"><button data-home>返回首页</button><button data-replay>对局回放</button><button data-report>对局数据</button></div>
       <button class="primary wide" data-new>再来一局</button>`);
   }
+  function cardHeading(reason) {
+    const hint = matchMedia('(hover:none)').matches ? '长按明牌查看牌效' : '悬停明牌查看牌效';
+    return `<div class="choice-head"><p>${skillInline(reason)}</p><small>${hint}</small></div>`;
+  }
   function showMulti() {
-    const choices = step.options.map((c,i) =>
-      `<button data-option="${i}" class="${me.gear.includes(c) ? 'gear-cost' : ''}" aria-label="${cardName(c.name)} ${c.suit}${c.rank}">${face(c)}</button>`);
-    modal(step.title,`<p>${skillInline(step.reason)}</p>
+    const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : ''));
+    modal(step.title,`${cardHeading(step.reason)}
       <div class="share-cards">${choices.join('')}</div>
       <div class="share-actions"><button data-confirm></button></div>`,true);
     bindMulti(step.options,step.min,step.count);
@@ -850,7 +854,8 @@
     return game.isHidden(c) ? '装备区' : slotLabel(cards[c.name].slot);
   }
   function cardOption(action,index,card,caption = '') {
-    const hidden = !card || (game.isHidden(card,me) && !(action==='pick' && me.hand.includes(card)));
+    const ownHand = (action==='pick' || action==='option') && me.hand.includes(card);
+    const hidden = !card || (game.isHidden(card,me) && !ownHand);
     const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank;
     const art = hidden ? '<span class="back"><span class="filigree"></span>'+icon('crest')+'</span>' : face(card);
     const body = art+(caption ? '<small>'+caption+'</small>' : '');
@@ -859,12 +864,11 @@
   }
   function cardDialog(title,reason,choices,skip = '',browse = false,multi = null) {
     const touch = matchMedia('(hover:none)').matches;
-    const hint = touch ? (browse ? '点击或长按查看牌效' : '点击查看牌效') : '悬停查看牌效';
     const columns = Math.min(choices.length,4);
     const confirm = multi ? '<button data-confirm></button>' :
       `<button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button>`;
     const actions = browse ? '' : `<div class="share-actions">${skip}${confirm}</div>`;
-    modal(title,`<div class="choice-head"><p>${skillInline(reason)}</p><small>${hint}</small></div>
+    modal(title,`${cardHeading(reason)}
       <div class="choice-grid${browse ? ' discard-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,!browse);
     if (multi) return bindMulti(multi,1,Math.min(step.count,multi.length));
     if (!browse && pendingCard !== null) {
@@ -917,8 +921,7 @@
       $('accept').hidden = false;
       $('accept').disabled = false;
     }
-    const face = e.target.closest('[data-inspect]');
-    if (face && isTap(e)) showTip(face,deck[Number(face.dataset.inspect)]);
+    if (isTap(e)) showTip(inspectFace(e.target));
   };
   function showDiscard() {
     const title = '弃牌堆 · '+game.discard.length+' 张';
@@ -1052,7 +1055,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区</h3>
-      ${p.delays.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${p.delays.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.id}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '') {
@@ -1065,7 +1068,7 @@
       if (!prints.length) return '';
       const first = prints[0];
       const tags = prints.map(c =>
-        `<span class="print${red(c) ? ' red' : ''}" title="${c.pack}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('');
+        `<span class="print${red(c) ? ' red' : ''}" data-inspect="${c.id}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('');
       return `<article class="entry" data-key="${name}">
         <div class="sample" aria-hidden="true">${face(first)}</div>
         <div><b>${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
@@ -1106,7 +1109,7 @@
       <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。存牌公开弃置时，每张【毒】令当时的装备者失去 1 点体力。</p>
       <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
-      <p>点击武将可查看技能、标签和状态。点「？」或已标记的身份可快速改判或清除，只有自己能看到。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。轻点弃牌堆展开列表，长按堆顶或列表中的明牌可查看牌效。列表和牌库里的明牌也可点击查看。电脑上也可悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
+      <p>点击武将可查看技能、标签和状态。点「？」或已标记的身份可快速改判或清除，只有自己能看到。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。轻点弃牌堆展开列表。所有展示的明牌均可长按查看牌效，松手不会选牌。电脑上悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
       <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
       <p>使用【借刀杀人】时，先点装备武器的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
       <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点「？」再选「查看武将」可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
@@ -1182,7 +1185,8 @@
     }).join(''));
     $('content').scrollTop = $('content').scrollHeight;
   }
-  function showTip(el, c = playable(me).find(card => card.id === Number(el.dataset.card))) {
+  function showTip(el) {
+    const c = deck[el?.dataset.inspect];
     if (!c) return;
     const inHand = me?.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
     const info = inHand && game.asDodge(me,c)
@@ -1233,7 +1237,7 @@
     }
     const center = handPreview ? innerWidth/2 : rect.left + rect.width/2;
     tip.style.left = Math.max(8,Math.min(innerWidth-w-8,center-w/2))+'px';
-    if (touchInput && el.closest('.choice-grid')) {
+    if (el.closest('.choice-grid,.share-cards')) {
       const box = (el.closest('#harvest') || panel).getBoundingClientRect();
       if (box.top >= h+14) {
         tip.style.top = box.top-h-8+'px';
@@ -1256,17 +1260,19 @@
     // Some touch browsers send a MouseEvent for the synthesized click.
     return e.pointerType ? e.pointerType !== 'mouse' : e.detail > 0 && touchInput;
   }
+  // A card's caption and selection badge belong to the same hit area.
+  // Backs never carry a data-inspect identifier.
   function inspectFace(target) {
-    const slot = target?.closest?.('#discard, .discard-grid > div');
-    return slot ? slot.querySelector('[data-inspect]') : target?.closest?.('[data-inspect]');
+    const slot = target?.closest?.('[data-inspect], #discard, .choice-grid > *, .share-cards > *, .review-card, [data-card]');
+    return slot?.matches('[data-inspect]') ? slot : slot?.querySelector('[data-inspect]');
   }
-  let discardPress, topPreview, heldDiscard = false;
-  function cancelDiscardPress() {
-    clearTimeout(discardPress?.timer);
-    discardPress = null;
+  let cardPress, topPreview, heldCard = false;
+  function cancelCardPress() {
+    clearTimeout(cardPress?.timer);
+    cardPress = null;
   }
   function hideTip() {
-    cancelDiscardPress();
+    cancelCardPress();
     clearTimeout(hoverTimer);
     hoverTarget = null;
     topPreview = previewCard = null;
@@ -1276,29 +1282,41 @@
   }
   document.addEventListener('pointerdown',e=>{
     touchInput = e.pointerType !== 'mouse';
-    heldDiscard = false;
-    hideTip();
-    if (!touchInput || !e.isPrimary || !e.target.closest('#discard, .discard-grid')) return;
+    heldCard = false;
     const face = inspectFace(e.target);
-    if (!face) return;
-    const card = deck[Number(face.dataset.inspect)];
-    const onTop = !!face.closest('#discard');
-    if (onTop) topPreview = card;
+    if (!touchInput && face) return;
+    hideTip();
+    if (!touchInput || !e.isPrimary) return;
+    // Holding an anonymous choice must neither reveal it nor select it.
+    if (!face && !e.target.closest('.choice-grid button, .share-cards button')) return;
+    if (face?.closest('#discard')) topPreview = deck[face.dataset.inspect];
+    if (face?.closest('#hand,#harvest')) previewCard = deck[face.dataset.inspect];
+    const {clientX:x,clientY:y,pointerId:id} = e;
     const timer = setTimeout(()=>{
-      if (!face.isConnected) return;
-      heldDiscard = onTop;
-      showTip(face,card);
+      heldCard = true;
+      if (!face) return;
+      // A bot action may have re-rendered the hand or the harvest while held.
+      const current = inspectFace(document.elementFromPoint(x,y));
+      if (!current || current.dataset.inspect !== face.dataset.inspect) return;
+      showTip(current);
     },420);
-    discardPress = {timer,id:e.pointerId,x:e.clientX,y:e.clientY};
+    cardPress = {timer,id,x,y};
   });
   document.addEventListener('pointermove',e=>{
-    const press = discardPress;
+    const press = cardPress;
     if (press?.id===e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) hideTip();
   });
-  document.addEventListener('pointerup',cancelDiscardPress);
+  document.addEventListener('pointerup',cancelCardPress);
   document.addEventListener('pointercancel',hideTip);
+  // Intercept the synthetic click before even a multi-select button's onclick.
+  document.addEventListener('click',e=>{
+    if (!heldCard || !isTap(e)) return;
+    heldCard = false;
+    e.preventDefault();
+    e.stopPropagation();
+  },true);
   document.addEventListener('contextmenu',e=>{
-    if (e.target.closest('[data-inspect], [data-seat], #discard, .discard-grid')) e.preventDefault();
+    if (inspectFace(e.target) || e.target.closest('[data-seat], #discard, .discard-grid')) e.preventDefault();
   });
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
@@ -1320,9 +1338,9 @@
     if (e.pointerType!=='mouse' || e.buttons) return;
     const el = inspectFace(e.target);
     if (!el || el===inspectFace(e.relatedTarget)) return;
-    const card = deck[Number(el.dataset.inspect)];
-    if (el.closest('#discard')) topPreview = card;
-    showTip(el,card);
+    touchInput = false;
+    if (el.closest('#discard')) topPreview = deck[el.dataset.inspect];
+    showTip(el);
   });
   document.addEventListener('pointerout',e=>{
     if (e.pointerType!=='mouse') return;
@@ -1338,7 +1356,7 @@
     // Selecting rebuilds the hand. Anchor the preview to the new button.
     if (isTap(e) && !wasSelected) {
       previewCard = card;
-      showTip($('hand').querySelector(`[data-card="${card.id}"]`),card);
+      showTip($('hand').querySelector(`[data-inspect="${card.id}"]`));
     }
   });
   gameBoard.addEventListener('click',e=>{
@@ -1353,16 +1371,11 @@
   artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
-    if (btn?.matches('.review-card')) {
-      const face = btn.querySelector('[data-inspect]');
-      return showTip(face,deck[Number(face.dataset.inspect)]);
-    }
-    if (btn?.matches('.gear-slots button')) return showTip(btn,deck[Number(btn.dataset.inspect)]);
+    if (btn?.matches('.review-card, .gear-slots button')) return showTip(inspectFace(btn));
     if (isTap(e)) {
       const choice = btn?.matches('.choice-grid button:not([data-option])');
       if (choice) markCard([...btn.parentElement.children].indexOf(btn));
-      const face = inspectFace(e.target) || btn?.querySelector('[data-inspect]');
-      if (face) showTip(face,deck[Number(face.dataset.inspect)]);
+      showTip(inspectFace(e.target));
       if (choice) return;
     }
     if (!btn) return;
@@ -1470,11 +1483,7 @@
   $('new').onclick = ()=>showNew();
   $('close').onclick = close;
   $('draw').onclick = () => catalog();
-  $('discard').onclick = e=>{
-    // Touch browsers can synthesize a click after a long press.
-    if (heldDiscard && isTap(e)) return;
-    showDiscard();
-  };
+  $('discard').onclick = showDiscard;
   $('log').onclick = showLog;
   $('replay').onclick = showReplay;
   panel.addEventListener('cancel',e=>{ e.preventDefault(); close(); });

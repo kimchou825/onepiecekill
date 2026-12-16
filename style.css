@@ -1474,7 +1474,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   display:grid; gap:9px; margin:12px 1px;
   grid-template-columns:repeat(5,minmax(0,1fr)); text-align:center;
 }
-.share-cards button { position:relative; border-radius:6px; }
+.share-cards button { position:relative; min-width:0; border-radius:6px; }
 [data-option][aria-pressed=true] { outline:3px solid #25715a; background:#cce1ca; }
 [data-option][aria-pressed=true]::after {
   content:'✓'; position:absolute; top:-5px; right:-5px; width:19px;
@@ -1528,7 +1528,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 .choice-grid button { position:relative; min-width:0; border-radius:6px; text-align:center; }
 .choice-grid button:active .face, .choice-grid button:active .back { filter:brightness(.95); }
-.choice-grid .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }
+.choice-grid .back, .share-cards .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }
 .choice-grid small { display:block; color:var(--umber); margin-top:6px; overflow-wrap:anywhere; font-size:13px; }
 /* Scroll long hands independently so the confirmation bar cannot cover a position. */
 #content:has([data-hand-index],.choice-grid [data-option]) { display:flex; flex-direction:column; }
@@ -1616,9 +1616,9 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .general .portrait.high-portrait img, #mine .portrait.high-portrait img {
   inset:14% auto auto -20%; width:140%; height:140%; object-position:center top;
 }
-.share-cards:has(.gear-cost) { row-gap:20px; margin-top:20px; }
-.share-cards .gear-cost::before {
-  content:'装备区'; position:absolute; z-index:1; bottom:100%; left:5%; right:5%;
+.share-cards:has(small) { row-gap:20px; margin-top:20px; }
+.share-cards button small {
+  position:absolute; z-index:1; bottom:100%; left:5%; right:5%;
   border-radius:3px; background:#264e45; color:#fff0cf; font:600 11px/1.4 var(--serif);
 }
 
