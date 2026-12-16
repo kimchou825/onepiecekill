@@ -76,7 +76,7 @@ test('乐不思蜀跳过出牌阶段时无需手动结束',()=>{
   assert.equal(g.skipPlay,true);
 });
 
-test('摸牌提示只含实际张数，重铸和体验局沿用相同事件', () => {
+test('摸牌提示只含实际张数，重铸和首回合摸牌沿用相同事件', () => {
   const g = setup();
   const [p,q] = g.players;
   g.pile = [card('闪')];
@@ -89,13 +89,13 @@ test('摸牌提示只含实际张数，重铸和体验局沿用相同事件', ()
   const recast = g.play(p,p.hand[0],[]);
   recast.next();
   assert.deepEqual(recast.next().value.cue,{kind:'draw',count:1});
-  const tutorial = new Game({tutorial:true,random:seeded(4)});
-  const stream = tutorial.run();
+  const first = new Game({role:'主',random:seeded(4)});
+  const stream = first.run();
   let cur = stream.next().value;
-  while (cur.cue?.kind !== 'draw') cur = stream.next(cur.type === 'event' ? undefined : bot(tutorial,cur)).value;
+  while (cur.cue?.kind !== 'draw') cur = stream.next(cur.type === 'event' ? undefined : bot(first,cur)).value;
   assert.deepEqual(cur.cue,{kind:'draw',count:2});
   cur = stream.next().value;
-  while (cur.type !== 'play') cur = stream.next(cur.type === 'event' ? undefined : -1).value;
+  while (cur.type !== 'play') cur = stream.next(cur.type === 'event' ? undefined : bot(first,cur)).value;
   assert.equal(cur.type,'play');
 });
 
@@ -427,7 +427,7 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
   const wins = new Set();
   const size = Object.values(cards).reduce((n,c)=>n+c.count,0);
   for (let i=1; i<=500; i++) {
-    const g = new Game({ random:seeded(i), tutorial:i===1 });
+    const g = new Game({ random:seeded(i) });
     wins.add(exhaust(g.run(),request=>bot(g,request)));
     for (const p of g.players) {
       assert.equal(new Set(p.gear.map(c=>cards[c.name].slot)).size,p.gear.length);
@@ -467,8 +467,10 @@ test('213 张保留原牌序，按印刷花色点数补入标准 EX 和军争木
     [['闪',false],['闪',false],['桃',false],['闪',true]]);
   assert.deepEqual(deck.filter(c=>c.label === '刺杀').map(c=>c.suit+c.rank),
     ['♠6','♠7','♠8','♣2','♣6','♣7','♣8','♣9','♣10','♦K']);
-  for (const tutorial of [true,false]) {
-    const g = new Game({tutorial,random:seeded(16)});
+  for (const role of ['主','忠','反','内','随机']) {
+    const g = new Game({role,random:seeded(16)});
+    if (role!=='随机') assert.equal(g.players[0].role,role);
+    assert.ok(g.players.every(p=>p.hand.length===4));
     const all = g.players.flatMap(p=>p.hand).concat(g.pile);
     assert.deepEqual(all.sort((a,b)=>a.id-b.id),deck);
     assert.ok(g.pile.every(c => deck[c.id] === c));

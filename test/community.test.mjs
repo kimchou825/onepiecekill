@@ -139,8 +139,8 @@ test('默认提交新结算，离线重试沿用同一编号，关闭上传清�
   await reloaded.submit(skipped,row.version);
   assert.equal(requests.length,3);
   offline=false;
-  await reloaded.submit({...match},row.version,true);
-  assert.deepEqual(JSON.parse(requests[3].opts.body),{...row,tutorial:true});
+  await reloaded.submit({...match},row.version);
+  assert.deepEqual(JSON.parse(requests[3].opts.body),row);
   assert.equal(requests[3].opts.keepalive,true);
 });
 
@@ -169,7 +169,7 @@ test('服务检查不发送战绩或凭据，不接受错误页面',async()=>{
   assert.equal(await Community.ready(url,async()=>{throw new Error();}),false);
 });
 
-test('体验局独立标记，重复上传不累计，兼容原来没有标记的普通局',async t=>{
+test('兼容旧客户端的固定开局记录，保留原始数据并从玩家汇总排除',async t=>{
   const db=repo(t);
   assert.equal((await submit()).status,204);
   const demo={...row,id:row.id.slice(0,-1)+'3',tutorial:true};
@@ -179,8 +179,9 @@ test('体验局独立标记，重复上传不累计，兼容原来没有标记�
   assert.equal((await submit({...row,tutorial:true})).status,409);
   assert.equal(db.counts().writes,2);
   const records=await MatchSync.community(db.secret);
-  assert.equal(records.length,2);
-  assert.equal(records.filter(r=>r.tutorial).length,1);
+  const archived=JSON.parse(Buffer.from(db.files.get('a.json').content,'base64')).matches;
+  assert.equal(archived.length,2);
+  assert.deepEqual(records.map(r=>r.id),[row.id]);
 });
 
 test('损坏与被拒绝的旧记录不会阻塞新对局，未配置后台时不发送请求',async()=>{

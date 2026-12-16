@@ -132,16 +132,16 @@ const ZhuLu = (() => {
     return list;
   }
   class Game {
-    constructor({ role = '随机', general = '随机', tutorial = false, random = Math.random } = {}) {
+    constructor({ role = '随机', general = '随机', random = Math.random } = {}) {
       this.random = random;
       const pool = identities.slice();
-      const own = tutorial ? '主' : role === '随机' ? pool[Math.floor(random()*8)] : role;
+      const own = role === '随机' ? pool[Math.floor(random()*8)] : role;
       remove(pool, own);
       const seats = [own, ...shuffle(pool, random)];
       const chosen = generals.find(h => h.name === general);
       if (general !== '随机' && !chosen) throw new Error('未知武将');
-      const names = tutorial ? generals : shuffle(generals.filter(h => h !== chosen),random);
-      if (!tutorial && chosen) names.unshift(chosen);
+      const names = shuffle(generals.filter(h => h !== chosen),random);
+      if (chosen) names.unshift(chosen);
       this.players = seats.map((role, id) => ({
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0, poisonMarks:0, hiddenMarks:0,
         hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
@@ -163,21 +163,7 @@ const ZhuLu = (() => {
       this.guard = null;
       this.concealed = new Map();
       this.resetTurn();
-      if (tutorial) {
-        // Deal the first table a varied hand from the real deck.
-        for (const name of ['攻','闪','药','刺攻','连营','信鸽']) {
-          this.lord.hand.push(remove(this.pile, this.pile.find(c => c.name === name)));
-        }
-        const opener = this.lord.hand.splice(4).reverse();
-        // Avoid opening poison decisions before the first tutorial action.
-        const opening = this.pile.filter(c => c.name !== '毒').slice(-28);
-        for (const p of this.players.slice(1)) {
-          for (let i=0; i<4; i++) p.hand.push(remove(this.pile,opening.pop()));
-        }
-        shuffle(this.pile,random).push(...opener);
-      } else {
-        for (const p of this.players) this.draw(p, 4);
-      }
+      for (const p of this.players) this.draw(p, 4);
       this.record('八人入座，各摸四张起始手牌。');
       this.record(`${this.lord.name} 亮明船长身份，先行出牌。`);
     }

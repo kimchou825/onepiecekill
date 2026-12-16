@@ -50,14 +50,13 @@ const Community = (()=>{
         notify(on?'已开启，从下一次结算起生效。':'已关闭，已清空待上传战绩。');
       } catch { notify('无法保存设置，请检查浏览器存储权限。'); }
     }
-    function submit(game,version,tutorial=false) {
+    function submit(game,version) {
       if (game.phase!=='结算' || !game.winner || seen.has(game)) return;
       seen.add(game);
       if (!enabled()) return;
       try {
         const id=uuid();
         const row={id,version,winner:game.winner,seats:game.players.map(p=>[p.name,p.role])};
-        if (tutorial) row.tutorial=true;
         getStorage().setItem(queue+id,JSON.stringify(row));
       } catch { notify('无法在本机暂存本局战绩。'); return; }
       return flush();
@@ -86,6 +85,7 @@ const Community = (()=>{
           if (!row || key!==queue+row.id) { skipped.add(key); failed=true; continue; }
           const {id,version,winner,seats}=row;
           const payload={id,version,winner,seats};
+          // Preserve the label on queued results from older clients.
           if (row.tutorial===true) payload.tutorial=true;
           const timer=setTimeout(()=>run.abort(),18000);
           let response;

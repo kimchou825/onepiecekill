@@ -80,7 +80,8 @@ const MatchSync = (()=>{
         records.set(row.id,row);
       }
     }
-    return [...records.values()].sort((a,b)=>b.time-a.time);
+    // Keep legacy fixed-opening records in the archive, outside balance statistics.
+    return [...records.values()].filter(row=>row.tutorial!==true).sort((a,b)=>b.time-a.time);
   }
 
   async function sync(journal,token,options) {

@@ -9,7 +9,7 @@
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
-  let matchSaved = false, demo = false;
+  let matchSaved = false;
   const speeds = [1, 2, 4, 0.5];
   let required = false, minimized = false;
   let seatRequest = null, cardPicks = [], pendingCard = null;
@@ -58,15 +58,11 @@
     auto = false;
     enterBoard();
     matchSaved = false;
-    demo = !!options.tutorial;
     game = new Game(options);
     me = game.players[0];
     marks = {};
     stream = game.run();
-    // The opening draw flies in while the introductory hand is already playable.
-    const opening = options.tutorial && stream.next().value;
     advance();
-    if (opening) TableMotion.play(opening);
   }
   function advance(answer) {
     clearTimeout(timer);
@@ -85,7 +81,7 @@
     step = result.value;
     if (result.done) {
       matchSaved = journal.save(game);
-      sharing.submit(game,rulesVersion,demo);
+      sharing.submit(game,rulesVersion);
       if (syncToken) syncNow();
       auto = false;
       render();
@@ -773,7 +769,7 @@
     </div>
     ${ongoing()?'<p class="replace-tip">开始新对局将结束当前对局，未完成的对局不计战绩。</p>':''}
     ${reportSettings()}
-    <div class="launch">${gameBoard.hidden?'':'<button data-home>返回首页</button>'}<button class="secondary" data-demo>体验局</button>
+    <div class="launch">${gameBoard.hidden?'':'<button data-home>返回首页</button>'}
     <button class="primary" data-start>开始对局</button></div>`);
     updateSetup();
     for (const btn of panel.querySelectorAll('.hero-picker button')) {
@@ -1267,7 +1263,6 @@
     if (data.hero) { selectedHero = data.hero; updateSetup(); }
     if (data.roleChoice) { selectedRole = data.roleChoice; updateSetup(); }
     if ('start' in data) start({role:selectedRole,general:selectedHero});
-    if ('demo' in data) start({tutorial:true});
     if ('cancelSkill' in data) return close();
     if (data.skill) {
       panel.close();
@@ -1386,11 +1381,6 @@
   const rulesVersion = document.querySelector('meta[name=rules-version]').content;
   const journal = MatchStats.journal(()=>window.localStorage,rulesVersion);
   const ranges = {0:'全部对局',30:'最近 30 局',100:'最近 100 局',current:'当前规则版'};
-  const reportRanges={...ranges,normal:'仅普通局',demo:'仅体验局'};
-  function selectResults(records,limit) {
-    if (limit==='normal' || limit==='demo') return records.filter(row=>!!row.tutorial===(limit==='demo'));
-    return journal.select(records,limit);
-  }
   const roleNames = {all:'综合',...Object.fromEntries(Object.entries(roles).map(([r,def])=>[r,def.name]))};
   const filters = {role:'all',scope:'all',minimum:1,limit:0};
   const percent = entry => entry?.games ? (100*entry.wins/entry.games).toFixed(1)+'%' : '—';
@@ -1472,8 +1462,8 @@
     const scope = stats ? filters.scope : 'all';
     const limit = stats ? filters.limit : 0;
     const {records,warning} = stats && sharedRecords ? {records:sharedRecords} : journal.read();
-    const data = MatchStats.totals(selectResults(records,limit),scope);
-    const rates = roleBreakdown(h,data.get(h.name),(stats && sharedRecords?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+reportRanges[limit]:''))+
+    const data = MatchStats.totals(journal.select(records,limit),scope);
+    const rates = roleBreakdown(h,data.get(h.name),(stats && sharedRecords?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
       (warning ? `<p>${warning}</p>` : '');
     const skills = skillSheet(h);
     modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+(stats?rates+skills:skills+rates)+
@@ -1491,7 +1481,7 @@
     return `<details class="report-settings">
       <summary><span data-report-label>${reportLabel()}</span> · 设置</summary>
       <label><input type="checkbox" data-report-enabled ${sharing.enabled()?'checked':''}>参与武将平衡统计</label>
-      <small>普通局和体验局结算后，通过 Netlify 将随机对局编号、局型、规则版本、胜方和八席武将及身份发送到开发者的私有仓库。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
+      <small>结算后，通过 Netlify 将随机对局编号、规则版本、胜方和八席武将及身份发送到开发者的私有仓库。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
       <span role="status" data-report-status></span>
     </details>`;
   }
@@ -1517,7 +1507,6 @@
     reportRequest?.abort();
     reportRequest=null;
     sharedRecords=null;
-    if (!(filters.limit in ranges)) filters.limit=0;
   }
   async function loadShared() {
     if (!syncToken || !isOwner || reportRequest) return;
@@ -1662,7 +1651,7 @@
         <small id="share-feedback" role="status"></small>`:''}
       <div class="report-tools">
       <select data-filter="scope" aria-label="统计座位">${options('scope',scopes())}</select>
-      <select data-filter="limit" aria-label="对局范围">${options('limit',sharedRecords?reportRanges:ranges)}</select>
+      <select data-filter="limit" aria-label="对局范围">${options('limit',ranges)}</select>
       <select data-filter="minimum" aria-label="最低出场次数">${options('minimum',{1:'出场 ≥ 1 次',5:'出场 ≥ 5 次',10:'出场 ≥ 10 次',30:'出场 ≥ 30 次'})}</select>
       </div>
       <div class="rank-tabs">${['all',...Object.keys(roles)].map(role=>
@@ -1672,8 +1661,8 @@
       ${warning?`<p class="save-warning">${warning}</p>`:''}
       <p class="report-note">按获胜阵营统计，阵亡队友也计胜。胜率相同时，出场多的排在前面。点击武将查看各身份战绩。</p>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
-      ${sharedRecords?'<p class="report-note">按接收时间排序，含托管和体验局。可用对局范围筛选普通局或体验局。数据由客户端提交，供平衡调整参考。</p>':
-        '<p class="report-note">个人战绩含体验局，托管归入我的座位。清除站点数据会清空本机记录。</p>'}
+      ${sharedRecords?'<p class="report-note">按接收时间排序，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
+        '<p class="report-note">托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
       <details class="personal-sync"><summary>跨设备同步</summary>
       <div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
         <span data-sync-status aria-live="polite"></span></div>
@@ -1687,7 +1676,7 @@
     const update = ()=>{
       const {role,limit,minimum,scope} = filters;
       for (const btn of archive.querySelectorAll('[data-rank]')) btn.setAttribute('aria-pressed',btn.dataset.rank===role);
-      const sample = selectResults(records,limit);
+      const sample = journal.select(records,limit);
       $('match-count').textContent = sample.length;
       const data = MatchStats.totals(sample,scope);
       const ranking = MatchStats.rank(generals,data,role,minimum);
@@ -1696,7 +1685,7 @@
         const file = new Blob(['\uFEFF',MatchStats.csv(ranking,data,roleNames)],{type:'text/csv;charset=utf-8'});
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file);
-        const period = limit==='current' ? '规则版'+rulesVersion : reportRanges[limit];
+        const period = limit==='current' ? '规则版'+rulesVersion : ranges[limit];
         link.download = `沧海争锋-${sharedRecords?"玩家汇总-":""}${roleNames[role]}榜-${scopes()[scope]}-${period}-至少${minimum}次.csv`;
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
