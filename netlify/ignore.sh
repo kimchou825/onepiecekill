@@ -5,6 +5,30 @@ if [ -z "$CACHED_COMMIT_REF" ] || [ -z "$COMMIT_REF" ] || [ "$CACHED_COMMIT_REF"
   exit 1
 fi
 
-# matches.mjs imports stats.js and game.js, which in turn requires deck.js.
+# The filter itself is not part of the deployed service.
 git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- \
-  netlify/ netlify.toml stats.js game.js deck.js package.json package-lock.json || exit 1
+  netlify/ ':(exclude)netlify/ignore.sh' netlify.toml package.json package-lock.json || exit 1
+
+# matches.mjs only consumes general names, the identity distribution and
+# validSeats. Compare those inputs without running code from either revision
+# or requiring Node before Netlify has installed the build environment.
+report_inputs() {
+  git show "$1:game.js" | awk '
+    /^  const identities = / { print; ids++ }
+    /^  generals[.]push\(\{/ { entries++ }
+    /^    name:\047[^\047]+\047,/ { split($0, fields, /\047/); print fields[2]; names++ }
+    END { if (ids != 1 || names < 8 || names != entries) exit 1 }
+  ' || return 1
+  git show "$1:stats.js" | awk '
+    /^  const roles = / { print; roles++ }
+    /^  function validSeats\(/ { inside=1; validators++ }
+    inside { print }
+    /^  }$/ { inside=0 }
+    END { if (roles != 1 || validators != 1 || inside) exit 1 }
+  '
+}
+
+git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- game.js stats.js && exit 0
+previous=$(report_inputs "$CACHED_COMMIT_REF") || exit 1
+current=$(report_inputs "$COMMIT_REF") || exit 1
+[ "$previous" = "$current" ]
