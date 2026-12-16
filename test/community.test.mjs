@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../netlify/functions/matches.mjs';
+import leaderboard from '../netlify/functions/leaderboard.mjs';
 import Community from '../community.js';
 import MatchSync from '../sync.js';
 import game from '../game.js';
@@ -71,7 +72,7 @@ test('拒绝写入公开仓库，不透传 GitHub 响应',async t=>{
   assert.equal(db.files.size,0);
 });
 
-test('并发提交自动合并，重复提交去重，只有仓库拥有者能单独读取汇总',async t=>{
+test('并发提交自动合并，重复提交去重，只有仓库拥有者能单独读取原始战绩',async t=>{
   const db=repo(t);
   const other={...row,id:row.id.slice(0,-1)+'2'};
   const responses=await Promise.all([submit(),submit(other)]);
@@ -228,4 +229,70 @@ test('旧客户端重试不再写入，保留新战绩的零分、得分与击�
     seats[0]=[...old.seats[0],...stats];
     assert.equal((await submit({...next,seats})).status,400);
   }
+});
+
+const boardURL='https://example.netlify.app/api/leaderboard?version='+row.version;
+test('无需玩家授权即可查看汇总，只返回武将统计，不读写个人战绩',async t=>{
+  const db=repo(t);
+  const publicRead=()=>leaderboard(new Request(boardURL));
+  assert.equal((await (await publicRead()).json()).periods[0].count,0);
+  const seats=row.seats.map(([name,role],i)=>[name,role,i+1,i===0?2:0]);
+  for (const item of [{...row,seats},{...row,id:'b'+row.id.slice(1),version:'ffffffffffff'},
+    {...row,id:'c'+row.id.slice(1),tutorial:true}]) {
+    assert.equal((await submit(item)).status,204);
+  }
+  const request=async (path,opts)=>{
+    assert.equal(String(path),boardURL);
+    assert.equal(opts.credentials,'omit');
+    assert.equal(opts.headers,undefined);
+    const res=await publicRead();
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'),origin);
+    assert.match(res.headers.get('Netlify-CDN-Cache-Control'),/durable, max-age=60/);
+    assert.equal(res.headers.get('Netlify-Vary'),'query=version');
+    const body=await res.clone().text();
+    for (const key of [db.secret,row.id,'seats','winner','time','tutorial','private','ffffffffffff']) {
+      assert.ok(!body.includes(key),key);
+    }
+    return res;
+  };
+  const stats=await Community.leaderboard(url,row.version,undefined,request);
+  assert.equal(stats[0].count,2);
+  assert.equal(stats[30].count,2);
+  assert.equal(stats[100].count,2);
+  assert.equal(stats.current.count,1);
+  const [name,role]=row.seats[0];
+  assert.deepEqual(stats[0].mine.get(name)[role],{games:2,wins:0,samples:2,score:1,kills:2});
+  assert.equal(stats[0].bots.has(name),false);
+  assert.equal(stats[0].bots.size,7);
+  assert.equal(stats[0].all.size,8);
+  assert.equal(stats.current.all.get(row.seats[3][0]).all.wins,1);
+  assert.equal(db.counts().writes,3);
+  db.files.get('a.json').content='e30=';
+  const failure=await publicRead();
+  assert.equal(failure.status,503);
+  assert.equal(await failure.text(),'');
+  assert.equal(failure.headers.get('Cache-Control'),'no-store');
+});
+
+test('汇总按服务端接收时间截取最近30局和100局，旧记录不计入',async t=>{
+  const db=repo(t);
+  const matches=Array.from({length:102},(_,i)=>({...row,time:i,id:row.id.slice(0,-5)+String(i).padStart(5,'0'),
+    seats:row.seats.map(([h,r])=>i===101?[h,r]:[h,r,i<71?1:2,0])}));
+  db.files.set('a.json',{type:'file',encoding:'base64',content:Buffer.from(JSON.stringify({
+    format:'canghai-community-v1',matches})).toString('base64')});
+  const data=await Community.leaderboard(url,row.version,undefined,path=>leaderboard(new Request(path)));
+  for (const [period,count,score] of [[0,101,131],[30,30,60],[100,100,130]]) {
+    assert.equal(data[period].count,count);
+    assert.equal(data[period].mine.get(row.seats[0][0]).all.score,score);
+  }
+});
+
+test('公开榜单拒绝无效参数、写请求、非私有仓库，网络错误不冒充空榜',async t=>{
+  repo(t,{privateRepo:false});
+  assert.equal((await leaderboard(new Request(boardURL,{method:'POST'}))).status,405);
+  assert.equal((await leaderboard(new Request(boardURL+'X'))).status,400);
+  assert.equal((await leaderboard(new Request(boardURL))).status,503);
+  await assert.rejects(Community.leaderboard(url,row.version,undefined,async()=>new Response(null,{status:503})));
+  await assert.rejects(Community.leaderboard(url,row.version,undefined,async()=>Response.json({periods:{}})));
 });

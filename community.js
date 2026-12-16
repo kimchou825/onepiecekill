@@ -112,6 +112,37 @@ const Community = (()=>{
     }
     return {enabled,toggle,submit,flush,stop,status:()=>message};
   }
-  return {reporter,ready};
+  async function leaderboard(endpoint,version,signal,request=fetch) {
+    const url=new URL('/api/leaderboard',endpoint);
+    url.searchParams.set('version',version);
+    const response=await request(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal});
+    if (!response.ok) throw new Error();
+    const result=await response.json();
+    if (result.version!==version) throw new Error();
+    const periods=result.periods;
+    for (const key of [0,'current',30,100]) {
+      // A recent window covering every match shares the all-time totals.
+      if ((key===30 || key===100) && periods[0].count<=key) {
+        periods[key]=periods[0];
+        continue;
+      }
+      const period=periods[key];
+      if (!Number.isSafeInteger(period.count) || period.count<0) throw new Error();
+      for (const scope of ['all','mine','bots']) {
+        if (!Array.isArray(period[scope])) throw new Error();
+        for (const [name,entries] of period[scope]) {
+          if (typeof name!=='string') throw new Error();
+          for (const role of ['all',...'主忠反内']) {
+            const {games,wins,samples=0,score=0,kills=0}=entries[role];
+            if (![games,wins,samples,score,kills].every(n=>Number.isSafeInteger(n) && n>=0) ||
+                games>period.count || wins>games || samples!==games) throw new Error();
+          }
+        }
+        period[scope]=new Map(period[scope]);
+      }
+    }
+    return periods;
+  }
+  return {reporter,ready,leaderboard};
 })();
 if (typeof module!=='undefined') module.exports=Community;

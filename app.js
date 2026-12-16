@@ -1551,7 +1551,11 @@
     $('switch-page').textContent = next==='library' ? '对局数据' : '角色图鉴';
     archive.replaceChildren();
     if (next==='library') showLibrary();
-    if (next==='stats') { showStats(); if (syncToken && !syncing) syncNow(); }
+    if (next==='stats') {
+      if (endpoint) loadShared();
+      else showStats();
+      if (syncToken && !syncing) syncNow();
+    }
     window.scrollTo(0,0);
   }
 
@@ -1609,9 +1613,9 @@
     const stats = page==='stats';
     const scope = stats ? filters.scope : 'all';
     const limit = stats ? filters.limit : 0;
-    const {records,warning} = stats && sharedRecords ? {records:sharedRecords} : journal.read();
-    const data = MatchStats.totals(journal.select(records,limit),scope);
-    const rates = roleBreakdown(h,data.get(h.name),(stats && sharedRecords?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
+    const {records,warning} = stats && shared ? {} : journal.read();
+    const data = stats && shared ? summary[limit][scope] : MatchStats.totals(journal.select(records,limit),scope);
+    const rates = roleBreakdown(h,data.get(h.name),(stats && shared?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
       (warning ? `<p>${warning}</p>` : '');
     const skills = skillSheet(h);
     modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+(stats?rates+skills:skills+rates)+
@@ -1629,7 +1633,7 @@
     return `<details class="report-settings">
       <summary><span data-report-label>${reportLabel()}</span> · 设置</summary>
       <label><input type="checkbox" data-report-enabled ${sharing.enabled()?'checked':''}>参与武将平衡统计</label>
-      <small>结算后，通过 Netlify 将随机对局编号、规则版本、胜方和每席的武将、身份、得分和击杀数发送到开发者的私有仓库。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
+      <small>结算后，通过 Netlify 将随机对局编号、规则版本、胜方和每席的武将、身份、得分和击杀数发送到开发者的私有仓库。公开榜单仅展示汇总统计。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
       <span role="status" data-report-status></span>
     </details>`;
   }
@@ -1648,37 +1652,38 @@
   });
   sharing.flush();
 
-  // Private owner report stays in memory and is never merged into the journal.
-  let isOwner=false, sharedRecords=null, reportRequest;
-  const scopes=()=>sharedRecords ? {...scopeNames,mine:'玩家座位'} : scopeNames;
+  // A public snapshot never enters the personal journal.
+  let isOwner=false, shared=false, summary=null, reportRequest=null, reportError=false;
+  const scopes=()=>shared ? {...scopeNames,mine:'玩家座位'} : scopeNames;
   function clearShared() {
     reportRequest?.abort();
     reportRequest=null;
-    sharedRecords=null;
+    shared=false;
+    summary=null;
+    reportError=false;
   }
   async function loadShared() {
-    if (!syncToken || !isOwner || reportRequest) return;
+    if (!endpoint || reportRequest) return;
+    shared=true;
+    reportError=false;
     const request=reportRequest=new AbortController();
-    const timer=setTimeout(()=>request.abort(),30000);
-    $('open-shared').disabled=true;
-    $('share-feedback').textContent='正在读取玩家战绩…';
+    const timer=setTimeout(()=>request.abort(),15000);
+    showStats();
     try {
-      const rows=await MatchSync.community(syncToken,{signal:request.signal});
-      if (request!==reportRequest) return;
-      sharedRecords=rows;
-      showStats();
+      const result=await Community.leaderboard(endpoint,rulesVersion,request.signal);
+      if (request===reportRequest) summary=result;
     } catch {
-      if (request===reportRequest && $('share-feedback')) {
-        $('share-feedback').textContent='暂时无法读取玩家战绩，请重试。';
-        $('open-shared').disabled=false;
-      }
+      if (request===reportRequest) reportError=true;
     } finally {
       clearTimeout(timer);
-      if (request===reportRequest) reportRequest=null;
+      if (request===reportRequest) {
+        reportRequest=null;
+        showStats();
+      }
     }
   }
 
-  // This changes navigation only. Owner access still requires GitHub verification.
+  // Only the private sync controls live behind the management URL.
   const manageSync = new URLSearchParams(location.search).get('sync') === '1';
 
   // Keep the token in this page only unless the user opts in on a trusted device.
@@ -1742,9 +1747,8 @@
       syncToken=token;
       const changed=isOwner!==result.owner;
       isOwner=result.owner;
-      if (!isOwner) clearShared();
       if (connect && panel.open && $('sync-secret')) syncDialog();
-      if ((changed || result.received) && !sharedRecords && gameBoard.hidden && page==='stats') showStats();
+      if ((changed || result.received) && !shared && gameBoard.hidden && page==='stats') showStats();
     } catch (error) {
       if (syncController!==controller) return;
       syncMessage=error.name==='AbortError' || error instanceof TypeError ?
@@ -1766,7 +1770,6 @@
     syncing=syncAgain=false;
     syncToken='';
     isOwner=false;
-    clearShared();
     syncMessage='已断开，保留本机和云端战绩。';
     if (gameBoard.hidden && page==='stats') showStats();
     try { await MatchSync.credential('forget'); }
@@ -1790,16 +1793,16 @@
   }).catch(()=>{ /* Storage may be unavailable in private browsing. */ });
 
   function showStats() {
-    const {records,warning} = sharedRecords ? {records:sharedRecords} : journal.read();
+    const {records,warning} = shared ? {} : journal.read();
     const options = (key,items)=>Object.entries(items).map(([value,label])=>
       `<option value="${value}" ${String(filters[key])===value?'selected':''}>${label}</option>`).join('');
     archive.innerHTML = `<div class="report-top">
       <strong>武将排行榜</strong><span>已选 <b id="match-count"></b> 局</span>
       <button id="save-report">导出 CSV</button></div>
-      ${isOwner?`<div class="report-source">
-        <button id="personal" aria-pressed="${!sharedRecords}">个人战绩</button>
-        <button id="open-shared" aria-pressed="${!!sharedRecords}">玩家汇总${sharedRecords?' ↻':''}</button></div>
-        <small id="share-feedback" role="status"></small>`:''}
+      ${endpoint?`<div class="report-source" role="group" aria-label="战绩来源">
+        <button id="open-shared" aria-pressed="${shared}" ${reportRequest?'disabled':''}>玩家汇总${shared?' ↻':''}</button>
+        <button id="personal" aria-pressed="${!shared}">个人战绩</button></div>
+        <small id="share-feedback" role="status">${shared && summary ? (reportError?'刷新失败，仍显示上次汇总。点击「玩家汇总」重试。':reportRequest?'正在刷新…':'汇总约每分钟更新，点击「玩家汇总」刷新。'):''}</small>`:''}
       <div class="report-tools">
       <select data-filter="scope" aria-label="统计座位">${options('scope',scopes())}</select>
       <select data-filter="limit" aria-label="对局范围">${options('limit',ranges)}</select>
@@ -1829,11 +1832,11 @@
         <p>其余情况基础分为 0。击杀加分与胜负无关。击杀数包括误杀其他角色，自身死亡和无来源死亡不计击杀。</p>
       </details>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
-      ${sharedRecords?'<p class="report-note">最近对局按接收时间选取，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
+      ${shared?'<p class="report-note">最近对局按接收时间选取，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
         '<p class="report-note">托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
       ${manageSync ? `<div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
         <span data-sync-status aria-live="polite"></span></div>` : ''}`;
-    if (isOwner) {
+    if (endpoint) {
       $('personal').onclick=()=>{clearShared(); showStats();};
       $('open-shared').onclick=loadShared;
     }
@@ -1857,9 +1860,19 @@
         btn.setAttribute('aria-label',active ? sortNames[key]+(order[0].asc?'升序，切换为降序':'降序，切换为升序') : '优先按'+sortNames[key]+'排序');
       }
       for (const btn of archive.querySelectorAll('[data-rank]')) btn.setAttribute('aria-pressed',btn.dataset.rank===role);
-      const sample = journal.select(records,limit);
-      $('match-count').textContent = sample.length;
-      const data = MatchStats.totals(sample,scope);
+      if (shared && !summary) {
+        $('match-count').textContent='—';
+        $('save-report').disabled=true;
+        $('leaders').innerHTML=reportError ?
+          '<div class="no-games"><strong>暂时无法读取玩家汇总</strong><p>可切换到个人战绩查看本机记录。</p><button class="secondary" id="retry-report">重新加载</button></div>' :
+          '<div class="no-games"><strong>正在读取玩家汇总…</strong></div>';
+        if (reportError) $('retry-report').onclick=loadShared;
+        return;
+      }
+      const sample = shared ? summary[limit] : journal.select(records,limit);
+      $('match-count').textContent = shared ? sample.count : sample.length;
+      const data = shared ? sample[scope] : MatchStats.totals(sample,scope);
+      const hasRecords = shared ? summary[0].count : records.length;
       const ranking = MatchStats.rank(generals,data,role,minimum,order);
       $('save-report').disabled = !ranking.length;
       $('save-report').onclick = ()=>{
@@ -1867,7 +1880,7 @@
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file);
         const period = limit==='current' ? '规则版'+rulesVersion : ranges[limit];
-        link.download = `沧海争锋-${sharedRecords?"玩家汇总-":""}${roleNames[role]}榜-${scopes()[scope]}-${period}-至少${minimum}次.csv`;
+        link.download = `沧海争锋-${shared?"玩家汇总-":""}${roleNames[role]}榜-${scopes()[scope]}-${period}-至少${minimum}次.csv`;
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       };
@@ -1879,8 +1892,8 @@
         <span class="rate">${percent({games,wins})}<i style="--rate:${100*wins/games}%"></i></span>
         <span>${mean(entry,'score')}</span><span>${mean(entry,'kills')}</span>
         </button>`).join('') :
-        `<div class="no-games">${icon('history')}<strong>${records.length?'暂无符合条件的武将':'还没有已结算的对局'}</strong>
-          <p>${records.length?'可切换身份或调整筛选条件。':sharedRecords?'还没有收到玩家战绩。':'完成第一局后，八名武将的战绩将在这里显示。'}</p>
+        `<div class="no-games">${icon('history')}<strong>${hasRecords?'暂无符合条件的武将':'还没有已结算的对局'}</strong>
+          <p>${hasRecords?'可切换身份或调整筛选条件。':shared?'还没有收到玩家战绩。':'完成第一局后，八名武将的战绩将在这里显示。'}</p>
           <button class="secondary" data-play>${ongoing()?'继续游戏':'开始游戏'}</button></div>`;
     };
     for (const btn of archive.querySelectorAll('[data-sort]')) btn.onclick = ()=>{

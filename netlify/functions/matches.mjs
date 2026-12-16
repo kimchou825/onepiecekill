@@ -1,4 +1,4 @@
-import game from '../../game.js';
+import {origin,base,format,valid,token as getToken,connect} from '../repository.mjs';
 import stats from '../../stats.js';
 
 export const config = {
@@ -6,12 +6,6 @@ export const config = {
   rateLimit:{action:'rate_limit',windowLimit:6,windowSize:60,aggregateBy:['ip','domain']}
 };
 
-const origin='https://kimchou825.github.io';
-const repository='kimchou825/onepiecekill-stats';
-const base='https://api.github.com/repos/'+repository;
-const names=new Set(game.generals.map(h=>h.name));
-const roles=game.identities.slice().sort().join('');
-const format='canghai-community-v1';
 const headers={
   'Access-Control-Allow-Origin':origin,
   'Access-Control-Allow-Methods':'HEAD, POST, OPTIONS',
@@ -20,30 +14,8 @@ const headers={
 };
 const reply=status=>new Response(null,{status,headers});
 
-function valid(row,saved=false) {
-  return row && Object.keys(row).length===(saved?5:4)+(row.tutorial===true?1:0) &&
-    (!saved || Number.isSafeInteger(row.time)) &&
-    typeof row.id==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(row.id) &&
-    typeof row.version==='string' && /^[0-9a-f]{12}$/.test(row.version) &&
-    ['主忠','反','内'].includes(row.winner) &&
-    stats.validSeats(row.seats) && row.seats.every(s=>names.has(s[0])) &&
-    new Set(row.seats.map(s=>s[0])).size===8 && row.seats.map(s=>s[1]).sort().join('')===roles;
-}
-
-// Both URL and allowed operations are fixed here. Never proxy arbitrary GitHub
-// requests, and never pass GitHub responses or diagnostic text to players.
 async function handleRepository(row,token) {
-  const signal=AbortSignal.timeout(12000);
-  const github=(url,body)=>fetch(url,{
-    method:body?'PUT':'GET',redirect:'error',signal,
-    headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',
-      'Content-Type':'application/json','User-Agent':'canghai-results'},
-    body:body && JSON.stringify(body)
-  });
-  const check=await github(base);
-  if (!check.ok) return reply(503);
-  const meta=await check.json();
-  if (meta.private!==true || meta.id!==1498673725 || meta.full_name!==repository || meta.permissions?.push===false) return reply(503);
+  const github=await connect(token);
   if (!row) return reply(204);
 
   // Distribute writes across 16 files. The same game always hits the same
@@ -79,7 +51,7 @@ async function handleRepository(row,token) {
 export default async function handler(request) {
   if (request.headers.get('origin')!==origin) return reply(403);
   if (request.method==='OPTIONS') return reply(204);
-  const token=globalThis.Netlify?.env?.get('CANGHAI_STATS_TOKEN') ?? process.env.CANGHAI_STATS_TOKEN;
+  const token=getToken();
   if (request.method==='HEAD') {
     if (!token?.startsWith('github_pat_')) return reply(503);
     try { return await handleRepository(null,token); }

@@ -9,7 +9,7 @@ fi
 git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- \
   netlify/ ':(exclude)netlify/ignore.sh' netlify.toml package.json package-lock.json || exit 1
 
-# matches.mjs only consumes general names, the identity distribution and
+# The service consumes general names, the identity distribution, totals and
 # validSeats. Compare those inputs without running code from either revision
 # or requiring Node before Netlify has installed the build environment.
 report_inputs() {
@@ -21,10 +21,10 @@ report_inputs() {
   ' || return 1
   git show "$1:stats.js" | awk '
     /^  const roles = / { print; roles++ }
-    /^  function validSeats\(/ { inside=1; validators++ }
+    /^  function (validSeats|totals)\(/ { inside=1; validators++ }
     inside { print }
     /^  }$/ { inside=0 }
-    END { if (roles != 1 || validators != 1 || inside) exit 1 }
+    END { if (roles != 1 || validators != 2 || inside) exit 1 }
   '
 }
 

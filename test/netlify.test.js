@@ -45,6 +45,8 @@ test('战绩后台只随校验输入或服务变化部署', t => {
   save('game.js',game);
   save('stats.js',stats.replace('s[2]<=22','s[2]<=23'));
   check(base,commit(),1);
+  save('stats.js',stats.replace('entry.games++;','entry.games+=1;'));
+  check(base,commit(),1);
   save('stats.js',stats);
   save('netlify/handler.mjs','// changed backend');
   check(base,commit(),1);
