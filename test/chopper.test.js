@@ -332,18 +332,18 @@ test('人机会选择基础形态并使用蓝波，每次选牌均为合法的�
   assert.equal(p.hp,4);
 });
 
-test('船医在扣血前询问，一张装备防止整次体力流失，照常结算失去装备',()=>{
+test('船医在扣血前询问，引蜂衣的两点流失减为一点，弃装备照常触发失去装备效果',()=>{
   const g=setup(),[p,q]=g.players;
   const lion=card('2','白银狮子'),hand=card();
   p.hp=2;p.gear=[lion];p.hand=[hand];p.delays=[card('4','断粮')];p.cargo=[card()];
-  g.active=q;q.hp=1;q.gear=[card('2','引蜂衣')];
+  g.active=q;q.hp=2;q.gear=[card('2','引蜂衣')];
   const stream=g.poison(q,1);
   const ask=stream.next().value;
   assert.equal(ask.title,'船医');
   assert.equal(ask.p,p);
   assert.ok(ask.reason.includes(q.name));
-  assert.match(ask.reason,/毒.*2 点体力/);
-  assert.equal(q.hp,1);
+  assert.match(ask.reason,/毒.*2 点体力.*减至 1 点/);
+  assert.equal(q.hp,2);
   const pick=stream.next('发动').value;
   assert.deepEqual(pick.options,[hand,lion]);
   let next=stream.next(lion);
@@ -354,7 +354,37 @@ test('船医在扣血前询问，一张装备防止整次体力流失，照常�
   assert.deepEqual([p.hp,q.hp,q.alive],[3,1,true]);
   assert.deepEqual(p.hand,[hand]);
   assert.deepEqual(g.discard,[lion]);
-  assert.match(g.log.find(e=>e.text.includes('发动【船医】')).text,/防止.*2 点体力.*白银狮子/);
+  assert.match(g.log.find(e=>e.text.includes('发动【船医】')).text,/从 2 点减至 1 点.*白银狮子/);
+});
+
+test('船医将一点流失减到零，不扣血也不产生体力流失事件',()=>{
+  const g=setup(),[p,q]=g.players;
+  q.hp=1;p.hand=[card()];
+  run(g.loseHp(q,1,'毒'),req=>{
+    assert.notEqual(req.cue?.kind,'loss');
+    if(req.title==='船医')return '发动';
+  });
+  assert.deepEqual([q.hp,q.alive,p.hand.length,p.shipDoctorUsed],[1,true,0,true]);
+  assert.match(g.log.at(-1).text,/从 1 点减至 0 点/);
+});
+
+test('船医减免后余下的流失仍可触发濒死，获救后按原时标记摸牌',()=>{
+  const g=setup(),[p,q]=g.players;
+  p.hand=[card()];q.hp=1;q.timeMarks=2;
+  const peach=card('6','药');
+  q.hand=[peach];
+  let rescued=false;
+  run(g.settleTime(q),req=>{
+    if(req.title==='船医')return '发动';
+    if(req.rescue){
+      assert.equal(q.hp,0);
+      assert.equal(req.other,q);
+      rescued=true;
+      return peach;
+    }
+  });
+  assert.ok(rescued);
+  assert.deepEqual([q.alive,q.hp,q.timeMarks,q.hand.length],[true,1,0,2]);
 });
 
 test('船医可保护自己，可放弃并再次发动，无牌、阵亡或受到伤害时不询问',()=>{
@@ -365,7 +395,7 @@ test('船医可保护自己，可放弃并再次发动，无牌、阵亡或受�
   run(g.loseHp(p,1,'毒'),r=>{if(r.title==='船医')return null;noPrompt(r)});
   assert.deepEqual([p.hp,p.hand.length],[2,1]);
   run(g.loseHp(p,2,'毒'),r=>r.title==='船医'?'发动':null);
-  assert.deepEqual([p.hp,p.hand.length],[2,0]);
+  assert.deepEqual([p.hp,p.hand.length],[1,0]);
   g.resetTurn();
   run(g.loseHp(q,1,'毒'),noPrompt);
   p.hand=[card()];p.alive=false;
@@ -384,7 +414,7 @@ test('船医弃毒前已消耗次数，插入的体力流失不能再防止',()=
     prompts++;
     return '发动';
   });
-  assert.deepEqual([prompts,p.hp,q.hp],[1,3,4]);
+  assert.deepEqual([prompts,p.hp,q.hp],[1,3,3]);
   assert.deepEqual(g.discard,[poison]);
   assert.deepEqual(p.hand,[other]);
 });
@@ -401,10 +431,10 @@ test('船医每回合限一次，额外出牌阶段不刷新，下一名角色�
   assert.deepEqual([q.hp,r.hp,p.hand.length],[4,3,1]);
   q.skills=['残生'];q.poisonMarks=2;
   run(g.turn(q),use);
-  assert.deepEqual([q.hp,p.hand.length,p.shipDoctorUsed],[4,0,true]);
+  assert.deepEqual([q.hp,p.hand.length,p.shipDoctorUsed],[3,0,true]);
 });
 
-test('船医防止服药、藏子和赎女的体力流失，移动、摸牌和清标记照常结算',()=>{
+test('船医减免服药、藏子和赎女各一点体力流失，后续效果按原数值结算',()=>{
   const g=setup(),[p,q,r]=g.players;
   const delay=card('4','断粮');
   p.hand=[card(),card(),card()];
@@ -415,12 +445,13 @@ test('船医防止服药、藏子和赎女的体力流失，移动、摸牌和�
   };
   run(g.offerMedicine(q),answer);
   assert.deepEqual(r.delays,[delay]);
-  g.resetTurn();q.timeMarks=2;
+  assert.equal(q.hp,1);
+  g.resetTurn();q.hp=2;q.timeMarks=2;
   run(g.settleTime(q),answer);
   assert.deepEqual([q.hp,q.hand.length,q.timeMarks],[1,2,0]);
   g.resetTurn();
   run(g.settleRansom(r),answer);
-  assert.deepEqual([r.hp,r.hand.length,p.hand.length],[4,4,0]);
+  assert.deepEqual([r.hp,r.hand.length,p.hand.length],[1,4,0]);
 });
 
 test('怪物期间失去船医，不能防止回合末或回合外的流失，翻回跳过回合时恢复',()=>{

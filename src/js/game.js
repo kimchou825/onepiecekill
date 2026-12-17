@@ -24,7 +24,7 @@ const ZhuLu = (() => {
     变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，你的回合开始前，你可以随意变换上述三个技能。',
     蓝波: '出牌阶段限一次，你可以将一张牌放置于牌堆顶，在你的下个回合开始前，失去技能“变形”，然后根据此牌的点数，获得以下七个技能中的任意一个（“重量”，“跳跃”，“毛皮”，“腕力”，“头脑”，“鹿角”，“脚力”），并失去变形获得的衍生技。',
     怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面并摸牌至体力上限。在你的下个回合开始前，你失去技能“蓝波”、“变形”和“船医”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你弃置所有手牌并失去一点体力。',
-    船医: '每回合限一次，当有角色受到体力流失效果时，你可以弃一张牌，防止此效果。',
+    船医: '每回合限一次，当有角色受到体力流失效果时，你可以弃一张牌，该角色流失的体力值-1。',
     人兽: '锁定技，你计算和别人的距离-1，摸牌阶段你多摸一张牌。出牌阶段开始时，你弃置一张手牌。',
     人类: '锁定技，摸牌阶段多摸一张牌。',
     兽类: '锁定技，你计算和别人的距离-1。别人计算与你的距离+1。',
@@ -1427,17 +1427,19 @@ const ZhuLu = (() => {
         const pool=[...doctor.hand,...doctor.gear];
         const suggested=cheap(this,doctor,pool);
         const who=doctor===p ? '你' : p.name;
-        const prompt=`${who}将因【${reason}】失去 ${amount} 点体力。你可以弃一张手牌或装备牌，防止此次体力流失。`;
-        const recommend=threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp || amount>1 ? 10 : 7);
+        const remaining=amount-1;
+        const prompt=`${who}将因【${reason}】失去 ${amount} 点体力。你可以弃一张手牌或装备牌，将本次体力流失减至 ${remaining} 点。`;
+        const recommend=threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp ? 10 : 7);
         if (yield* this.confirm(doctor,'船医',prompt,recommend)) {
           const cost=yield* this.choose(doctor,'船医','弃置一张手牌或装备牌。',pool,suggested);
           // Spend the turn's use before a discarded poison can cause another loss.
           doctor.shipDoctorUsed=true;
           this.signal(doctor,p,true);
           yield* this.drop(doctor,[cost],{
-            message:`${doctor.name} 发动【船医】，弃置一张牌，防止了${p===doctor?'自己':p.name}因【${reason}】失去 ${amount} 点体力`
+            message:`${doctor.name} 发动【船医】，弃置一张牌，将${p===doctor?'自己':p.name}因【${reason}】的体力流失从 ${amount} 点减至 ${remaining} 点`
           });
-          return;
+          if (!remaining || !p.alive || this.winner) return;
+          amount=remaining;
         }
       }
       p.hp -= amount;
