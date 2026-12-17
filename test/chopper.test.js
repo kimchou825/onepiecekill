@@ -201,6 +201,47 @@ test('脚力暂时替换兽类，距离只加一且手牌上限加三，下回�
   assert.ok(p.skills.includes('变形') && !p.skills.includes('脚力'));
 });
 
+test('怪物先加上限和翻面，再摸到新上限，手牌充足时不摸也不弃',()=>{
+  for(const n of [0,2,4,5]){
+    const g=setup('忠'),p=g.players[0],cost=card('7');
+    p.rumbleCount=2;p.hp=1;
+    const kept=Array.from({length:n},()=>card('3'));
+    p.hand=[cost,...kept];p.gear=[card('2','仁王盾')];p.cargo=[card()];
+    const before=g.pile.slice();
+    const events=[];
+    run(g.activate(p,'蓝波',p),r=>{
+      if(r.title==='蓝波')return cost;
+      if(r.cue?.kind==='status'){
+        assert.deepEqual([p.max,p.hp,p.faceDown,p.hand.length],[4,1,true,n]);
+        events.push(r.cue.label);
+      }
+      if(r.cue?.kind==='draw')events.push(r.cue.count);
+    });
+    assert.deepEqual(events,n<4?['怪物',4-n]:['怪物']);
+    assert.equal(p.hand.length,Math.max(4,n));
+    assert.deepEqual(p.hand.slice(0,n),kept);
+    if(n<4)assert.equal(p.hand[n],cost);
+    else assert.equal(g.pile.at(-1),cost);
+    assert.equal(g.pile.length,before.length+1-Math.max(0,4-n));
+    assert.equal(g.discard.length,0);
+  }
+});
+
+test('怪物摸回刚放置的毒时可立即转交，转交后不重复补牌',()=>{
+  const g=setup(),[p,q]=g.players,poison=card('5','毒');
+  p.rumbleCount=2;p.hand=[poison];
+  run(g.activate(p,'蓝波',p),req=>{
+    if(req.title==='蓝波')return poison;
+    if(req.title==='摸到毒'){
+      assert.equal(p.hand.length,5);
+      assert.equal(p.hand[0],poison);
+      return q;
+    }
+  });
+  assert.equal(q.hand[0],poison);
+  assert.deepEqual([p.hp,p.max,p.hand.length],[4,5,4]);
+});
+
 test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次轮到时恢复并跳过',()=>{
   const g=setup(),[p,q]=g.players;
   run(g.changeForm(p),()=> '人类');
@@ -212,6 +253,7 @@ test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次�
       let used=false;
       run(g.turn(p),r=>{
         if(r.type==='play' && !used){used=true;return {skill:'蓝波',target:p}}
+        if(r.type==='play' && i===3)assert.equal(p.hand.length,max+1);
         if(r.title==='蓝波')return cost;
       });
       assert.ok(used);assert.equal(p.rumbleCount,i%3);
@@ -231,13 +273,15 @@ test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次�
 
 test('怪物翻面被提前复原时仍按时解除临时效果且正常行动',()=>{
   const g=setup(),p=g.lord;
-  p.rumbleCount=2;blue(g,'Q');
+  const cost=card('Q');p.hand=[cost];p.rumbleCount=2;
+  run(g.activate(p,'蓝波',p),()=>cost);
+  assert.equal(p.hand.length,p.max);
   assert.equal(p.faceDown,true);
   run(g.restore(p));
   assert.ok(!p.skills.includes('船医'));
   run(g.turn(p));
   assert.ok(p.skills.includes('船医'));
-  assert.deepEqual([p.faceDown,p.rumble,p.hand.length],[false,null,2]);
+  assert.deepEqual([p.faceDown,p.rumble,p.hand.length],[false,null,p.hp]);
 });
 
 test('人机会选择基础形态并使用蓝波，每次选牌均为合法的手牌或装备',()=>{
