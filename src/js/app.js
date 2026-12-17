@@ -1594,11 +1594,43 @@
     window.scrollTo(0,0);
   }
 
+  function changeList(changes, showNames) {
+    if (!changes.length) return '<p>暂无调整记录。</p>';
+    const days = new Map();
+    for (const change of changes) {
+      if (!days.has(change.date)) days.set(change.date,[]);
+      days.get(change.date).push(change);
+    }
+    return [...days].map(([date,entries])=>`<section class="change-day">
+      <h3><time datetime="${date}">${date.replaceAll('-','.')}</time></h3>
+      ${entries.map(({hero,type,text})=>`<article class="hero-change">
+        <span class="change-kind" data-kind="${type}">${type}</span>
+        <div>${showNames ? `<b>${hero}</b>` : ''}<p>${skillInline(text)}</p></div>
+      </article>`).join('')}
+    </section>`).join('');
+  }
+
+  function showChanges() {
+    modal('武将调整记录',`<div class="change-filters" role="group" aria-label="调整类型">
+      ${['全部',...HeroHistory.types].map(type=>`<button aria-pressed="${type==='全部'}">${type}</button>`).join('')}
+      </div><div id="change-list">${changeList(HeroHistory.changes,true)}</div>`);
+    const buttons = panel.querySelectorAll('.change-filters button');
+    for (const button of buttons) button.onclick = ()=>{
+      for (const tab of buttons) tab.setAttribute('aria-pressed',tab===button);
+      const type = button.textContent;
+      const entries = HeroHistory.changes.filter(c=>type==='全部' || c.type===type);
+      $('change-list').innerHTML = changeList(entries,true);
+      $('content').scrollTop = 0;
+    };
+  }
+
   function showLibrary() {
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
       <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
         ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
+      <button id="open-changes">${icon('history')}武将调整记录
+        <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
         <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(heroChoice).join('')}</div></details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
@@ -1617,6 +1649,7 @@
       }
       $('no-heroes').hidden = !!archive.querySelector('details:not([hidden])');
     };
+    $('open-changes').onclick = showChanges;
     $('hero-search').oninput = filter;
     $('faction-filter').onchange = filter;
     filter();
@@ -1645,7 +1678,10 @@
     const rates = roleBreakdown(h,data.get(h.name),(stats && shared?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
       (warning ? `<p>${warning}</p>` : '');
     const skills = skillSheet(h);
-    modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+(stats?rates+skills:skills+rates)+
+    const changes = HeroHistory.changes.filter(c=>c.hero===h.name);
+    const history = `<details class="hero-history"><summary>调整记录
+      <small>${changes.length} 条</small></summary>${changeList(changes,false)}</details>`;
+    modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+history+(stats?rates+skills:skills+rates)+
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">选用此武将</button></div>`);
   }
 

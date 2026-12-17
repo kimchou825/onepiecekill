@@ -1869,6 +1869,47 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #archive input::placeholder { color:#c1cfbe; }
 #archive input { flex:1; }
 #archive select { max-width:42%; }
+#open-changes {
+  display:flex; align-items:center; gap:8px; width:100%; min-height:44px; margin-top:12px;
+  padding:6px 10px; border:1px solid #c3a26980; border-radius:5px;
+  color:var(--gold); background:linear-gradient(100deg,#071f1dec,#162b24ab);
+  font:600 clamp(14px,3.6vw,16px) var(--serif);
+}
+#open-changes small { margin-left:auto; font:12px sans-serif; color:#e2daca; }
+#open-changes svg:last-child { width:14px; }
+#open-changes:hover { border-color:var(--gold); }
+.hero-history { border-top:1px solid var(--rule); }
+.hero-history summary { padding:10px 0; color:var(--umber); font-weight:600; cursor:pointer; }
+.hero-history summary small { margin-left:4px; color:var(--faded); font-weight:400; }
+#panel:has(.change-filters) { width:min(560px,94vw); }
+#content:has(.change-filters) { padding-top:0; }
+.change-filters {
+  display:grid; grid-template-columns:repeat(4,1fr) 1.45fr; position:sticky; top:0;
+  background:var(--paper); padding:12px 0; font:600 clamp(12px,3.6vw,15px) var(--serif);
+}
+.change-filters button { min-height:38px; border:1px solid #b89d6c; color:#603e22; }
+.change-filters button+button { border-left:0; }
+.change-filters button:first-child { border-radius:5px 0 0 5px; }
+.change-filters button:last-child { border-radius:0 5px 5px 0; }
+.change-filters button[aria-pressed=true] { background:#24514b; color:#fff0c9; border-color:#24514b; }
+.change-day+.change-day { margin-top:12px; }
+.change-day h3 { display:flex; gap:12px; align-items:center; font:600 15px/1.6 Georgia,serif; margin:0; }
+.change-day h3::after { content:''; flex:1; height:1px; background:#aa834e85; }
+.hero-change { display:grid; grid-template-columns:66px 1fr; gap:10px; align-items:start; padding:10px 0; }
+.hero-change+.hero-change { border-top:1px dashed var(--rule); }
+.change-kind {
+  color:#fff8e7; border-radius:4px; text-align:center; font:600 12px/24px sans-serif;
+  background:#68517c; box-shadow:inset 0 0 0 1px #0002;
+}
+.change-kind[data-kind="加强"] { background:#24634d; }
+.change-kind[data-kind="削弱"] { background:#933b2d; }
+.change-kind[data-kind="平调"] { background:#345976; }
+#content .hero-change p { font-size:14px; line-height:1.7; margin:0; }
+#content .hero-change b+p { margin-top:3px; }
+@media (max-width:360px) {
+  #open-changes { gap:4px; padding-inline:6px; }
+  .hero-change { gap:7px; grid-template-columns:60px 1fr; }
+}
 #no-heroes,.no-games { text-align:center; padding:40px 0; }
 .report-top { justify-content:space-between; margin-bottom:16px; font:600 20px var(--serif); color:var(--gold); }
 .report-top span { color:#dcdac5; font:14px/1.5 sans-serif; }
