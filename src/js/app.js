@@ -1535,7 +1535,7 @@
   };
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') hideTip();
-    if (panel.open || artView.open || quickMark.open) return;
+    if (panel.open || artView.open || quickMark.open || changesView.open) return;
     if (gameBoard.hidden) {
       if (e.key==='Escape' && page!=='home') openLobby();
       return;
@@ -1601,8 +1601,24 @@
     window.scrollTo(0,0);
   }
 
+  const changesView = $('changes-view');
+  $('close-changes').onclick = ()=>changesView.close();
+  changesView.onclick = e=>{
+    if (e.target!==changesView) return;
+    const rect = changesView.getBoundingClientRect();
+    if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) changesView.close();
+  };
+
+  function comparison({name,before,after}) {
+    const effect = text=>skillInline(text).replace(/\*\*(.+?)\*\*/g,'<mark>$1</mark>');
+    return `<section class="comparison"><h4>${name}</h4>
+      <div><b>调整前</b><p>${effect(before)}</p></div>
+      <div><b>调整后</b><p>${effect(after)}</p></div>
+    </section>`;
+  }
+
   function changeList(changes, showNames) {
-    if (!changes.length) return '<p>暂无调整记录。</p>';
+    if (!changes.length) return '<p class="no-changes">暂无符合条件的调整记录。</p>';
     const days = new Map();
     for (const change of changes) {
       if (!days.has(change.date)) days.set(change.date,[]);
@@ -1610,25 +1626,35 @@
     }
     return [...days].map(([date,entries])=>`<section class="change-day">
       <h3><time datetime="${date}">${date.replaceAll('-','.')}</time></h3>
-      ${entries.map(({hero,type,text})=>`<article class="hero-change">
-        <span class="change-kind" data-kind="${type}">${type}</span>
-        <div>${showNames ? `<b>${hero}</b>` : ''}<p>${skillInline(text)}</p></div>
+      ${entries.map(({hero,type,text,comparisons})=>`<article class="hero-change">
+        <div class="change-heading"><span class="change-kind" data-kind="${type}">${type}</span>
+          ${showNames ? `<b>${hero}</b>` : ''}</div>
+        ${comparisons.map(comparison).join('')}
+        ${text ? `<p class="${comparisons.length ? 'change-note' : 'fix-note'}">${skillInline(text)}</p>` : ''}
       </article>`).join('')}
     </section>`).join('');
   }
 
-  function showChanges() {
-    modal('武将调整记录',`<div class="change-filters" role="group" aria-label="调整类型">
-      ${['全部',...HeroHistory.types].map(type=>`<button aria-pressed="${type==='全部'}">${type}</button>`).join('')}
-      </div><div id="change-list">${changeList(HeroHistory.changes,true)}</div>`);
-    const buttons = panel.querySelectorAll('.change-filters button');
-    for (const button of buttons) button.onclick = ()=>{
-      for (const tab of buttons) tab.setAttribute('aria-pressed',tab===button);
-      const type = button.textContent;
-      const entries = HeroHistory.changes.filter(c=>type==='全部' || c.type===type);
-      $('change-list').innerHTML = changeList(entries,true);
-      $('content').scrollTop = 0;
+  function showChanges(hero) {
+    hideTip();
+    const history = HeroHistory.changes.filter(c=>!hero || c.hero===hero);
+    $('changes-title').textContent = hero ? hero+' · 调整记录' : '武将调整记录';
+    changesView.style.minHeight = '';
+    const filters = changesView.querySelector('.change-filters');
+    filters.innerHTML = ['全部',...HeroHistory.types].map(type=>`<button aria-pressed="${type==='全部'}">${type}</button>`).join('');
+    const list = $('change-list');
+    const renderList = type=>{
+      list.innerHTML = changeList(history.filter(c=>type==='全部' || c.type===type),!hero);
+      list.scrollTop = 0;
     };
+    for (const button of filters.children) button.onclick = ()=>{
+      for (const tab of filters.children) tab.setAttribute('aria-pressed',tab===button);
+      renderList(button.textContent);
+    };
+    renderList('全部');
+    changesView.showModal();
+    // Keep the filter row in place when switching to a short or empty list.
+    changesView.style.minHeight = 'min('+changesView.offsetHeight+'px, 84dvh)';
   }
 
   function showLibrary() {
@@ -1656,7 +1682,7 @@
       }
       $('no-heroes').hidden = !!archive.querySelector('details:not([hidden])');
     };
-    $('open-changes').onclick = showChanges;
+    $('open-changes').onclick = ()=>showChanges();
     $('hero-search').oninput = filter;
     $('faction-filter').onchange = filter;
     filter();
@@ -1686,10 +1712,11 @@
       (warning ? `<p>${warning}</p>` : '');
     const skills = skillSheet(h);
     const changes = HeroHistory.changes.filter(c=>c.hero===h.name);
-    const history = `<details class="hero-history"><summary>调整记录
-      <small>${changes.length} 条</small></summary>${changeList(changes,false)}</details>`;
+    const history = `<button class="hero-history" aria-haspopup="dialog">${icon('history')}调整记录
+      <small>${changes.length ? changes.length+' 条' : '暂无调整'}</small>${icon('chevron')}</button>`;
     modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+history+(stats?rates+skills:skills+rates)+
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">选用此武将</button></div>`);
+    panel.querySelector('.hero-history').onclick = ()=>showChanges(h.name);
   }
 
   const service=document.querySelector('meta[name=community-endpoint]').content;

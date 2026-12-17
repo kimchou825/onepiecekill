@@ -39,10 +39,21 @@ test('图鉴调整记录按日期倒序，角色、分类和内容有效且不�
     assert.match(date,/^\d{4}-\d{2}-\d{2}$/);
     assert.equal(new Date(date).toISOString().slice(0,10),date);
     if (i) assert.ok(changes[i-1].date>=date,'最近的调整应排在前面');
-    assert.ok(text.trim() && !/[<>]/.test(text),text);
+    assert.doesNotMatch(JSON.stringify(change),/人机|机器人|[<>]/);
+    if (type==='Bug 修复') {
+      assert.ok(text.trim());
+      assert.equal(change.comparisons.length,0);
+    } else {
+      assert.ok(change.comparisons.length,hero+' 缺少前后对照');
+      for (const {name,before,after} of change.comparisons) {
+        assert.ok(name.trim() && before.trim() && after.trim());
+        assert.notEqual(before.replaceAll('**',''),after.replaceAll('**',''));
+        for (const effect of [before,after]) assert.doesNotMatch(effect.replace(/\*\*.+?\*\*/g,''),/\*/);
+      }
+    }
     const key = JSON.stringify(change);
     assert.ok(!seen.has(key),key);
     seen.add(key);
   }
-  assert.ok(changes.some(c=>c.hero==='乙姬' && c.type==='削弱' && c.text.includes('每回合限一次')));
+  assert.ok(changes.some(c=>c.hero==='乙姬' && c.type==='削弱' && c.comparisons.some(item=>item.after.includes('每回合限一次'))));
 });
