@@ -794,14 +794,14 @@
       '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
     $('brief').scrollTop = 0;
   }
-  function heroChoice(h,library=false) {
+  function heroChoice(h) {
     const chars = [...h.name];
     const title = chars.length > 5 ? nameRows(chars,5).join('<br>') : h.name;
     const showFrame = h.portrait || h.skills.length;
-    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}${library ? `，基础体力 ${h.baseHp} 点` : ''}">
-      ${h.portrait ? `<img${h.highPortrait ? ' class="high-portrait"' : ''} src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
-      <i>${h.faction}</i><span class="hero-name">${title}</span>
-      ${library ? heroLife(h) : showFrame ? icon('check') : ''}</button>`;
+    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
+      ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
+      <i>${h.faction}</i><span>${title}</span>
+      ${showFrame ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))];
   function showNew(hero) {
@@ -817,7 +817,7 @@
           const heroes = generals.filter(h => h.pack === pack);
           return `<details class="hero-pack" ${pack === packs[0] || innerWidth >= 960 ? 'open' : ''}>
             <summary>${pack}<small>${heroes.length} 名</small></summary>
-            <div class="hero-picker">${heroes.map(h=>heroChoice(h)).join('')}</div>
+            <div class="hero-picker">${heroes.map(heroChoice).join('')}</div>
           </details>`;
         }).join('')}
       </div>
@@ -1675,7 +1675,7 @@
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
-        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>`).join('')}
+        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(heroChoice).join('')}</div></details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();

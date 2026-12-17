@@ -1374,23 +1374,23 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   background:var(--grain),linear-gradient(150deg,#fcf5df,#d5bd8b);
   background-blend-mode:multiply;
 }
-.hero-picker .art-choice .hero-name {
+.hero-picker .art-choice span {
   position:absolute; bottom:0; inset-inline:0; padding:14% 1px 6%;
   background:linear-gradient(transparent,#0a172ae6 38%,#091324);
   font:600 1em/1.22 "PingFang SC","Microsoft Yahei",sans-serif; color:#fff7e2;
   text-shadow:0 1px 3px #000; white-space:nowrap;
 }
-.hero-picker .art-choice i,.art-choice > svg {
+.hero-picker .art-choice i,.art-choice svg {
   position:absolute; top:4px; width:clamp(16px,23cqw,23px); aspect-ratio:1;
   height:auto; display:grid; place-items:center; border-radius:50%; box-shadow:0 1px 4px #0009;
 }
 .hero-picker .art-choice i { left:4px; padding:0; font-size:clamp(11px,15cqw,14px); }
-.art-choice > svg {
+.art-choice svg {
   right:4px; padding:2px; color:#492512; background:#ffdd92;
   stroke-width:3; visibility:hidden;
 }
 .art-choice[aria-pressed=true] { border-color:#ffdd92; box-shadow:0 0 0 1px #805121,0 2px 6px #58320063; }
-.art-choice[aria-pressed=true] > svg { visibility:visible; }
+.art-choice[aria-pressed=true] svg { visibility:visible; }
 @media (hover:hover) {
   .hero-picker button:hover { outline:2px solid #ac783a; outline-offset:1px; }
 }
@@ -1863,13 +1863,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #archive .hero-picker { grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(8px,1.5vw,18px); }
 #archive .art-choice { font-size:clamp(13px,2.05cqw,19px); border-color:#ccab69; box-shadow:0 6px 14px #0005; }
 #archive .art-choice i { font-size:clamp(13px,14cqw,19px); width:1.7em; top:6px; left:6px; }
-#archive .art-choice img.high-portrait {
-  top:14%; mask-image:linear-gradient(transparent,#000 5%);
-}
-#archive .hero-life {
-  position:absolute; top:6px; right:5px; padding:2px 3px; border-radius:5px;
-  font-size:min(11cqw,18px); gap:0; background:#091b19a6;
-}
 #archive summary { font:600 19px var(--serif); padding:16px 0 13px; color:var(--gold); }
 #archive summary small { color:#d7dbce; font-size:14px; }
 .shelf-tools,.report-tools,.rank-tabs,.report-top,.result-links { display:flex; align-items:center; gap:10px; }
