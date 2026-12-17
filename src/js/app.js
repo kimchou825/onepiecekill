@@ -596,13 +596,17 @@
         choice.max===3 ? '请选择一至三名角色' : '请选择一名高亮角色';
       return ['桃作杀',hint];
     }
+    if (!mode && me.skills.includes('庸医') && (choice.healing || c.name==='解毒')) {
+      const action = me.poisonMarks ? '先移去1枚“毒”再判定' : '使用时进行「庸医」判定';
+      const target = targets[0]?.name || (choice.min ? '选择目标' : '');
+      return [cardName(c.name),action+(target ? ' · '+target : '')];
+    }
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
     if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
-      if (me.skills.includes('庸医') && choice.healing) return ['桃','使用时先进行「庸医」判定'];
       const title = converted ? '鼓舞 · 酒视为桃' : cardName(selected[0].name);
       if (!choice.targets.length) return [title,choice.healing ? '回复 1 点体力' : cards.酒.text];
       const hint = choice.healing ? '回复 1 点体力' : '本回合下一次杀伤害 +1';
@@ -1231,7 +1235,7 @@
       : inHand && c.name === '酒' && game.wineAsPeach(me)
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
         : dose
-          ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择一名角色作为【桃】的目标，触发【庸医】并复原其角色牌。获得一枚“毒”，判出♦再加一枚。')
+          ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
           : skillInline(cardEffect(c.name));
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;
@@ -1626,25 +1630,26 @@
     }
     return [...days].map(([date,entries])=>`<section class="change-day">
       <h3><time datetime="${date}">${date.replaceAll('-','.')}</time></h3>
-      ${entries.map(({hero,type,text,comparisons})=>`<article class="hero-change">
-        <div class="change-heading"><span class="change-kind" data-kind="${type}">${type}</span>
-          ${showNames ? `<b>${hero}</b>` : ''}</div>
-        ${comparisons.map(comparison).join('')}
-        ${text ? `<p class="${comparisons.length ? 'change-note' : 'fix-note'}">${skillInline(text)}</p>` : ''}
+      ${entries.map(({hero,items})=>`<article class="hero-change">
+        ${showNames ? `<h4 class="change-heading">${hero}</h4>` : ''}
+        ${items.map(({type,text,comparisons},i)=>`
+          ${items[i-1]?.type===type ? '' : `<span class="change-kind" data-kind="${type}">${type}</span>`}
+          ${comparisons.map(comparison).join('')}
+          ${text ? `<p class="${comparisons.length ? 'change-note' : 'fix-note'}">${skillInline(text)}</p>` : ''}
+        `).join('')}
       </article>`).join('')}
     </section>`).join('');
   }
 
   function showChanges(hero) {
     hideTip();
-    const history = HeroHistory.changes.filter(c=>!hero || c.hero===hero);
     $('changes-title').textContent = hero ? hero+' · 调整记录' : '武将调整记录';
     changesView.style.minHeight = '';
     const filters = changesView.querySelector('.change-filters');
     filters.innerHTML = ['全部',...HeroHistory.types].map(type=>`<button aria-pressed="${type==='全部'}">${type}</button>`).join('');
     const list = $('change-list');
     const renderList = type=>{
-      list.innerHTML = changeList(history.filter(c=>type==='全部' || c.type===type),!hero);
+      list.innerHTML = changeList(HeroHistory.select(hero,type),!hero);
       list.scrollTop = 0;
     };
     for (const button of filters.children) button.onclick = ()=>{
@@ -1711,7 +1716,7 @@
     const rates = roleBreakdown(h,data.get(h.name),(stats && shared?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
       (warning ? `<p>${warning}</p>` : '');
     const skills = skillSheet(h);
-    const changes = HeroHistory.changes.filter(c=>c.hero===h.name);
+    const changes = HeroHistory.select(h.name);
     const history = `<button class="hero-history" aria-haspopup="dialog">${icon('history')}调整记录
       <small>${changes.length ? changes.length+' 条' : '暂无调整'}</small>${icon('chevron')}</button>`;
     modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+history+(stats?rates+skills:skills+rates)+

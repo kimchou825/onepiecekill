@@ -1906,9 +1906,10 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .change-day h3::after { content:''; flex:1; height:1px; background:#aa834e85; }
 .hero-change { padding:10px 0; overflow-wrap:anywhere; }
 .hero-change+.hero-change { border-top:1px dashed var(--rule); }
-.change-heading { display:flex; align-items:center; gap:9px; color:#51321b; font-size:17px; }
+.change-heading { display:inline; margin:0 8px 0 0; color:#51321b; font-size:17px; vertical-align:middle; }
+.hero-change :is(p,section)+.change-kind { display:block; width:fit-content; margin-top:14px; }
 .change-kind {
-  color:#fff8e7; border-radius:4px; text-align:center; font:600 12px/24px sans-serif;
+  display:inline-block; vertical-align:middle; color:#fff8e7; border-radius:4px; text-align:center; font:600 12px/24px sans-serif;
   background:#68517c; box-shadow:inset 0 0 0 1px #0002; min-width:64px;
 }
 .change-kind[data-kind="加强"] { background:#24634d; }

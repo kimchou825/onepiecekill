@@ -29,7 +29,7 @@ const ZhuLu = (() => {
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
     自陨: '限定技，出牌阶段，你可以对自己造成X-1点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名角色增加一点体力上限并回复一点体力，若其体力值不等于体力上限，则回复的体力+1。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源一张牌并获得一个“时”标记，出牌阶段开始时，你失去X点体力，并摸X张牌，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
-    庸医: '锁定技，当你使用【桃】时，进行一次判定，\n若为♥，此【桃】回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
+    庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
     大话: '锁定技，游戏开始时，你声明一个角色和一个数字，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离视为1。\n你的摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
@@ -70,7 +70,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'希鲁鲁克', alias:'庸医', portrait:'assets/generals/hiriluk.jpg',
-    pack:'燃烧生命', faction:'民', baseHp:5, gender:'男',
+    pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
     tags:['磁鼓王国','人类'], ability:'知', rarity:'史诗', skills:['庸医','服毒','残生']
   });
   generals.push({
@@ -847,16 +847,29 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 因${skill}获得 1 枚「毒」，现有 ${p.poisonMarks} 枚`,p,null,{kind:'status',label:'毒 +1'});
     }
 
+    *diagnose(p) {
+      if (!p.skills.includes('庸医')) return null;
+      if (p.poisonMarks>0) {
+        p.poisonMarks--;
+        yield this.event(`${p.name} 因庸医失去 1 枚「毒」，现有 ${p.poisonMarks} 枚`,p,null,{kind:'status',label:'毒 −1'});
+      }
+      const suit = this.suit(p,yield* this.judge(p,'庸医'));
+      if (suit==='♦') yield* this.gainPoisonMark(p,'庸医');
+      return suit;
+    }
+
     *usePeach(p, target) {
       const defiant = target.hp<=0 && target.skills.includes('不屈');
       if (defiant && p.tags.includes('人类')) {
         yield this.event(`不屈 · ${p.name}使用的【桃】对${target.name}无效`,target,null,{kind:'status',label:'无效'});
         return;
       }
-      const judgment = p.skills.includes('庸医') ? yield* this.judge(p,'庸医') : null;
-      const suit = this.suit(p,judgment);
-      if (suit==='♦') yield* this.gainPoisonMark(p,'庸医');
-      // A spade interrupts the peach. Finish even a nested rescue before resuming it.
+      const suit = yield* this.diagnose(p);
+      yield* this.recoverFromCard(p,target,suit,defiant);
+    }
+
+    *recoverFromCard(p,target,suit,defiant=false) {
+      // Finish any nested rescue before resuming the interrupted recovery.
       if (suit==='♠') yield* this.loseHp(target,1,'庸医');
       if (this.winner) return;
       const dying = target.hp <= 0;
@@ -1577,6 +1590,8 @@ const ZhuLu = (() => {
     *single(p,q,name,victim,soleTarget = true,skipped=null) {
       const recipient = q || p;
       if (q && !['拆营','夺粮','互市'].includes(name)) this.signal(p,q,['解毒','整军','易装'].includes(name));
+      // 庸医 triggers on use. 无懈可击 only cancels the trick's effects on the target.
+      const diagnosis = name==='解毒' ? yield* this.diagnose(p) : null;
       if (yield* this.cancel(name,recipient,null,p,skipped)) return;
       switch (name) {
         case '整军':
@@ -1618,7 +1633,8 @@ const ZhuLu = (() => {
           break;
         }
         case '解毒': {
-          yield* this.heal(q,p);
+          yield* this.recoverFromCard(p,q,diagnosis);
+          if (!q.alive || this.winner) break;
           const poisons = q.hand.filter(c => c.name === '毒');
           const c = yield* this.choose(q,name,'可安全弃一张毒。',poisons,poisons[0],true);
           if (c) {

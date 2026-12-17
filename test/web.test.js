@@ -33,27 +33,48 @@ test('图鉴调整记录按日期倒序，角色、分类和内容有效且不�
   const names = new Set(generals.map(h=>h.name));
   const seen = new Set();
   for (const [i,change] of changes.entries()) {
-    const {date,hero,type,text} = change;
+    const {date,hero,items} = change;
     assert.ok(names.has(hero),hero);
-    assert.ok(types.includes(type),type);
     assert.match(date,/^\d{4}-\d{2}-\d{2}$/);
     assert.equal(new Date(date).toISOString().slice(0,10),date);
     if (i) assert.ok(changes[i-1].date>=date,'最近的调整应排在前面');
     assert.doesNotMatch(JSON.stringify(change),/人机|机器人|[<>]/);
-    if (type==='Bug 修复') {
-      assert.ok(text.trim());
-      assert.equal(change.comparisons.length,0);
-    } else {
-      assert.ok(change.comparisons.length,hero+' 缺少前后对照');
-      for (const {name,before,after} of change.comparisons) {
-        assert.ok(name.trim() && before.trim() && after.trim());
-        assert.notEqual(before.replaceAll('**',''),after.replaceAll('**',''));
-        for (const effect of [before,after]) assert.doesNotMatch(effect.replace(/\*\*.+?\*\*/g,''),/\*/);
+    assert.ok(items.length);
+    for (const {type,text,comparisons} of items) {
+      assert.ok(types.includes(type),type);
+      if (type==='Bug 修复') {
+        assert.ok(text.trim());
+        assert.equal(comparisons.length,0);
+      } else {
+        assert.ok(comparisons.length,hero+' 缺少前后对照');
+        for (const {name,before,after} of comparisons) {
+          assert.ok(name.trim() && before.trim() && after.trim());
+          assert.notEqual(before.replaceAll('**',''),after.replaceAll('**',''));
+          for (const effect of [before,after]) assert.doesNotMatch(effect.replace(/\*\*.+?\*\*/g,''),/\*/);
+        }
       }
     }
-    const key = JSON.stringify(change);
+    const key = date+hero;
     assert.ok(!seen.has(key),key);
     seen.add(key);
   }
-  assert.ok(changes.some(c=>c.hero==='乙姬' && c.type==='削弱' && c.comparisons.some(item=>item.after.includes('每回合限一次'))));
+});
+
+test('同日同武将只记一次，筛选保留对应分类，希鲁鲁克对照当天初版与最终版',()=>{
+  const {select}=require('../src/js/hero-history');
+  const {skills}=require('../src/js/game');
+  const hero='唐吉诃德·罗西南迪';
+  const day=select(hero).find(c=>c.date==='2026-12-17');
+  assert.deepEqual(day.items.map(i=>i.type),['平调','加强','Bug 修复']);
+  assert.deepEqual(select(hero,'加强')[0].items,[day.items[1]]);
+  assert.equal(select(hero,'Bug 修复').find(c=>c.date==='2026-12-16').items.length,2);
+  const doctor=select('希鲁鲁克').find(c=>c.date==='2026-12-17');
+  const comparisons=doctor.items.flatMap(item=>item.comparisons);
+  const hp=comparisons.find(c=>c.name==='体力上限');
+  assert.deepEqual([hp.before,hp.after],['5','**4**']);
+  assert.match(comparisons.find(c=>c.name==='【服毒】').before,/【酒】/);
+  const diagnosis=comparisons.find(c=>c.name==='【庸医】');
+  assert.doesNotMatch(diagnosis.before,/刮骨疗毒|♦/);
+  assert.equal(diagnosis.after.replaceAll('**',''),skills.庸医);
+  assert.ok(select('乙姬','削弱')[0].items[0].comparisons.some(item=>item.after.includes('每回合限一次')));
 });
