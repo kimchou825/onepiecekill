@@ -1050,7 +1050,7 @@
       ${gearPanel(p)}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
-      ${game.protected(p) ? '<p>藏孤 · 受'+game.guard.owner.name+'保护，不能成为牌的目标。</p>' : ''}
+      ${game.protected(p) ? '<p>藏孤 · 只有该角色本人和'+game.guard.owner.name+'使用的牌能以该角色为目标。</p>' : ''}
       ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
       ${skillSheet(p)}
       ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`

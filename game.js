@@ -23,7 +23,7 @@ const ZhuLu = (() => {
     隐居: '出牌阶段开始时，你可以选择一张手牌和一名角色，令其猜测该手牌的真实花色是否为♥，若其猜错，你可以弃置一张牌并获得其区域中的一张牌，若其猜对，则你获得一个“隐”标记，若“隐”标记超过体力上限，则你死亡。',
     寂静: '出牌阶段开始前，如果场上存活的角色数量大于2，你可以选择包括自己在内的至多X名攻击范围内的连续角色，令其获得“静”标记，在你自己的下一回合开始前，被选择的角色在自己的出牌阶段中使用牌时不能选择没有“静”标记的目标。且所有需明牌的操作均变为暗牌。\n有「静」的角色在自己的出牌阶段暗置牌面，弃的牌在弃牌堆也是暗，包括装备牌，有「静」的角色互相可见。（X为你的体力值）',
     寻医: '限定技，你可以选择一名体力值为1的角色，从你的下家开始到你结束，每名角色的判定阶段开始前，亮出牌堆顶的一张牌，若为♠，♣，则被选择的角色获得此牌，若为♥，则被选择的角色回复一点体力，若体力值已满，则改为增加一点体力上限。',
-    藏孤: '限定技，在你的出牌阶段，你可以选择一名体力值为1或没有手牌的其他角色，直到你死亡前，该角色不会成为任何牌的目标。',
+    藏孤: '限定技，在你的出牌阶段，你可以选择一名体力值为1或没有手牌的其他角色，直到你死亡前，该角色不会成为除你和其本人以外的角色使用的牌的目标。',
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
@@ -207,7 +207,8 @@ const ZhuLu = (() => {
     hasSilence(p) { return !!this.silence?.group.includes(p); }
     protected(p) { return this.guard?.target === p && this.guard.owner.alive; }
     canTarget(p,q) {
-      if (!q.alive || this.protected(q)) return false;
+      if (!q.alive) return false;
+      if (this.protected(q) && p!==q && p!==this.guard.owner) return false;
       return p !== this.active || this.phase !== '出牌' || !this.hasSilence(p) || this.hasSilence(q);
     }
     inAttackRange(p,q) {
@@ -696,14 +697,11 @@ const ZhuLu = (() => {
         const targets = this.living.filter(t => t !== p && t !== this.active && t.skills.includes('鼓舞') &&
           (!healing || t.hp < t.max) && this.canTarget(p,t));
         const conversion = !healing && this.poisonTargets(p).length > 0;
-        if (!self && !targets.length && !conversion) return no(!this.canTarget(p,p) ? '藏孤保护中，不能指定自己' :
-          '体力已满，可留作救援');
+        if (!self && !targets.length && !conversion) return no('体力已满，可留作救援');
         return { min:self || conversion ? 0 : 1, max:targets.length ? 1 : 0, targets, healing, conversion };
       }
       if (def.attack && this.attacks >= limit(p)) return no('本回合攻击次数已用完');
       if (name === '连营') return { min: stored ? 1 : 0, max: 2, targets: this.living.filter(t=>this.canTarget(p,t)) };
-      if (!def.target && !def.attack && !def.replyWith && !['分粮','休整'].includes(name) &&
-          !this.canTarget(p,p)) return no('藏孤保护中，不能使用以自己为目标的牌');
       if ((def.replyWith || name === '分粮') && !this.massTargets(p,name).length)
         return no('没有符合条件的目标');
       if (name === '落雷') return p.delays.some(c => c.name === name)

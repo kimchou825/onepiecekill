@@ -957,7 +957,7 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃回�
   assert.equal(g.treatment,null);
 });
 
-test('藏孤只能选体力为一或空手的其他人，挡用牌与群体目标，施术者阵亡时解除', () => {
+test('藏孤只能选体力为一或空手的其他人，阻挡第三方用牌，施术者阵亡时解除', () => {
   const g=expansion();
   const [p,q,r,s]=g.players;
   p.hp=1;
@@ -972,8 +972,11 @@ test('藏孤只能选体力为一或空手的其他人，挡用牌与群体目�
   assert.ok(!g.plan(s,card('单挑')).targets.includes(q));
   assert.ok(!g.massTargets(r,'分粮').includes(q));
   assert.ok(!g.massTargets(r,'伏兵').includes(q));
-  assert.ok(g.plan(q,card('药')).reason);
-  assert.ok(g.plan(q,card('八卦阵')).reason);
+  assert.ok(g.canTarget(q,q) && g.canTarget(p,q));
+  assert.ok(g.plan(p,card('攻')).targets.includes(q));
+  assert.ok(g.massTargets(p,'伏兵').includes(q));
+  assert.ok(g.massTargets(q,'分粮').includes(q));
+  assert.ok(g.protected(q));
   exhaust(g.damage(p,null,1));
   assert.ok(!p.alive && !g.guard && g.canTarget(r,q));
 });
@@ -1376,7 +1379,10 @@ test('桃可指定回合外受伤的鼓舞角色，静和藏孤仍限制目标�
   assert.deepEqual(g.plan(q,peach).targets,[]);
   g.silence=null;
   g.guard={owner:q,target:p};
-  assert.deepEqual(g.plan(q,card('酒')).targets,[]);
+  assert.deepEqual(g.plan(q,card('酒')).targets,[p]);
+  assert.deepEqual(g.plan(q,peach).targets,[p]);
+  assert.deepEqual(g.plan(g.players[2],peach).targets,[]);
+  assert.deepEqual(g.plan(g.players[2],card('酒')).targets,[]);
   g.guard=null;
   g.active=p;
   assert.deepEqual(g.plan(q,peach).targets,[]);
@@ -2539,7 +2545,7 @@ test('共处排除已有目标、同族和不可指定者，铁索连环可多�
   const g=otohimeGame(), [p,q,r,s,t,u]=g.players;
   s.tags=['龙宫王国','人鱼'];
   q.tags=['侠客团','毛皮族'];
-  g.guard={owner:p,target:t};
+  g.guard={owner:s,target:t};
   g.silence={owner:p,group:[p,q,r,s,t]};
   const c=card('连营');
   p.hand=[c,card('闪')];
@@ -3485,4 +3491,73 @@ test('内奸胜利和单挑失败分别结算，船长存活获胜计最后一�
     g.settleScores();
     assert.deepEqual([spy.score,spy.kills,g.lord.score],won?[22,7,1]:[14,6,5]);
   }
+});
+
+test('藏孤下本人可以使用桃、酒、装备和无中生有，恢复体力后保护持续',()=>{
+  const g=expansion(),[owner,t,other]=g.players;
+  t.skills=[];
+  t.hp=1;
+  exhaust(g.activate(owner,'藏孤',t));
+  g.active=t;
+  const cards=['药','酒','八卦阵','整军'].map(card);
+  t.hand=cards.slice();
+  g.pile=[card('攻'),card('闪')];
+  for (const c of cards) {
+    assert.ok(validTargets(g.plan(t,c),[]),c.name);
+    exhaust(g.play(t,c,[]));
+  }
+  assert.equal(t.hp,2);
+  assert.ok(g.hasWine(t));
+  assert.deepEqual(t.gear,[cards[2]]);
+  assert.equal(t.hand.length,2);
+  assert.ok(g.protected(t) && !g.canTarget(other,t));
+  assert.ok(g.plan(t,card('攻')).targets.includes(other));
+});
+
+test('藏孤濒死时仅本人能用桃酒自救、保护者能出桃救援，其他人不能出桃',()=>{
+  for (const mode of ['药','酒','保护者','无人救援']) {
+    const g=expansion(),[owner,t,other]=g.players;
+    t.skills=[];
+    t.hp=1;
+    exhaust(g.activate(owner,'藏孤',t));
+    g.active=other;
+    other.hand=[card('药')];
+    if (mode==='保护者') owner.hand=[card('药')];
+    else if (mode!=='无人救援') t.hand=[card(mode)];
+    const rescuers=[];
+    exhaust(g.loseHp(t,1,'测试'),req=>{
+      if (req.rescue) {
+        rescuers.push(req.p);
+        return req.options[0];
+      }
+    });
+    assert.deepEqual(rescuers,mode==='无人救援'?[]:[mode==='保护者'?owner:t]);
+    assert.equal(other.hand.length,1);
+    assert.equal(t.alive,mode!=='无人救援');
+    if (t.alive) assert.ok(t.hp===1 && g.protected(t));
+  }
+});
+
+test('藏孤按出牌人区分群体锦囊，罗西南迪仍须遵守寂静与正常用牌条件',()=>{
+  const g=expansion(),[owner,t,other]=g.players;
+  t.skills=[];
+  t.hp=1;
+  exhaust(g.activate(owner,'藏孤',t));
+  g.silence={owner,group:[owner]};
+  assert.ok(!g.canTarget(owner,t));
+  g.silence=null;
+  for (const user of [other,owner]) {
+    g.active=user;
+    const trick=card('休整');
+    user.hand=[trick];
+    exhaust(g.play(user,trick,[]));
+    assert.equal(t.hp,user===owner?2:1);
+  }
+  assert.ok(!g.plan(owner,card('药')).targets.includes(t));
+  g.active=other;
+  assert.throws(()=>g.play(other,card('攻'),[t]).next(),/不能指定/);
+  g.active=owner;
+  owner.hand=[card('攻')];
+  exhaust(g.play(owner,owner.hand[0],[t]));
+  assert.equal(t.hp,1);
 });
