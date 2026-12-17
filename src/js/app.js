@@ -914,9 +914,31 @@
     const hidden = !card || (game.isHidden(card,me) && !ownHand);
     const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank;
     const art = hidden ? '<span class="back"><span class="filigree"></span>'+icon('crest')+'</span>' : face(card);
+    if (action==='pick' && step.title==='蓝波') {
+      const name=game.rumbleResult(me,card);
+      return `<div class="rumble-choice">
+        <button data-pick="${index}" aria-label="${caption} ${label} · ${name}">${art}${me.gear.includes(card)?'<small>装备区</small>':''}</button>
+        <button data-rumble-info="${name}" aria-controls="rumble-preview" aria-expanded="false" aria-label="查看${name}效果">${icon('book')}${name}</button>
+      </div>`;
+    }
     const body = art+(caption ? '<small>'+caption+'</small>' : '');
     if (!action) return `<div role="img" aria-label="${caption} ${label}">${body}</div>`;
     return `<button data-${action}="${index}" aria-label="${[caption,label].filter(Boolean).join(' ')}">${body}</button>`;
+  }
+  function rumbleHeading() {
+    return `<p>${skillInline(step.reason)}</p><small>点技能名查看效果，点牌面选牌</small>`;
+  }
+  function previewRumble(button) {
+    hideTip();
+    const name=button.dataset.rumbleInfo;
+    const open=button.getAttribute('aria-expanded')!=='true';
+    for (const btn of panel.querySelectorAll('[data-rumble-info]')) {
+      btn.setAttribute('aria-expanded',open && btn===button);
+    }
+    const label=rumbleRanks[name] ? rumbleRanks[name]+' 点' : '第三次蓝波';
+    $('rumble-preview').innerHTML=open
+      ? `<p><b>【${name}】${label}</b>　${skillInline(skills[name])}</p>`
+      : rumbleHeading();
   }
   function cardDialog(title,reason,choices,skip = '',browse = false,multi = null) {
     const touch = matchMedia('(hover:none)').matches;
@@ -924,7 +946,8 @@
     const confirm = multi ? '<button data-confirm></button>' :
       `<button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button>`;
     const actions = browse ? '' : `<div class="share-actions">${skip}${confirm}</div>`;
-    modal(title,`${cardHeading(reason)}
+    const heading=title==='蓝波' ? `<div id="rumble-preview" aria-live="polite">${rumbleHeading()}</div>` : cardHeading(reason);
+    modal(title,`${heading}
       <div class="choice-grid${browse ? ' discard-grid' : title==='蓝波' ? ' rumble-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,!browse);
     if (multi) return bindMulti(multi,1,Math.min(step.count,multi.length));
     if (!browse && pendingCard !== null) {
@@ -934,7 +957,7 @@
   }
   function markCard(index) {
     pendingCard = index;
-    const options = panel.querySelectorAll('.choice-grid button');
+    const options = panel.querySelectorAll('.choice-grid button:not([data-rumble-info])');
     options.forEach((button,i)=>button.setAttribute('aria-pressed',i===index));
     const confirm = panel.querySelector('[data-confirm-card]');
     confirm.hidden = false;
@@ -1003,8 +1026,7 @@
       const choices = step.options.map((c,i)=>{
         const owner = game.players.find(t=>t.delays.includes(c));
         const caption = owner ? owner.name : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
-        const result=step.title==='蓝波' ? game.rumbleResult(me,c) : '';
-        return cardOption('pick',i,c,result ? (me.gear.includes(c)?'装备 · ':'')+result : caption);
+        return cardOption('pick',i,c,caption);
       });
       return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
     }
@@ -1329,7 +1351,7 @@
   // A card's caption and selection badge belong to the same hit area.
   // Backs never carry a data-inspect identifier.
   function inspectFace(target) {
-    const slot = target?.closest?.('[data-inspect], #discard, .choice-grid > *, .share-cards > *, .review-card, [data-card]');
+    const slot = target?.closest?.('[data-inspect], #discard, .choice-grid > :not(.rumble-choice), .rumble-choice [data-pick], .share-cards > *, .review-card, [data-card]');
     return slot?.matches('[data-inspect]') ? slot : slot?.querySelector('[data-inspect]');
   }
   let cardPress, topPreview, heldCard = false;
@@ -1352,7 +1374,7 @@
     const face = inspectFace(e.target);
     if (!touchInput && face) return;
     hideTip();
-    if (!touchInput || !e.isPrimary) return;
+    if (!touchInput || !e.isPrimary || e.target.closest('[data-rumble-info]')) return;
     // Holding an anonymous choice must neither reveal it nor select it.
     if (!face && !e.target.closest('.choice-grid button, .share-cards button')) return;
     if (face?.closest('#discard')) topPreview = deck[face.dataset.inspect];
@@ -1437,10 +1459,11 @@
   artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
+    if (btn?.matches('[data-rumble-info]')) return previewRumble(btn);
     if (btn?.matches('.review-card, .gear-slots button')) return showTip(inspectFace(btn));
     if (isTap(e)) {
       const choice = btn?.matches('.choice-grid button:not([data-option])');
-      if (choice) markCard([...btn.parentElement.children].indexOf(btn));
+      if (choice) markCard(btn.hasAttribute('data-pick') ? Number(btn.dataset.pick) : [...btn.parentElement.children].indexOf(btn));
       showTip(inspectFace(e.target));
       if (choice) return;
     }
