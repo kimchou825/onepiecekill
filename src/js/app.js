@@ -772,7 +772,6 @@
       <small>${rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : '变形'}</small>${skillText(name)}</section>`).join('');
     return state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}>
       <summary>衍生技 · 变形与蓝波</summary>
-      <p>蓝波暂时替换原形态，每第三次只触发【怪物】。下次轮到你时恢复原形态，若仍背面朝上，翻回并跳过本回合。</p>
       ${rows}</details>`;
   }
 

@@ -1329,7 +1329,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .skill-copy { padding:8px 0; border-top:1px solid var(--rule); }
 .derived-skills { margin-top:6px; border-block:1px solid var(--rule); }
 .derived-skills summary { cursor:pointer; padding:10px 0; color:var(--umber); font-weight:700; }
-#content .derived-skills>p,#content .form-state { padding:8px; margin:0 0 8px; background:#20564b10; color:#20564b; font-size:14px; }
+#content .form-state { padding:8px; margin:0 0 8px; background:#20564b10; color:#20564b; font-size:14px; }
 .form-options b { flex:none; }
 .form-options span { font-size:14px; line-height:1.5; }
 .form-options [data-decline] { justify-content:center; color:var(--faded); }
