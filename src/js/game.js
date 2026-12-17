@@ -52,7 +52,7 @@ const ZhuLu = (() => {
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
-    大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离视为1。\n你的摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
+    大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
     欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。然后你失去【大话】。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
@@ -224,7 +224,7 @@ const ZhuLu = (() => {
       return !!claim && !claim.resolution && p!==q && ((q===claim.target && claim.believers.has(p)) ||
         (p===claim.target && claim.believers.has(q)));
     }
-    distance(p, q) {
+    distance(p, q, sourceSkills=p.skills) {
       if (p === q) return 0;
       if (this.claimFixesDistance(p,q)) return 1;
       if (has(q,'驽马')) return 1;
@@ -232,7 +232,7 @@ const ZhuLu = (() => {
       const diff = Math.abs(alive.indexOf(p) - alive.indexOf(q));
       return Math.max(1, Math.min(diff, alive.length - diff)
         + Number(!!slot(q,'防御船')) - Number(!!slot(p,'进攻船'))
-        - Number(p.skills.includes('人兽') || p.skills.includes('兽类'))
+        - Number(sourceSkills.includes('人兽') || sourceSkills.includes('兽类'))
         + Number(q.skills.includes('兽类')) + Number(q.skills.includes('脚力')));
     }
     hasSilence(p) { return !!this.silence?.group.includes(p); }
@@ -1144,7 +1144,7 @@ const ZhuLu = (() => {
       const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
       yield this.event(statement,target,null,{kind:'status',label:'大话'});
       for (const voter of seats.slice(1)) {
-        const reason = statement+'相信可获得分牌，与声明目标的距离视为1。猜中时声明者增加1点体力上限。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的【杀】并摸一张牌。';
+        const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。猜中时声明者增加1点体力上限。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的【杀】并摸一张牌。';
         const chance = threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
         const vote = yield* this.choose(voter,'大话',reason,['相信','怀疑'],this.random()<chance?'相信':'怀疑');
         (vote==='相信' ? believers : doubters).add(voter);
@@ -1429,7 +1429,8 @@ const ZhuLu = (() => {
         const who=doctor===p ? '你' : p.name;
         const remaining=amount-1;
         const prompt=`${who}将因【${reason}】失去 ${amount} 点体力。你可以弃一张手牌或装备牌，将本次体力流失减至 ${remaining} 点。`;
-        const recommend=threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp ? 10 : 7);
+        const saveForRansom=this.ransomDue && amount<p.hp && threat(this,doctor,this.active)<0;
+        const recommend=!saveForRansom && threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp ? 10 : 7);
         if (yield* this.confirm(doctor,'船医',prompt,recommend)) {
           const cost=yield* this.choose(doctor,'船医','弃置一张手牌或装备牌。',pool,suggested);
           // Spend the turn's use before a discarded poison can cause another loss.
@@ -2273,15 +2274,74 @@ const ZhuLu = (() => {
   }
 
   function rumbleChoice(g,p,pool) {
+    // Monster immediately redraws the top card. Keep equipment in play.
+    if (p.rumbleCount===2) return cheap(g,p,p.hand.length ? p.hand : pool);
     const attackReady=p.hand.some(attack) && g.attacks<limit(p);
     const gain=c=>{
       const skill=g.rumbleResult(p,c);
       const benefit={重量:4,跳跃:attackReady?5:1,毛皮:7,腕力:attackReady?7:2,头脑:attackReady?6:2,
-        鹿角:6,脚力:p.hand.length>p.hp+1?6:3,怪物:attackReady?7:2}[skill];
+        鹿角:6,脚力:p.hand.length>p.hp+1?6:3}[skill];
       // A face-down placement can safely get rid of poison.
       return benefit-(c.name==='毒' ? -3 : value(g,p,c));
     };
     return pool.slice().sort((a,b)=>gain(b)-gain(a))[0];
+  }
+
+  function monsterMassWorthwhile(g,p) {
+    let exposed=0;
+    for (const t of g.living) {
+      if (t===p || !g.canTarget(p,t)) continue;
+      const shield=g.equipmentName(t,armor(t),p);
+      if (shield==='藤甲') continue;
+      if (threat(g,p,t)<0) return false;
+      if (t.hand.length<=2 && t.hp>=2 && shield!=='白银狮子') exposed++;
+    }
+    // Once transformed, even a single remaining enemy may be worth hitting.
+    return p.rumble==='怪物' || exposed>=2;
+  }
+
+  function shouldTransform(g,p,play) {
+    // One of the draws is the cost itself. Count only genuinely new cards.
+    const fresh=p.max+1-p.hand.length;
+    if (!play || !p.hand.length || fresh<1 || p.hp<=1+p.hand.filter(c=>c.name==='毒').length) return false;
+    const name=g.playName(p,play.card,play.mode), def=cards[name];
+    // Play equipment, wine, healing and other preparation before committing.
+    if (def.replyWith) return p.hp>=3 && fresh>=2 && monsterMassWorthwhile(g,p);
+    if (!def.attack && name!=='单挑') return false;
+    const t=play.targets[0];
+    // Both the form's distance bonus and Jump disappear on transformation.
+    if (def.attack && g.distance(p,t,[])>range(p)) return false;
+    const shield=def.attack && weapon(p)==='青釭剑' ? null : g.equipmentName(t,armor(t),p);
+    if (shield==='白银狮子') return false;
+    const base=1+p.inspired+Number(!!def.attack && g.hasWine(p))+
+      Number(def.attack==='火' && shield==='藤甲' || name==='单挑' && shield==='引蜂衣');
+    const finish=t.hp===base+1 && t.hand.length<=2;
+    if (finish && (t===g.lord || !t.hand.length)) return true;
+    if (p.hp<=2 || fresh<2 || t.hp<=base) return false;
+    const repeat=weapon(p)==='诸葛连弩' && playable(p).some(c=>c!==play.card &&
+      cards[g.playName(p,c)].attack && g.plan(p,c,g.fanMode(p,c)).targets.includes(t));
+    return finish || repeat || (t===g.lord && t.hand.length<=1);
+  }
+
+  function shouldRansom(g,p) {
+    if (p.hand.length>2) return false;
+    const allies=g.living.filter(t=>t!==p && threat(g,p,t)<0);
+    const rescue=playable(p).some(c=>g.canSelfRescue(p,c));
+    if (p.hp===1) return rescue || allies.length>0;
+    // A single point prevented leaves Bellemere alive even at higher X.
+    // Consider only public skills, card counts and evidence of cooperation.
+    const doctor=allies.find(t=>t.skills.includes('船医') && !t.shipDoctorUsed && (t.hand.length || t.gear.length));
+    const canSignal=allies.length>=2 && allies.includes(g.lord);
+    const trusted=p===g.lord || (p.role==='反' ? p.support<=-1 : p.support>=2 || canSignal);
+    if (doctor && trusted) {
+      if (p.hp===2) return true;
+      // Spending several HP also leaves the captain exposed. Only take that
+      // risk to help two wounded allies, one of whom is near death.
+      return p!==g.lord && p.role!=='内' && allies.filter(t=>t.hp<t.max).length>=2 &&
+        allies.some(t=>t.hp===1);
+    }
+    // With just one partner the bot keeps the hand and can reserve a rescue.
+    return p.hp===2 && allies.length<2 && rescue;
   }
 
   function bot(g, request) {
@@ -2314,8 +2374,8 @@ const ZhuLu = (() => {
       if (phaseSkills.includes(skill)) {
         if (!g.skillTargets(p,skill).length) continue;
         if (skill==='蓝波') {
+          if (p.rumbleCount===2) continue; // Evaluate against the actual next play below.
           const cost=rumbleChoice(g,p,[...p.hand,...p.gear]);
-          if (p.rumbleCount===2 && (p.hp<2 || !p.hand.some(c=>c!==cost && attack(c)))) continue;
           if (cost.name!=='毒' && value(g,p,cost)>=6) continue;
         } else {
           const costs=[...p.hand,...p.gear].sort(byCost(g,p)).slice(0,skill==='重量' ? 2 : 1);
@@ -2330,9 +2390,7 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill === '赎女') {
-        // Save the limited skill for a short hand and a credible chance of rescue.
-        if (p.hp === 1 && p.hand.length <= 2 && g.skillTargets(p,skill).length &&
-            (p.hand.some(c=>g.canSelfRescue(p,c)) || g.living.some(t => t!==p && threat(g,p,t)<0))) {
+        if (g.skillTargets(p,skill).length && shouldRansom(g,p)) {
           return {skill,target:p};
         }
         continue;
@@ -2446,6 +2504,7 @@ const ZhuLu = (() => {
       } else if (name === '休整') {
         if (p.hp < p.max || (threat(g,p,g.lord) < 0 && g.lord.hp < 3)) score = 2;
       } else if (def.replyWith) {
+        if (p.rumble==='怪物' && !monsterMassWorthwhile(g,p)) continue;
         if (enemies(g.lord) || p === g.lord || g.lord.hp > 1) score = 3;
       } else {
         score = { 整军: 10, 药: 9, 围城: 2, 断粮: 2,
@@ -2455,6 +2514,9 @@ const ZhuLu = (() => {
         best = mode ? { card, targets, mode } : { card, targets };
         high = score;
       }
+    }
+    if (p.rumbleCount===2 && g.skillTargets(p,'蓝波').length && shouldTransform(g,p,best)) {
+      return {skill:'蓝波',target:p};
     }
     if (!best && weapon(p) === '丈八蛇矛' && p.hand.length >= 2 && g.attacks < limit(p)) {
       const card = cheap(g,p,p.hand);

@@ -332,6 +332,56 @@ test('人机会选择基础形态并使用蓝波，每次选牌均为合法的�
   assert.equal(p.hp,4);
 });
 
+test('第三次蓝波先喝酒，变身可摸回唯一的杀，保留武器攻击两格外的船长',()=>{
+  const g=setup('反'),p=g.active,t=g.lord;
+  const slash=card('7','攻'),wine=card('9','酒'),sword=card('2','青釭剑');
+  p.rumbleCount=2;p.hand=[slash,wine];p.gear=[sword];t.hp=3;
+  const play=()=>bot(g,{type:'play',p});
+  assert.equal(g.distance(p,t),2);
+  assert.equal(play().card,wine);
+  run(g.play(p,wine,[]),req=>bot(g,req));
+  assert.equal(g.hasWine(p),true);
+  assert.equal(play().skill,'蓝波');
+  run(g.activate(p,'蓝波',p),req=>bot(g,req));
+  assert.equal(p.rumble,'怪物');
+  assert.deepEqual(p.gear,[sword]);
+  assert.equal(play().card,slash);
+  assert.deepEqual(play().targets,[t]);
+});
+
+test('第三次蓝波不会为失去形态后够不到、已能击倒或有白银狮子的目标翻面',()=>{
+  const g=setup('反'),p=g.active,t=g.lord;
+  p.rumbleCount=2;p.hand=[card('7','攻'),card()];t.hp=2;
+  const play=()=>bot(g,{type:'play',p});
+  run(g.changeForm(p),()=> '兽类');
+  assert.equal(play().targets[0],t);
+  p.gear=[card('2','雌雄双股剑')];
+  t.gear=[card('2','白银狮子')];
+  assert.equal(play().targets[0],t);
+  t.gear=[];t.hp=1;
+  assert.equal(play().targets[0],t);
+  t.hp=2;p.hp=1;
+  assert.equal(play().targets[0],t);
+  p.hp=2;p.hand[1]=card('5','毒');
+  assert.equal(play().targets[0],t);
+  p.hp=3;g.attacks=1;
+  assert.equal(play(),null);
+  g.attacks=0;
+  assert.equal(play().skill,'蓝波');
+});
+
+test('第三次蓝波评估群体锦囊的友伤和补牌空间',()=>{
+  const g=setup('反'),p=g.active,q=g.players[1];
+  p.rumbleCount=2;p.hand=[card('A','箭雨')];
+  const play=()=>bot(g,{type:'play',p});
+  assert.equal(play().skill,'蓝波');
+  q.support=-3;
+  assert.equal(play().card,p.hand[0]);
+  q.support=0;
+  p.hand.push(card(),card(),card());
+  assert.equal(play().card,p.hand[0]);
+});
+
 test('船医在扣血前询问，引蜂衣的两点流失减为一点，弃装备照常触发失去装备效果',()=>{
   const g=setup(),[p,q]=g.players;
   const lion=card('2','白银狮子'),hand=card();

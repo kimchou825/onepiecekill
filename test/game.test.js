@@ -2201,6 +2201,42 @@ test('橘园可放弃，闪避、防止伤害和非杀伤害均不询问，连�
   assert.deepEqual([p.hp,q.hp,r.hp],[3,q.max-2,r.max-1]);
 });
 
+test('赎女人机在两血有自救牌且不分牌时可以提前发动，仍保留自救牌',()=>{
+  const g=orangeGame(),p=g.active;
+  const play=()=>bot(g,{type:'play',p});
+  p.hp=2;
+  assert.equal(play(),null);
+  p.hand=[card('药')];
+  assert.equal(play().skill,'赎女');
+  g.pile=Array.from({length:16},()=>card('闪'));
+  exhaust(g.activate(p,'赎女',p),req=>bot(g,req));
+  assert.equal(p.hand.length,10);
+  assert.equal(play(),null);
+  exhaust(g.settleRansom(p),req=>bot(g,req));
+  assert.equal(p.hp,1);
+  assert.equal(p.hand.length,11);
+});
+
+test('赎女人机利用可用的船医救援两名队友，船医留给阶段末的致命流失',()=>{
+  const g=orangeGame(),p=g.active;
+  const doctor=g.players.find(t=>t!==p && t!==g.lord);
+  doctor.role='忠';doctor.support=3;doctor.skills=['船医'];doctor.hand=[card('闪')];
+  const play=()=>bot(g,{type:'play',p});
+  assert.equal(play(),null);
+  doctor.hp=g.lord.hp=1;p.hp=3;
+  doctor.shipDoctorUsed=true;
+  assert.equal(play(),null);
+  doctor.shipDoctorUsed=false;
+  assert.equal(play().skill,'赎女');
+  g.pile=Array.from({length:20},()=>card('闪'));
+  exhaust(g.activate(p,'赎女',p),req=>bot(g,req));
+  assert.deepEqual([doctor.hp,g.lord.hp,p.hand.length],[2,2,0]);
+  exhaust(g.loseHp(g.lord,1,'毒'),req=>bot(g,req));
+  assert.equal(doctor.shipDoctorUsed,false);
+  exhaust(g.settleRansom(p),req=>bot(g,req));
+  assert.deepEqual([doctor.shipDoctorUsed,p.hp,p.hand.length],[true,1,3]);
+});
+
 test('赎女只摸足并展示手牌，奇数按选人顺序分配，保留装备和木牛存牌',()=>{
   for (const n of [3,10,11]) {
     const g=orangeGame(),[p,q,r]=g.players;
@@ -3255,6 +3291,7 @@ test('诺兰度开局可声明自己首个阵亡，跳过选数字，七名其�
   let r=run.next(), votes=[];
   while (r.value.type==='pick') {
     assert.deepEqual(r.value.options,['相信','怀疑']);
+    assert.match(r.value.reason,/与声明目标的距离互相视为1/);
     assert.match(r.value.reason,/增加1点体力上限.*【杀】并摸一张牌/);
     assert.ok(!r.value.optional);
     votes.push(r.value.p);
