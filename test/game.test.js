@@ -713,53 +713,94 @@ test('雌雄双股剑只对异性询问发动，双向生效，目标可弃手�
   }
 });
 
-test('寂静可放弃、单选、跨首尾选自己与上下家，按存活座次及当前体力限制', () => {
-  const g = expansion();
-  const [p,q] = g.players;
-  const ids = () => g.silenceGroups(p).map(group=>group.map(t=>t.id).join('')).sort();
-  assert.deepEqual(ids(),['0','01','1','7','70','701']);
+test('寂静自动标记本人，不占体力名额，跳过自己和死亡座位连接上下家', () => {
+  const g=expansion(), [p,q,r,,,,,last]=g.players;
+  const ids=()=>g.silenceGroups(p).map(group=>group.map(t=>t.id).join('')).sort();
+  assert.deepEqual(ids(),['1','7','71']);
   exhaust(g.offerSilence(p));
   assert.equal(g.silence,null);
   p.hp=2;
   q.alive=false;
-  assert.deepEqual(ids(),['0','02','2','7','70']);
+  assert.deepEqual(ids(),['2','7','72']);
   p.hp=1;
-  assert.deepEqual(ids(),['0','2','7']);
+  assert.deepEqual(ids(),['2','7']);
   p.gear.push(card('麒麟弓'));
-  assert.equal(ids().length,7);
-  exhaust(g.offerSilence(p),r=>r.options?.find(arr=>arr.includes(p)));
-  assert.ok(g.hasSilence(p));
+  assert.equal(ids().length,6);
+  exhaust(g.offerSilence(p),req=>seatSelection(req,[r])?.answer);
+  assert.deepEqual(g.silence.group,[p,r]);
+  assert.ok(!g.hasSilence(last));
   g.turn(p).next();
   assert.equal(g.silence,null);
 });
 
-test('寂静仅在至少三人存活时可发动，进入单挑后不再询问或接受旧选择',()=>{
+test('三人残局可标记两名反贼，两人仍能对船长用杀，整组选项不重复',()=>{
   const g=expansion('主'), [p,q,r,...rest]=g.players;
   for (const t of rest) t.alive=false;
-  const pending=g.offerSilence(p), request=pending.next().value;
-  assert.equal(request.title,'寂静');
-  const choice=request.options.find(group=>group.length===1 && group[0]===q);
-  assert.ok(choice);
-
-  r.alive=false;
-  assert.ok(pending.next(choice).done);
-  assert.equal(g.silence,null);
-  assert.deepEqual(g.silenceGroups(p),[]);
-  assert.equal(g.playPhase(p).next().value.type,'play');
+  p.hp=2;
+  q.role=r.role='反';
+  assert.deepEqual(g.silenceGroups(p),[[q],[q,r],[r]]);
+  exhaust(g.offerSilence(p),req=>bot(g,req));
+  assert.deepEqual(g.silence.group,[p,q,r]);
+  for (const t of [q,r]) {
+    g.active=t;
+    assert.ok(g.plan(t,card('攻')).targets.includes(p));
+  }
 });
 
-test('三人时已发动的寂静在单挑中按原期限解除，下一回合不能续上',()=>{
-  const g=expansion('主'), [p,q,r,...rest]=g.players;
+test('单挑可发动寂静，双方互相可选且互见，下一回合开始解除',()=>{
+  const g=expansion('主'), [p,q,...rest]=g.players;
   for (const t of rest) t.alive=false;
-  exhaust(g.offerSilence(p),req=>req.options?.find(group=>group.length===1 && group[0]===q));
+  q.role='反';
+  p.hp=1;
+  const pending=g.offerSilence(p), req=pending.next().value;
+  assert.equal(req.title,'寂静');
+  assert.deepEqual(req.options,[[q]]);
+  assert.equal(g.silence,null);
+  pending.next(req.options[0]);
+  assert.deepEqual(g.silence.group,[p,q]);
+  for (const [from,to] of [[p,q],[q,p]]) {
+    g.active=from;
+    assert.ok(g.quietPlay);
+    assert.ok(!g.quietFor(to));
+    assert.deepEqual(g.plan(from,card('攻')).targets,[to]);
+  }
+  g.turn(p).next();
+  assert.equal(g.silence,null);
+  assert.deepEqual(g.silenceGroups(p),[[q]]);
+});
+
+test('寂静的出牌限制和可见范围包含发动者，未选角色仍可对其用牌',()=>{
+  const g=expansion(),[p,q,r]=g.players;
+  exhaust(g.offerSilence(p),req=>seatSelection(req,[q])?.answer);
+  assert.deepEqual(g.silence.group,[p,q]);
+  for (const [from,to] of [[p,q],[q,p]]) {
+    g.active=from;
+    assert.ok(g.canTarget(from,to));
+    assert.ok(!g.canTarget(from,r));
+    assert.deepEqual(g.massTargets(from,'分粮'),[p,q]);
+    const c=card('青釭剑');
+    from.hand=[c];
+    exhaust(g.play(from,c,[]));
+    assert.ok(g.isHidden(c,r));
+    assert.ok(!g.isHidden(c,to));
+  }
+  g.active=r;
+  assert.ok(g.canTarget(r,p));
+  assert.ok(g.canTarget(r,q));
+});
+
+test('寂静确认时会拒绝已阵亡目标和超过当前体力值的选择',()=>{
+  const g=expansion(), [p,q,r,...rest]=g.players;
+  for (const t of rest) t.alive=false;
+  const run=g.offerSilence(p), choice=seatSelection(run.next().value,[q,r]).answer;
+  assert.ok(choice);
+  p.hp=1;
+  assert.ok(run.next(choice).done);
+  assert.equal(g.silence,null);
+  const next=g.offerSilence(p), target=seatSelection(next.next().value,[r]).answer;
   r.alive=false;
-  g.active=q;
-  assert.equal(g.canTarget(q,p),false);
-  exhaust(g.turn(p),req=>assert.notEqual(req.title,'寂静'));
-  assert.equal(g.hasSilence(q),false);
-  g.active=q;
-  g.phase='出牌';
-  assert.equal(g.canTarget(q,p),true);
+  assert.ok(next.next(target).done);
+  assert.equal(g.silence,null);
 });
 
 test('寂静逐人核对攻击距离，不能越过范围外的角色拼接连续组，确认时重新校验',()=>{
@@ -784,7 +825,8 @@ test('寂静逐人核对攻击距离，不能越过范围外的角色拼接连�
   assert.equal(g.silence,null);
 
   p.gear=[card('折戟')];
-  assert.deepEqual(g.silenceGroups(p),[[p]]);
+  assert.deepEqual(g.silenceGroups(p),[]);
+  assert.ok(g.offerSilence(p).next().done);
 });
 
 test('回放按发生顺序保留回合、阶段、牌面和伤害后的体力，后续变化不改写历史',()=>{
@@ -2132,17 +2174,18 @@ test('牌桌选择寂静时只高亮能接续的座位，逆序点选也能提�
   const run=g.offerSilence(p);
   const request=run.next().value;
   const plan=chosen=>seatSelection(request,chosen);
-  assert.deepEqual(new Set(plan([]).targets),new Set([last,p,q]));
-  assert.deepEqual(new Set(plan([q]).targets),new Set([p,q]));
-  assert.equal(plan([last,q]).answer,undefined);
-  assert.equal(plan([p,p]).answer,undefined);
-  assert.ok(plan([last,q]).targets.includes(p));
-  const answer=plan([q,p,last]).answer;
-  assert.deepEqual(answer,[last,p,q]);
+  assert.deepEqual(new Set(plan([]).targets),new Set([last,q]));
+  assert.equal(plan([]).max,2);
+  assert.deepEqual(new Set(plan([q]).targets),new Set([last,q]));
+  assert.equal(plan([p]).answer,undefined);
+  assert.equal(plan([q,q]).answer,undefined);
+  const answer=plan([q,last]).answer;
+  assert.deepEqual(answer,[last,q]);
   assert.ok(request.options.includes(answer));
   assert.equal(g.silence,null);
   run.next(answer);
-  assert.equal(g.silence.group,answer);
+  assert.deepEqual(g.silence.group,[p,last,q]);
+  assert.deepEqual(answer,[last,q]);
 });
 
 test('起手多张毒逐张高亮，查看或改选期间不移牌，转交及保留分别结算',()=>{

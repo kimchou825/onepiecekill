@@ -500,7 +500,7 @@
     const hints = {
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
       隐居:'选择一名其他角色猜测真实花色',
-      寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选择 '+count+'/'+max+' 人'}`,
+      寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
       共处:'选择一名不同种族的角色，其将先对你使用【杀】',
       寻医:'选择体力值为 1 的角色',

@@ -21,7 +21,7 @@ const ZhuLu = (() => {
     爆笑: '你的出牌阶段，每回合限一次，你可以失去一点体力并摸三张牌，然后弃两张牌。',
     失感: '锁定技，你所有的花色均视为♥。',
     隐居: '出牌阶段开始时，你可以选择一张手牌和一名角色，令其猜测该手牌的真实花色是否为♥，若其猜错，你可以弃置一张牌并获得其区域中的一张牌，若其猜对，则你获得一个“隐”标记，若“隐”标记超过体力上限，则你死亡。',
-    寂静: '出牌阶段开始前，如果场上存活的角色数量大于2，你可以选择包括自己在内的至多X名攻击范围内的连续角色，令其获得“静”标记，在你自己的下一回合开始前，被选择的角色在自己的出牌阶段中使用牌时不能选择没有“静”标记的目标。且所有需明牌的操作均变为暗牌。\n有「静」的角色在自己的出牌阶段暗置牌面，弃的牌在弃牌堆也是暗，包括装备牌，有「静」的角色互相可见。（X为你的体力值）',
+    寂静: '出牌阶段开始前，你可以选择至多X名攻击范围内的连续角色，令你和这些角色获得“静”标记，在你自己的下一回合开始前，被选择的角色在自己的出牌阶段中使用牌时不能选择没有“静”标记的目标。且所有需明牌的操作均变为暗牌。（X为你的体力值）',
     寻医: '限定技，你可以选择一名体力值为1的角色，从你的下家开始到你结束，每名角色的判定阶段开始前，亮出牌堆顶的一张牌，若为♠，♣，则被选择的角色获得此牌，若为♥，则被选择的角色回复一点体力，若体力值已满，则改为增加一点体力上限。',
     藏孤: '限定技，在你的出牌阶段，你可以选择一名体力值为1或没有手牌的其他角色，直到你死亡前，该角色不会成为除你和其本人以外的角色使用的牌的目标。',
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
@@ -215,16 +215,18 @@ const ZhuLu = (() => {
       return p.alive && q.alive && this.distance(p,q) <= range(p);
     }
     silenceGroups(p) {
-      const alive = this.living, n = p.hp;
-      if (!p.skills.includes('寂静') || !p.alive || alive.length <= 2 || n < 1) return [];
-      // Each starting seat defines one circular interval. A dead seat leaves no gap.
+      if (!p.skills.includes('寂静') || !p.alive || p.hp < 1) return [];
+      // The owner joins automatically, so the two seats beside them are consecutive.
+      const others = this.living.filter(t=>t!==p);
       const groups = [];
-      for (const first of alive) {
+      for (const first of others) {
         const group = [];
         for (const q of this.order(first)) {
-          if (group.length === n || !this.inAttackRange(p,q)) break;
+          if (q===p) continue;
+          if (group.length === p.hp || !this.inAttackRange(p,q)) break;
           group.push(q);
-          if (group.length < alive.length || first === p) groups.push(group.slice());
+          // Include the whole circle only once, regardless of the starting seat.
+          if (group.length < others.length || first === others[0]) groups.push(group.slice());
         }
       }
       return groups;
@@ -233,15 +235,15 @@ const ZhuLu = (() => {
       const groups = this.silenceGroups(p);
       if (!groups.length) return;
       const score = group => group.reduce((sum,t) =>
-        sum + (t === p || this.protected(t) ? -1 : threat(this,p,t)),0);
+        sum + (this.protected(t) ? -1 : threat(this,p,t)),0);
       const best = groups.slice().sort((a,b) => score(b)-score(a))[0];
-      const group = yield* this.choose(p,'寂静',`攻击范围 ${range(p)}。所有目标均须在范围内，可含自己，至多选 ${p.hp} 名连续角色。`,
+      const group = yield* this.choose(p,'寂静',`在攻击范围 ${range(p)} 内选择至多 ${p.hp} 名连续的其他角色。你自动获得“静”，不占名额。你和他们在各自的出牌阶段只能对有“静”的角色用牌。`,
         groups,score(best)>0 ? best : null,true);
       // A pending choice must still be a legal interval at resolution.
       if (!group || !this.silenceGroups(p).some(current =>
         current.length === group.length && current.every((t,i) => t === group[i]))) return;
-      this.silence = {owner:p,group};
-      yield this.event(`${p.name} 发动寂静，${group.map(t=>t.name).join('、')}获得「静」`,p,null,
+      this.silence = {owner:p,group:[p,...group]};
+      yield this.event(`${p.name} 发动寂静，与${group.map(t=>t.name).join('、')}一同获得「静」`,p,null,
         {kind:'status',label:'静'});
     }
     movableDelays(p) {
