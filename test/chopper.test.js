@@ -47,7 +47,7 @@ test('人人果实入局资料、开局可选形态、变形不污染其他对�
   assert.deepEqual(start.options,forms);
   stream.next('人类');
   assert.equal(p.form,'人类');
-  assert.deepEqual(generals.find(h=>h.name===name).skills,['变形','蓝波','怪物']);
+  assert.deepEqual(generals.find(h=>h.name===name).skills,['变形','蓝波','怪物','船医']);
   assert.equal(setup().lord.hp,4);
   const other=setup();
   run(other.changeForm(other.lord));
@@ -81,6 +81,7 @@ test('蓝波覆盖全部点数，放回暗牌不触发毒，可取消，仅用�
   for(const [i,rank] of ['A','2','3','4','5','6','7','8','9','10','J','Q','K'].entries()){
     const g=setup(),p=g.lord;
     blue(g,rank);
+    assert.ok(p.skills.includes('船医'));
     assert.equal(p.rumble,names[i]);assert.ok(p.skills.includes(names[i]));
   }
   assert.ok(deck.every(c=>rumbleSkill(c)));
@@ -224,7 +225,7 @@ test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次�
     const deckSize=g.pile.length;
     run(g.turn(p),r=>assert.equal(r.type,'event'));
     assert.deepEqual([p.faceDown,p.rumble,g.pile.length],[false,null,deckSize]);
-    assert.deepEqual(p.skills,['变形','蓝波','怪物','人类']);
+    assert.deepEqual(p.skills,['变形','蓝波','怪物','船医','人类']);
   }
 });
 
@@ -233,7 +234,9 @@ test('怪物翻面被提前复原时仍按时解除临时效果且正常行动',
   p.rumbleCount=2;blue(g,'Q');
   assert.equal(p.faceDown,true);
   run(g.restore(p));
+  assert.ok(!p.skills.includes('船医'));
   run(g.turn(p));
+  assert.ok(p.skills.includes('船医'));
   assert.deepEqual([p.faceDown,p.rumble,p.hand.length],[false,null,2]);
 });
 
@@ -245,4 +248,130 @@ test('人机会选择基础形态并使用蓝波，每次选牌均为合法的�
   run(g.activate(p,action.skill,p),r=>bot(g,r));
   assert.equal(p.rumble,'毛皮');
   assert.equal(p.hp,4);
+});
+
+test('船医在扣血前询问，一张装备防止整次体力流失，照常结算失去装备',()=>{
+  const g=setup(),[p,q]=g.players;
+  const lion=card('2','白银狮子'),hand=card();
+  p.hp=2;p.gear=[lion];p.hand=[hand];p.delays=[card('4','断粮')];p.cargo=[card()];
+  g.active=q;q.hp=1;q.gear=[card('2','引蜂衣')];
+  const stream=g.poison(q,1);
+  const ask=stream.next().value;
+  assert.equal(ask.title,'船医');
+  assert.equal(ask.p,p);
+  assert.ok(ask.reason.includes(q.name));
+  assert.match(ask.reason,/毒.*2 点体力/);
+  assert.equal(q.hp,1);
+  const pick=stream.next('发动').value;
+  assert.deepEqual(pick.options,[hand,lion]);
+  let next=stream.next(lion);
+  while(!next.done){
+    assert.equal(next.value.type,'event');
+    next=stream.next();
+  }
+  assert.deepEqual([p.hp,q.hp,q.alive],[3,1,true]);
+  assert.deepEqual(p.hand,[hand]);
+  assert.deepEqual(g.discard,[lion]);
+  assert.match(g.log.find(e=>e.text.includes('发动【船医】')).text,/防止.*2 点体力.*白银狮子/);
+});
+
+test('船医可保护自己，可放弃并再次发动，无牌、阵亡或受到伤害时不询问',()=>{
+  const g=setup(),[p,q]=g.players;
+  const noPrompt=r=>assert.equal(r.type,'event');
+  p.hand=[card()];p.cargo=[card()];p.delays=[card('4','断粮')];
+  run(g.damage(p,q,1,'火'),noPrompt);
+  run(g.loseHp(p,1,'毒'),r=>{if(r.title==='船医')return null;noPrompt(r)});
+  assert.deepEqual([p.hp,p.hand.length],[2,1]);
+  run(g.loseHp(p,2,'毒'),r=>r.title==='船医'?'发动':null);
+  assert.deepEqual([p.hp,p.hand.length],[2,0]);
+  g.resetTurn();
+  run(g.loseHp(q,1,'毒'),noPrompt);
+  p.hand=[card()];p.alive=false;
+  run(g.loseHp(q,1,'毒'),noPrompt);
+  assert.equal(q.hp,2);
+});
+
+test('船医弃毒前已消耗次数，插入的体力流失不能再防止',()=>{
+  const g=setup(),[p,q]=g.players;
+  const poison=card('3','毒'),other=card();
+  p.hand=[poison,other];
+  let prompts=0;
+  run(g.loseHp(q,2,'残生'),r=>{
+    if(r.title!=='船医')return;
+    if(!r.optional)return poison;
+    prompts++;
+    return '发动';
+  });
+  assert.deepEqual([prompts,p.hp,q.hp],[1,3,4]);
+  assert.deepEqual(g.discard,[poison]);
+  assert.deepEqual(p.hand,[other]);
+});
+
+test('船医每回合限一次，额外出牌阶段不刷新，下一名角色开始回合时刷新',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  p.hand=[card(),card()];
+  const use=req=>req.title==='船医'?req.options[0]:null;
+  run(g.loseHp(q,1,'毒'),use);
+  assert.ok(p.shipDoctorUsed);
+  g.extraPlay=true;
+  run(g.playPhase(p));
+  run(g.loseHp(r,1,'毒'),req=>assert.notEqual(req.title,'船医'));
+  assert.deepEqual([q.hp,r.hp,p.hand.length],[4,3,1]);
+  q.skills=['残生'];q.poisonMarks=2;
+  run(g.turn(q),use);
+  assert.deepEqual([q.hp,p.hand.length,p.shipDoctorUsed],[4,0,true]);
+});
+
+test('船医防止服药、藏子和赎女的体力流失，移动、摸牌和清标记照常结算',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  const delay=card('4','断粮');
+  p.hand=[card(),card(),card()];
+  q.skills=['服药'];q.delays=[delay];q.hp=1;
+  const answer=req=>{
+    if(req.title==='船医')return req.optional?'发动':req.options[0];
+    if(req.title==='服药')return req.optional?'发动':r;
+  };
+  run(g.offerMedicine(q),answer);
+  assert.deepEqual(r.delays,[delay]);
+  g.resetTurn();q.timeMarks=2;
+  run(g.settleTime(q),answer);
+  assert.deepEqual([q.hp,q.hand.length,q.timeMarks],[1,2,0]);
+  g.resetTurn();
+  run(g.settleRansom(r),answer);
+  assert.deepEqual([r.hp,r.hand.length,p.hand.length],[4,4,0]);
+});
+
+test('怪物期间失去船医，不能防止回合末或回合外的流失，翻回跳过回合时恢复',()=>{
+  const g=setup(),[p,q]=g.players;
+  p.rumbleCount=2;
+  const gear=card('2','仁王盾'),cost=card('7');
+  p.hand=[cost];p.gear=[gear];
+  const noDoctor=req=>assert.notEqual(req.title,'船医');
+  run(g.turn(p),req=>{
+    noDoctor(req);
+    if(req.type==='play' && !p.rumble)return {skill:'蓝波',target:p};
+    if(req.title==='蓝波')return cost;
+  });
+  assert.deepEqual([p.rumble,p.hp,p.hand.length],['怪物',3,0]);
+  assert.deepEqual(p.gear,[gear]);
+  q.skills=['残生'];q.poisonMarks=1;
+  run(g.turn(q),noDoctor);
+  assert.equal(q.hp,3);
+  run(g.turn(p),noDoctor);
+  assert.equal(p.faceDown,false);
+  assert.ok(p.skills.includes('船医'));
+  run(g.turn(q),req=>req.title==='船医'?'发动':null);
+  assert.equal(q.hp,3);
+  assert.ok(g.discard.includes(gear));
+});
+
+test('船医人机保护船长，保留高价值牌，不帮助明确的敌人',()=>{
+  const g=setup('忠'),p=g.players[0],enemy=g.players.find(t=>t!==p && t!==g.lord);
+  const peach=card('5','药'),cheap=card('7','攻');
+  p.hand=[peach,cheap];enemy.support=-4;
+  run(g.loseHp(enemy,1,'毒'),req=>bot(g,req));
+  assert.deepEqual([enemy.hp,p.hand.length],[3,2]);
+  run(g.loseHp(g.lord,1,'毒'),req=>bot(g,req));
+  assert.equal(g.lord.hp,g.lord.max);
+  assert.deepEqual(p.hand,[peach]);
 });

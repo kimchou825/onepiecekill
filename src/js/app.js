@@ -762,7 +762,7 @@
     const state=h.derived && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      ${name === '感化' && h.reformUsed ? '<small>本回合已发动</small>' : ''}
+      ${(name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}

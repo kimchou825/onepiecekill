@@ -23,7 +23,8 @@ const ZhuLu = (() => {
   const skills = {
     变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，每个出牌阶段开始前，你可以随意变换上述三个技能。',
     蓝波: '出牌阶段限一次，你可以将一张牌放置于牌堆顶，在你的下个回合开始前，失去技能“变形”，然后根据此牌的点数，获得以下七个技能中的任意一个（“重量”，“跳跃”，“毛皮”，“腕力”，“头脑”，“鹿角”，“脚力”），并失去变形获得的衍生技。',
-    怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面。在你的下个回合开始前，你失去技能“蓝波”和“变形”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你弃置所有手牌并失去一点体力。',
+    怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面。在你的下个回合开始前，你失去技能“蓝波”、“变形”和“船医”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你弃置所有手牌并失去一点体力。',
+    船医: '每回合限一次，当有角色受到体力流失效果时，你可以弃一张牌，防止此效果。',
     人兽: '锁定技，你计算和别人的距离-1，摸牌阶段你多摸一张牌。出牌阶段开始时，你弃置一张手牌。',
     人类: '锁定技，摸牌阶段多摸一张牌。',
     兽类: '锁定技，你计算和别人的距离-1。别人计算与你的距离+1。',
@@ -116,7 +117,7 @@ const ZhuLu = (() => {
     name:'托尼·托尼·乔巴', alias:'船医', portrait:'assets/generals/chopper.jpg',
     pack:'人人果实', faction:'贼', baseHp:3, gender:'男',
     tags:['草帽一伙','磁鼓王国','动物','人类','能力者'], ability:'打', rarity:'稀有',
-    skills:['变形','蓝波','怪物'], rumbleCount:0, derived:[...forms,...Object.keys(rumbleRanks)]
+    skills:['变形','蓝波','怪物','船医'], rumbleCount:0, derived:[...forms,...Object.keys(rumbleRanks)]
   });
   const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人','动物']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
@@ -201,6 +202,7 @@ const ZhuLu = (() => {
         p.inspired = 0;
         p.drank = false;
         p.reformUsed = false;
+        p.shipDoctorUsed = false;
       }
       this.attacks = 0;
       this.wineTargets = new Set();
@@ -293,9 +295,7 @@ const ZhuLu = (() => {
       const helpful = move => threat(this,p,move.from) < 0 && move.targets.some(t=>threat(this,p,t)>0);
       if (!(yield* this.confirm(p,'服药','失去 1 点体力，再移动场上的一张延时锦囊。是否发动？',
           p.hp > 1 && initial.some(helpful)))) return;
-      p.hp--;
-      yield this.event(p.name+' 发动服药，失去 1 点体力',p,null,{kind:'loss',amount:1});
-      if (p.hp <= 0) yield* this.dying(p,null);
+      yield* this.loseHp(p,1,'服药');
       if (!p.alive || this.winner) return;
       // Rescue can change the table. Choose the card only after paying the cost.
       const moves = this.movableDelays(p);
@@ -387,9 +387,7 @@ const ZhuLu = (() => {
     *settleRansom(p) {
       this.ransomDue = false;
       const x = p.hp;
-      p.hp -= x;
-      yield this.event(`${p.name} 因赎女失去 ${x} 点体力`,p,null,{kind:'loss',amount:x});
-      yield* this.dying(p,null);
+      yield* this.loseHp(p,x,'赎女');
       if (p.alive && !this.winner) yield* this.drawCards(p,x);
     }
 
@@ -498,7 +496,7 @@ const ZhuLu = (() => {
       p.rumbleCount=(p.rumbleCount+1)%3;
       p.skills=p.normalSkills.filter(name=>name!=='变形' && name!==p.form);
       if (result==='怪物') {
-        p.skills=p.skills.filter(name=>name!=='蓝波');
+        p.skills=p.skills.filter(name=>name!=='蓝波' && name!=='船医');
         p.max++;
         p.faceDown=!p.faceDown;
         yield this.event(p.name+' 触发【怪物】，体力上限 +1，翻面',p,null,{kind:'status',label:result});
@@ -1283,9 +1281,7 @@ const ZhuLu = (() => {
     *settleTime(p) {
       const count = p.timeMarks;
       if (!count) return;
-      p.hp -= count;
-      yield this.event(`${p.name} 因藏子失去 ${count} 点体力`,p,null,{kind:'loss',amount:count});
-      if (p.hp <= 0) yield* this.dying(p,null);
+      yield* this.loseHp(p,count,'藏子');
       if (!p.alive || this.winner) return;
       yield* this.drawCards(p,count);
       p.timeMarks = 0;
@@ -1422,7 +1418,25 @@ const ZhuLu = (() => {
     }
 
     *loseHp(p,amount,reason) {
-      if (!amount || !p.alive || this.winner) return;
+      if (!(amount>0) || !p.alive || this.winner) return;
+      const doctor=this.players.find(t=>t.alive && !t.shipDoctorUsed && t.skills.includes('船医'));
+      if (doctor && (doctor.hand.length || doctor.gear.length)) {
+        const pool=[...doctor.hand,...doctor.gear];
+        const suggested=cheap(this,doctor,pool);
+        const who=doctor===p ? '你' : p.name;
+        const prompt=`${who}将因【${reason}】失去 ${amount} 点体力。你可以弃一张手牌或装备牌，防止此次体力流失。`;
+        const recommend=threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp || amount>1 ? 10 : 7);
+        if (yield* this.confirm(doctor,'船医',prompt,recommend)) {
+          const cost=yield* this.choose(doctor,'船医','弃置一张手牌或装备牌。',pool,suggested);
+          // Spend the turn's use before a discarded poison can cause another loss.
+          doctor.shipDoctorUsed=true;
+          this.signal(doctor,p,true);
+          yield* this.drop(doctor,[cost],{
+            message:`${doctor.name} 发动【船医】，弃置一张牌，防止了${p===doctor?'自己':p.name}因【${reason}】失去 ${amount} 点体力`
+          });
+          return;
+        }
+      }
       p.hp -= amount;
       yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,{kind:'loss',amount});
       if (p.hp <= 0) yield* this.dying(p,null);
