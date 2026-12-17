@@ -1,8 +1,8 @@
 'use strict';
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {Game,bot,generals,identities} = require('../game');
-const {journal,totals,rank,csv,average} = require('../stats');
+const {Game,bot,generals,identities} = require('../src/js/game');
+const {journal,totals,rank,csv,average} = require('../src/js/stats');
 
 function storage() {
   const data = new Map();
@@ -128,7 +128,7 @@ test('禁用存储仍可查看当前页面内战绩，损坏记录不影响其�
   assert.equal(log.read().records.length,1);
 });
 
-const {sync} = require('../sync');
+const {sync} = require('../src/js/sync');
 
 function cloud(metadata={},initial) {
   const user={login:'captain',id:17};

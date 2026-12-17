@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, bot, validTargets, seatSelection, equipmentSlots, slot, cards, deck, identities, range, limit } = require('../game');
+const { Game, bot, validTargets, seatSelection, equipmentSlots, slot, cards, deck, identities, range, limit } = require('../src/js/game');
 
 function seeded(seed) {
   return () => {
@@ -654,7 +654,7 @@ function expansion(role = '忠') {
 }
 
 test('扩展包、势力、人物标签和能力随选将入局，船长加一点体力', () => {
-  const {generals,factions} = require('../game');
+  const {generals,factions} = require('../src/js/game');
   assert.deepEqual(factions,['军','贼','民','革','政']);
   assert.ok(generals.every(h=>h.pack && factions.includes(h.faction)));
   assert.ok(generals.length >= 8);
@@ -671,7 +671,7 @@ test('扩展包、势力、人物标签和能力随选将入局，船长加一�
 });
 
 test('每名武将都配置性别并在选将后带入对局', () => {
-  const {generals} = require('../game');
+  const {generals} = require('../src/js/game');
   for (const hero of generals) {
     assert.ok(['男','女'].includes(hero.gender),hero.name);
     const g = new Game({general:hero.name,role:'主',random:seeded(15)});
@@ -682,7 +682,7 @@ test('每名武将都配置性别并在选将后带入对局', () => {
 });
 
 test('雌雄双股剑只对异性询问发动，双向生效，目标可弃手牌或让使用者摸牌', () => {
-  const {generals} = require('../game');
+  const {generals} = require('../src/js/game');
   const male = generals.find(h=>h.skills.includes('寂静'));
   const female = generals.find(h=>h.skills.includes('鼓舞'));
   const base = name => generals.find(h=>h.name===name);
@@ -1308,7 +1308,7 @@ test('木牛存牌可在空手时使用，不能重铸、赠予或当作方天�
 });
 
 function supportGame() {
-  const hero = require('../game').generals.find(h=>h.skills.includes('鼓舞'));
+  const hero = require('../src/js/game').generals.find(h=>h.skills.includes('鼓舞'));
   const g = new Game({general:hero.name,role:'忠',random:seeded(41)});
   for (const t of g.players) t.hand=[];
   g.active=g.players[1];
@@ -1390,7 +1390,7 @@ test('桃可指定回合外受伤的鼓舞角色，静和藏孤仍限制目标�
 
 test('鼓舞先由技能持有者决定，再由回复来源选择奖励，也可拒绝', () => {
   const rewards=['回复一点体力','摸2张牌','本回合下一次造成的伤害+1'];
-  assert.deepEqual(require('../game').skillOptions.鼓舞,rewards);
+  assert.deepEqual(require('../src/js/game').skillOptions.鼓舞,rewards);
   for (const reward of [null,...rewards]) {
     const g=supportGame(),[p,q]=g.players;
     const peach=card('药'),draw=[card('闪'),card('攻')];
@@ -1550,7 +1550,7 @@ test('服药保持暗置状态，移动前后不向组外泄露牌面', () => {
 });
 
 function escortGame(role='主') {
-  const hero = require('../game').generals.find(h=>h.skills.includes('护航'));
+  const hero = require('../src/js/game').generals.find(h=>h.skills.includes('护航'));
   const g = new Game({general:hero.name, role, random:seeded(19)});
   for (const t of g.players) {
     t.hand=[];
@@ -1567,7 +1567,7 @@ test('护航可在他人换船、收到赠船或自己装备船只时摸牌，�
   assert.deepEqual([p.name,p.pack,p.faction,p.baseHp,p.ability,p.rarity,p.gender],['佩德洛','燃烧生命','贼',4,'斩','稀有','男']);
   assert.equal(p.portrait,'assets/generals/pedro.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
-  assert.equal(require('../game').roles.主.name,'船长');
+  assert.equal(require('../src/js/game').roles.主.name,'船长');
   assert.deepEqual(p.tags,['侠客团','毛皮族','毛茸茸公国']);
   assert.deepEqual(p.skills,['护航','自陨']);
   g.pile=Array.from({length:9},()=>card('闪'));
@@ -2527,7 +2527,7 @@ test('共处只适用于指定自己的基本牌或非延时锦囊，闪电仍�
   assert.equal(p.name,'乙姬');
   assert.equal(p.max,3);
   assert.deepEqual(p.skills,['感化','共处','遇害']);
-  assert.match(require('../game').skills.共处,/基本牌或非延时锦囊牌/);
+  assert.match(require('../src/js/game').skills.共处,/基本牌或非延时锦囊牌/);
   const lightning=card('落雷');
   q.skills=['鼓舞'];
   q.hp--;

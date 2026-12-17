@@ -1,5 +1,5 @@
 import {origin,base,format,valid,token,connect} from '../repository.mjs';
-import stats from '../../stats.js';
+import stats from '../../src/js/stats.js';
 
 export const config = {
   path:'/api/leaderboard',

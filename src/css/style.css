@@ -1,11 +1,11 @@
 @font-face {
   font-family: Ma;
-  src: url("assets/ma.woff?v=7ead55f67ad7") format("woff");
+  src: url("../../assets/ma.woff?v=7ead55f67ad7") format("woff");
   font-display: swap;
 }
 @font-face {
   font-family: Zhi;
-  src: url("assets/zhi.woff?v=4fcfec3b265a") format("woff");
+  src: url("../../assets/zhi.woff?v=4fcfec3b265a") format("woff");
   font-display: swap;
 }
 :root {
@@ -1748,7 +1748,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 
 /* The title screen keeps the ship clear of the menu at both aspect ratios. */
-#lobby { --voyage:url("assets/voyage.webp"); min-height:100dvh; background:#071e1e; }
+#lobby { --voyage:url("../../assets/voyage.webp"); min-height:100dvh; background:#071e1e; }
 #home {
   position:relative; height:100dvh; min-height:315px; display:flex; align-items:center;
   background:linear-gradient(90deg,#0214134d,transparent 57%),var(--voyage) 78% 45% / cover no-repeat;

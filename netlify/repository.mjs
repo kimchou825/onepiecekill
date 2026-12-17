@@ -1,5 +1,5 @@
-import game from '../game.js';
-import stats from '../stats.js';
+import game from '../src/js/game.js';
+import stats from '../src/js/stats.js';
 
 const origin='https://kimchou825.github.io';
 const repository='kimchou825/onepiecekill-stats';

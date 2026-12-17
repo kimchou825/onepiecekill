@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../netlify/functions/matches.mjs';
 import leaderboard from '../netlify/functions/leaderboard.mjs';
-import Community from '../community.js';
-import MatchSync from '../sync.js';
-import game from '../game.js';
+import Community from '../src/js/community.js';
+import MatchSync from '../src/js/sync.js';
+import game from '../src/js/game.js';
 
 const url='https://example.netlify.app/api/matches';
 const root='https://api.github.com/repos/kimchou825/onepiecekill-stats';

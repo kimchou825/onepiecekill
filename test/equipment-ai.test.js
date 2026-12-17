@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,bot,deck,validTargets}=require('../game');
+const {Game,bot,deck,validTargets}=require('../src/js/game');
 
 const card=name=>({...deck.find(c=>c.name===name)});
 function table(role='主') {

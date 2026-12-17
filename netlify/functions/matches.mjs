@@ -1,5 +1,5 @@
 import {origin,base,format,valid,token as getToken,connect} from '../repository.mjs';
-import stats from '../../stats.js';
+import stats from '../../src/js/stats.js';
 
 export const config = {
   path:'/api/matches',
