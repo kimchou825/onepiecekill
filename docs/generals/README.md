@@ -10,8 +10,8 @@
 
 ## 扩展包
 
-- [燃烧生命](burning-life.md) · 武将资料与技能
-- [人人果实](human-human.md) · 武将资料与技能
+- [燃烧生命](burning-life.md) · 武将资料、技能与结算说明
+- [人人果实](human-human.md) · 武将资料、技能与结算说明
 
 ## 牌的范围
 
