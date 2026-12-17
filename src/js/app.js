@@ -1619,8 +1619,9 @@
 
   function comparison({name,before,after}) {
     const effect = text=>skillInline(text).replace(/\*\*(.+?)\*\*/g,'<mark>$1</mark>');
-    if (name==='体力上限') {
-      return `<section class="comparison hp-change"><h4>${name}</h4>
+    // Skill headings start with 【技能名】 and may include a subtitle.
+    if (!name.startsWith('【')) {
+      return `<section class="comparison attribute-change"><h4>${name}</h4>
         <span>${effect(before)} → ${effect(after)}</span></section>`;
     }
     return `<section class="comparison"><h4>${name}</h4>
