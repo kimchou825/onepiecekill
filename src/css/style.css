@@ -1921,6 +1921,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .change-kind[data-kind="平调"] { background:#345976; }
 .hero-change p { font-size:14px; line-height:1.7; }
 .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 10px; margin-top:10px; }
+.comparison.hp-change { display:flex; align-items:center; white-space:nowrap; }
+.hp-change span { font:600 17px/1.4 sans-serif; color:var(--faded); word-spacing:4px; }
 .comparison h4 { grid-column:1/-1; margin:0; color:var(--umber); }
 .comparison div { padding:8px 12px; background:#8a602110; border-left:3px solid #ad926c; }
 .comparison div:last-child { background:#20564b0f; border-color:#286651; }

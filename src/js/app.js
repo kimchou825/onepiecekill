@@ -1620,6 +1620,10 @@
 
   function comparison({name,before,after}) {
     const effect = text=>skillInline(text).replace(/\*\*(.+?)\*\*/g,'<mark>$1</mark>');
+    if (name==='体力上限') {
+      return `<section class="comparison hp-change"><h4>${name}</h4>
+        <span>${effect(before)} → ${effect(after)}</span></section>`;
+    }
     return `<section class="comparison"><h4>${name}</h4>
       <div><b>调整前</b><p>${effect(before)}</p></div>
       <div><b>调整后</b><p>${effect(after)}</p></div>
