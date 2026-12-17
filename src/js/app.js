@@ -490,7 +490,7 @@
     const chosen = selected.includes(c);
     const stored = me.cargo.includes(c);
     const conversion = game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
-      c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
+      step.type==='play' && game.canDose(me,c) ? '服毒' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
@@ -517,7 +517,7 @@
       自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp} 次，体力上限变为 1` : '可选一人增加体力上限并回复体力'
     };
     if (promptCard) {
-      const action = count ? '转交给'+targets[0].name : '点高亮武将安全转交，或保留';
+      const action = count ? '转交给'+targets[0].name : me.skills.includes('服毒') ? '保留可用于服毒，或点武将转交' : '点高亮武将安全转交，或保留';
       return [title,`${promptCard.suit}${promptCard.rank} · ${action}`];
     }
     return [title,hints[title] || reason];
@@ -552,6 +552,11 @@
     const c = selected[0];
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
         game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
+    if (!mode && game.canDose(me,c)) {
+      const loss = game.doseCost(me);
+      const cost = loss ? '自己先失去 '+loss+' 体力' : '暗用不扣体力';
+      return ['服毒',cost+' · '+(targets.length ? '桃 → '+targets[0].name : '选择【桃】的目标')];
+    }
     if (!mode && me.hand.includes(c)) {
       if (c.name==='信鸽' && !slot(me,'宝具') && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
       const pigeon = slot(me,'宝具')?.name==='信鸽';
@@ -597,7 +602,6 @@
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
-      if (choice.conversion) return ['酒','出牌后可发动「服毒」，改用【桃】'];
       if (me.skills.includes('庸医') && choice.healing) return ['桃','使用时先进行「庸医」判定'];
       const title = converted ? '鼓舞 · 酒视为桃' : cardName(selected[0].name);
       if (!choice.targets.length) return [title,choice.healing ? '回复 1 点体力' : cards.酒.text];
@@ -681,6 +685,9 @@
       if (step.type==='play') $('accept').textContent = '当杀使用';
       if (step.type==='reply') $('accept').textContent = '当'+cardName(step.need)+'打出';
     }
+    if (!mode && myTurn() && step.type==='play' && selected.length && game.canDose(me,selected[0])) {
+      $('accept').textContent = '服毒';
+    }
     if (mode==='信鸽') $('accept').textContent = '确认暗送';
     else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
@@ -747,7 +754,7 @@
     return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${name === '感化' && h.reformUsed ? '<small>本回合已发动</small>' : ''}
-      ${name === '服毒' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
+      ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${skillText(name)}</section>`).join('');
@@ -1076,7 +1083,6 @@
       ${skillSheet(p)}
       ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`
       : `<p>${roles[p.role].goal}</p>`}
-      ${p.skills.includes('服毒') ? '<p>本回合用酒次数 · '+(p.drank ? '已用' : '可用')+'，濒死自救不受此限制。</p>' : ''}
       ${p.linked ? '<p>连环状态</p>' : ''}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
@@ -1126,7 +1132,7 @@
       <h3>回合流程</h3>
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
-      <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。技能将【酒】视为【桃】仍可回血。【自陨】后的手牌【桃】仍只能当【闪】。</p>
+      <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后的手牌【桃】仍只能当【闪】。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <p>多目标锦囊逐人结算【无懈可击】。「本次放弃」只跳过当前询问。「跳过其他人」只跳过这张锦囊对其他角色的无懈和反无懈询问，不消耗手牌。轮到你自己时照常询问。</p>
       <h3>装备区</h3>
@@ -1137,7 +1143,7 @@
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。想暗送时，先选【信鸽】点「装备」，再选要送的手牌，点「信鸽」、选人并确认。每个出牌阶段限一次，无需「赠」标记。</p>
       <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。存牌公开弃置时，每张【毒】令当时的装备者失去 1 点体力。</p>
-      <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
+      <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。希鲁鲁克仅在出牌阶段可对自己用毒，公开使用先失去体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
       <h3>操作</h3>
       <p>点击武将可查看技能、标签和状态。点「？」或已标记的身份可快速改判或清除，只有自己能看到。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。轻点弃牌堆展开列表。所有展示的明牌均可长按查看牌效，松手不会选牌。电脑上悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
       <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
@@ -1219,12 +1225,13 @@
     const c = deck[el?.dataset.inspect];
     if (!c) return;
     const inHand = me?.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
+    const dose = c.name==='毒' && me?.skills.includes('服毒') && (inHand || me.cargo.includes(c) && el.closest('#hand'));
     const info = inHand && game.asDodge(me,c)
       ? skillInline(`自陨 · 此牌视为【闪】。${cards.闪.text}`)
       : inHand && c.name === '酒' && game.wineAsPeach(me)
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
-        : inHand && c.name==='酒' && me.skills.includes('服毒')
-          ? skillInline(me.drank ? '本回合已用过【酒】，濒死时仍可正常自救。' : '可正常使用【酒】，也可发动【服毒】视为使用【桃】，触发【庸医】。')
+        : dose
+          ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择一名角色作为【桃】的目标，触发【庸医】并复原其角色牌。获得一枚“毒”，判出♦再加一枚。')
           : skillInline(cardEffect(c.name));
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;

@@ -121,18 +121,13 @@ test('耗尽后借刀杀人与青龙偃月刀用桃出杀时按普通杀结算',
   assert.equal(g.discard.filter(c=>c.name==='药').length,2);
 });
 
-test('耗尽后鼓舞和服毒的酒转桃仍可救人，自陨手牌桃只作闪，木牛中的桃可作杀',()=>{
-  for (const skill of ['鼓舞','服毒']) {
-    const g=setup(),[p,q]=g.players;
-    g.pile=[card('攻')];g.top();
-    p.skills=[skill];p.hand=[card('酒')];
-    q.hp=1;
-    exhaust(g.damage(q,null),convertFor(q));
-    assert.equal(q.hp,1);
-    assert.ok(q.alive);
-    assert.equal(p.hand.length,0);
-    assert.equal(p.poisonMarks,Number(skill==='服毒'));
-  }
+test('耗尽后鼓舞的酒转桃仍可救人，自陨手牌桃只作闪，木牛中的桃可作杀',()=>{
+  const prior=setup(),[a,b]=prior.players;
+  prior.pile=[card('攻')];prior.top();
+  a.skills=['鼓舞'];a.hand=[card('酒')]; b.hp=1;
+  exhaust(prior.damage(b,null),reply);
+  assert.ok(b.alive && b.hp===1);
+  assert.equal(a.hand.length,0);
   const g=escortGame(),[p,q]=g.players;
   p.dodgeConversion=true;
   const stored=card('药'),held=card('药');
@@ -2602,19 +2597,12 @@ function doctorGame(suit='♦') {
   return g;
 }
 
-function convertFor(target) {
-  return req=>{
-    if (req.type==='reply') return req.options[0];
-    if (req.title==='服毒') return req.options[0]==='发动' ? '发动' : target;
-  };
-}
-
 test('希鲁鲁克随燃烧生命入局，毒标记不跨局，船长加一点体力',()=>{
   const g=doctorGame(),p=g.players[0];
   assert.deepEqual([p.name,p.alias,p.faction,p.pack,p.max,p.gender,p.rarity,p.ability],
     ['希鲁鲁克','庸医','民','燃烧生命',5,'男','史诗','知']);
   assert.deepEqual(p.tags,['磁鼓王国','人类']);
-  assert.deepEqual(p.skills,['庸医','服毒']);
+  assert.deepEqual(p.skills,['庸医','服毒','残生']);
   assert.equal(p.portrait,'assets/generals/hiriluk.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   p.poisonMarks++;
@@ -2622,19 +2610,47 @@ test('希鲁鲁克随燃烧生命入局，毒标记不跨局，船长加一点�
   assert.deepEqual([next.lord.poisonMarks,next.lord.max],[0,6]);
 });
 
-test('庸医红桃普通回复两点且不溢出，方块普通回复，技能回复不判定',()=>{
+test('庸医红桃普通回复两点且不溢出，方块叠毒并正常回复，技能回复不判定',()=>{
   for (const [suit,hp,expected] of [['♥',2,4],['♥',4,5],['♦',2,3]]) {
     const g=doctorGame(suit),p=g.players[0];
     const peach=card('药'),judge=g.pile[0];
     p.hand=[peach]; p.hp=hp;
     exhaust(g.play(p,peach,[]),req=>assert.equal(req.type,'event'));
     assert.equal(p.hp,expected);
+    assert.equal(p.poisonMarks,Number(suit==='♦'));
     assert.deepEqual(g.discard,[judge,peach]);
     p.hp=1;
     exhaust(g.heal(p));
     assert.equal(p.hp,2);
     assert.equal(g.discard.length,2);
   }
+});
+
+test('庸医方块救人由希鲁鲁克获得标记，黑桃扣回复者的体力，均继续结算桃',()=>{
+  for (const suit of ['♦','♠']) {
+    const g=doctorGame(suit),[p,q]=g.players;
+    q.skills=['鼓舞']; q.hp=2;
+    p.hand=[card('药')];
+    const flow=[];
+    exhaust(g.play(p,p.hand[0],[q]),req=>{
+      if (req.cue?.kind==='loss'||req.cue?.kind==='recover') flow.push([p.hp,q.hp,p.poisonMarks]);
+    });
+    assert.deepEqual(flow,suit==='♦' ? [[5,3,1]] : [[5,1,0],[5,2,0]]);
+    assert.equal(q.poisonMarks,0);
+  }
+});
+
+test('庸医救援他人判黑桃，先插入回复者的濒死结算，存活后才继续原来的桃',()=>{
+  const g=doctorGame('♠'),[p,q]=g.players;
+  p.hand=[card('药')]; q.hp=1; q.hand=[card('酒'),card('酒')];
+  const flow=[];
+  exhaust(g.damage(q,null),req=>{
+    if (req.cue?.kind==='loss'||req.cue?.kind==='recover') flow.push(q.hp);
+    if (req.type==='reply') return reply(req);
+  });
+  assert.deepEqual(flow,[0,-1,0,1,2]);
+  assert.equal(p.hp,p.max);
+  assert.equal(g.discard.length,4);
 });
 
 test('庸医黑桃先失去体力，插入濒死救援，然后原桃继续回复',()=>{
@@ -2691,27 +2707,120 @@ test('梅花由回复者弃置手牌，不含装备和木牛存牌，先发动�
   assert.ok(g.discard.includes(b));
 });
 
-test('服毒可指定满血角色，解除连环和翻面，保留区域，按次叠毒且不用酒加伤',()=>{
+test('服毒对自己用毒，桃可给满体力角色，复原但保留判定区，同阶段可重复使用',()=>{
   const g=doctorGame('♣'),[p,q,r]=g.players;
   q.linked=q.faceDown=true;
   q.hand=[card('攻')]; q.gear=[card('赤兔')]; q.delays=[card('围城')];
   g.guard={target:r,owner:q};
-  p.hand=[card('酒'),card('酒')];
-  assert.ok(g.poisonTargets(p).includes(p));
-  assert.ok(!g.poisonTargets(p).includes(r));
-  exhaust(g.play(p,p.hand[0],[]),convertFor(q));
+  const a=card('毒'),b=card('毒');
+  p.hand=[a,b];
+  assert.ok(g.plan(p,a).targets.includes(p));
+  assert.ok(!g.plan(p,a).targets.includes(r));
+  assert.throws(()=>exhaust(g.play(p,a,[])),/合法目标/);
+  assert.throws(()=>exhaust(g.play(p,a,[r])),/不能指定/);
+  exhaust(g.play(p,a,[q]));
   assert.deepEqual([q.hp,q.linked,q.faceDown,q.hand.length,q.gear.length,q.delays.length],
     [q.max,false,false,1,1,1]);
-  assert.deepEqual([p.drank,g.hasWine(p),p.poisonMarks],[true,false,1]);
-  assert.match(g.plan(p,p.hand[0]).reason,/已用过酒/);
-  g.resetTurn();
-  p.hp=2;
+  assert.deepEqual([p.hp,p.drank,p.poisonMarks],[4,false,1]);
+  assert.ok(g.peachesChanged);
   g.pile=[{...card('攻'),suit:'♥'}];
-  exhaust(g.play(p,p.hand[0],[]),convertFor(p));
-  assert.deepEqual([p.hp,p.poisonMarks],[4,2]);
+  exhaust(g.play(p,b,[p]));
+  assert.deepEqual([p.hp,p.poisonMarks],[5,2]);
+  assert.equal(g.discard.filter(c=>c.name==='毒').length,2);
 });
 
-test('放弃服毒按原酒处理，普通自救不限次数，不判定也不增加毒',()=>{
+test('服毒可用木牛存牌，只有实体毒播放出牌动画，虚拟桃指向回复者',()=>{
+  const g=doctorGame('♥'),[p,q]=g.players;
+  const poison=card('毒');
+  p.gear=[card('木牛流马')]; p.cargo=[poison]; q.hp=1;
+  const shown=[],peaches=[];
+  exhaust(g.play(p,poison,[q]),event=>{
+    if (event.cue?.kind==='use') shown.push(event.card);
+    if (event.cue?.label==='桃') peaches.push(event.focus);
+  });
+  assert.deepEqual(shown,[poison]);
+  assert.deepEqual(peaches,[q]);
+  assert.deepEqual([p.cargo.length,p.hp,p.poisonMarks,q.hp],[0,4,1,3]);
+});
+
+test('服毒由希鲁鲁克使用桃，触发鼓舞，方块和服毒分别加毒，酒仍然独立',()=>{
+  const g=doctorGame('♦'),[p,q]=g.players;
+  q.skills=['鼓舞']; q.hp=1;
+  p.hand=[card('酒'),card('毒')];
+  exhaust(g.play(p,p.hand[0],[]));
+  const checkpoints=[];
+  exhaust(g.play(p,p.hand[0],[q]),req=>{
+    if (req.title==='鼓舞') {
+      if (req.p===q) return '发动';
+      assert.equal(req.p,p);
+      return req.options[0];
+    }
+    if (req.cue?.label==='毒 +1') checkpoints.push([p.hp,q.hp,p.poisonMarks]);
+  });
+  assert.deepEqual(checkpoints,[[4,1,1],[5,2,2]]);
+  assert.ok(p.drank && g.hasWine(p));
+  assert.equal(q.poisonMarks,0);
+});
+
+test('服毒公开使用先失去体力，插入濒死获救后判定，失败则不再用桃',()=>{
+  for(const saved of [true,false]) {
+    const g=doctorGame('♥'),[p,q]=g.players;
+    p.hp=1; q.hp=1;
+    const poison=card('毒');
+    p.hand=saved ? [poison,card('酒')] : [poison];
+    exhaust(g.play(p,poison,[q]),reply);
+    assert.equal(p.alive,saved);
+    assert.equal(q.hp,saved ? 3 : 1);
+    assert.equal(p.poisonMarks,Number(saved));
+    assert.equal(g.pile.length,Number(!saved));
+    assert.equal(g.discard.filter(c=>c===poison).length,1);
+  }
+});
+
+test('寂静暗用毒不扣血，桃仍受静限制，公开用毒受引蜂衣影响',()=>{
+  const g=doctorGame('♦'),[p,q,r]=g.players;
+  p.gear=[card('引蜂衣')];
+  p.hand=[card('毒'),card('毒')];
+  g.silence={owner:q,group:[p,q]};
+  assert.deepEqual(g.plan(p,p.hand[0]).targets,[p,q]);
+  exhaust(g.play(p,p.hand[0],[q]));
+  assert.deepEqual([p.hp,p.poisonMarks],[5,2]);
+  assert.ok(g.isHidden(g.discard.at(-1),r));
+  g.silence=null;
+  g.pile=[{...card('闪'),suit:'♣'}];
+  exhaust(g.play(p,p.hand[0],[q]));
+  assert.deepEqual([p.hp,p.poisonMarks],[3,3]);
+});
+
+test('服毒不影响赠予，非出牌阶段不能使用毒，濒死不能用毒救自己或别人',()=>{
+  const g=doctorGame(),[p,q]=g.players;
+  const a={...card('毒'),gift:true},b=card('毒');
+  p.hand=[a,b];
+  exhaust(g.play(p,a,[q],'赠予'));
+  assert.ok(q.hand.includes(a));
+  assert.deepEqual([p.hp,p.poisonMarks,g.pile.length],[4,0,1]);
+  assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
+  g.phase='摸牌';
+  assert.ok(g.plan(p,b).reason);
+  g.phase='出牌';g.active=q;
+  assert.ok(g.plan(p,b).reason);
+  p.hand.push(card('酒'));
+  assert.equal(exhaust(g.reply(p,'药','救援',q),reply),false);
+});
+
+test('希鲁鲁克人机会保留毒并在合适时机发动，体力不足时不冒险',()=>{
+  const g=doctorGame(),[p]=g.players;
+  const a=card('毒');
+  p.hand=[a];
+  exhaust(g.offerPoison(p,[a]),req=>bot(g,req));
+  assert.ok(p.hand.includes(a));
+  p.hp=4;
+  assert.deepEqual(bot(g,{p,type:'play'}),{card:a,targets:[p]});
+  p.hp=1;
+  assert.equal(bot(g,{p,type:'play'}),null);
+});
+
+test('酒不再触发服毒，普通自救不限次数，不判定也不增加毒',()=>{
   const g=doctorGame('♠'),p=g.players[0];
   p.hand=[card('酒'),card('酒'),card('酒')];
   exhaust(g.play(p,p.hand[0],[]));
@@ -2724,34 +2833,15 @@ test('放弃服毒按原酒处理，普通自救不限次数，不判定也不�
   assert.deepEqual([p.alive,p.hp,p.poisonMarks,g.pile.length],[true,1,0,1]);
 });
 
-test('回合外服毒救人消耗本人当前回合次数，换人重置，不影响其他人的酒',()=>{
-  const g=doctorGame('♥'),[p,q,r]=g.players;
-  g.active=q;
-  q.drank=true;
-  p.hand=[card('酒'),card('酒')];
-  r.hp=1; r.linked=true;
-  exhaust(g.damage(r,null,3),convertFor(r));
-  assert.deepEqual([p.drank,q.drank,p.poisonMarks,r.hp,r.linked],[true,true,1,2,false]);
-  assert.equal(exhaust(g.reply(p,'药','救援',r),reply),false);
-  g.resetTurn();
-  assert.ok(!p.drank && !q.drank && p.poisonMarks===1);
-  r.hp=1;
-  g.pile=[{...card('闪'),suit:'♦'}];
-  exhaust(g.damage(r,null),convertFor(r));
-  assert.deepEqual([p.hand.length,r.hp,p.poisonMarks],[0,1,2]);
-});
-
-test('服毒在回合外先占用次数，庸医黑桃插入自救，之后继续原救援',()=>{
-  const g=doctorGame('♠'),[p,q]=g.players;
-  g.active=q;
-  p.hp=q.hp=1; p.hand=[card('酒'),card('酒')];
-  let activations=0;
-  exhaust(g.damage(q,null),req=>{
-    if(req.title==='服毒')activations++;
-    return convertFor(q)(req);
-  });
-  assert.equal(activations,1);
-  assert.deepEqual([p.hp,q.hp,p.poisonMarks,p.hand.length],[1,1,1,0]);
+test('没有残生时毒标记本身不加伤也不扣血',()=>{
+  const g=doctorGame(),[p,q]=g.players;
+  p.skills=['庸医','服毒']; p.poisonMarks=2;
+  const hp=q.hp;
+  exhaust(g.damage(q,p));
+  assert.equal(q.hp,hp-1);
+  g.pile=[card('闪'),card('闪')];
+  exhaust(g.turn(p));
+  assert.equal(p.hp,p.max);
 });
 
 test('毒标记提高每次伤害，传导不重复加成，防具仍有效，体力流失不加成',()=>{
