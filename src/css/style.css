@@ -1327,6 +1327,12 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .traits .pack-name { color:#7c3425; background:none; border:none; padding:0; }
 .traits strong { color:#f9edcd; background:#264d60; }
 .skill-copy { padding:8px 0; border-top:1px solid var(--rule); }
+.derived-skills { margin-top:6px; border-block:1px solid var(--rule); }
+.derived-skills summary { cursor:pointer; padding:10px 0; color:var(--umber); font-weight:700; }
+#content .derived-skills>p,#content .form-state { padding:8px; margin:0 0 8px; background:#20564b10; color:#20564b; font-size:14px; }
+.form-options b { flex:none; }
+.form-options span { font-size:14px; line-height:1.5; }
+.form-options [data-decline] { justify-content:center; color:var(--faded); }
 .skill-copy small { margin-left:8px; }
 #content .skill-copy p { font-size:14px; line-height:1.62; margin:2px 0; }
 .launch { flex:none; justify-content:center; gap:12px; padding:12px 20px; border-top:1px solid var(--rule); background:#e8d4ad; }
@@ -1546,8 +1552,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .choice-grid .back, .share-cards .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }
 .choice-grid small { display:block; color:var(--umber); margin-top:6px; overflow-wrap:anywhere; font-size:13px; }
 /* Scroll long hands independently so the confirmation bar cannot cover a position. */
-#content:has([data-hand-index],.choice-grid [data-option]) { display:flex; flex-direction:column; }
-.choice-grid:has([data-hand-index],[data-option]) {
+#content:has([data-hand-index],.choice-grid [data-option],.rumble-grid) { display:flex; flex-direction:column; }
+.choice-grid:has([data-hand-index],[data-option]),.rumble-grid {
   overflow:auto; scrollbar-width:thin; scrollbar-color:#a58a61 transparent;
   padding:6px; margin:6px -6px 0;
 }
@@ -1568,8 +1574,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 @media (max-height:480px) and (orientation:landscape) {
   #content:has(.choice-grid) { padding-block:9px; }
   .choice-grid { grid-template-columns:repeat(var(--columns),minmax(0,21dvh)); margin:9px 0 3px; gap:9px 12px; }
-  #panel:has([data-hand-index],.choice-grid [data-option]):has(.choice-grid > :nth-child(5)) { width:min(94vw,860px); }
-  .choice-grid:has([data-hand-index],[data-option]) { grid-template-columns:repeat(var(--wide-columns),minmax(0,21dvh)); gap:10px 8px; }
+  #panel:has([data-hand-index],.choice-grid [data-option],.rumble-grid):has(.choice-grid > :nth-child(5)) { width:min(94vw,860px); }
+  .choice-grid:has([data-hand-index],[data-option]),.rumble-grid { grid-template-columns:repeat(var(--wide-columns),minmax(0,21dvh)); gap:10px 8px; }
 }
 
 #content:has(.choice-grid):not(:has(.choice-grid .face)) .choice-head small { display:none; }

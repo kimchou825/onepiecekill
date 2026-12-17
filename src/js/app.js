@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, validTargets, seatSelection, equipmentSlots, slot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
@@ -305,6 +305,7 @@
       if (claim.believers.has(p)) effects.push('信');
       if (claim.doubters.has(p)) effects.push('疑');
     }
+    if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
     if (p.linked) statuses.push('连环');
     if (p.faceDown) statuses.push('背面朝上');
     if (game.hasWine(p)) statuses.unshift('酒');
@@ -536,6 +537,7 @@
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = game.extraPlay ? '额外出牌' : '出牌阶段';
+    if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时弃置所有手牌并失去 1 点体力'];
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
     if (!playable(me).length) {
@@ -658,9 +660,11 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name =>
-      name==='爆笑' || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
+      phaseSkills.includes(name) || name==='爆笑' || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
       const ready = myTurn() && !seatRequest && step.type === 'play' && game.skillTargets(me,name).length;
-      const tag = name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
+      const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
+        name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
+        name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
@@ -754,14 +758,22 @@
     return paragraphs + '<ol class="skill-options">' +
       options.map(option=>`<li>${skillInline(option)}</li>`).join('') + '</ol>';
   }
-  function skillSheet(h) {
-    return h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
+  function skillSheet(h,compact=false) {
+    const state=h.derived && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
+    const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${name === '感化' && h.reformUsed ? '<small>本回合已发动</small>' : ''}
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${skillText(name)}</section>`).join('');
+    if (!h.derived || compact) return state+current;
+    const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>
+      <small>${rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : '变形'}</small>${skillText(name)}</section>`).join('');
+    return state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}>
+      <summary>衍生技 · 变形与蓝波</summary>
+      <p>蓝波暂时替换原形态，每第三次只触发【怪物】。下次轮到你时恢复原形态，若仍背面朝上，翻回并跳过本回合。</p>
+      ${rows}</details>`;
   }
 
   // Changing a selection must never mutate or restart the running match.
@@ -815,7 +827,7 @@
         <div class="pack-bar"><b>武将扩展包</b><button data-hero="随机">随机选将</button></div>
         ${packs.map(pack => {
           const heroes = generals.filter(h => h.pack === pack);
-          return `<details class="hero-pack" ${pack === packs[0] || innerWidth >= 960 ? 'open' : ''}>
+          return `<details class="hero-pack" ${pack === packs[0] || heroes.some(h=>h.name===selectedHero) || innerWidth >= 960 ? 'open' : ''}>
             <summary>${pack}<small>${heroes.length} 名</small></summary>
             <div class="hero-picker">${heroes.map(heroChoice).join('')}</div>
           </details>`;
@@ -841,6 +853,7 @@
   function chooseSkillTarget(name) {
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
+    if (phaseSkills.includes(name)) return playSoundAndAdvance({skill:name,target:me});
     if (name === '赎女' || name === '爆笑') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -870,7 +883,7 @@
     const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : ''));
     modal(step.title,`${cardHeading(step.reason)}
       <div class="share-cards">${choices.join('')}</div>
-      <div class="share-actions"><button data-confirm></button></div>`,true);
+      <div class="share-actions">${step.optional ? '<button data-decline>取消</button>' : ''}<button data-confirm></button></div>`,true);
     bindMulti(step.options,step.min,step.count);
   }
   // Keep indices across a minimized dialog, including anonymous hand backs.
@@ -912,7 +925,7 @@
       `<button data-confirm-card disabled ${touch ? '' : 'hidden'}>确认选择</button>`;
     const actions = browse ? '' : `<div class="share-actions">${skip}${confirm}</div>`;
     modal(title,`${cardHeading(reason)}
-      <div class="choice-grid${browse ? ' discard-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,!browse);
+      <div class="choice-grid${browse ? ' discard-grid' : title==='蓝波' ? ' rumble-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,!browse);
     if (multi) return bindMulti(multi,1,Math.min(step.count,multi.length));
     if (!browse && pendingCard !== null) {
       markCard(pendingCard);
@@ -981,11 +994,17 @@
       return modal(step.title,`<p>${skillInline(step.reason)}</p>
         <div class="decision"><button data-decline>放弃</button><button data-pick="0">发动</button></div>`,true);
     }
+    if (step.title==='变形') {
+      const buttons=step.options.map((name,i)=>`<button data-pick="${i}"><b>${name}</b><span>${skillInline(skills[name])}</span></button>`);
+      return modal('变形',`<p>${step.reason}</p><div class="choices form-options">${buttons.join('')}
+        <button data-decline>${me.form ? '保留当前形态' : '暂不变形'}</button></div>`,true);
+    }
     if (step.options[0]?.name && cards[step.options[0].name]) {
       const choices = step.options.map((c,i)=>{
         const owner = game.players.find(t=>t.delays.includes(c));
         const caption = owner ? owner.name : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
-        return cardOption('pick',i,c,caption);
+        const result=step.title==='蓝波' ? game.rumbleResult(me,c) : '';
+        return cardOption('pick',i,c,result ? (me.gear.includes(c)?'装备 · ':'')+result : caption);
       });
       return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
     }
@@ -1138,7 +1157,7 @@
       <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
-      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>
+      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后的手牌【桃】仍只能当【闪】。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
@@ -1244,7 +1263,9 @@
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;
     const label = gear ? ' · '+slotLabel(gear) : '';
-    placeTip(el,`<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
+    const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
+    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);
@@ -1253,7 +1274,7 @@
     const gear = gearSummary(p);
     const mark = prediction(p);
     const body = (mark ? '<p>'+mark+'</p>' : '')+
-      (gear ? '<div class="gear-hover">'+gear+'</div>' : '')+skillSheet(p);
+      (gear ? '<div class="gear-hover">'+gear+'</div>' : '')+skillSheet(p,true);
     placeTip(el,`<b class="tip-heading">${p.name}</b>${body || '<span>无个人技能</span>'}`,true);
   }
   function placeTip(el,html,skill = false) {
@@ -1687,7 +1708,7 @@
       for (const btn of archive.querySelectorAll('[data-hero]')) {
         const h = generals.find(h=>h.name===btn.dataset.hero);
         btn.hidden = (camp && camp!==h.faction) ||
-          ![h.name,h.alias,h.pack,h.ability,...h.skills,...h.tags].join(' ').toLowerCase().includes(query);
+          ![h.name,h.alias,h.pack,h.ability,...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
       }
       for (const group of archive.querySelectorAll('details')) {
         const count = group.querySelectorAll('button:not([hidden])').length;

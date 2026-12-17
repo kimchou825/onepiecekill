@@ -1,0 +1,248 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot,generals,deck,forms,rumbleSkill}=require('../src/js/game');
+const name='托尼·托尼·乔巴';
+const card=(rank='5',name='闪')=>({rank,name,suit:'♠'});
+function setup(role='主') {
+  const g=new Game({general:name,role,random:()=>0.48});
+  for (const p of g.players) {
+    p.hand=[];
+    if (p.id) {
+      p.skills=[];
+      p.max=p.hp=4;
+    }
+  }
+  g.pile=Array.from({length:40},()=>card());
+  g.active=g.players[0];
+  g.phase='出牌';
+  return g;
+}
+function run(stream,pick=()=>null) {
+  let item=stream.next();
+  while (!item.done) {
+    const r=item.value;
+    item=stream.next(r.type==='discard' ? r.p.hand.slice(0,r.count) : pick(r));
+  }
+  return item.value;
+}
+function blue(g,rank) {
+  const p=g.players[0],cost=card(rank);
+  p.hand.push(cost);
+  run(g.activate(p,'蓝波',p),r=>r.title==='蓝波'?cost:null);
+  assert.equal(g.pile.at(-1),cost);
+  assert.ok(!g.discard.includes(cost));
+}
+
+test('人人果实入局资料、开局可选形态、变形不污染其他对局',()=>{
+  const g=setup('忠'),[p]=g.players;
+  assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.hp,p.gender,p.rarity,p.ability],
+    [name,'船医','人人果实','贼',3,'男','稀有','打']);
+  assert.deepEqual(p.tags,['草帽一伙','磁鼓王国','动物','人类','能力者']);
+  assert.equal(p.derived.length,10);
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
+  const stream=g.run(),start=stream.next().value;
+  assert.equal(start.title,'变形');
+  assert.equal(start.optional,true);
+  assert.deepEqual(start.options,forms);
+  stream.next('人类');
+  assert.equal(p.form,'人类');
+  assert.deepEqual(generals.find(h=>h.name===name).skills,['变形','蓝波','怪物']);
+  assert.equal(setup().lord.hp,4);
+  const other=setup();
+  run(other.changeForm(other.lord));
+  assert.equal(other.lord.form,undefined);
+});
+
+test('人类多摸一张，当阶段换成人兽才弃手牌，额外阶段仍可换兽类',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  run(g.changeForm(p),()=> '人类');
+  const gear=card('2','仁王盾');p.gear.push(gear);
+  run(g.turn(p),r=>{
+    if(r.title==='变形')return '人兽';
+    if(r.title==='人兽'){
+      assert.equal(r.options.length,3);
+      assert.ok(!r.options.includes(gear));
+      return r.options[0];
+    }
+  });
+  assert.deepEqual([p.hand.length,p.form,g.distance(p,r),g.distance(q,p)],[2,'人兽',1,1]);
+  p.hand=[];
+  g.phase='出牌';
+  run(g.turn(p),r=>r.title==='变形'?'兽类':null);
+  assert.deepEqual([p.hand.length,p.form,g.distance(p,r),g.distance(q,p)],[3,'兽类',1,2]);
+  g.phase='出牌';g.extraPlay=true;
+  run(g.playPhase(p),r=>r.title==='变形'?'人类':null);
+  assert.deepEqual([g.distance(p,r),g.distance(q,p),p.form],[2,1,'人类']);
+});
+
+test('蓝波覆盖全部点数，放回暗牌不触发毒，可取消，仅用手牌或装备，每阶段一次',()=>{
+  const names=['重量','重量','跳跃','跳跃','毛皮','毛皮','腕力','头脑','头脑','鹿角','鹿角','脚力','脚力'];
+  for(const [i,rank] of ['A','2','3','4','5','6','7','8','9','10','J','Q','K'].entries()){
+    const g=setup(),p=g.lord;
+    blue(g,rank);
+    assert.equal(p.rumble,names[i]);assert.ok(p.skills.includes(names[i]));
+  }
+  assert.ok(deck.every(c=>rumbleSkill(c)));
+  const g=setup(),p=g.lord,poison=card('5','毒'),equipment=card('2','白银狮子');
+  p.hand=[poison];p.gear=[equipment];p.delays=[card('4','断粮')];p.cargo=[card()];
+  run(g.activate(p,'蓝波',p),r=>{assert.deepEqual(r.options,[poison,equipment]);return null});
+  assert.equal(p.rumbleCount,0);
+  run(g.activate(p,'蓝波',p),()=>poison);
+  assert.equal(g.top(),poison);
+  assert.equal(p.hp,4);
+  assert.throws(()=>run(g.activate(p,'蓝波',p)),/无效/);
+  p.hp=3;g.extraPlay=true;
+  run(g.playPhase(p));
+  run(g.activate(p,'蓝波',p),()=>equipment);
+  assert.equal(g.top(),equipment);
+  assert.deepEqual([p.rumbleCount,p.hp,p.rumble],[2,4,'重量']);
+  assert.ok(!p.skills.includes('毛皮'));
+});
+
+test('重量必须一次弃两张，手牌和装备可混选，按支付后的距离统一失去或回复体力',()=>{
+  for(const recover of [true,false]) {
+    const g=setup(),[p,q,r,,,,,s]=g.players;
+    q.hp=r.hp=s.hp=3;
+    blue(g,'A');
+    p.hand=[card()];
+    assert.deepEqual(g.skillTargets(p,'重量'),[]);
+    const ship=card('5','赤兔');p.gear.push(ship);
+    assert.equal(g.distance(p,r),1);
+    run(g.activate(p,'重量',p),req=>{
+      assert.equal(req.type,'multi');assert.equal(req.count,2);assert.equal(req.min,2);
+      assert.deepEqual(req.options,[p.hand[0],ship]);return null;
+    });
+    assert.ok(!g.phaseUsed.has('重量'));
+    assert.throws(()=>run(g.activate(p,'重量',p),()=>[ship]),/无效/);
+    run(g.activate(p,'重量',p),req=>{
+      if(req.type==='multi')return req.options;
+      if(req.title==='重量')return req.options[Number(recover)];
+    });
+    const expected=recover ? 4 : 2;
+    assert.deepEqual([p.hp,q.hp,r.hp,s.hp,g.discard.length],[4,expected,3,expected,2]);
+    p.hand=[card(),card()];
+    assert.deepEqual(g.skillTargets(p,'重量'),[]);
+  }
+});
+
+test('跳跃对手牌的杀和距离锦囊生效，保留防具、寂静、攻击次数与存牌限制',()=>{
+  const g=setup(),[p,,,t]=g.players;
+  blue(g,'4');t.hand=[card()];
+  for(const name of ['攻','夺粮','断粮','互市']) {
+    const c=card('5',name);
+    p.hand=[c];p.cargo=[];
+    assert.ok(g.plan(p,c).targets.includes(t));
+    p.hand=[];p.cargo=[c];
+    assert.ok(!g.plan(p,c).targets.includes(t));
+  }
+  const hit=card('5','攻');p.hand=[hit];
+  assert.equal(g.distance(p,t),3);
+  t.gear=[card('2','仁王盾')];assert.ok(!g.plan(p,hit).targets.includes(t));
+  t.gear=[];g.silence={owner:p,group:[p]};assert.ok(!g.plan(p,hit).targets.includes(t));
+  g.silence=null;g.attacks=1;assert.ok(!g.plan(p,hit).targets.includes(t));
+});
+
+test('毛皮回合内免疫伤害、回合外减一点，失去体力照常且免疫不触发传导',()=>{
+  const g=setup(),[p,q]=g.players;
+  blue(g,'6');p.linked=q.linked=true;
+  run(g.damage(p,q,3,'雷'));
+  assert.deepEqual([p.hp,q.hp,p.linked],[4,4,true]);
+  run(g.loseHp(p,1,'测试'));
+  g.active=q;run(g.damage(p,q));run(g.damage(p,q,2));
+  assert.equal(p.hp,2);
+});
+
+test('腕力不重复放大连环传导，头脑每次造成伤害后可选择摸一张',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  blue(g,'7');q.linked=r.linked=true;
+  run(g.damage(q,p,1,'火'));
+  assert.deepEqual([q.hp,r.hp],[2,2]);
+  run(g.playPhase(p));blue(g,'9');
+  let prompts=0;
+  const choose=req=>{
+    if(req.title==='头脑')return ++prompts===1?'发动':null;
+  };
+  run(g.damage(q,p),choose);run(g.damage(r,p),choose);
+  assert.deepEqual([p.hand.length,prompts,q.hp,r.hp],[1,2,1,1]);
+});
+
+test('鹿角令邻居自己交手牌或装备，保留判定牌，结算白银狮子，暗交毒不扣血',()=>{
+  const g=setup(),[p,q,r,,,,,s]=g.players;
+  blue(g,'J');
+  const poison=card('3','毒'),lion=card('2','白银狮子'),cost=card();
+  p.hand=[cost];q.hand=[poison,card()];q.delays=[card('4','断粮')];
+  r.hand=[card()];s.hp=2;s.hand=[card()];s.gear=[lion];
+  run(g.activate(p,'鹿角',p),req=>{
+    if(req.title!=='鹿角')return;
+    if(req.p===p)return cost;
+    assert.equal(req.options.length,2);
+    return req.p===q ? poison : lion;
+  });
+  assert.deepEqual(p.hand,[poison,lion]);assert.equal(r.hand.length,1);
+  assert.deepEqual([q.hp,q.delays.length,s.hp,s.gear.length],[4,1,3,0]);
+  assert.deepEqual(g.skillTargets(p,'鹿角'),[]);
+});
+
+test('脚力暂时替换兽类，距离只加一且手牌上限加三，下回合开始恢复原形态',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  run(g.changeForm(p),()=> '兽类');
+  const cost=card('K');p.hand=[cost,...Array.from({length:5},()=>card())];
+  run(g.turn(p),req=>{
+    if(req.type==='play' && !p.rumble)return {skill:'蓝波',target:p};
+    if(req.title==='蓝波')return cost;
+  });
+  assert.equal(p.hand.length,7);
+  assert.deepEqual([g.distance(q,p),g.distance(p,r)],[2,2]);
+  assert.ok(!p.skills.includes('变形') && !p.skills.includes('兽类'));
+  run(g.turn(p));
+  assert.deepEqual([p.hand.length,p.form,g.distance(p,r),g.distance(q,p)],[4,'兽类',1,2]);
+  assert.ok(p.skills.includes('变形') && !p.skills.includes('脚力'));
+});
+
+test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次轮到时恢复并跳过',()=>{
+  const g=setup(),[p,q]=g.players;
+  run(g.changeForm(p),()=> '人类');
+  for(let cycle=0;cycle<2;cycle++){
+    const max=p.max;
+    p.hp=max;
+    for(let i=1;i<=3;i++){
+      const cost=card('7');p.hand=[cost,card()];
+      let used=false;
+      run(g.turn(p),r=>{
+        if(r.type==='play' && !used){used=true;return {skill:'蓝波',target:p}}
+        if(r.title==='蓝波')return cost;
+      });
+      assert.ok(used);assert.equal(p.rumbleCount,i%3);
+      if(i<3)assert.equal(p.rumble,'腕力');
+    }
+    assert.deepEqual([p.rumble,p.hp,p.max,p.faceDown,p.hand.length],['怪物',max-1,max+1,true,0]);
+    assert.deepEqual(p.skills,['怪物']);
+    q.hp=4;g.active=q;
+    run(g.damage(q,p));run(g.damage(p,q,2));
+    assert.deepEqual([q.hp,p.hp],[2,max-2]);
+    const deckSize=g.pile.length;
+    run(g.turn(p),r=>assert.equal(r.type,'event'));
+    assert.deepEqual([p.faceDown,p.rumble,g.pile.length],[false,null,deckSize]);
+    assert.deepEqual(p.skills,['变形','蓝波','怪物','人类']);
+  }
+});
+
+test('怪物翻面被提前复原时仍按时解除临时效果且正常行动',()=>{
+  const g=setup(),p=g.lord;
+  p.rumbleCount=2;blue(g,'Q');
+  assert.equal(p.faceDown,true);
+  run(g.restore(p));
+  run(g.turn(p));
+  assert.deepEqual([p.faceDown,p.rumble,p.hand.length],[false,null,2]);
+});
+
+test('人机会选择基础形态并使用蓝波，每次选牌均为合法的手牌或装备',()=>{
+  const g=setup(),p=g.lord;
+  run(g.changeForm(p),r=>bot(g,r));
+  p.hand=[card('5','毒'),card('7','攻')];
+  const action=bot(g,{type:'play',p});assert.equal(action.skill,'蓝波');
+  run(g.activate(p,action.skill,p),r=>bot(g,r));
+  assert.equal(p.rumble,'毛皮');
+  assert.equal(p.hp,4);
+});

@@ -14,7 +14,26 @@ const ZhuLu = (() => {
     鼓舞: ['回复一点体力','摸2张牌','本回合下一次造成的伤害+1'],
     感化: ['取消此伤害，然后回复一点体力','取消此伤害，然后摸两张牌','失去一点体力','弃置两张手牌']
   };
+  const forms = ['人兽','人类','兽类'];
+  const rumbleRanks = {重量:'A/2',跳跃:'3/4',毛皮:'5/6',腕力:'7',头脑:'8/9',鹿角:'10/J',脚力:'Q/K'};
+  const rumbleByRank = new Map(Object.entries(rumbleRanks).flatMap(([name,ranks])=>
+    ranks.split('/').map(rank=>[rank,name])));
+  const rumbleSkill = card => rumbleByRank.get(String(card.rank)==='1' ? 'A' : String(card.rank));
+  const phaseSkills = ['蓝波','重量','鹿角'];
   const skills = {
+    变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，每个出牌阶段开始前，你可以随意变换上述三个技能。',
+    蓝波: '出牌阶段限一次，你可以将一张牌放置于牌堆顶，在你的下个回合开始前，失去技能“变形”，然后根据此牌的点数，获得以下七个技能中的任意一个（“重量”，“跳跃”，“毛皮”，“腕力”，“头脑”，“鹿角”，“脚力”），并失去变形获得的衍生技。',
+    怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面。在你的下个回合开始前，你失去技能“蓝波”和“变形”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你弃置所有手牌并失去一点体力。',
+    人兽: '锁定技，你计算和别人的距离-1，摸牌阶段你多摸一张牌。出牌阶段开始时，你弃置一张手牌。',
+    人类: '锁定技，摸牌阶段多摸一张牌。',
+    兽类: '锁定技，你计算和别人的距离-1。别人计算与你的距离+1。',
+    重量: '出牌阶段限一次，你可以弃置2张牌，令与你距离为1的所有角色失去一点体力或回复一点体力。',
+    跳跃: '锁定技，你使用手牌没有距离限制。',
+    毛皮: '锁定技，你受到的伤害-1，在你的回合中，你免疫所有伤害。',
+    腕力: '锁定技，你造成的伤害+1。',
+    头脑: '锁定技，你造成伤害后，你可以摸一张牌。',
+    鹿角: '出牌阶段限一次，你可以弃置一张牌，令与你距离为1的所有角色交给你一张牌。',
+    脚力: '锁定技，别人计算与你的距离+1，本回合你手牌上限+3。',
     解放: '限定技，每轮游戏开始时，你可以选择任意数量的角色，弃置其判定区所有牌并令其武将牌复原，然后你摸X张牌。（X为此法成功复原的角色数+弃置判定区牌数）',
     不屈: '锁定技，当你濒死时，词条中含“人类”的角色使用的【桃】对你无效。词条中不含“人类”的角色对你使用【桃】回复量+1。',
     除烙: '领袖技，当词条含“天龙人奴隶”或“太阳海贼团”的角色的回合内有阶段被跳过时，你可以弃一张牌，令其在本回合额外执行一个出牌阶段。',
@@ -93,7 +112,13 @@ const ZhuLu = (() => {
     pack:'燃烧生命', faction:'民', baseHp:5, gender:'男',
     tags:['和之国','SMILE','人类','能力者'], ability:'知', rarity:'稀有', skills:['爆笑','失感','隐居']
   });
-  const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人']);
+  generals.push({
+    name:'托尼·托尼·乔巴', alias:'船医', portrait:'assets/generals/chopper.jpg',
+    pack:'人人果实', faction:'贼', baseHp:3, gender:'男',
+    tags:['草帽一伙','磁鼓王国','动物','人类','能力者'], ability:'打', rarity:'稀有',
+    skills:['变形','蓝波','怪物'], rumbleCount:0, derived:[...forms,...Object.keys(rumbleRanks)]
+  });
+  const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人','动物']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const equipmentSlots = Object.freeze(['武器','防具','进攻船','防御船','宝具']);
@@ -184,6 +209,7 @@ const ZhuLu = (() => {
       this.skipDraw = false;
       this.skipPlay = false;
       this.laughed = false;
+      this.phaseUsed = new Set();
       this.extraPlay = false;
       this.ransomDue = false;
     }
@@ -203,7 +229,9 @@ const ZhuLu = (() => {
       const alive = this.living;
       const diff = Math.abs(alive.indexOf(p) - alive.indexOf(q));
       return Math.max(1, Math.min(diff, alive.length - diff)
-        + Number(!!slot(q,'防御船')) - Number(!!slot(p,'进攻船')));
+        + Number(!!slot(q,'防御船')) - Number(!!slot(p,'进攻船'))
+        - Number(p.skills.includes('人兽') || p.skills.includes('兽类'))
+        + Number(q.skills.includes('兽类')) + Number(q.skills.includes('脚力')));
     }
     hasSilence(p) { return !!this.silence?.group.includes(p); }
     protected(p) { return this.guard?.target === p && this.guard.owner.alive; }
@@ -288,12 +316,17 @@ const ZhuLu = (() => {
       if (skill === '寻医') return this.living.filter(t => t.hp === 1);
       if (skill === '藏孤') return this.living.filter(t => t !== p && (t.hp === 1 || !t.hand.length));
       if (skill === '自陨') return this.living.filter(t => t !== p && this.canTarget(p,t));
+      if (phaseSkills.includes(skill) && !this.phaseUsed.has(skill) && (p.hand.length || p.gear.length)) {
+        if (skill==='重量' && p.hand.length+p.gear.length<2) return [];
+        if (skill==='蓝波' || this.neighbors(p).some(t=>skill==='重量' || t.hand.length || t.gear.length)) return [p];
+      }
       if (skill === '爆笑' && !this.laughed) return [p];
       if (skill === '赎女') return [p];
       return [];
     }
     *activate(p,skill,target) {
       if (!this.skillTargets(p,skill).includes(target)) throw new Error('技能或目标无效');
+      if (phaseSkills.includes(skill)) return yield* this.useFormSkill(p,skill);
       if (skill === '爆笑') return yield* this.laugh(p);
       p.used.add(skill);
       if (skill === '赎女') return yield* this.ransom(p);
@@ -432,6 +465,103 @@ const ZhuLu = (() => {
       if (!p.alive || this.winner) return false;
       yield this.event(`除烙 · ${p.name}获得一个额外出牌阶段`,p,null,{kind:'status',label:'除烙'});
       return true;
+    }
+
+    *changeForm(p) {
+      if (!p.skills.includes('变形')) return;
+      const options=forms.filter(name=>name!==p.form);
+      const reach=this.phase==='出牌' && p.hand.length>=3 && p.hand.some(attack) &&
+        this.living.some(t=>threat(this,p,t)>0 && this.distance(p,t)===range(p)+1);
+      const preferred=this.phase==='出牌' && p.hp<=2 ? '兽类' : reach ? '人兽' : '人类';
+      const best=options.includes(preferred) ? preferred : null;
+      const choice=yield* this.choose(p,'变形',p.form ? '当前为【'+p.form+'】，可变换形态或保留。' : '可选择获得一种基础形态。',options,best,true);
+      if (!choice) return;
+      p.skills=p.skills.filter(name=>!forms.includes(name)).concat(choice);
+      p.form=choice;
+      yield this.event(p.name+' 发动变形，获得【'+choice+'】',p,null,{kind:'status',label:choice});
+    }
+
+    rumbleResult(p,card) {
+      return p.rumbleCount===2 ? '怪物' : rumbleSkill(card);
+    }
+
+    *takeRumble(p,cost) {
+      const result=this.rumbleResult(p,cost);
+      const equipped=p.gear.includes(cost);
+      this.pile.push(remove(equipped ? p.gear : p.hand,cost));
+      yield this.event(p.name+' 发动【蓝波】，将一张牌暗置于牌堆顶',p,null,{...moveCue(p,null),toPile:true});
+      if (equipped) yield* this.lostGear(p,cost);
+      if (!p.alive || this.winner) return;
+      // Snapshot once, even if a second play phase replaces this temporary form.
+      p.normalSkills ??= p.skills;
+      p.rumble=result;
+      p.rumbleCount=(p.rumbleCount+1)%3;
+      p.skills=p.normalSkills.filter(name=>name!=='变形' && name!==p.form);
+      if (result==='怪物') {
+        p.skills=p.skills.filter(name=>name!=='蓝波');
+        p.max++;
+        p.faceDown=!p.faceDown;
+        yield this.event(p.name+' 触发【怪物】，体力上限 +1，翻面',p,null,{kind:'status',label:result});
+      } else {
+        p.skills.push(result);
+        yield this.event(p.name+' 暂时获得【'+result+'】',p,null,{kind:'status',label:result});
+      }
+    }
+
+    neighbors(p) {
+      return this.order(p).filter(t=>t!==p && this.distance(p,t)===1);
+    }
+
+    *useFormSkill(p,skill) {
+      const pool=[...p.hand,...p.gear];
+      if (skill==='蓝波') {
+        const reason=p.rumbleCount===2 ? '第三次蓝波，仅触发【怪物】。将一张牌暗置于牌堆顶。' :
+          '选择一张牌暗置于牌堆顶，按点数暂时替换原形态。';
+        const cost=yield* this.choose(p,skill,reason,pool,rumbleChoice(this,p,pool),true);
+        if (!cost) return;
+        this.phaseUsed.add(skill);
+        return yield* this.takeRumble(p,cost);
+      }
+      let costs;
+      if (skill==='重量') {
+        costs=yield* this.chooseMany(p,skill,'请弃置 2 张牌，可选手牌或装备牌。',pool,2,
+          pool.slice().sort(byCost(this,p)).slice(0,2),true);
+        if (!costs.length) return;
+      } else {
+        const cost=yield* this.choose(p,skill,'弃置一张手牌或装备牌。',pool,cheap(this,p,pool),true);
+        if (!cost) return;
+        costs=[cost];
+      }
+      this.phaseUsed.add(skill);
+      yield* this.drop(p,costs,{message:p.name+' 发动【'+skill+'】，弃置 '+costs.length+' 张牌'});
+      if (!p.alive || this.winner) return;
+      // Pay first: losing an offensive ship can change who is at distance one.
+      const targets=this.neighbors(p);
+      if (!targets.length) return;
+      if (skill==='重量') {
+        const actions=['失去一点体力','回复一点体力'];
+        const help=preferHealing(this,p,targets);
+        const pick=yield* this.choose(p,skill,'令'+targets.map(t=>t.name).join('、')+'统一执行以下效果。',actions,actions[Number(help)]);
+        for (const t of targets) {
+          if (this.winner) break;
+          if (!t.alive) continue;
+          if (pick===actions[0]) yield* this.loseHp(t,1,skill);
+          else yield* this.heal(t,p,t.name+' 因重量回复 1 点体力');
+        }
+        return;
+      }
+      for (const t of targets) {
+        if (!p.alive || this.winner) break;
+        if (!t.alive) continue;
+        const cards=[...t.hand,...t.gear];
+        if (!cards.length) continue;
+        const given=yield* this.choose(t,'鹿角','交给'+p.name+'一张手牌或装备牌。',cards,cards.slice().sort(byTransfer(this,t,p))[0]);
+        const equipped=t.gear.includes(given);
+        p.hand.push(remove(equipped ? t.gear : t.hand,given));
+        yield this.event(t.name+' 因鹿角交给'+p.name+'一张牌',p,null,moveCue(t,p));
+        if (equipped) yield* this.lostGear(t,given);
+        else yield* this.goldenLand(t,p);
+      }
     }
 
     *laugh(p) {
@@ -717,6 +847,7 @@ const ZhuLu = (() => {
       const name = this.playName(p,card,mode);
       const def = cards[name];
       const stored = p.cargo.includes(card);
+      const jump = p.skills.includes('跳跃') && p.hand.includes(card);
       // 毒 always targets its user. Choose the recipient of the virtual 桃 before committing.
       if (!mode && this.canDose(p,card)) {
         return {min:1,max:1,targets:this.living.filter(t=>this.canTarget(p,t))};
@@ -758,7 +889,7 @@ const ZhuLu = (() => {
         if (name === '火计') return q.hand.some(c => c !== card);
         if (q === p) return false;
         if (def.attack) {
-          if (!this.inAttackRange(p,q)) return false;
+          if (!jump && !this.inAttackRange(p,q)) return false;
           // Never disclose a concealed armor through target highlights or bot choices.
           const gear = slot(q,'防具');
           if (!gear || weapon(p)==='青釭剑' || this.isHidden(gear,p)) return true;
@@ -768,7 +899,7 @@ const ZhuLu = (() => {
           return false;
         }
         if (name === '索贡') return q.hand.length;
-        if (['夺粮','断粮','互市'].includes(name) && this.distance(p,q) > 1) return false;
+        if (!jump && ['夺粮','断粮','互市'].includes(name) && this.distance(p,q) > 1) return false;
         if (['夺粮','拆营','互市'].includes(name) && !area(q).length) return false;
         return !q.delays.some(c => c.name === name);
       });
@@ -1239,10 +1370,20 @@ const ZhuLu = (() => {
       const bonus = n>0 ? source?.inspired || 0 : 0;
       // Propagated damage already carries the original source's modifiers.
       const poison = n>0 && !options.spreading && source?.skills.includes('残生') ? source.poisonMarks : 0;
-      n += bonus + poison;
+      const power = n>0 && source && !options.spreading ?
+        Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物') : 0;
+      n += bonus + poison + power;
       const protection = options.ignore ? null : armor(p);
       if (protection === '引蜂衣' && options.trick) n++;
       if (protection === '藤甲' && element === '火') n++;
+      const fur = p.skills.includes('毛皮');
+      if (fur || p.rumble==='怪物') {
+        n = fur && this.active===p ? 0 : n-Number(fur)-Number(p.rumble==='怪物');
+        if (n<=0) {
+          yield this.event(p.name+' 因'+(fur?'【毛皮】':'')+(p.rumble==='怪物'?'【怪物】':'')+'免受伤害',p);
+          return false;
+        }
+      }
       if (protection === '白银狮子') n = Math.min(n,1);
       if (yield* this.offerReform(p,source,n)) return false;
       if (!p.alive || this.winner) return false;
@@ -1267,6 +1408,10 @@ const ZhuLu = (() => {
       if (p.hp <= 0) yield* this.dying(p,source);
       if (options.slash && source !== p && source.alive && !this.winner && source.skills.includes('橘园')) {
         yield* this.orchard(source,n);
+      }
+      if (source?.alive && !this.winner && source.skills.includes('头脑') &&
+          (yield* this.confirm(source,'头脑','造成伤害后，是否摸一张牌？'))) {
+        yield* this.drawCards(source,1);
       }
       if (link && !options.spreading) {
         for (const q of this.order(this.active)) {
@@ -1806,6 +1951,17 @@ const ZhuLu = (() => {
     *resolveTurn(p) {
       this.phase = '准备';
       if (this.silence?.owner === p) this.silence = null;
+      if (p.rumble) {
+        p.skills=p.normalSkills;
+        p.normalSkills=null;
+        p.rumble=null;
+        yield this.event(p.name+' 的蓝波效果结束，恢复【变形】'+(p.form?'和【'+p.form+'】':''),p);
+      }
+      if (p.faceDown) {
+        p.faceDown=false;
+        yield this.event(p.name+' 翻回正面，跳过本回合',p,null,{kind:'status',label:'翻回'});
+        return;
+      }
       this.record(`轮到 ${p.name} 行动。`);
       yield* this.offerMedicine(p);
       if (!p.alive || this.winner) return;
@@ -1820,7 +1976,7 @@ const ZhuLu = (() => {
         if (yield* this.offerExtraPlay(p)) extra++;
       } else {
         yield* this.distributeClaim(p);
-        yield* this.drawCards(p,2);
+        yield* this.drawCards(p,p.skills.includes('人兽') || p.skills.includes('人类') ? 3 : 2);
       }
       if (!p.alive || this.winner) return;
       this.phase = '出牌';
@@ -1835,7 +1991,7 @@ const ZhuLu = (() => {
       }
       if (!p.alive || this.winner) return;
       this.phase = '弃牌';
-      const count = p.hand.length - p.hp;
+      const count = p.hand.length - p.hp - (p.skills.includes('脚力') ? 3 : 0);
       if (count > 0) {
         const chosen = yield { type: 'discard', p, count };
         if (new Set(chosen).size !== count || chosen.length !== count ||
@@ -1846,13 +2002,23 @@ const ZhuLu = (() => {
         yield* this.loseHp(p,p.poisonMarks,'残生');
       }
       this.phase = '结束';
+      if (p.rumble==='怪物' && p.alive && !this.winner) {
+        if (p.hand.length) yield* this.drop(p,p.hand.slice(),{message:p.name+' 因怪物弃置所有手牌'});
+        yield* this.loseHp(p,1,'怪物');
+      }
     }
 
     *playPhase(p,remaining=0) {
       // Phase limits refresh, while 酒 and 爆笑 remain limited for the whole turn.
       this.attacks=0;
       this.sent=this.stored=false;
+      this.phaseUsed.clear();
+      yield* this.changeForm(p);
       yield* this.offerSilence(p);
+      if (p.skills.includes('人兽') && p.hand.length) {
+        const cost=yield* this.choose(p,'人兽','出牌阶段开始，弃置一张手牌。',p.hand.slice(),cheap(this,p,p.hand));
+        yield* this.drop(p,[cost],{message:p.name+' 因人兽弃置一张手牌'});
+      }
       if (p.alive && !this.winner) yield* this.settleTime(p);
       if (p.alive && !this.winner) yield* this.offerSeclusion(p);
       // An empty hand is still a play phase. Only a pass ends it voluntarily.
@@ -1910,6 +2076,7 @@ const ZhuLu = (() => {
       for (const [p,hand] of initial) yield* this.offerPoison(p,hand);
       const speaker = this.living.find(p=>p.skills.includes('大话'));
       if (speaker) yield* this.declare(speaker);
+      for (const p of this.order(this.lord)) yield* this.changeForm(p);
       while (!this.winner) {
         this.phase = '轮开始';
         const liberator=this.living.find(t=>t.skills.includes('解放'));
@@ -2081,6 +2248,23 @@ const ZhuLu = (() => {
     };
   }
 
+  function preferHealing(g,p,targets) {
+    // Compare the signed value of hurting everyone with healing only the wounded.
+    return targets.reduce((sum,t)=>sum+threat(g,p,t)*(t.hp<t.max ? 2 : 1),0)<0;
+  }
+
+  function rumbleChoice(g,p,pool) {
+    const attackReady=p.hand.some(attack) && g.attacks<limit(p);
+    const gain=c=>{
+      const skill=g.rumbleResult(p,c);
+      const benefit={重量:4,跳跃:attackReady?5:1,毛皮:7,腕力:attackReady?7:2,头脑:attackReady?6:2,
+        鹿角:6,脚力:p.hand.length>p.hp+1?6:3,怪物:attackReady?7:2}[skill];
+      // A face-down placement can safely get rid of poison.
+      return benefit-(c.name==='毒' ? -3 : value(g,p,c));
+    };
+    return pool.slice().sort((a,b)=>gain(b)-gain(a))[0];
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
@@ -2108,6 +2292,20 @@ const ZhuLu = (() => {
     if (type === 'take') return takeCards(g,request);
     if (type !== 'play') return null;
     for (const skill of p.skills) {
+      if (phaseSkills.includes(skill)) {
+        if (!g.skillTargets(p,skill).length) continue;
+        if (skill==='蓝波') {
+          const cost=rumbleChoice(g,p,[...p.hand,...p.gear]);
+          if (p.rumbleCount===2 && (p.hp<2 || !p.hand.some(c=>c!==cost && attack(c)))) continue;
+          if (cost.name!=='毒' && value(g,p,cost)>=6) continue;
+        } else {
+          const costs=[...p.hand,...p.gear].sort(byCost(g,p)).slice(0,skill==='重量' ? 2 : 1);
+          if (costs.some(c=>c.name==='毒' || value(g,p,c)>=6)) continue;
+          const others=g.neighbors(p);
+          if (skill==='重量' && preferHealing(g,p,others) && !others.some(t=>t.hp<t.max)) continue;
+        }
+        return {skill,target:p};
+      }
       if (skill === '爆笑') {
         if (p.hp>=3 && g.skillTargets(p,skill).length) return {skill,target:p};
         continue;
@@ -2252,7 +2450,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, bot, validTargets, seatSelection, equipmentSlots, slot, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;
