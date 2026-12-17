@@ -523,6 +523,7 @@
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
       const need = [...new Set(step.options.map(c => game.asDodge(me,c) ? '闪' : cardName(c.name)))].join(' / ');
+      if (step.trickTargets?.length > 1) return [need,step.reason];
       return ['请响应',step.reason + ' · ' + need];
     }
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
@@ -660,6 +661,9 @@
       step.type === 'reply' ? '打出' : mode ? '确认' : selected[0]?.name === '连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
+    if (myTurn() && step.trickTargets?.length > 1) {
+      $('accept').textContent = step.cancelled ? '恢复全部' : '抵消全部';
+    }
     if (mode==='信鸽') $('accept').textContent = '确认暗送';
     else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
@@ -911,7 +915,7 @@
       return cardOption(index<0 ? null : 'harvest',index<0 ? i : index,card,label);
     });
     const title = game.quietFor() ? '静 · 暗牌' : '五谷丰登';
-    const hint = picking ? '轮到你选牌' : remaining ? '依次选牌' : '选牌结束';
+    const hint = picking ? '轮到你选牌' : step.type==='reply' && step.need==='驳令' ? '等待无懈可击' : remaining ? '依次选牌' : '选牌结束';
     view.innerHTML = `<div class="harvest-head"><strong>${title}</strong><span>${hint}</span>
       <small>剩余 ${remaining} / ${pool.size}</small></div>
       <div class="choice-grid" style="--columns:${Math.min(pool.size,4)}">${slots.join('')}</div>`;
@@ -1106,6 +1110,7 @@
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
+      <p>多目标锦囊在首名目标结算前统一询问【无懈可击】。一张可抵消全部目标的效果，再打一张可恢复全部。锦囊生效后，仍由各目标依次响应。</p>
       <h3>装备区</h3>
       <p>每人最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
       <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
