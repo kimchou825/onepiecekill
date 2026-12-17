@@ -1459,6 +1459,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   font:600 clamp(12px,5.2cqw,18px)/1 var(--serif);
   text-indent:0; letter-spacing:0; white-space:nowrap;
 }
+#controls [data-skip-counters] { order:1; }
 #controls [data-mode="信鸽"] {
   background:linear-gradient(#316d63,#123b38); color:#dcfff5; border-color:#93d3b6;
 }

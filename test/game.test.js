@@ -2234,6 +2234,80 @@ test('借刀杀人第二人可以是使用者，遵守静、藏及船只距离�
   assert.equal(q.gear[0],weapon);
 });
 
+test('本张不再询问仅跳过本人的无懈与反无懈，其他角色照常逐人抵消，下一张同名锦囊重新询问',()=>{
+  const g=setup(),[p,q,r,s]=g.players;
+  const counter=card('驳令'), other=card('驳令');
+  p.hand=[counter];
+  q.hand=[other];
+  for (let i=0;i<2;i++) {
+    const trick=card('连营');
+    p.hand.push(trick);
+    const asks=[];
+    exhaust(g.play(p,trick,[r,s]),req=>{
+      if (req.type!=='reply') return;
+      assert.equal(req.need,'驳令');
+      assert.equal(req.canSkipCounters,true);
+      asks.push([req.p.id,req.other.id,req.cancelled]);
+      if (req.p===p) return 'skipCounters';
+      return reply(req);
+    });
+    assert.deepEqual(asks,i===0 ? [[p.id,r.id,false],[q.id,r.id,false]] : [[p.id,r.id,false]]);
+    assert.deepEqual(p.hand,[counter]);
+    assert.deepEqual([r.linked,s.linked],i===0 ? [false,true] : [true,false]);
+  }
+  assert.ok(g.discard.includes(other));
+  assert.ok(!g.discard.includes(counter));
+});
+
+test('本次放弃不影响反无懈，反制时也可选择本张不再询问',()=>{
+  const g=setup(),[p,q,r,s]=g.players;
+  const counter=card('驳令');
+  p.hand=[counter];
+  q.hand=[card('驳令')];
+  const asks=[];
+  exhaust(g.mass(p,'连营',[r,s]),req=>{
+    if (req.type!=='reply') return;
+    if (req.p===q) return reply(req);
+    asks.push([req.other.id,req.cancelled]);
+    return req.cancelled ? 'skipCounters' : null;
+  });
+  assert.deepEqual(asks,[[r.id,false],[r.id,true]]);
+  assert.deepEqual(p.hand,[counter]);
+  assert.deepEqual([r.linked,s.linked],[false,true]);
+});
+
+test('跳过本张锦囊的无懈后仍能响应万箭、南蛮或领取五谷丰登',()=>{
+  for (const name of ['箭雨','伏兵','分粮']) {
+    const g=setup(),[me,p]=g.players;
+    g.active=p;
+    const counter=card('驳令'), defense=card(name==='箭雨'?'闪':'攻');
+    me.hand=name==='分粮'?[counter]:[counter,defense];
+    g.pile=Array.from({length:8},()=>card('闪'));
+    const actions=[];
+    exhaust(g.mass(p,name,[]),req=>{
+      if (req.p!==me) return req.type==='pick' ? reply(req) : null;
+      actions.push(req.need || req.title);
+      if (req.need==='驳令') return 'skipCounters';
+      assert.ok(!req.canSkipCounters);
+      return reply(req);
+    });
+    assert.deepEqual(actions,['驳令',name==='分粮'?'五谷丰登':defense.name]);
+    assert.equal(me.hp,me.max);
+    assert.equal(me.hand[0],counter);
+    assert.equal(me.hand.length,name==='分粮'?2:1);
+  }
+});
+
+test('单目标锦囊、单人铁索和延时锦囊不显示本张不再询问',()=>{
+  const g=setup(),[p,q]=g.players;
+  p.hand=[card('驳令')];
+  for (const stream of [g.single(p,q,'整军'),g.mass(p,'连营',[q]),g.resolveDelay(q,card('断粮'))]) {
+    const req=stream.next().value;
+    assert.equal(req.need,'驳令');
+    assert.equal(req.canSkipCounters,false);
+  }
+});
+
 test('五谷丰登依次提供剩余实体牌，最后一张也可以查看',()=>{
   const g=setup(),[p]=g.players;
   g.pile=deck.slice(0,8);
@@ -2252,127 +2326,28 @@ test('五谷丰登依次提供剩余实体牌，最后一张也可以查看',()=
   assert.deepEqual(g.players.map(t=>t.hand[0]),seen);
 });
 
-test('五谷丰登亮牌后统一询问无懈，抵消则整批弃置，放弃则按固定位置逐人选牌',()=>{
-  for (const cancel of [true,false]) {
-    const g=setup(), [p,q,r]=g.players;
-    const revealed=deck.filter(c=>c.name==='攻').slice(0,3);
-    g.pile=revealed.slice().reverse();
-    const counter=card('驳令');
-    p.hand=[counter];
-    const owners=[];
-    let asks=0;
-    exhaust(g.mass(p,'分粮',[],[p,q,r]),req=>{
-      assert.deepEqual([...g.harvest.keys()],revealed);
-      if (req.type==='reply') {
-        assert.equal(owners.length,1);
-        asks++;
-        return cancel ? counter : null;
-      }
-      if (req.type==='pick') {
-        assert.ok(!cancel);
-        if (req.p===p) return req.options[1];
-        if (req.p===q) assert.deepEqual(req.options,[revealed[0],revealed[2]]);
-        return req.options[0];
-      }
-      if (req.type==='event' && (!owners.length || req.cue?.kind==='move')) {
-        owners.push([...g.harvest.values()].map(t=>t?.id ?? null));
-      }
-    });
-    assert.equal(asks,1);
-    assert.equal(g.harvest,null);
-    assert.deepEqual(g.discard,cancel ? [counter,...revealed] : []);
-    assert.deepEqual(owners,cancel ? [[null,null,null]] :
-      [[null,null,null],[null,p.id,null],[q.id,p.id,null],[q.id,p.id,r.id]]);
-  }
-});
-
-test('多目标锦囊在首个目标结算前抵消一次，全部目标一起生效或失效',()=>{
-  for (const name of ['伏兵','箭雨','休整','连营']) {
-    for (const cancel of [true,false]) {
-      const g=setup(),[p,q,r,s]=g.players;
-      const trick=card(name), counter=card('驳令');
-      p.hand=[trick];
-      s.hand=[counter];
-      if (name==='休整') {q.hp--; r.hp--;}
-      if (name==='连营') r.linked=true;
-      const targets=name==='连营' ? [q,r] : [];
-      const affected=g.massTargets(p,name,targets);
-      const before=g.players.map(t=>t.hp);
-      let asks=0;
-      exhaust(g.play(p,trick,targets),req=>{
-        if (req.type==='event' && req.card===counter) assert.deepEqual(req.cue.targets,affected.map(t=>t.id));
-        if (req.type!=='reply') return;
-        assert.equal(req.need,'驳令');
-        assert.match(req.reason,/抵消.*全部目标/);
-        assert.deepEqual(req.trickTargets,affected);
-        assert.deepEqual(g.players.map(t=>t.hp),before);
-        asks++;
-        return cancel ? counter : null;
-      });
-      assert.equal(asks,1);
-      assert.deepEqual(g.discard,cancel ? [counter,trick] : [trick]);
-      for (const t of g.players) {
-        const applied=!cancel && affected.includes(t);
-        const delta=!applied || name==='连营' ? 0 : name==='休整' ? 1 : -1;
-        assert.equal(t.hp,before[t.id]+delta);
-        if (name==='连营') assert.equal(t.linked,(t===r)!==applied);
-      }
+test('五谷丰登亮牌位置不变，按实体牌标记领取者，无懈跳过的份额最后弃置',()=>{
+  const g=setup(), [p,q,r]=g.players;
+  const revealed=deck.filter(c=>c.name==='攻').slice(0,3);
+  g.pile=revealed.slice().reverse();
+  p.hand=[card('驳令')];
+  const owners=[];
+  exhaust(g.mass(p,'分粮',[],[p,q,r]),req=>{
+    assert.deepEqual([...g.harvest.keys()],revealed);
+    if (req.type==='reply' && req.other===q) return req.options[0];
+    if (req.type==='pick') {
+      assert.notEqual(req.p,q);
+      if (req.p===p) return req.options[1];
+      assert.deepEqual(req.options,[revealed[0],revealed[2]]);
+      return req.options[0];
     }
-  }
-});
-
-test('连续反无懈只切换整张锦囊的状态，恢复后仍逐人打闪',()=>{
-  for (const count of [2,3]) {
-    const g=setup(),[p,q,r,s]=g.players;
-    p.hand=[card('箭雨')];
-    for (const t of [q,r,s].slice(0,count)) t.hand=[card('驳令')];
-    s.hand.push(card('闪'));
-    const replies=[];
-    exhaust(g.play(p,p.hand[0],[]),req=>{
-      if (req.type!=='reply') return;
-      if (req.need==='驳令') {
-        assert.equal(req.cancelled,replies.length%2===1);
-        assert.match(req.reason,req.cancelled ? /恢复.*全部目标/ : /抵消.*全部目标/);
-      }
-      replies.push(req.need);
-      return reply(req);
-    });
-    assert.deepEqual(replies,count===2 ? ['驳令','驳令','闪'] : ['驳令','驳令','驳令']);
-    assert.equal(s.hp,s.max);
-    assert.equal(s.hand.length,count===2 ? 0 : 1);
-    assert.equal(q.hp,q.max-Number(count===2));
-  }
-});
-
-test('暗置多目标锦囊的无懈询问和结算不向组外公开牌名',()=>{
-  const g=setup(),[me,p,q,r]=g.players;
-  g.active=p;
-  g.phase='出牌';
-  g.silence={owner:me,group:[p,q,r]};
-  me.hand=[card('驳令')];
-  p.hand=[card('伏兵')];
-  exhaust(g.play(p,p.hand[0],[]),req=>{
-    if (req.type!=='reply') return;
-    assert.equal(req.trick,null);
-    assert.match(req.reason,/暗牌.*全部目标/);
-    assert.equal(bot(g,req),null);
-    return reply(req);
+    if (req.type==='event' && (!owners.length || req.cue?.kind==='move')) {
+      owners.push([...g.harvest.values()].map(t=>t?.id ?? null));
+    }
   });
-  assert.match(g.log.at(-1).text,/暗牌对全部目标无效/);
-  assert.ok(g.log.every(e=>!e.text.includes('南蛮入侵')));
-});
-
-test('人机综合判断多目标收益，优先保护濒死风险高的船长并考虑反无懈',()=>{
-  const g=setup(),[lord,enemy,ally]=g.players;
-  ally.role='忠';
-  enemy.support=-4;
-  ally.hand=[card('驳令')];
-  const req={type:'reply',p:ally,need:'驳令',other:enemy,options:ally.hand,trick:'箭雨',
-    trickTargets:[enemy,lord],cancelled:false};
-  lord.hp=1;
-  assert.equal(bot(g,req),ally.hand[0]);
-  assert.equal(bot(g,{...req,cancelled:true}),null);
-  assert.equal(bot(g,{...req,trick:'休整',cancelled:true}),ally.hand[0]);
+  assert.deepEqual(owners,[[null,null,null],[null,p.id,null],[r.id,p.id,null]]);
+  assert.equal(g.harvest,null);
+  assert.equal(g.discard.at(-1),revealed[2]);
 });
 
 test('寂静中五谷丰登只为可选角色亮牌，组外看不到牌面',()=>{
@@ -2808,21 +2783,37 @@ test('共处共享出牌阶段的酒，两人的加伤分别生效',()=>{
   assert.deepEqual([g.attackPower(p),g.attackPower(p),g.attackPower(q),g.attackPower(q)],[2,1,2,1]);
 });
 
-test('共处先结算遇害，随后一张无懈同时抵消原目标与额外目标的锦囊效果',()=>{
+test('共处增加锦囊目标后，本张不再询问覆盖追加目标，双方仍正常摸牌',()=>{
+  const g=otohimeGame(),[p,q,r]=g.players;
+  const trick=card('整军'),counter=card('驳令');
+  p.hand=[trick,card('闪')];
+  r.hand=[counter];
+  const asks=[];
+  exhaust(g.play(p,trick,[]),req=>{
+    if (req.title==='共处') return q;
+    if (req.need==='闪') return reply(req);
+    if (req.need==='驳令') {
+      asks.push(req.other.id);
+      assert.ok(req.canSkipCounters);
+      return 'skipCounters';
+    }
+  });
+  assert.deepEqual(asks,[p.id]);
+  assert.deepEqual(r.hand,[counter]);
+  assert.deepEqual([p.hand.length,q.hand.length],[2,2]);
+});
+
+test('共处的额外目标可单独被无懈可击抵消',()=>{
   const g=otohimeGame(), [p,q,r]=g.players;
   const c=card('整军'), counter=card('驳令');
   p.hand=[c,card('闪')];
   r.hand=[counter];
   exhaust(g.play(p,c,[]),req=>{
     if (req.title==='共处') return q;
-    if (req.type==='reply' && req.need==='驳令') {
-      assert.deepEqual(req.trickTargets,[p,q]);
-      assert.equal(p.hand.length,0);
-    }
-    if (req.type==='reply') return reply(req);
+    if (req.type==='reply' && (req.need==='闪' || req.other===q)) return reply(req);
   });
   assert.ok(g.discard.includes(counter));
-  assert.deepEqual([p.hand.length,q.hand.length],[0,0]);
+  assert.deepEqual([p.hand.length,q.hand.length],[2,0]);
 });
 
 test('共处让树上开花的额外目标自己选牌弃置并摸牌',()=>{

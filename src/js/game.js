@@ -891,6 +891,7 @@ const ZhuLu = (() => {
       if (options.length) {
         if (context.escort && !(yield* this.confirm(p,'护航',reason+'。',threat(this,p,other)<0))) return false;
         const choice = yield { type:'reply', p, options, need, reason, other, ...context };
+        if (context.canSkipCounters && choice==='skipCounters') return choice;
         if (options.includes(choice)) {
           let converted = false;
           if (canConvert && choice.name==='酒') {
@@ -904,7 +905,7 @@ const ZhuLu = (() => {
           if (!context.rescue) this.discard.push(choice);
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
           const cue = context.forced ? attackCue(p,[other],choice.name)
-            : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : context.trickTargets || [other]);
+            : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
           const label = need === '闪' && choice.name !== '闪' ? cardName(choice.name)+'（视为闪）' :
             need === '药' && choice.name === '酒' && (converted || this.wineAsPeach(p))
             ? '酒（视为桃）' : cardName(choice.name);
@@ -924,11 +925,7 @@ const ZhuLu = (() => {
       return false;
     }
 
-    *cancel(name, targets, delay, actor=this.active) {
-      if (!targets.length) return false;
-      const group = targets.length > 1;
-      const focus = group ? actor : targets[0];
-      const scope = group ? '全部目标' : focus.name;
+    *cancel(name, target, delay, actor=this.active, skipped=null) {
       const hidden = viewer => this.isHidden(delay,viewer) || this.quietFor(viewer);
       const label = viewer => hidden(viewer) ? '暗牌' : '「'+cardName(name)+'」';
       let cancelled = false;
@@ -936,16 +933,23 @@ const ZhuLu = (() => {
       do {
         answered = false;
         for (const p of this.order(this.active)) {
-          const question = `${cancelled ? '恢复' : '抵消'}${label(p)}对${scope}的效果？`;
-          const context = {trick:hidden(p) ? null : name, cancelled, actor, trickTargets:targets};
-          if (yield* this.reply(p,'驳令',question,focus,context)) {
+          if (skipped?.has(p)) continue;
+          const question = cancelled ? `恢复${label(p)}对${target.name}的效果？` : `抵消${label(p)}对${target.name}的效果？`;
+          const answer = yield* this.reply(p,'驳令',question,target,{
+            trick:hidden(p) ? null : name, cancelled, actor, canSkipCounters:!!skipped
+          });
+          if (answer==='skipCounters') {
+            skipped.add(p);
+            continue;
+          }
+          if (answer) {
             cancelled = !cancelled;
             answered = true;
             break;
           }
         }
       } while (answered);
-      if (cancelled) yield this.event(`${label()}对${scope}无效`,focus,null,{kind:'status',label:'无效'});
+      if (cancelled) yield this.event(`${label()}对${target.name}无效`,target,null,{kind:'status',label:'无效'});
       return cancelled;
     }
 
@@ -1499,7 +1503,6 @@ const ZhuLu = (() => {
 
     *mass(p,name,targets,eligible = this.massTargets(p,name,targets)) {
       const def = cards[name];
-      eligible = eligible.filter(t=>t.alive);
       const pool = [];
       if (name === '分粮') {
         for (let i=0; i<eligible.length; i++) {
@@ -1511,11 +1514,12 @@ const ZhuLu = (() => {
         if (this.quietPlay) for (const c of pool) this.conceal(c);
         yield this.event(this.quietFor() ? '静 · 分配 '+pool.length+' 张暗牌' : '五谷丰登亮出 '+pool.map(cardLabel).join('、'),p);
       }
-      // Reveal the harvest first. Even a cancelled harvest must discard its full pool.
-      const cancelled = yield* this.cancel(name,eligible,null,p);
+      // Each trick gets its own opt-outs, shared across targets and counterspells only.
+      const skipped = eligible.length>1 ? new Set() : null;
       for (const t of this.order(p)) {
-        if (cancelled || this.winner) break;
+        if (this.winner) break;
         if (!t.alive || !eligible.includes(t)) continue;
+        if (yield* this.cancel(name,t,null,p,skipped)) continue;
         if (name === '连营') {
           t.linked = !t.linked;
           yield this.event(`${t.name} ${t.linked ? '进入' : '解除'}连环状态`,t,null,{kind:'status',label:t.linked ? '连环' : '解除'});
@@ -1539,22 +1543,13 @@ const ZhuLu = (() => {
       if (pool.length) this.record(`剩余 ${pool.length} 张牌进入弃牌堆`,null,p,null,pool);
     }
 
-    *single(p,q,name,victim) {
-      const targets = Array.isArray(q) ? q : [q || p];
-      const living = targets.filter(t=>t.alive);
-      if (!['拆营','夺粮','互市'].includes(name)) {
-        for (const t of living) this.signal(p,t,['解毒','整军','易装'].includes(name));
-      }
-      if (yield* this.cancel(name,living,null,p)) return;
-      for (const t of living) {
-        if (t.alive && !this.winner) yield* this.singleEffect(p,t,name,victim,targets.length===1);
-      }
-    }
-
-    *singleEffect(p,q,name,victim,soleTarget) {
+    *single(p,q,name,victim,soleTarget = true,skipped=null) {
+      const recipient = q || p;
+      if (q && !['拆营','夺粮','互市'].includes(name)) this.signal(p,q,['解毒','整军','易装'].includes(name));
+      if (yield* this.cancel(name,recipient,null,p,skipped)) return;
       switch (name) {
         case '整军':
-          yield* this.drawCards(q,2);
+          yield* this.drawCards(recipient,2);
           break;
         case '单挑': {
           let [one,two] = [q,p];
@@ -1602,17 +1597,17 @@ const ZhuLu = (() => {
           break;
         }
         case '易装': {
-          const pool = [...q.hand,...q.gear], costs = [];
+          const pool = [...recipient.hand,...recipient.gear], costs = [];
           for (let i=0; i<2; i++) {
-            const candidates = pool.filter(c => value(this,q,c) < (q.hand.includes(c) ? 4 : 1));
-            const c = yield* this.choose(q,name,'可弃至多两张牌，已选 '+i+' 张。放弃可停止选择。',pool,cheap(this,q,candidates) || null,true);
+            const candidates = pool.filter(c => value(this,recipient,c) < (recipient.hand.includes(c) ? 4 : 1));
+            const c = yield* this.choose(recipient,name,'可弃至多两张牌，已选 '+i+' 张。放弃可停止选择。',pool,cheap(this,recipient,candidates) || null,true);
             if (!c) break;
             costs.push(remove(pool,c));
           }
           if (costs.length) {
-            yield* this.drop(q,costs);
+            yield* this.drop(recipient,costs);
             const extra = costs.some(c => cards[c.name].slot);
-            if (q.alive && !this.winner) yield* this.drawCards(q,costs.length + Number(extra));
+            if (recipient.alive && !this.winner) yield* this.drawCards(recipient,costs.length + Number(extra));
           }
           break;
         }
@@ -1715,14 +1710,19 @@ const ZhuLu = (() => {
         return;
       } else if (['连营','休整','分粮'].includes(name) || def.replyWith) {
         yield* this.mass(p,name,targets,resolved);
+      } else if (extra) {
+        const skipped = new Set();
+        for (const t of resolved) {
+          if (t.alive && !this.winner) yield* this.single(p,t,name,null,false,skipped);
+        }
       } else {
-        yield* this.single(p,resolved,name,targets[1]);
+        yield* this.single(p,q,name,targets[1]);
       }
       if (!virtual) this.discard.push(card);
     }
 
     *resolveDelay(p,c) {
-      const cancelled = yield* this.cancel(c.name,[p],c);
+      const cancelled = yield* this.cancel(c.name,p,c);
       if (c.name === '落雷') {
         const hit = !cancelled && (yield* this.judge(p,c.name,x => x.suit === '♠' && +x.rank >= 2 && +x.rank <= 9,c));
         if (hit) {
@@ -2032,10 +2032,6 @@ const ZhuLu = (() => {
     };
   }
 
-  function beneficialTrick(name,target) {
-    return ['休整','整军','解毒','易装','分粮'].includes(name) || (name==='连营' && target.linked);
-  }
-
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
@@ -2045,26 +2041,13 @@ const ZhuLu = (() => {
       if (request.borrowed && (friendly || loss(g,p,p,slot(p,'武器'))<0)) return null;
       if (request.need === '驳令') {
         if (!request.trick) return null;
-        if (request.trickTargets?.length > 1) {
-          // Judge the whole effect using public allegiance clues and our own responses.
-          const need = cards[request.trick].replyWith;
-          let impact = 0;
-          for (const t of request.trickTargets) {
-            if (request.trick==='休整' && t.hp===t.max) continue;
-            if (t===p && need && playable(p).some(c=>g.asDodge(p,c) ? need==='闪' :
-                need==='攻' ? attack(c) : c.name===need)) continue;
-            const helpful = beneficialTrick(request.trick,t);
-            const urgent = t.hp===1 && (need || request.trick==='休整');
-            impact += threat(g,p,t) * (helpful ? 1 : -1) * (urgent ? 2 : 1);
-          }
-          return impact && (impact>0)!==request.cancelled ? options[0] : null;
-        }
         const impact=['拆营','夺粮','互市'].includes(request.trick) ?
           [...other.gear,...other.delays].map(c=>loss(g,p,other,c)) : [];
         const canHelp=impact.some(n=>n<0) && (
           (request.actor && (threat(g,p,request.actor)<0)===friendly) ||
           (!other.hand.length && impact.every(n=>n<=0)));
-        const beneficial = canHelp || beneficialTrick(request.trick,other);
+        const beneficial = canHelp || ['休整','整军','解毒','易装','分粮'].includes(request.trick) ||
+          (request.trick === '连营' && other.linked);
         const shouldBlock = friendly !== beneficial;
         if (shouldBlock === request.cancelled) return null;
       }
