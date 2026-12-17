@@ -2600,18 +2600,19 @@ function doctorGame(suit='♦') {
 test('希鲁鲁克随燃烧生命入局，毒标记不跨局，船长加一点体力',()=>{
   const g=doctorGame(),p=g.players[0];
   assert.deepEqual([p.name,p.alias,p.faction,p.pack,p.max,p.gender,p.rarity,p.ability],
-    ['希鲁鲁克','庸医','民','燃烧生命',4,'男','史诗','知']);
+    ['希鲁鲁克','庸医','民','燃烧生命',5,'男','史诗','知']);
   assert.deepEqual(p.tags,['磁鼓王国','人类']);
   assert.deepEqual(p.skills,['庸医','服毒','残生']);
   assert.equal(p.portrait,'assets/generals/hiriluk.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
+  assert.equal(p.hp,5);
   p.poisonMarks++;
   const next=new Game({general:p.name,role:'主'});
-  assert.deepEqual([next.lord.poisonMarks,next.lord.max],[0,5]);
+  assert.deepEqual([next.lord.poisonMarks,next.lord.hp,next.lord.max],[0,6,6]);
 });
 
 test('庸医红桃普通回复两点且不溢出，方块叠毒并正常回复，技能回复不判定',()=>{
-  for (const [suit,hp,expected] of [['♥',2,4],['♥',3,4],['♦',2,3]]) {
+  for (const [suit,hp,expected] of [['♥',2,4],['♥',4,5],['♦',2,3]]) {
     const g=doctorGame(suit),p=g.players[0];
     const peach=card('药'),judge=g.pile[0];
     p.hand=[peach]; p.hp=hp;
@@ -2703,7 +2704,7 @@ test('服毒转化桃先减标记，判定后再加服毒标记，残生按最�
     assert.deepEqual(marks,suit==='♥'?[0,1]:[0,1,2]);
     g.pile=[card('闪'),card('闪')];
     exhaust(g.turn(p));
-    assert.equal(p.hp,suit==='♥'?3:2);
+    assert.equal(p.hp,p.max-(suit==='♥'?1:2));
   }
 });
 
@@ -2716,7 +2717,7 @@ test('庸医方块救人由希鲁鲁克获得标记，黑桃扣回复者的体�
     exhaust(g.play(p,p.hand[0],[q]),req=>{
       if (req.cue?.kind==='loss'||req.cue?.kind==='recover') flow.push([p.hp,q.hp,p.poisonMarks]);
     });
-    assert.deepEqual(flow,suit==='♦' ? [[4,3,1]] : [[4,1,0],[4,2,0]]);
+    assert.deepEqual(flow,suit==='♦' ? [[p.max,3,1]] : [[p.max,1,0],[p.max,2,0]]);
     assert.equal(q.poisonMarks,0);
   }
 });
@@ -2802,11 +2803,11 @@ test('服毒对自己用毒，桃可给满体力角色，复原但保留判定�
   exhaust(g.play(p,a,[q]));
   assert.deepEqual([q.hp,q.linked,q.faceDown,q.hand.length,q.gear.length,q.delays.length],
     [q.max,false,false,1,1,1]);
-  assert.deepEqual([p.hp,p.drank,p.poisonMarks],[3,false,1]);
+  assert.deepEqual([p.hp,p.drank,p.poisonMarks],[p.max-1,false,1]);
   assert.ok(g.peachesChanged);
   g.pile=[{...card('攻'),suit:'♥'}];
   exhaust(g.play(p,b,[p]));
-  assert.deepEqual([p.hp,p.poisonMarks],[4,1]);
+  assert.deepEqual([p.hp,p.poisonMarks],[p.max,1]);
   assert.equal(g.discard.filter(c=>c.name==='毒').length,2);
 });
 
@@ -2821,7 +2822,7 @@ test('服毒可用木牛存牌，只有实体毒播放出牌动画，虚拟桃�
   });
   assert.deepEqual(shown,[poison]);
   assert.deepEqual(peaches,[q]);
-  assert.deepEqual([p.cargo.length,p.hp,p.poisonMarks,q.hp],[0,3,1,3]);
+  assert.deepEqual([p.cargo.length,p.hp,p.poisonMarks,q.hp],[0,p.max-1,1,3]);
 });
 
 test('服毒由希鲁鲁克使用桃，触发鼓舞，方块和服毒分别加毒，酒仍然独立',()=>{
@@ -2838,7 +2839,7 @@ test('服毒由希鲁鲁克使用桃，触发鼓舞，方块和服毒分别加�
     }
     if (req.cue?.label==='毒 +1') checkpoints.push([p.hp,q.hp,p.poisonMarks]);
   });
-  assert.deepEqual(checkpoints,[[3,1,1],[4,2,2]]);
+  assert.deepEqual(checkpoints,[[p.max-1,1,1],[p.max,2,2]]);
   assert.ok(p.drank && g.hasWine(p));
   assert.equal(q.poisonMarks,0);
 });
@@ -2865,12 +2866,12 @@ test('寂静暗用毒不扣血，桃仍受静限制，公开用毒受引蜂衣�
   g.silence={owner:q,group:[p,q]};
   assert.deepEqual(g.plan(p,p.hand[0]).targets,[p,q]);
   exhaust(g.play(p,p.hand[0],[q]));
-  assert.deepEqual([p.hp,p.poisonMarks],[4,2]);
+  assert.deepEqual([p.hp,p.poisonMarks],[p.max,2]);
   assert.ok(g.isHidden(g.discard.at(-1),r));
   g.silence=null;
   g.pile=[{...card('闪'),suit:'♣'}];
   exhaust(g.play(p,p.hand[0],[q]));
-  assert.deepEqual([p.hp,p.poisonMarks],[2,2]);
+  assert.deepEqual([p.hp,p.poisonMarks],[p.max-2,2]);
 });
 
 test('服毒不影响赠予，非出牌阶段不能使用毒，濒死不能用毒救自己或别人',()=>{
@@ -2879,7 +2880,7 @@ test('服毒不影响赠予，非出牌阶段不能使用毒，濒死不能用�
   p.hand=[a,b];
   exhaust(g.play(p,a,[q],'赠予'));
   assert.ok(q.hand.includes(a));
-  assert.deepEqual([p.hp,p.poisonMarks,g.pile.length],[3,0,1]);
+  assert.deepEqual([p.hp,p.poisonMarks,g.pile.length],[p.max-1,0,1]);
   assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
   g.phase='摸牌';
   assert.ok(g.plan(p,b).reason);
@@ -2945,7 +2946,6 @@ test('毒标记提高每次伤害，传导不重复加成，防具仍有效，�
 
 test('每次弃牌阶段结束按毒标记失去体力，无需弃牌也结算，标记不清除',()=>{
   const g=doctorGame(),p=g.players[0];
-  p.max=p.hp=5; // 船长体力足以完成两次扣减
   p.poisonMarks=2;p.gear=[card('引蜂衣')];
   g.pile=Array.from({length:10},()=>card('闪'));
   const flow=[];

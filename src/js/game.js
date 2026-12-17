@@ -70,7 +70,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'希鲁鲁克', alias:'庸医', portrait:'assets/generals/hiriluk.jpg',
-    pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
+    pack:'燃烧生命', faction:'民', baseHp:5, gender:'男',
     tags:['磁鼓王国','人类'], ability:'知', rarity:'史诗', skills:['庸医','服毒','残生']
   });
   generals.push({

@@ -70,8 +70,7 @@ test('同日同武将只记一次，筛选保留对应分类，希鲁鲁克对�
   assert.equal(select(hero,'Bug 修复').find(c=>c.date==='2026-12-16').items.length,2);
   const doctor=select('希鲁鲁克').find(c=>c.date==='2026-12-17');
   const comparisons=doctor.items.flatMap(item=>item.comparisons);
-  const hp=comparisons.find(c=>c.name==='体力上限');
-  assert.deepEqual([hp.before,hp.after],['5','**4**']);
+  assert.ok(!comparisons.some(c=>c.name==='体力上限'),'当日体力上限恢复原值，无需列出中间改动');
   assert.match(comparisons.find(c=>c.name==='【服毒】').before,/【酒】/);
   const diagnosis=comparisons.find(c=>c.name==='【庸医】');
   assert.doesNotMatch(diagnosis.before,/刮骨疗毒|♦/);
