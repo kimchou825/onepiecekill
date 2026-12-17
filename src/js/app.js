@@ -772,6 +772,11 @@
     $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配船长、忠臣、反贼或内奸。';
     previewHero(selectedHero);
   }
+  function heroLife(h, captain=false) {
+    const label = `基础体力 ${h.baseHp} 点`+(captain ? '，船长额外增加 1 点' : '');
+    const jade = icon('vitality');
+    return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(h.baseHp)}${captain ? '+'+jade : ''}</span>`;
+  }
   function heroHeader(h,library=false) {
     return `<header class="hero-title ${faction[h.faction]}">
       ${h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
@@ -779,7 +784,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : ''}
       <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
         <b>${h.name.replaceAll('·','·<wbr>')}</b>
-        <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}<span>${h.baseHp} 体力${!library && selectedRole === '主' ? ' + 1' : ''}</span></div>
+        <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
       </div></header>
       ${library?`<p>${h.gender} · ${h.rarity}</p>`:''}${heroTags(h)}`;
   }
@@ -789,14 +794,14 @@
       '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
     $('brief').scrollTop = 0;
   }
-  function heroChoice(h) {
+  function heroChoice(h,library=false) {
     const chars = [...h.name];
     const title = chars.length > 5 ? nameRows(chars,5).join('<br>') : h.name;
     const showFrame = h.portrait || h.skills.length;
-    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
-      ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
-      <i>${h.faction}</i><span>${title}</span>
-      ${showFrame ? icon('check') : ''}</button>`;
+    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}${library ? `，基础体力 ${h.baseHp} 点` : ''}">
+      ${h.portrait ? `<img${h.highPortrait ? ' class="high-portrait"' : ''} src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
+      <i>${h.faction}</i><span class="hero-name">${title}</span>
+      ${library ? heroLife(h) : showFrame ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))];
   function showNew(hero) {
@@ -812,7 +817,7 @@
           const heroes = generals.filter(h => h.pack === pack);
           return `<details class="hero-pack" ${pack === packs[0] || innerWidth >= 960 ? 'open' : ''}>
             <summary>${pack}<small>${heroes.length} 名</small></summary>
-            <div class="hero-picker">${heroes.map(heroChoice).join('')}</div>
+            <div class="hero-picker">${heroes.map(h=>heroChoice(h)).join('')}</div>
           </details>`;
         }).join('')}
       </div>
@@ -1670,7 +1675,7 @@
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
-        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(heroChoice).join('')}</div></details>`).join('')}
+        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();

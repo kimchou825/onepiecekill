@@ -1297,7 +1297,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .hero-heading small { color:#87462d; font-size:12px; }
 .hero-heading { min-width:0; flex:1; }
 .hero-meta {
-  display:flex; align-items:center; gap:7px; margin-top:9px;
+  display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:9px;
   font:600 16px/1.2 var(--serif); color:var(--deep);
 }
 .hero-title i { padding:5px; font-size:16px; }
@@ -1306,13 +1306,18 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   font:700 clamp(17px,4.7vw,22px)/1.25 sans-serif; color:var(--deep);
   overflow-wrap:anywhere; text-wrap:balance;
 }
-.hero-title span { margin-left:auto; color:#674931; font-size:14px; }
+.hero-life {
+  display:inline-flex; align-items:center; flex:none; color:#375437; gap:1px;
+  filter:drop-shadow(0 1px 1px #38281955);
+}
+.hero-life svg { width:1em; height:1.167em; }
+.hero-meta .hero-life { margin-left:auto; font-size:18px; }
 @media (max-height:560px), (max-width:430px) {
   .hero-title { gap:10px; }
   .zoom-art { width:min(24%,68px); }
   .hero-meta { font-size:14px; margin-top:6px; gap:5px; }
   .hero-title i { padding:4px; font-size:14px; }
-  .hero-title span { font-size:12px; }
+  .hero-meta .hero-life { font-size:15px; }
 }
 .traits { flex-wrap:wrap; margin:12px 0; }
 .traits span,.traits strong {
@@ -1320,7 +1325,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   padding:3px 7px; border:1px solid #b18b5966; border-radius:4px;
 }
 .traits .pack-name { color:#7c3425; background:none; border:none; padding:0; }
-.hero-title span { white-space:nowrap; }
 .traits strong { color:#f9edcd; background:#264d60; }
 .skill-copy { padding:8px 0; border-top:1px solid var(--rule); }
 .skill-copy small { margin-left:8px; }
@@ -1370,23 +1374,23 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   background:var(--grain),linear-gradient(150deg,#fcf5df,#d5bd8b);
   background-blend-mode:multiply;
 }
-.hero-picker .art-choice span {
+.hero-picker .art-choice .hero-name {
   position:absolute; bottom:0; inset-inline:0; padding:14% 1px 6%;
   background:linear-gradient(transparent,#0a172ae6 38%,#091324);
   font:600 1em/1.22 "PingFang SC","Microsoft Yahei",sans-serif; color:#fff7e2;
   text-shadow:0 1px 3px #000; white-space:nowrap;
 }
-.hero-picker .art-choice i,.art-choice svg {
+.hero-picker .art-choice i,.art-choice > svg {
   position:absolute; top:4px; width:clamp(16px,23cqw,23px); aspect-ratio:1;
   height:auto; display:grid; place-items:center; border-radius:50%; box-shadow:0 1px 4px #0009;
 }
 .hero-picker .art-choice i { left:4px; padding:0; font-size:clamp(11px,15cqw,14px); }
-.art-choice svg {
+.art-choice > svg {
   right:4px; padding:2px; color:#492512; background:#ffdd92;
   stroke-width:3; visibility:hidden;
 }
 .art-choice[aria-pressed=true] { border-color:#ffdd92; box-shadow:0 0 0 1px #805121,0 2px 6px #58320063; }
-.art-choice[aria-pressed=true] svg { visibility:visible; }
+.art-choice[aria-pressed=true] > svg { visibility:visible; }
 @media (hover:hover) {
   .hero-picker button:hover { outline:2px solid #ac783a; outline-offset:1px; }
 }
@@ -1859,6 +1863,13 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #archive .hero-picker { grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(8px,1.5vw,18px); }
 #archive .art-choice { font-size:clamp(13px,2.05cqw,19px); border-color:#ccab69; box-shadow:0 6px 14px #0005; }
 #archive .art-choice i { font-size:clamp(13px,14cqw,19px); width:1.7em; top:6px; left:6px; }
+#archive .art-choice img.high-portrait {
+  top:14%; mask-image:linear-gradient(transparent,#000 5%);
+}
+#archive .hero-life {
+  position:absolute; top:6px; right:5px; padding:2px 3px; border-radius:5px;
+  font-size:min(11cqw,18px); gap:0; background:#091b19a6;
+}
 #archive summary { font:600 19px var(--serif); padding:16px 0 13px; color:var(--gold); }
 #archive summary small { color:#d7dbce; font-size:14px; }
 .shelf-tools,.report-tools,.rank-tabs,.report-top,.result-links { display:flex; align-items:center; gap:10px; }
