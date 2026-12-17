@@ -3225,39 +3225,39 @@ function nolandGame(role='主') {
   return g;
 }
 
-function makeClaim(g,target,number,believers,owner=g.players[0]) {
+function makeClaim(g,target,believers,owner=g.players[0]) {
   exhaust(g.declare(owner),req=>{
     if (req.type!=='pick') return;
     if (req.p!==owner) return believers.includes(req.p) ? '相信' : '怀疑';
-    return seatSelection(req,[]) ? target : req.options[number-1];
+    assert.ok(seatSelection(req,[]));
+    return target;
   });
 }
 
-test('诺兰度开局可声明自己、第八位，七名其他角色各表态一次',()=>{
+test('诺兰度开局可声明自己首个阵亡，跳过选数字，七名其他角色各表态一次',()=>{
   const g=nolandGame('忠'), [p]=g.players;
   assert.deepEqual([p.alias,p.pack,p.gender,p.faction,p.max,p.ability,p.rarity],
     ['大话王','燃烧生命','男','民',4,'知','稀有']);
-  assert.deepEqual(p.tags,['人类','空岛']);
+  assert.deepEqual(p.tags,['人类']);
   assert.deepEqual(p.skills,['大话','欺君','金乡']);
   const run=g.run();
   const seats=run.next().value;
   assert.equal(seats.p,p);
   assert.deepEqual(seatSelection(seats,[]).targets,g.players);
-  const rank=run.next(p).value;
-  assert.equal(rank.options.length,8);
-  assert.equal(rank.options[7],'第8位');
-  assert.match(run.next(rank.options[7]).value.text,/自己将第 8 位/);
+  assert.match(seats.reason,/第一个阵亡/);
+  assert.match(run.next(p).value.text,/自己将第一个阵亡/);
   let r=run.next(), votes=[];
   while (r.value.type==='pick') {
     assert.deepEqual(r.value.options,['相信','怀疑']);
+    assert.match(r.value.reason,/增加1点体力上限.*【杀】并摸一张牌/);
     assert.ok(!r.value.optional);
     votes.push(r.value.p);
     r=run.next(votes.length%2 ? '相信':'怀疑');
   }
   assert.deepEqual(votes,g.players.slice(1));
-  const {target,number,believers,doubters}=g.declaration;
+  const {target,believers,doubters}=g.declaration;
   assert.equal(target,p);
-  assert.equal(number,8);
+  assert.ok(!('number' in g.declaration));
   assert.deepEqual([believers.size,doubters.size],[4,3]);
 });
 
@@ -3265,7 +3265,7 @@ test('大话双向固定距离为1，不影响其他配对、自己或死亡后�
   const g=nolandGame('忠'), [p,q,r,,,target]=g.players;
   target.gear=[card('绝影')];
   q.gear.push(card('绝影'));
-  makeClaim(g,target,3,[q,target]);
+  makeClaim(g,target,[q,target]);
   assert.equal(g.distance(q,target),1);
   assert.equal(g.distance(target,q),1);
   assert.equal(g.distance(target,target),0);
@@ -3278,7 +3278,7 @@ test('四号位相信八号位会首死，七号位先阵亡后距离恢复为�
   const g=setup(), [,tiger,doctor,believer,,owner,first,target]=g.players;
   owner.skills=['大话','欺君','金乡'];
   believer.skills=['寂静'];
-  makeClaim(g,target,1,[tiger,doctor,believer],owner);
+  makeClaim(g,target,[tiger,doctor,believer],owner);
   assert.equal(g.claimFixesDistance(believer,target),true);
   assert.equal(g.distance(believer,target),1);
   assert.ok(g.silenceGroups(believer).flat().includes(target));
@@ -3291,7 +3291,7 @@ test('四号位相信八号位会首死，七号位先阵亡后距离恢复为�
 
 test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，随后正常摸两张',()=>{
   const g=nolandGame(), [p,q,r,s,t]=g.players;
-  makeClaim(g,s,2,[q,r,t]);
+  makeClaim(g,s,[q,r,t]);
   t.alive=false;
   const give=card('药');
   p.hand=[give];
@@ -3317,14 +3317,18 @@ test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，�
 
 test('所有角色怀疑时，仍额外摸一张。获救不计死亡，正确声明保留大话',()=>{
   const g=nolandGame(), [p,q,r]=g.players;
-  makeClaim(g,q,2,[]);
+  makeClaim(g,q,[]);
   r.hp=1;
   r.hand=[card('药')];
   exhaust(g.damage(r,null),req=>req.type==='reply'?reply(req):null);
   assert.equal(r.deathOrder,undefined);
-  exhaust(g.loseHp(r,1,'测试'));
+  assert.equal(g.declaration.resolution,undefined);
   exhaust(g.loseHp(q,4,'测试'));
-  assert.deepEqual([r.deathOrder,q.deathOrder],[1,2]);
+  assert.deepEqual([p.hp,p.max],[5,6]);
+  assert.deepEqual(g.declaration.resolution,{dead:q,correct:true});
+  exhaust(g.loseHp(r,1,'测试'));
+  assert.deepEqual([q.deathOrder,r.deathOrder],[1,2]);
+  assert.deepEqual([p.hp,p.max],[5,6]);
   assert.ok(g.activeDeclaration);
   exhaust(g.turn(p));
   assert.deepEqual([p.hp,p.hand.length],[5,3]);
@@ -3332,7 +3336,7 @@ test('所有角色怀疑时，仍额外摸一张。获救不计死亡，正确�
 
 test('欺君按座次插入不限距离的杀，可逐张闪避，然后相信者失去体力，最后只移除大话',()=>{
   const g=nolandGame(), [p,q,r,s,t,u,v,w]=g.players;
-  makeClaim(g,q,8,[r,s,v,w]);
+  makeClaim(g,r,[r,s,v,w]);
   p.hand=[card('闪')];
   r.skills=['感化'];
   r.hp=1;
@@ -3342,13 +3346,15 @@ test('欺君按座次插入不限距离的杀，可逐张闪避，然后相信�
   exhaust(g.loseHp(q,q.hp,'测试'),req=>{
     assert.notEqual(req.title,'感化');
     if (req.cue?.kind==='attack') order.push(req.cue.source);
+    if (req.cue?.kind==='draw') order.push('摸'+req.focus.id);
     if (req.cue?.kind==='loss' && req.focus===r) {
       assert.ok(p.skills.includes('大话'));
       order.push('失去体力');
     }
     if (req.type==='reply' && req.other!==q) return reply(req);
   });
-  assert.deepEqual(order,[t.id,u.id,'失去体力']);
+  assert.deepEqual(order,[t.id,'摸'+t.id,u.id,'摸'+u.id,'失去体力']);
+  assert.deepEqual([q,t,u].map(t=>t.hand.length),[0,1,1]);
   assert.equal(g.attacks,0);
   assert.deepEqual([p.hp,r.hp,s.hp,v.hp,w.hp],[4,1,3,3,3]);
   assert.equal(r.alive,true);
@@ -3359,10 +3365,11 @@ test('欺君按座次插入不限距离的杀，可逐张闪避，然后相信�
   assert.ok(nolandGame().players[0].skills.includes('大话'));
 });
 
-test('诺兰度声明自己且死亡次序不符，不能再对阵亡者出杀，相信者仍失去体力',()=>{
+test('诺兰度首个阵亡且猜错，怀疑者不能对阵亡者出杀但仍摸牌，相信者仍失去体力',()=>{
   const g=nolandGame('忠'), [p,q]=g.players;
-  makeClaim(g,p,8,[q]);
+  makeClaim(g,q,[q]);
   exhaust(g.loseHp(p,p.hp,'测试'),req=>assert.notEqual(req.cue?.kind,'attack'));
+  assert.ok(g.players.slice(2).every(t=>t.hand.length===1));
   assert.equal(p.alive,false);
   assert.equal(q.hp,3);
   assert.ok(!g.activeDeclaration);
@@ -3374,7 +3381,7 @@ test('金乡仅限船长，空岛和咚塔塔一族均生效，同一次交牌�
     q.tags.push('空岛');
     r.tags.push('咚塔塔一族');
     s.tags.push('空岛','咚塔塔一族');
-    makeClaim(g,t,4,[q,r,s,t]);
+    makeClaim(g,t,[q,r,s,t]);
     const draws=[];
     exhaust(g.distributeClaim(p),req=>{
       if (req.cue?.kind==='draw') draws.push(req.cue.count);
@@ -3881,9 +3888,9 @@ test('技能弃牌、拆牌和阵亡清理都有明细，暗中取得手牌不�
   assert.ok(g.log.some(e=>e.text.includes('阵亡') && e.discardIds.includes(armor.id)));
 });
 
-test('欺君在别人先占预言名次时立即发动，目标后来阵亡不再结算',()=>{
+test('欺君在其他角色先阵亡时立即发动，目标后来阵亡不再结算',()=>{
   const g=nolandGame(), [owner,target,other,doubter,...believers]=g.players;
-  makeClaim(g,target,1,[target,...believers]);
+  makeClaim(g,target,[target,...believers]);
   const attacks=[];
   exhaust(g.die(other,null),req=>{
     if (req.cue?.kind==='attack') attacks.push(req.cue.source);
@@ -3899,31 +3906,56 @@ test('欺君在别人先占预言名次时立即发动，目标后来阵亡不�
   assert.equal(believers[0].hp,believers[0].max-1);
 });
 
-test('预言第二位时第一位他人阵亡不触发，惩罚导致预言目标阵亡也只结算一次',()=>{
-  const g=nolandGame(), [owner,target,first,second,...others]=g.players;
-  makeClaim(g,target,2,g.players.slice(1));
+test('欺君令预言目标失去体力阵亡，仍只结算一次',()=>{
+  const g=nolandGame(), [owner,target,first,...others]=g.players;
+  makeClaim(g,target,g.players.slice(1));
   target.hp=1;
   exhaust(g.die(first,null));
-  assert.equal(g.declaration.resolution,undefined);
-  assert.ok(g.activeDeclaration);
-  exhaust(g.die(second,null));
-  assert.equal(target.deathOrder,3);
-  assert.deepEqual(g.declaration.resolution,{dead:second,correct:false});
+  assert.equal(target.deathOrder,2);
+  assert.deepEqual(g.declaration.resolution,{dead:first,correct:false});
   assert.ok(others.every(t=>t.hp===t.max-1));
   assert.equal(g.log.filter(e=>e.text.includes('声明落空')).length,1);
   assert.equal(g.log.filter(e=>e.text.includes('失去【大话】')).length,1);
   assert.ok(!owner.skills.includes('大话'));
 });
 
-test('目标提前阵亡触发欺君，惩罚占用原预言名次也不会再次发动',()=>{
-  const g=nolandGame(), [,target,weak,...others]=g.players;
-  makeClaim(g,target,2,[weak,...others]);
-  weak.hp=1;
+test('猜中首名阵亡角色只加上限，保留大话，存活相信者后续仍获分牌',()=>{
+  const g=nolandGame('忠'), [owner]=g.players;
+  const [target,believer,doubter]=g.players.filter(t=>t!==g.lord && t!==owner);
+  makeClaim(g,target,[believer]);
+  owner.hp=2;
   exhaust(g.die(target,null));
-  assert.equal(weak.deathOrder,2);
-  assert.equal(g.declaration.resolution.dead,target);
-  assert.equal(g.log.filter(e=>e.text.includes('声明落空')).length,1);
-  assert.ok(others.every(t=>t.hp===t.max-1));
+  assert.deepEqual([owner.hp,owner.max,believer.hp,doubter.hand.length],[2,5,4,0]);
+  assert.ok(g.activeDeclaration);
+  exhaust(g.distributeClaim(owner),reply);
+  assert.deepEqual([owner.hand.length,believer.hand.length],[1,1]);
+  exhaust(g.die(doubter,null));
+  assert.equal(owner.max,5);
+  assert.equal(g.log.filter(e=>e.text.includes('声明应验')).length,1);
+});
+
+test('诺兰度声明自己首个阵亡且应验，不触发惩罚或复活',()=>{
+  const g=nolandGame('忠'), [owner,believer,...others]=g.players;
+  makeClaim(g,owner,[believer]);
+  exhaust(g.loseHp(owner,owner.hp,'测试'));
+  assert.deepEqual(g.declaration.resolution,{dead:owner,correct:true});
+  assert.deepEqual([owner.alive,owner.hp,believer.hp],[false,0,4]);
+  assert.ok(others.every(t=>!t.hand.length));
+});
+
+test('欺君的杀使诺兰度阵亡后，剩下的怀疑者仍各摸一张牌，随后结算相信者',()=>{
+  const g=nolandGame('忠'), [owner]=g.players;
+  const [first,target]=g.players.filter(t=>t!==g.lord && t!==owner);
+  makeClaim(g,target,[target]);
+  owner.hp=1;
+  const attacks=[];
+  exhaust(g.die(first,null),req=>{
+    if (req.cue?.kind==='attack') attacks.push(req.cue.source);
+  });
+  assert.equal(attacks.length,1);
+  assert.equal(owner.deathOrder,2);
+  assert.ok([...g.declaration.doubters].filter(t=>t.alive).every(t=>t.hand.length===1));
+  assert.equal(target.hp,3);
 });
 
 test('结算按胜负及存活人数计分，阵亡忠臣共享基础分，误杀只计击杀数',()=>{

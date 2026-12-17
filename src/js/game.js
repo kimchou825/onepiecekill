@@ -32,8 +32,8 @@ const ZhuLu = (() => {
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
-    大话: '锁定技，游戏开始时，你声明一个角色和一个数字，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离视为1。\n你的摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
-    欺君: '锁定技，若你选择的角色的死亡次序不是你声明的数字，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】，所有选择“相信”的角色失去一点体力。然后你失去【大话】。',
+    大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离视为1。\n你的摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
+    欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。然后你失去【大话】。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
     共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
@@ -81,7 +81,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'蒙布朗·诺兰度', alias:'大话王', portrait:'assets/generals/noland.jpg', highPortrait:true,
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
-    tags:['人类','空岛'], ability:'知', rarity:'稀有', skills:['大话','欺君','金乡']
+    tags:['人类'], ability:'知', rarity:'稀有', skills:['大话','欺君','金乡']
   });
   generals.push({
     name:'费舍尔·泰格', alias:'英雄泰格', portrait:'assets/generals/tiger.jpg', highPortrait:true,
@@ -1006,16 +1006,13 @@ const ZhuLu = (() => {
     *declare(owner) {
       const seats = this.order(owner);
       const suggested = seats.slice(1).sort((a,b)=>a.hp-b.hp || threat(this,owner,b)-threat(this,owner,a))[0];
-      const target = yield* this.choose(owner,'大话','选择一名角色，预测其死亡次序。',seats,suggested);
-      const ranks = this.players.map((_,i)=>'第'+(i+1)+'位');
-      const rank = yield* this.choose(owner,'大话',`${target.name}会是第几位阵亡的角色？`,ranks,ranks[0]);
-      const number = ranks.indexOf(rank)+1;
+      const target = yield* this.choose(owner,'大话','选择一名角色，预测谁会第一个阵亡。',seats,suggested);
       const believers = new Set(), doubters = new Set();
-      this.declaration = {owner,target,number,believers,doubters};
-      const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第 ${number} 位阵亡。`;
+      this.declaration = {owner,target,believers,doubters};
+      const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
       yield this.event(statement,target,null,{kind:'status',label:'大话'});
       for (const voter of seats.slice(1)) {
-        const reason = statement+'相信可获得分牌，与声明目标的距离视为1。若声明落空，相信者失去1点体力，怀疑者视为对声明者使用【杀】。';
+        const reason = statement+'相信可获得分牌，与声明目标的距离视为1。猜中时声明者增加1点体力上限。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的【杀】并摸一张牌。';
         const chance = threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
         const vote = yield* this.choose(voter,'大话',reason,['相信','怀疑'],this.random()<chance?'相信':'怀疑');
         (vote==='相信' ? believers : doubters).add(voter);
@@ -1046,25 +1043,28 @@ const ZhuLu = (() => {
 
     *checkClaim(dead) {
       const claim = this.declaration;
-      if (!claim || claim.resolution || !claim.owner.skills.includes('欺君') ||
+      if (!claim || dead.deathOrder!==1 || claim.resolution || !claim.owner.skills.includes('欺君') ||
           (!claim.owner.alive && claim.owner!==dead)) return;
-      const {owner,target,number,doubters,believers} = claim;
-      // Either the predicted player or the predicted position settles the claim.
-      // Lock it before any attacks or HP loss can cause another death.
-      if (target!==dead && number!==dead.deathOrder) return;
-      const correct = target===dead && number===dead.deathOrder;
+      const {owner,target,doubters,believers} = claim;
+      // Lock the result before any attack or HP loss can cause another death.
+      const correct = target===dead;
       claim.resolution = {dead,correct};
       if (correct) {
-        yield this.event(`大话 · ${dead.name}第 ${number} 位阵亡，声明应验`,owner);
+        if (owner.alive) owner.max++;
+        const reward = owner.alive ? '，'+owner.name+'增加1点体力上限' : '';
+        yield this.event(`欺君 · ${dead.name}第一个阵亡，声明应验${reward}`,owner,null,{kind:'status',label:'欺君'});
         return;
       }
-      yield this.event(`欺君 · 预言${target.name}第 ${number} 位阵亡，实际第 ${dead.deathOrder} 位阵亡的是${dead.name}，声明落空`,owner,null,{kind:'status',label:'欺君'});
+      yield this.event(`欺君 · 预言${target.name}第一个阵亡，实际第一个阵亡的是${dead.name}，声明落空`,owner,null,{kind:'status',label:'欺君'});
       const seats = this.order(this.active);
       for (const t of seats) {
-        if (!owner.alive || this.winner) break;
-        if (!t.alive || !doubters.has(t) || !this.canTarget(t,owner)) continue;
-        yield this.event(`欺君 · ${t.name}对${owner.name}使用「杀」`,owner,null,attackCue(t,[owner],'攻'));
-        yield* this.attackTargets(t,[owner],'攻',this.attackPower(t),{name:'攻'});
+        if (this.winner) break;
+        if (!t.alive || !doubters.has(t)) continue;
+        if (this.canTarget(t,owner)) {
+          yield this.event(`欺君 · ${t.name}对${owner.name}使用「杀」`,owner,null,attackCue(t,[owner],'攻'));
+          yield* this.attackTargets(t,[owner],'攻',this.attackPower(t),{name:'攻'});
+        }
+        if (t.alive && !this.winner) yield* this.drawCards(t,1);
       }
       for (const t of seats) {
         if (this.winner) break;

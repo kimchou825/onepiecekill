@@ -1621,10 +1621,9 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   }
 }
 
-/* Keep the public prediction and vote choices together on small screens. */
-.choices.prediction { grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+/* Keep both vote choices together on small screens. */
 .choices.votes { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.choices.prediction button,.choices.votes button { justify-content:center; padding:11px 3px; font-weight:700; }
+.choices.votes button { justify-content:center; padding:11px 3px; font-weight:700; }
 
 /* Leave the top band free for HP when the artwork has little headroom. */
 .portrait.high-portrait { background:linear-gradient(#162231,#52657a 16%,#b8d7e8 20%); }

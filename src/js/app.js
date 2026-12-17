@@ -301,7 +301,7 @@
     }
     const claim = game.activeDeclaration;
     if (claim && p.alive) {
-      if (claim.target===p && !claim.resolution) effects.push('预'+claim.number);
+      if (claim.target===p && !claim.resolution) effects.push('预言');
       if (claim.believers.has(p)) effects.push('信');
       if (claim.doubters.has(p)) effects.push('疑');
     }
@@ -989,8 +989,7 @@
       });
       return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
     }
-    const layout = step.title==='大话' && step.options.length>2 ? ' prediction' :
-      ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
+    const layout = ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
     modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices'+layout+'">'+
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(label)}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
@@ -1012,17 +1011,17 @@
     const claim = game.activeDeclaration;
     if (!p.alive || claim?.target!==p || claim.resolution) return '';
     const who = claim.owner===p ? '自己' : p.name;
-    return `预${claim.number} · ${claim.owner.name}发动【大话】，预测${who}会第 ${claim.number} 个阵亡。`;
+    return `预言 · ${claim.owner.name}发动【大话】，预测${who}会第一个阵亡。`;
   }
   function declarationInfo(p) {
     const claim = game.declaration;
     if (!claim) return '';
-    const {owner,target,number,believers,doubters,resolution} = claim;
-    const result = resolution ? `实际第 ${resolution.dead.deathOrder} 位阵亡的是${resolution.dead.name}，${resolution.correct ? '声明应验' : '声明落空'}。` : '';
+    const {owner,target,believers,doubters,resolution} = claim;
+    const result = resolution ? `实际第一个阵亡的是${resolution.dead.name}，${resolution.correct ? '声明应验' : '声明落空'}。` : '';
     const vote = believers.has(p) ? '相信' : doubters.has(p) ? '怀疑' : '';
     const names = group => [...group].map(t=>t.name+(t.alive?'':'（阵亡）')).join('、') || '无';
     const status = !owner.skills.includes('大话') ? '已失去【大话】。' : !owner.alive ? '大话已失效。' : '';
-    const statement = prediction(p) || `${owner.name}声明${target===owner ? '自己' : target.name}将第 ${number} 位阵亡。`;
+    const statement = prediction(p) || `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
     return `<section class="skill-copy"><b>大话 · 开局声明${vote ? ' · '+vote : ''}</b>
       <p>${statement}${result}${status}</p>
       ${p===owner ? '<p>相信 · '+names(believers)+'</p><p>怀疑 · '+names(doubters)+'</p>' : ''}
