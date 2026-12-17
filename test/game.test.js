@@ -33,6 +33,143 @@ function setup() {
 const card = name => ({ name, rank: '5', suit: '♠' });
 const reply = r => r.options?.[0];
 
+test('最后一张牌离堆即改变所有实体桃，放回牌顶或重复洗牌不重置，新对局恢复',()=>{
+  const g=setup(),[p,q]=g.players;
+  const [held,last,stored]=deck.filter(c=>c.name==='药');
+  p.hp--;
+  p.hand=[held]; q.cargo=[stored];
+  g.pile=[last,card('闪')];
+  g.top();
+  assert.equal(g.plan(p,held).healing,true);
+  assert.equal(g.draw(p,1),1);
+  assert.equal(g.pile.length,0);
+  assert.equal(g.peachesChanged,true);
+  for (const [owner,c] of [[p,held],[p,last],[q,stored]]) {
+    assert.equal(g.plan(owner,c).min,1);
+    assert.equal(g.playName(owner,c),'攻');
+    assert.equal(c.name,'药');
+  }
+  g.pile.push(card('攻'));
+  assert.equal(g.playName(p,last),'攻');
+  g.discard.push(card('攻'),card('闪'));
+  g.draw(q,3);
+  g.resetTurn();
+  assert.equal(g.playName(p,held),'攻');
+  assert.equal(g.log.filter(e=>e.text.includes('牌堆首次耗尽')).length,1);
+  assert.equal(setup().peachesChanged,false);
+});
+
+test('耗尽后桃当普通杀使用，限制距离次数，保留实体花色，能用朱雀羽扇转火杀',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  const peach=deck.find(c=>c.name==='药');
+  g.pile=[peach];g.draw(p,1);
+  p.hp--; p.skills=['庸医'];
+  const before=p.hp;
+  assert.ok(!g.plan(p,peach).targets.includes(r));
+  assert.ok(!validTargets(g.plan(p,peach),[]));
+  q.gear=[card('藤甲')];
+  p.gear=[card('朱雀羽扇')];
+  assert.ok(!g.plan(p,peach).targets.includes(q));
+  assert.ok(g.plan(p,peach,'朱雀羽扇').targets.includes(q));
+  exhaust(g.play(p,peach,[q],'朱雀羽扇'));
+  assert.equal(q.hp,q.max-2);
+  assert.equal(p.hp,before);
+  assert.equal(g.attacks,1);
+  assert.match(g.plan(p,card('药')).reason,/次数/);
+  assert.equal(g.discard.at(-1),peach);
+  assert.ok(g.log.some(e=>e.cardId===peach.id && e.text.includes('桃（视为火杀）')));
+});
+
+test('耗尽后实体桃不能救援，普通酒可自救，手牌和木牛存牌都能按需打出杀或闪',()=>{
+  for (const need of ['攻','闪']) {
+    const g=setup(),[p,q]=g.players;
+    g.pile=[card('攻')];g.top();
+    const peach=card('药'),stored=card('药');
+    p.hand=[peach];p.cargo=[stored];
+    assert.equal(exhaust(g.reply(p,'药','救援',q),reply),false);
+    assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
+    for (const c of [stored,peach]) {
+      assert.equal(exhaust(g.reply(p,need,'响应',q),req=>req.type==='reply'?c:null),c);
+      assert.equal(g.discard.at(-1),c);
+      assert.match(g.log.at(-1).text,need==='攻'?/桃（视为杀）/:/桃（视为闪）/);
+    }
+    p.hand=[card('药'),card('酒')];
+    q.hp=1;
+    exhaust(g.damage(q,null),reply);
+    assert.ok(!q.alive);
+    p.hp=1;
+    exhaust(g.damage(p,null),reply);
+    assert.ok(p.alive && p.hp===1);
+    assert.deepEqual(p.hand.map(c=>c.name),['药']);
+  }
+});
+
+test('耗尽后借刀杀人与青龙偃月刀用桃出杀时按普通杀结算',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  g.pile=[card('闪')];g.top();
+  q.gear=[card('青龙偃月刀')];
+  q.hand=[card('药'),card('药')];
+  r.hand=[card('闪')];
+  const attacks=[];
+  exhaust(g.single(p,q,'借势',r),req=>{
+    if (req.cue?.kind==='attack') attacks.push(req.cue.name);
+    if (req.type==='reply') return reply(req);
+  });
+  assert.deepEqual(attacks,['攻','攻']);
+  assert.equal(r.hp,r.max-1);
+  assert.equal(q.hand.length,0);
+  assert.equal(g.discard.filter(c=>c.name==='药').length,2);
+});
+
+test('耗尽后鼓舞和服毒的酒转桃仍可救人，自陨手牌桃只作闪，木牛中的桃可作杀',()=>{
+  for (const skill of ['鼓舞','服毒']) {
+    const g=setup(),[p,q]=g.players;
+    g.pile=[card('攻')];g.top();
+    p.skills=[skill];p.hand=[card('酒')];
+    q.hp=1;
+    exhaust(g.damage(q,null),convertFor(q));
+    assert.equal(q.hp,1);
+    assert.ok(q.alive);
+    assert.equal(p.hand.length,0);
+    assert.equal(p.poisonMarks,Number(skill==='服毒'));
+  }
+  const g=escortGame(),[p,q]=g.players;
+  p.dodgeConversion=true;
+  const stored=card('药'),held=card('药');
+  p.cargo=[stored];g.pile=[held];g.draw(p,1);
+  assert.match(g.plan(p,held).reason,/视为闪/);
+  assert.equal(exhaust(g.reply(p,'攻','南蛮入侵',q),reply),stored);
+  assert.equal(exhaust(g.reply(p,'攻','南蛮入侵',q),reply),false);
+  assert.equal(exhaust(g.reply(p,'闪','万箭齐发',q),reply),held);
+});
+
+test('庸医判定取走最后一张牌，已发动的桃继续回血，此后不能再用实体桃治疗',()=>{
+  const g=doctorGame('♥'),p=g.players[0];
+  p.hp=1;p.hand=[card('药'),card('药')];
+  exhaust(g.play(p,p.hand[0],[]));
+  assert.equal(g.peachesChanged,true);
+  assert.equal(p.hp,3);
+  assert.equal(g.plan(p,p.hand[0]).min,1);
+  assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
+});
+
+test('五谷丰登耗尽牌堆后，人机能主动使用桃攻击并遵守出杀次数',()=>{
+  const g=setup(),[p]=g.players;
+  const peach=card('药');
+  p.hp--;
+  g.pile=[peach];
+  exhaust(g.mass(p,'分粮',[],[p]),reply);
+  const move=bot(g,{type:'play',p});
+  assert.equal(move.card,peach);
+  assert.equal(move.targets.length,1);
+  const target=move.targets[0];
+  exhaust(g.play(p,peach,move.targets));
+  assert.equal(target.hp,target.max-1);
+  assert.equal(p.hp,p.max-1);
+  p.hand=[card('药')];
+  assert.equal(bot(g,{type:'play',p}),null);
+});
+
 test('空手进入出牌阶段或只有闪时，均等待玩家结束回合',()=>{
   for (const hand of [[],[card('闪')]]) {
     const g=setup(), p=g.players[0];
@@ -1780,7 +1917,7 @@ test('自陨后新旧桃酒仅在手中视为闪，不能治疗或救援，存�
   p.hp=1;
   exhaust(g.activate(p,'自陨',q));
   g.resetTurn();
-  g.pile.push(wine);g.draw(p,1);
+  g.pile.push(card('攻'),wine);g.draw(p,1);
   assert.ok(g.plan(p,peach).reason);
   assert.ok(g.plan(p,wine).reason);
   assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
@@ -2502,6 +2639,7 @@ test('庸医红桃普通回复两点且不溢出，方块普通回复，技能�
 
 test('庸医黑桃先失去体力，插入濒死救援，然后原桃继续回复',()=>{
   const g=doctorGame('♠'),[p,q]=g.players;
+  g.pile.unshift(card('闪'));
   p.hp=1; p.hand=[card('药')]; q.hand=[card('药')];
   const flow=[];
   exhaust(g.play(p,p.hand[0],[]),req=>{

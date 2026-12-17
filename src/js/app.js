@@ -464,6 +464,12 @@
     if (input.isConnected) $('art-clear').disabled = !art.size;
   }
 
+  function cardEffect(name) {
+    if (name==='药' && game?.peachesChanged && !gameBoard.hidden) {
+      return '牌堆已首次耗尽。此牌只能当普通【杀】使用或打出，或当【闪】打出，不能回血或救援。';
+    }
+    return cards[name].text;
+  }
   function face(c, conversion = '') {
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
@@ -483,7 +489,8 @@
   function handCard(c) {
     const chosen = selected.includes(c);
     const stored = me.cargo.includes(c);
-    const conversion = game.asDodge(me,c) ? '视为闪' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
+    const conversion = game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
+      c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
@@ -522,7 +529,7 @@
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
-      const need = [...new Set(step.options.map(c => game.asDodge(me,c) ? '闪' : cardName(c.name)))].join(' / ');
+      const need = [...new Set(step.options.map(c => game.asDodge(me,c) ? '闪' : game.combatPeach(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
       return ['请响应',step.reason + ' · ' + need];
     }
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
@@ -579,6 +586,11 @@
       const effect = c.name==='毒' ? '暗送毒，不失去体力' : '暗送【'+cardName(c.name)+'】';
       return [mode,effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
+    if (!mode && game.combatPeach(me,c)) {
+      const hint = targets.length ? '目标 · '+targets.map(t=>t.name).join('、') :
+        choice.max===3 ? '请选择一至三名角色' : '请选择一名高亮角色';
+      return ['桃作杀',hint];
+    }
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
     if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
@@ -599,7 +611,7 @@
   }
   function previewAttack() {
     if (seatRequest || !targets.length || (mode && !['丈八蛇矛','朱雀羽扇'].includes(mode))) return;
-    const name = mode==='朱雀羽扇' ? '炎攻' : mode ? '攻' : selected[0].name;
+    const name = game.playName(me,selected[0],mode);
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
   function renderPrompt() {
@@ -629,6 +641,8 @@
     )).join('');
     $('round').textContent = '第 ' + game.round + ' 轮';
     $('draw-count').textContent = game.pile.length;
+    $('peach-rule').hidden = !game.peachesChanged;
+    $('draw').setAttribute('aria-label',game.peachesChanged ? '查看牌堆构成，桃已改为杀或闪' : '查看牌堆构成');
     if (inspectingTop) $('discard').querySelector(':scope > span:last-child b').textContent = game.discard.length;
     else $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
@@ -663,6 +677,10 @@
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
     if (canSkipCounters) $('pass').textContent = '本次放弃';
+    if (myTurn() && selected.length && !mode && game.combatPeach(me,selected[0])) {
+      if (step.type==='play') $('accept').textContent = '当杀使用';
+      if (step.type==='reply') $('accept').textContent = '当'+cardName(step.need)+'打出';
+    }
     if (mode==='信鸽') $('accept').textContent = '确认暗送';
     else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
@@ -1081,7 +1099,7 @@
       return `<article class="entry" data-key="${name}">
         <div class="sample" aria-hidden="true">${face(first)}</div>
         <div><b>${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
-        <p>${cards[name].text}</p>
+        <p>${cardEffect(name)}</p>
         <div class="prints">${tags}</div></div></article>`;
     }).join('');
     modal('牌库 · 共 '+deck.length+' 张',`
@@ -1108,6 +1126,7 @@
       <h3>回合流程</h3>
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。弃牌后手牌数不能超过当前体力。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
+      <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。技能将【酒】视为【桃】仍可回血。【自陨】后的手牌【桃】仍只能当【闪】。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <p>多目标锦囊逐人结算【无懈可击】。「本次放弃」只跳过当前询问。「跳过其他人」只跳过这张锦囊对其他角色的无懈和反无懈询问，不消耗手牌。轮到你自己时照常询问。</p>
       <h3>装备区</h3>
@@ -1206,7 +1225,7 @@
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
         : inHand && c.name==='酒' && me.skills.includes('服毒')
           ? skillInline(me.drank ? '本回合已用过【酒】，濒死时仍可正常自救。' : '可正常使用【酒】，也可发动【服毒】视为使用【桃】，触发【庸医】。')
-          : cards[c.name].text;
+          : skillInline(cardEffect(c.name));
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;
     const label = gear ? ' · '+slotLabel(gear) : '';

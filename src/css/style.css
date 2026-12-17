@@ -172,6 +172,16 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .round i { width: 2.7em; height: 1px; background: linear-gradient(90deg,transparent,#c1a160); position: relative; }
 .round i:last-child { transform: scaleX(-1); }
 .round i::after { content: ''; position: absolute; right: 0; top: -2px; width: 5px; height: 5px; background: #ccac65; transform: rotate(45deg); }
+.round:has(#peach-rule:not([hidden])) { gap: .4em; letter-spacing: 0; white-space: nowrap; }
+.round:has(#peach-rule:not([hidden])) i { display: none; }
+#peach-rule {
+  padding: .12em .35em;
+  font: 600 clamp(11px,.85em,16px)/1.2 var(--serif);
+  color: #ffebbb;
+  background: #702d20;
+  border: 1px solid #d5a15f;
+  border-radius: 4px;
+}
 .piles {
   display: flex;
   gap: min(5.6cqh,4.5cqw);
