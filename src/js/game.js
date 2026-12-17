@@ -933,10 +933,11 @@ const ZhuLu = (() => {
       do {
         answered = false;
         for (const p of this.order(this.active)) {
-          if (skipped?.has(p)) continue;
-          const question = cancelled ? `恢复${label(p)}对${target.name}的效果？` : `抵消${label(p)}对${target.name}的效果？`;
+          const self = p===target;
+          if (!self && skipped?.has(p)) continue;
+          const question = `${cancelled ? '恢复' : '抵消'}${label(p)}对${self ? '你' : target.name}的效果？`;
           const answer = yield* this.reply(p,'驳令',question,target,{
-            trick:hidden(p) ? null : name, cancelled, actor, canSkipCounters:!!skipped
+            trick:hidden(p) ? null : name, cancelled, actor, canSkipCounters:!!skipped && !self
           });
           if (answer==='skipCounters') {
             skipped.add(p);

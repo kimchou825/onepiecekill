@@ -2234,7 +2234,7 @@ test('借刀杀人第二人可以是使用者，遵守静、藏及船只距离�
   assert.equal(q.gear[0],weapon);
 });
 
-test('本张不再询问仅跳过本人的无懈与反无懈，其他角色照常逐人抵消，下一张同名锦囊重新询问',()=>{
+test('跳过其他人仅影响本人的无懈与反无懈，其他角色照常逐人抵消，下一张同名锦囊重新询问',()=>{
   const g=setup(),[p,q,r,s]=g.players;
   const counter=card('驳令'), other=card('驳令');
   p.hand=[counter];
@@ -2259,7 +2259,7 @@ test('本张不再询问仅跳过本人的无懈与反无懈，其他角色照�
   assert.ok(!g.discard.includes(counter));
 });
 
-test('本次放弃不影响反无懈，反制时也可选择本张不再询问',()=>{
+test('本次放弃不影响反无懈，反制时也可选择跳过其他人',()=>{
   const g=setup(),[p,q,r,s]=g.players;
   const counter=card('驳令');
   p.hand=[counter];
@@ -2276,7 +2276,7 @@ test('本次放弃不影响反无懈，反制时也可选择本张不再询问',
   assert.deepEqual([r.linked,s.linked],[false,true]);
 });
 
-test('跳过本张锦囊的无懈后仍能响应万箭、南蛮或领取五谷丰登',()=>{
+test('跳过其他人仍询问自己是否无懈，放弃后能响应万箭、南蛮或领取五谷丰登',()=>{
   for (const name of ['箭雨','伏兵','分粮']) {
     const g=setup(),[me,p]=g.players;
     g.active=p;
@@ -2287,18 +2287,43 @@ test('跳过本张锦囊的无懈后仍能响应万箭、南蛮或领取五谷�
     exhaust(g.mass(p,name,[]),req=>{
       if (req.p!==me) return req.type==='pick' ? reply(req) : null;
       actions.push(req.need || req.title);
-      if (req.need==='驳令') return 'skipCounters';
+      if (req.need==='驳令' && req.other!==me) return 'skipCounters';
       assert.ok(!req.canSkipCounters);
+      if (req.need==='驳令') {
+        assert.match(req.reason,/对你的效果/);
+        return null;
+      }
       return reply(req);
     });
-    assert.deepEqual(actions,['驳令',name==='分粮'?'五谷丰登':defense.name]);
+    assert.deepEqual(actions,['驳令','驳令',name==='分粮'?'五谷丰登':defense.name]);
     assert.equal(me.hp,me.max);
     assert.equal(me.hand[0],counter);
     assert.equal(me.hand.length,name==='分粮'?2:1);
   }
 });
 
-test('单目标锦囊、单人铁索和延时锦囊不显示本张不再询问',()=>{
+test('跳过其他人后可以为自己无懈并继续反制，自己之后的目标仍跳过',()=>{
+  const g=setup(),[me,after,p,before]=g.players;
+  g.active=p;
+  const spare=card('驳令');
+  me.hand=[card('驳令'),card('驳令'),spare];
+  before.hand=[card('驳令')];
+  const asked=[];
+  exhaust(g.mass(p,'箭雨',[],[before,me,after]),req=>{
+    if (req.need!=='驳令') return;
+    if (req.p!==me) return req.other===me && req.cancelled ? reply(req) : null;
+    asked.push([req.other.id,req.canSkipCounters]);
+    if (req.other!==me) return 'skipCounters';
+    return req.cancelled ? null : reply(req);
+  });
+  assert.deepEqual(asked,[[before.id,true],[me.id,false],[me.id,false],[me.id,false]]);
+  assert.deepEqual(me.hand,[spare]);
+  assert.equal(me.hp,me.max);
+  assert.equal(before.hp,before.max-1);
+  assert.equal(after.hp,after.max-1);
+});
+
+test('单目标锦囊、单人铁索和延时锦囊不显示跳过其他人',()=>{
   const g=setup(),[p,q]=g.players;
   p.hand=[card('驳令')];
   for (const stream of [g.single(p,q,'整军'),g.mass(p,'连营',[q]),g.resolveDelay(q,card('断粮'))]) {
@@ -2783,7 +2808,7 @@ test('共处共享出牌阶段的酒，两人的加伤分别生效',()=>{
   assert.deepEqual([g.attackPower(p),g.attackPower(p),g.attackPower(q),g.attackPower(q)],[2,1,2,1]);
 });
 
-test('共处增加锦囊目标后，本张不再询问覆盖追加目标，双方仍正常摸牌',()=>{
+test('共处增加锦囊目标后，跳过其他人覆盖追加目标，双方仍正常摸牌',()=>{
   const g=otohimeGame(),[p,q,r]=g.players;
   const trick=card('整军'),counter=card('驳令');
   p.hand=[trick,card('闪')];
