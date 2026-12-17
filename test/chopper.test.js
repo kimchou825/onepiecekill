@@ -43,6 +43,7 @@ test('人人果实入局资料、开局可选形态、变形不污染其他对�
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   const stream=g.run(),start=stream.next().value;
   assert.equal(start.title,'变形');
+  assert.match(start.reason,/游戏开始/);
   assert.equal(start.optional,true);
   assert.deepEqual(start.options,forms);
   stream.next('人类');
@@ -54,13 +55,18 @@ test('人人果实入局资料、开局可选形态、变形不污染其他对�
   assert.equal(other.lord.form,undefined);
 });
 
-test('人类多摸一张，当阶段换成人兽才弃手牌，额外阶段仍可换兽类',()=>{
+test('变形在回合开始前决定摸牌数量，人兽到出牌阶段才弃手牌，额外阶段不能换形态',()=>{
   const g=setup(),[p,q,r]=g.players;
   run(g.changeForm(p),()=> '人类');
   const gear=card('2','仁王盾');p.gear.push(gear);
   run(g.turn(p),r=>{
-    if(r.title==='变形')return '人兽';
+    if(r.title==='变形'){
+      assert.equal(p.hand.length,0);
+      assert.match(r.reason,/你的回合开始前/);
+      return '人兽';
+    }
     if(r.title==='人兽'){
+      assert.equal(g.phase,'出牌');
       assert.equal(r.options.length,3);
       assert.ok(!r.options.includes(gear));
       return r.options[0];
@@ -70,10 +76,42 @@ test('人类多摸一张，当阶段换成人兽才弃手牌，额外阶段仍�
   p.hand=[];
   g.phase='出牌';
   run(g.turn(p),r=>r.title==='变形'?'兽类':null);
-  assert.deepEqual([p.hand.length,p.form,g.distance(p,r),g.distance(q,p)],[3,'兽类',1,2]);
+  assert.deepEqual([p.hand.length,p.form,g.distance(p,r),g.distance(q,p)],[2,'兽类',1,2]);
   g.phase='出牌';g.extraPlay=true;
-  run(g.playPhase(p),r=>r.title==='变形'?'人类':null);
-  assert.deepEqual([g.distance(p,r),g.distance(q,p),p.form],[2,1,'人类']);
+  run(g.playPhase(p),r=>assert.notEqual(r.title,'变形'));
+  assert.deepEqual([g.distance(p,r),g.distance(q,p),p.form],[1,2,'兽类']);
+});
+
+test('变形先于判定，跳过出牌阶段也可从兽类切换到人类并多摸一张',()=>{
+  const g=setup(),p=g.lord;
+  run(g.changeForm(p),()=> '兽类');
+  p.delays=[card('6','围城')];
+  const turn=g.turn(p);
+  const first=turn.next().value;
+  assert.equal(first.title,'变形');
+  assert.equal(p.delays.length,1);
+  let step=turn.next('人类');
+  while(!step.done){
+    assert.notEqual(step.value.title,'变形');
+    assert.notEqual(step.value.type,'play');
+    step=turn.next(null);
+  }
+  assert.deepEqual([p.form,p.hand.length,g.skipPlay],['人类',3,true]);
+});
+
+test('蓝波到期先恢复原形态，再选择本回合形态',()=>{
+  const g=setup(),p=g.lord;
+  run(g.changeForm(p),()=> '兽类');
+  blue(g,'K');
+  let prompts=0;
+  run(g.turn(p),req=>{
+    if(req.title!=='变形')return;
+    prompts++;
+    assert.deepEqual([p.rumble,p.form,p.hand.length],[null,'兽类',0]);
+    assert.deepEqual(req.options,['人兽','人类']);
+    return '人类';
+  });
+  assert.deepEqual([prompts,p.form,p.hand.length],[1,'人类',3]);
 });
 
 test('蓝波覆盖全部点数，放回暗牌不触发毒，可取消，仅用手牌或装备，每阶段一次',()=>{

@@ -21,7 +21,7 @@ const ZhuLu = (() => {
   const rumbleSkill = card => rumbleByRank.get(String(card.rank)==='1' ? 'A' : String(card.rank));
   const phaseSkills = ['蓝波','重量','鹿角'];
   const skills = {
-    变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，每个出牌阶段开始前，你可以随意变换上述三个技能。',
+    变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，你的回合开始前，你可以随意变换上述三个技能。',
     蓝波: '出牌阶段限一次，你可以将一张牌放置于牌堆顶，在你的下个回合开始前，失去技能“变形”，然后根据此牌的点数，获得以下七个技能中的任意一个（“重量”，“跳跃”，“毛皮”，“腕力”，“头脑”，“鹿角”，“脚力”），并失去变形获得的衍生技。',
     怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面并摸牌至体力上限。在你的下个回合开始前，你失去技能“蓝波”、“变形”和“船医”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你弃置所有手牌并失去一点体力。',
     船医: '每回合限一次，当有角色受到体力流失效果时，你可以弃一张牌，防止此效果。',
@@ -465,14 +465,16 @@ const ZhuLu = (() => {
       return true;
     }
 
-    *changeForm(p) {
+    *changeForm(p,opening=false) {
       if (!p.skills.includes('变形')) return;
       const options=forms.filter(name=>name!==p.form);
-      const reach=this.phase==='出牌' && p.hand.length>=3 && p.hand.some(attack) &&
+      const reach=!opening && p.hand.length>=3 && p.hand.some(attack) &&
         this.living.some(t=>threat(this,p,t)>0 && this.distance(p,t)===range(p)+1);
-      const preferred=this.phase==='出牌' && p.hp<=2 ? '兽类' : reach ? '人兽' : '人类';
+      const preferred=!opening && p.hp<=2 ? '兽类' : reach ? '人兽' : '人类';
       const best=options.includes(preferred) ? preferred : null;
-      const choice=yield* this.choose(p,'变形',p.form ? '当前为【'+p.form+'】，可变换形态或保留。' : '可选择获得一种基础形态。',options,best,true);
+      const timing=opening ? '游戏开始' : '你的回合开始前';
+      const reason=p.form ? '当前为【'+p.form+'】，可变换形态或保留。' : '可选择获得一种基础形态。';
+      const choice=yield* this.choose(p,'变形',timing+' · '+reason,options,best,true);
       if (!choice) return;
       p.skills=p.skills.filter(name=>!forms.includes(name)).concat(choice);
       p.form=choice;
@@ -1977,6 +1979,7 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 翻回正面，跳过本回合',p,null,{kind:'status',label:'翻回'});
         return;
       }
+      yield* this.changeForm(p);
       this.record(`轮到 ${p.name} 行动。`);
       yield* this.offerMedicine(p);
       if (!p.alive || this.winner) return;
@@ -2028,7 +2031,6 @@ const ZhuLu = (() => {
       this.attacks=0;
       this.sent=this.stored=false;
       this.phaseUsed.clear();
-      yield* this.changeForm(p);
       yield* this.offerSilence(p);
       if (p.skills.includes('人兽') && p.hand.length) {
         const cost=yield* this.choose(p,'人兽','出牌阶段开始，弃置一张手牌。',p.hand.slice(),cheap(this,p,p.hand));
@@ -2091,7 +2093,7 @@ const ZhuLu = (() => {
       for (const [p,hand] of initial) yield* this.offerPoison(p,hand);
       const speaker = this.living.find(p=>p.skills.includes('大话'));
       if (speaker) yield* this.declare(speaker);
-      for (const p of this.order(this.lord)) yield* this.changeForm(p);
+      for (const p of this.order(this.lord)) yield* this.changeForm(p,true);
       while (!this.winner) {
         this.phase = '轮开始';
         const liberator=this.living.find(t=>t.skills.includes('解放'));
