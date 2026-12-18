@@ -15,8 +15,8 @@
 ## 扩展包
 
 - [燃烧生命](burning-life.md) · 武将资料、技能与结算问答
-- [人人果实](human-human.md) · 武将资料、技能与结算问答
 - [异世之旅](otherworld-journey.md) · 可选角色预告
+- [人人果实](human-human.md) · 武将资料、技能与结算问答
 
 ## 牌的范围
 

@@ -1900,22 +1900,23 @@
   };
 
   function showLibrary() {
-    archive.innerHTML = `<div class="shelf-tools">
-      <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
-      <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
-        ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
-      <button id="open-changes">${icon('history')}武将调整记录
-        <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
-      <details open class="hero-pack pack-preview">
+    const preview = `<details open class="hero-pack pack-preview">
         <summary>${packPreview.name}<small></small><strong>可选角色预告</strong></summary>
         <div class="preview-names">${packPreview.names.map((name,i)=>`
           <button data-preview="${name}" aria-haspopup="dialog">
             <span aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${name}
           </button>`).join('')}</div>
         <p>${packPreview.notice}</p>
-      </details>
+      </details>`;
+    archive.innerHTML = `<div class="shelf-tools">
+      <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
+      <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
+        ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
+      <button id="open-changes">${icon('history')}武将调整记录
+        <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
-        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>`).join('')}
+        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>
+        ${pack==='燃烧生命' ? preview : ''}`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();
