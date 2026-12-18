@@ -58,25 +58,29 @@ test('夺刀同时亮牌，各消耗一张手牌，赢取实体武器后可继�
   assert.deepEqual(g.skillTargets(p,'夺刀'),[r]);
 });
 
-test('没装备武器时拼点没赢可再拼，平点交出武器后本回合失去夺刀',()=>{
-  const {g,p,q}=table();
-  p.hand=[card('攻','A'),card('攻','10'),card('闪','2')];
-  q.hand=[card('酒','K'),card('酒','10'),card('闪','3')];
-  q.gear=[card('贯石斧')];
-  const first=r=>r.options?.[0];
-  resolve(g,g.activate(p,'夺刀',q),first);
-  assert.deepEqual(g.skillTargets(p,'夺刀'),[q]);
-  const w=card('折戟');
-  p.gear=[w];
-  resolve(g,g.activate(p,'夺刀',q),first);
-  assert.ok(q.hand.includes(w));
-  assert.equal(w.name,'折戟');
-  assert.equal(range(p),1);
-  g.extraPlay=true;
-  assert.deepEqual(g.skillTargets(p,'夺刀'),[]);
-  g.resetTurn();
-  assert.deepEqual(g.skillTargets(p,'夺刀'),[q]);
-});
+for (const armed of [false,true]) for (const rank of ['9','10']) {
+  test(`夺刀：${armed?'有':'无'}武器时${rank==='10'?'平点':'点数较小'}，本回合失去技能，下回合恢复`,()=>{
+    const {g,p,q,r}=table();
+    const w=card('折戟');
+    if (armed) p.gear=[w];
+    p.hand=[card('攻',rank),card('闪','K')];
+    q.hand=[card('酒','10'),card('闪','3')];
+    q.gear=[card('贯石斧')];
+    r.hand=[card('闪','2')];
+    r.gear=[card('青釭剑')];
+    resolve(g,g.activate(p,'夺刀',q),req=>req.options?.[0]);
+    assert.equal(q.hand.includes(w),armed);
+    assert.equal(q.hand.length,armed?2:1);
+    assert.equal(q.gear[0].name,'贯石斧');
+    assert.equal(range(p),1);
+    assert.equal(g.log.filter(e=>e.text.includes('本回合失去【夺刀】')).length,1);
+    assert.deepEqual(g.skillTargets(p,'夺刀'),[]);
+    g.extraPlay=true;
+    assert.deepEqual(g.skillTargets(p,'夺刀'),[]);
+    g.resetTurn();
+    assert.deepEqual(g.skillTargets(p,'夺刀'),[q,r]);
+  });
+}
 
 test('拼点中的毒公开移出时扣血，静中拼点对组外隐藏牌面',()=>{
   for (const quiet of [false,true]) {

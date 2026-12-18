@@ -26,7 +26,7 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
-    夺刀: '出牌阶段，你可以选择一名装备了武器牌的角色进行拼点。若你赢，你获得其装备区的武器牌，若你没赢且你的装备区装备了武器牌，则其获得你装备区的武器牌，然后本回合你失去此技能。',
+    夺刀: '出牌阶段，你可以选择一名装备了武器牌的角色进行拼点。若你赢，你获得其装备区的武器牌。若你没赢，你本回合失去此技能，且若你的装备区有武器牌，其获得该武器牌。',
     秋水: '锁定技，你装备区中装备的武器牌均视为【秋水】。',
     佛陀: '锁定技，你不会被翻面，被横置，你不能成为其他角色使用的非伤害性锦囊的目标。',
     大佛: '出牌阶段开始时，你可以进行判定，在你的回合内，其他角色无法使用或打出和判定牌点数或花色相同的手牌，你使用和判定牌花色或点数相同的牌时，选择一项：',
@@ -447,6 +447,7 @@ const ZhuLu = (() => {
         picks.push(yield* this.choose(actor,'夺刀',reason,actor.hand.slice(),duelCard(this,actor)));
       }
       const won=point(picks[0])>point(picks[1]);
+      if (!won) this.disarmLost=true;
       const silent=this.quietPlay;
       for (const [i,c] of picks.entries()) {
         remove(players[i].hand,c);
@@ -455,7 +456,7 @@ const ZhuLu = (() => {
       }
       const visible=!this.quietFor();
       const summary=players.map((actor,i)=>actor.name+(visible ? '「'+cardLabel(picks[i])+'」' : '（暗牌）')).join(' 对 ');
-      yield this.event('夺刀 · '+summary+'，'+p.name+(won?'赢':'没赢'),p,null,
+      yield this.event('夺刀 · '+summary+'，'+p.name+(won?'赢':'没赢，本回合失去【夺刀】'),p,null,
         visible ? {kind:'compare',players,cards:picks,won} : null);
       if (!silent) {
         for (const [i,c] of picks.entries()) if (c.name==='毒') yield* this.poison(players[i],1);
@@ -465,13 +466,12 @@ const ZhuLu = (() => {
       const from=won ? t : p, to=won ? p : t;
       const blade=slot(from,'武器');
       if (!blade) return;
-      if (!won) this.disarmLost=true;
       if (won && !silent && !this.concealed.has(blade)) this.signal(p,t,loss(this,p,t,blade)<0);
       to.hand.push(remove(from.gear,blade));
       yield* this.lostGear(from,blade);
       const shown=visible && !this.isHidden(blade);
       const label=shown ? '「'+cardName(blade.name)+'」' : '武器牌';
-      yield this.event(to.name+' 获得了'+from.name+'的'+label+(won?'':'，'+p.name+'本回合失去【夺刀】'),
+      yield this.event(to.name+' 获得了'+from.name+'的'+label,
         to,shown ? blade : null,moveCue(from,to));
     }
     *orchard(p,amount) {
