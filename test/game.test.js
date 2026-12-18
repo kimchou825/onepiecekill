@@ -565,7 +565,7 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
       assert.equal(new Set(p.gear.map(c=>cards[c.name].slot)).size,p.gear.length);
       assert.ok(p.gear.length<=5);
     }
-    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear,...p.delays,...p.cargo])];
+    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear,...p.delays,...p.cargo,...(p.cooking?[p.cooking]:[])])];
     assert.equal(all.length,size);
     assert.equal(new Set(all.map(c => c.id)).size,size);
   }
@@ -787,7 +787,7 @@ function expansion(role = '忠') {
 
 test('扩展包、势力、人物标签和能力随选将入局，船长加一点体力', () => {
   const {generals,factions} = require('../src/js/game');
-  assert.deepEqual(factions,['军','贼','民','革','政']);
+  assert.deepEqual(factions,['军','贼','民','革','政','幻']);
   assert.ok(generals.every(h=>h.pack && factions.includes(h.faction)));
   assert.ok(generals.length >= 8);
   const g = expansion();

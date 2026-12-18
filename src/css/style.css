@@ -240,6 +240,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .raider { --banner: #a63120; --deep: #471714; --wash: #bd7359; }
 .civil { --banner: #846221; --deep: #48310d; --wash: #ba994b; }
 .rebel { --banner: #1e6c59; --deep: #102f2b; --wash: #568b76; }
+.phantom { --banner: #763c83; --deep: #32173e; --wash: #be81c3; }
 .state { --banner: #635370; --deep: #282133; --wash: #998699; }
 
 .general {
@@ -1537,6 +1538,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   background:#284e65; box-shadow:0 1px 3px #211b1480;
 }
 .buffs b { background:#24534d; }
+.buffs.cooking { top:42%; font-size:clamp(10px,10cqw,16px); }
 .hp b { font:700 12cqw/1 Georgia,serif; color:#264629; }
 .has-portrait .hp b,#content .has-portrait .hp b { color:#fff3cf; text-shadow:0 1px 2px #120c08,0 0 3px #120c08; }
 .hp > svg { width:14cqw; height:14cqw; }
@@ -1634,6 +1636,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   content:'✓'; position:absolute; top:-5px; right:-5px; width:19px;
   background:#195844; color:white; border-radius:50%; font:bold 14px/19px sans-serif;
 }
+.share-cards [data-order][aria-pressed=true]::after { content:attr(data-order); }
 .share-actions { display:flex; gap:10px; position:sticky; bottom:0; padding:6px 0; background:var(--paper); }
 .decision button,.share-actions button { flex:1; border:1px solid var(--rule); border-radius:5px; min-height:42px; }
 .decision button:last-child,.share-actions :is([data-confirm],[data-confirm-card]) { background:#713420; color:#fff6dc; }

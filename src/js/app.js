@@ -6,7 +6,7 @@
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
   const counts = (n, r) => `<span>${badge(r)}<b>${n}</b></span>`;
-  const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state' };
+  const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state', 幻:'phantom' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
   let auto = false, speed = 1, sound = true, audio;
   let matchSaved = false;
@@ -331,6 +331,7 @@
     }
     if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
+    if (p.cooking) effects.unshift(game.isHidden(p.cooking) ? '烹' : '烹'+p.cooking.suit+p.cooking.rank);
     if (p.linked) statuses.push('连环');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
@@ -351,7 +352,7 @@
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
-      ${effects.length ? '<span class="buffs">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
+      ${effects.length ? '<span class="buffs'+(p.cooking?' cooking':'')+'">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
         p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${detail ? '' : `<span class="tags" data-count="${statuses.length}">${tags}</span>`}
       ${!p.alive ? '<strong class="fallen">阵亡</strong>' : ''}
@@ -1037,7 +1038,11 @@
     const confirm = panel.querySelector('[data-confirm]');
     const buttons = panel.querySelectorAll('[data-option]');
     const update = () => {
-      buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',cardPicks.includes(i)));
+      buttons.forEach((btn,i)=>{
+        const order=cardPicks.indexOf(i);
+        btn.setAttribute('aria-pressed',order>=0);
+        if (step.title==='愚君' && min===0) btn.dataset.order=order+1;
+      });
       confirm.disabled = cardPicks.length < min;
       confirm.textContent = `确认（${cardPicks.length} / ${count}）`;
     };
@@ -1113,7 +1118,7 @@
     confirm.textContent = '确认选择 · '+options[index].getAttribute('aria-label').trim();
   }
   function pickingHarvest() {
-    return step?.type==='pick' && game.harvest?.has(step.options[0]) && myTurn();
+    return step?.type==='pick' && game.harvest?.get(step.options[0])===null && myTurn();
   }
   function renderHarvest() {
     const view = $('harvest'), pool = game.harvest;
@@ -1264,6 +1269,8 @@
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
+            ${p.cooking ? '<dt>烹</dt><dd>'+(game.isHidden(p.cooking) ? '暗牌' :
+              `<span data-inspect="${p.cooking.id}">${p.cooking.suit}${p.cooking.rank} ${cardName(p.cooking.name)}</span>`)+'</dd>' : ''}
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
             ${distance}
@@ -1323,7 +1330,7 @@
   function showRules() {
     modal('八人身份场',`
       ${reportSettings()}
-      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式可以指定座位、身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
+      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政、幻是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式可以指定座位、身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
       <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
