@@ -48,7 +48,7 @@ const ZhuLu = (() => {
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
     自陨: '限定技，出牌阶段，你可以对自己造成X-1点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名角色增加一点体力上限并回复一点体力，若其体力值不等于体力上限，则回复的体力+1。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值）。',
-    藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源一张牌并获得一个“时”标记，出牌阶段开始时，你失去X点体力，并摸X张牌，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
+    藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
@@ -1269,15 +1269,15 @@ const ZhuLu = (() => {
     *offerShelter(p,source,name,amount) {
       if (!name || p===this.active || !p.skills.includes('藏子') || amount<=0) return false;
       const label = this.quietFor(p) ? '暗牌' : '【'+cardName(name)+'】';
-      const canDiscard = source.hand.length + source.gear.length > 0;
-      const reason = `${source.name}的${label}将对你造成 ${amount} 点伤害。是否防止伤害${canDiscard ? '、弃置其一张牌' : ''}并获得 1 枚「时」？当前有 ${p.timeMarks} 枚。`;
-      const canHinder=removals(this,p,source,source.gear,source.hand.length)[0]?.score>0;
-      const recommend = amount>=p.hp || (p.timeMarks+1<p.hp && (amount>1 || canHinder));
+      const canDiscard = area(source).length>0;
+      const reason = `${source.name}的${label}将对你造成 ${amount} 点伤害。是否防止伤害${canDiscard ? '、弃置其区域内的一张牌' : ''}并获得 ${amount} 枚「时」？当前有 ${p.timeMarks} 枚。`;
+      const canHinder=removals(this,p,source,[...source.gear,...source.delays],source.hand.length)[0]?.score>0;
+      const recommend = amount>=p.hp || (p.timeMarks+amount<p.hp && (amount>1 || canHinder));
       if (!(yield* this.confirm(p,'藏子',reason,recommend))) return false;
       yield this.event(p.name+' 发动藏子，防止了 '+amount+' 点伤害',p,null,{kind:'status',label:'藏子'});
       yield* this.take(p,source,'藏子');
-      p.timeMarks++;
-      yield this.event(p.name+' 获得 1 枚「时」，现有 '+p.timeMarks+' 枚',p,null,{kind:'status',label:'时 +1'});
+      p.timeMarks+=amount;
+      yield this.event(p.name+' 获得 '+amount+' 枚「时」，现有 '+p.timeMarks+' 枚',p,null,{kind:'status',label:'时 +'+amount});
       return true;
     }
 
@@ -1286,7 +1286,6 @@ const ZhuLu = (() => {
       if (!count) return;
       yield* this.loseHp(p,count,'藏子');
       if (!p.alive || this.winner) return;
-      yield* this.drawCards(p,count);
       p.timeMarks = 0;
       yield this.event(p.name+' 移去所有「时」标记',p,null,{kind:'status',label:'时清零'});
     }
@@ -1612,7 +1611,7 @@ const ZhuLu = (() => {
     }
 
     *take(p, target, name, optional = false) {
-      const visible = ['寒冰剑','藏子'].includes(name) ? target.gear.slice() : [...target.gear, ...target.delays];
+      const visible = name==='寒冰剑' ? target.gear.slice() : [...target.gear, ...target.delays];
       const gain = !['拆营','寒冰剑','藏子'].includes(name);
       const chosen = yield* this.chooseTargetCards(p,target,name,visible,gain ? '获得' : '弃置',optional,name==='互市' ? 2 : 1);
       if (!chosen.length) return false;

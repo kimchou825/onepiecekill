@@ -268,7 +268,7 @@ test('按对方手牌位置拆取，首张、中间、末张均准确，存牌�
       const req=take.next().value;
       assert.equal(req.handCount,5);
       assert.equal(req.action,gain?'获得':'弃置');
-      assert.deepEqual(req.visible,['寒冰剑','藏子'].includes(name)?q.gear:[...q.gear,...q.delays]);
+      assert.deepEqual(req.visible,name==='寒冰剑'?q.gear:[...q.gear,...q.delays]);
       const event=take.next({handIndex}).value;
       assert.equal((gain?p.hand:g.discard)[0],hand[handIndex]);
       assert.deepEqual(q.hand,hand.filter((_,i)=>i!==handIndex));
@@ -2003,7 +2003,7 @@ test('藏子先正常响应，闪避或防具挡下时不询问，放弃后照�
   assert.deepEqual([p.hp,p.timeMarks],[3,0]);
 });
 
-test('藏子防止整次伤害，只加一枚时，保留连环、鼓舞与未触发的装备效果',()=>{
+test('藏子按整次伤害值获得等量时，保留连环、鼓舞与未触发的装备效果',()=>{
   const g=shelterGame(),[p,q,r]=g.players;
   p.linked=r.linked=true;
   p.gear.push(card('绝影'));
@@ -2013,36 +2013,56 @@ test('藏子防止整次伤害，只加一枚时，保留连环、鼓舞与未�
   const choices=[];
   exhaust(g.strike(q,p,'炎攻',2,card('炎攻')),req=>{
     if(req.type==='reply') {choices.push(req.need);return null;}
-    if(req.type==='pick') {choices.push(req.title);assert.match(req.reason,/3 点伤害/);return '发动';}
+    if(req.type==='pick') {choices.push(req.title);assert.match(req.reason,/3 点伤害.*获得 3 枚「时」/);return '发动';}
     if(req.type==='take')return q.gear[0];
   });
   assert.deepEqual(choices,['闪','藏子']);
-  assert.deepEqual([p.hp,p.timeMarks,p.linked,r.linked,q.inspired,p.gear.length],[4,1,true,true,1,1]);
+  assert.deepEqual([p.hp,p.timeMarks,p.linked,r.linked,q.inspired,p.gear.length],[4,3,true,true,1,1]);
   assert.equal(q.gear.length,0);
 });
 
-test('藏子只弃指定位置的手牌或指定装备，来源只剩判定牌时仍防伤并获得时',()=>{
+test('藏子按白银狮子减伤后的数值累计，清算时不补牌',()=>{
+  const g=shelterGame(),[p,q]=g.players;
+  p.timeMarks=1;
+  p.gear.push(card('白银狮子'));
+  const labels=[];
+  exhaust(g.strike(q,p,'攻',3,card('攻')),req=>{
+    if(req.title==='藏子'){
+      assert.match(req.reason,/1 点伤害.*获得 1 枚「时」.*当前有 1 枚/);
+      return '发动';
+    }
+    if(req.cue?.kind==='status')labels.push(req.cue.label);
+  });
+  assert.ok(labels.includes('时 +1'));
+  assert.deepEqual([p.hp,p.timeMarks],[4,2]);
+  g.pile=[card('闪'),card('药')];
+  exhaust(g.settleTime(p));
+  assert.deepEqual([p.hp,p.timeMarks,p.hand.length,g.pile.length],[2,0,0,2]);
+});
+
+test('藏子可选手牌、装备或判定牌，每次只弃一张，来源无牌也可防伤并累计时',()=>{
   const g=shelterGame(),[p,q]=g.players;
   const hand=card('闪'), gear=card('白银狮子'), delay=card('围城');
   q.hand.push(hand);q.gear.push(gear);q.delays.push(delay);q.hp--;
-  for(const toDrop of [gear,hand,null]){
+  for(const toDrop of [gear,hand,delay,null]){
     let asked=false;
     exhaust(g.strike(q,p,'攻',1,card('攻')),req=>{
       if(req.title==='藏子')return '发动';
       if(req.type!=='take')return;
       asked=true;
       assert.equal(req.p,p);assert.equal(req.target,q);assert.equal(req.action,'弃置');
-      assert.deepEqual(req.visible,q.gear);
-      assert.equal(req.handCount,1);
+      assert.deepEqual(req.visible,[...q.gear,...q.delays]);
+      assert.equal(req.handCount,q.hand.length);
+      assert.equal(req.count,1);
       if(toDrop===hand)return {handIndex:0};
       assert.ok(req.visible.includes(toDrop));
       return toDrop;
     });
     assert.equal(asked,!!toDrop);
   }
-  assert.deepEqual(g.discard,[gear,hand]);
-  assert.deepEqual(q.delays,[delay]);
-  assert.deepEqual([p.hp,p.timeMarks,q.hp],[4,3,q.max]);
+  assert.deepEqual(g.discard,[gear,hand,delay]);
+  assert.deepEqual(q.delays,[]);
+  assert.deepEqual([p.hp,p.timeMarks,q.hp],[4,4,q.max]);
 });
 
 test('藏子按原始目标数判断，多目标、连环传导、体力流失和本人回合均不触发',()=>{
@@ -2075,7 +2095,7 @@ test('藏子可防决斗、火攻和仅剩一个目标的群攻，火攻未支�
   assert.deepEqual([p.hp,p.timeMarks],[4,3]);
 });
 
-test('藏子仅在实际进入出牌阶段时失去体力、摸牌并清空，跳过则保留',()=>{
+test('藏子仅在实际进入出牌阶段时失去体力并清空，不额外摸牌，跳过则保留',()=>{
   const g=shelterGame(),[p]=g.players;
   p.timeMarks=2;
   p.delays.push(card('围城'));
@@ -2085,20 +2105,21 @@ test('藏子仅在实际进入出牌阶段时失去体力、摸牌并清空，�
   const phases=[];
   exhaust(g.turn(p),req=>{
     if(req.type==='event'&&req.cue)phases.push([g.phase,req.cue.kind,req.cue.count||req.cue.amount,p.timeMarks]);
-    if(req.type==='play')assert.deepEqual([p.hp,p.hand.length,p.timeMarks],[2,6,0]);
+    if(req.type==='play')assert.deepEqual([p.hp,p.hand.length,p.timeMarks],[2,4,0]);
     if(req.type==='discard')return p.hand.slice(0,req.count);
   });
-  assert.deepEqual(phases.slice(0,3),[['摸牌','draw',2,2],['出牌','loss',2,2],['出牌','draw',2,2]]);
+  assert.deepEqual(phases.slice(0,3),[['摸牌','draw',2,2],['出牌','loss',2,2],['出牌','status',undefined,0]]);
   assert.deepEqual([p.hp,p.timeMarks],[2,0]);
 });
 
-test('藏子清算时若濒死先救援，获救继续摸牌，不触发阵亡效果',()=>{
+test('藏子清算时若濒死先救援，获救后移去标记，不摸牌也不触发阵亡效果',()=>{
   const g=shelterGame(),[p]=g.players;
   p.hp=p.timeMarks=1;
   p.hand.push(card('药'));g.pile.push(card('闪'));
   exhaust(g.settleTime(p),req=>{assert.notEqual(req.title,'藏子');return reply(req);});
   assert.deepEqual([p.hp,p.timeMarks,p.alive],[1,0,true]);
-  assert.deepEqual(p.hand,[card('闪')]);
+  assert.equal(p.hand.length,0);
+  assert.deepEqual(g.pile,[card('闪')]);
 });
 
 test('藏子失去体力阵亡不摸牌，指定同一名角色回复并获得全部遗留手牌，排除装备、判定、木牛存牌',()=>{

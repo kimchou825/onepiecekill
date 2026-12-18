@@ -418,7 +418,7 @@ test('船医将一点流失减到零，不扣血也不产生体力流失事件',
   assert.match(g.log.at(-1).text,/从 1 点减至 0 点/);
 });
 
-test('船医减免后余下的流失仍可触发濒死，获救后按原时标记摸牌',()=>{
+test('船医减免后余下的流失仍可触发濒死，获救后清空时标记且不摸牌',()=>{
   const g=setup(),[p,q]=g.players;
   p.hand=[card()];q.hp=1;q.timeMarks=2;
   const peach=card('6','药');
@@ -434,7 +434,7 @@ test('船医减免后余下的流失仍可触发濒死，获救后按原时标�
     }
   });
   assert.ok(rescued);
-  assert.deepEqual([q.alive,q.hp,q.timeMarks,q.hand.length],[true,1,0,2]);
+  assert.deepEqual([q.alive,q.hp,q.timeMarks,q.hand.length],[true,1,0,0]);
 });
 
 test('船医可保护自己，可放弃并再次发动，无牌、阵亡或受到伤害时不询问',()=>{
@@ -498,7 +498,7 @@ test('船医减免服药、藏子和赎女各一点体力流失，后续效果�
   assert.equal(q.hp,1);
   g.resetTurn();q.hp=2;q.timeMarks=2;
   run(g.settleTime(q),answer);
-  assert.deepEqual([q.hp,q.hand.length,q.timeMarks],[1,2,0]);
+  assert.deepEqual([q.hp,q.hand.length,q.timeMarks],[1,0,0]);
   g.resetTurn();
   run(g.settleRansom(r),answer);
   assert.deepEqual([r.hp,r.hand.length,p.hand.length],[1,4,0]);
