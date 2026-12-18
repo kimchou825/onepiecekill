@@ -280,8 +280,8 @@ test('旧战绩不再入榜，只有在所有者验证和同步成功后才清�
   assert.equal(store.getItem(key),null);
 });
 
-test('五档路飞改用圆括号，原有战绩与新战绩合并且保留原始记录',()=>{
-  const old='蒙奇·D·路飞【五档】', current='蒙奇·D·路飞（五档）';
+test('五档路飞统一使用【五档】，原有战绩与新战绩合并且保留原始记录',()=>{
+  const old='蒙奇·D·路飞（五档）', current='蒙奇·D·路飞【五档】';
   const records=[old,current].map(name=>({winner:'反',seats:[[name,'反',3,1]]}));
   const data=totals(records);
   assert.deepEqual([...data.keys()],[current]);

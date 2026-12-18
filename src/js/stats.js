@@ -6,8 +6,8 @@ const MatchStats = (() => {
   const prefix = 'zhulu:match:1:';
   const roles = [...'主忠反内'];
 
-  // Merge the original release spelling without rewriting synced match records.
-  const currentName = name => name==='蒙奇·D·路飞【五档】' ? '蒙奇·D·路飞（五档）' : name;
+  // Merge the former parenthesized spelling without rewriting synced match records.
+  const currentName = name => name==='蒙奇·D·路飞（五档）' ? '蒙奇·D·路飞【五档】' : name;
 
   function completed(game) {
     return ['主忠','反','内'].includes(game?.winner) && game.phase==='结算';

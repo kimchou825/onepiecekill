@@ -297,10 +297,10 @@
   }
   function nameplate(name) {
     const chars = [...name];
-    const tail = name.endsWith('）') ? 6 : 4;
+    const tail = name.endsWith('】') ? 6 : 4;
     const letters = chars.length <= 5+tail ? chars : [...chars.slice(0,4),'…',...chars.slice(-tail)];
     const line = letters.map(ch=>{
-      const style = separator(ch) ? 'separator' : '（）'.includes(ch) ? 'paren' : '';
+      const style = separator(ch) ? 'separator' : '【】'.includes(ch) ? 'bracket' : '';
       return `<i${style ? ' class="'+style+'"' : ''}>${ch}</i>`;
     }).join('');
     return `<span class="seat-name" aria-label="${name}"><span class="name-lines">${line}</span></span>`;
