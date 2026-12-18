@@ -1874,12 +1874,14 @@
     }
     return [...days].map(([date,entries])=>`<section class="change-day">
       <h3><time datetime="${date}">${date.replaceAll('-','.')}</time></h3>
-      ${entries.map(({hero,items})=>`<article class="hero-change">
-        ${showNames ? `<h4 class="change-heading">${hero}</h4>` : ''}
-        ${items.map(({type,text,comparisons},i)=>`
-          ${items[i-1]?.type===type ? '' : `<span class="change-kind" data-kind="${type}">${type}</span>`}
-          ${comparisons.map(comparison).join('')}
-          ${text ? `<p class="${comparisons.length ? 'change-note' : 'fix-note'}">${skillInline(text)}</p>` : ''}
+      ${entries.map(({hero,type,items})=>`<article class="hero-change">
+        <div class="change-title">
+          ${showNames ? `<h4 class="change-heading">${hero}</h4>` : ''}
+          <span class="change-kind" data-kind="${type}">${type}</span>
+        </div>
+        ${items.map(({comparison:entry,text})=>`
+          ${entry ? comparison(entry) : ''}
+          ${text ? `<p class="${entry ? 'change-note' : 'fix-note'}">${skillInline(text)}</p>` : ''}
         `).join('')}
       </article>`).join('')}
     </section>`).join('');
@@ -1923,10 +1925,11 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
-  // A text announcement only. Drafts and statistics use the released roster.
+  // Preview portraits are separate from the playable and statistics rosters.
   const packPreview = {
     name:'异世之旅',
-    notice:'立绘暂无，后续逐步推出，敬请期待！',
+    notice:'预告角色暂未开放选用。',
+    portraits:{'夏洛特·布蕾':'assets/generals/brulee.jpg'},
     names:[
       '夏洛特·布蕾','夏洛特·蒙多尔','田中先生','佩罗娜','布鲁诺',
       '布鲁克','卡彭·贝基','特拉法尔加·罗','赛尼奥尔·皮克','光月时'
@@ -1938,7 +1941,8 @@
         <summary>${packPreview.name}<small></small><strong>可选角色预告</strong></summary>
         <div class="preview-names">${packPreview.names.map((name,i)=>`
           <button data-preview="${name}" aria-haspopup="dialog">
-            <span aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${name}
+            ${packPreview.portraits[name] ? `<img src="${packPreview.portraits[name]}" loading="lazy" alt="">` :
+              `<span aria-hidden="true">${String(i+1).padStart(2,'0')}</span>`}${name}
           </button>`).join('')}</div>
         <p>${packPreview.notice}</p>
       </details>`;
@@ -2343,11 +2347,15 @@
   $('home-rules').onclick = showRules;
   archive.onclick = e=>{
     const btn = e.target.closest('button');
-    if (btn?.dataset.preview) modal(packPreview.name+' · 扩展包预告',`
-      <section class="preview-detail">
-        ${icon('crest')}<b>${btn.dataset.preview}</b>
-        <p>${packPreview.notice}</p>
-      </section>`);
+    if (btn?.dataset.preview) {
+      const name = btn.dataset.preview;
+      const portrait = packPreview.portraits[name];
+      modal(packPreview.name+' · 扩展包预告',`
+        <section class="preview-detail">
+          ${portrait ? portraitButton({name,portrait}) : icon('crest')}<b>${name}</b>
+          <p>${packPreview.notice}</p>
+        </section>`);
+    }
     if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
     if (btn?.hasAttribute('data-play')) playFromLobby();
   };

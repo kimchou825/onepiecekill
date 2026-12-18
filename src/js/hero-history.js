@@ -1,6 +1,6 @@
 'use strict';
 
-// 同一天每名武将一条，按首次调整前和当日最终效果对照。不同类型可分项筛选。
+// 同一天每名武将一条，按首次调整前和当日最终效果对照。按武将当天的总体评价筛选。
 // 按技能或属性对照，**标记变动处**。Bug 修复只写说明，不收录人机策略。
 const HeroHistory = (() => {
   const types = ['加强','削弱','平调','Bug 修复'];
@@ -10,20 +10,28 @@ const HeroHistory = (() => {
   const roster = packs.flatMap(pack=>generals.filter(h=>h.pack===pack));
   const heroOrder = new Map(roster.map((h,i)=>[h.name,i]));
 
-  function orderedItems(hero,items) {
+  function dailyChange([date,hero,...groups]) {
+    const kinds = new Set(groups.map(([type])=>type));
+    // 同日加强、削弱并存算平调。纯修复以外，修复说明随当天的调整一起展示。
+    const type = kinds.has('加强') && kinds.has('削弱') ? '平调' : types.find(t=>kinds.has(t));
     const h = roster[heroOrder.get(hero)];
     const skills = [...h.skills,...(h.derived || [])];
-    // 属性行在前，已移除的技能保留在末尾。同一技能的多条说明保持原顺序。
     function rank(label) {
       const skill = label.match(/^【([^】]+)】/)?.[1];
       if (!skill) return -1;
       const index = skills.indexOf(skill);
       return index<0 ? skills.length : index;
     }
-    const key = item=>rank(item.comparisons[0]?.name ?? item.text);
-    return items.map(([type,text,comparisons=[]])=>({
-      type,text,comparisons:comparisons.sort((a,b)=>rank(a.name)-rank(b.name))
-    })).sort((a,b)=>types.indexOf(a.type)-types.indexOf(b.type) || key(a)-key(b));
+    // 属性在前，已移除的技能在末尾。同一技能按原文顺序，保留各段说明。
+    const items = groups.flatMap(([,text,comparisons=[]])=>{
+      if (!comparisons.length) return [{text}];
+      const rows = comparisons.map(comparison=>({comparison}));
+      rows.sort((a,b)=>rank(a.comparison.name)-rank(b.comparison.name));
+      if (text) rows.at(-1).text = text;
+      return rows;
+    });
+    const key = row=>rank(row.comparison?.name ?? row.text);
+    return {date,hero,type,items:items.sort((a,b)=>key(a)-key(b))};
   }
 
   const diagnosis = '锁定技，当你使用【桃】时，进行一次判定，\n若为♥，此【桃】回复的体力值+1，濒死状态使用时，将体力恢复至2，\n';
@@ -175,14 +183,11 @@ const HeroHistory = (() => {
       // c39352d
       ['平调','',[{name:'人物标签',before:'人类',after:'**文斯莫克家族** / 人类'}]],
     ],
-  ].map(([date,hero,...items])=>({
-    date,hero,items:orderedItems(hero,items)
-  })).sort((a,b)=>b.date.localeCompare(a.date) || heroOrder.get(a.hero)-heroOrder.get(b.hero));
+  ].map(dailyChange).sort((a,b)=>b.date.localeCompare(a.date) ||
+    types.indexOf(a.type)-types.indexOf(b.type) || heroOrder.get(a.hero)-heroOrder.get(b.hero));
 
   function select(hero, type='全部') {
-    return changes.filter(c=>!hero || c.hero===hero)
-      .map(c=>({...c,items:c.items.filter(item=>type==='全部' || item.type===type)}))
-      .filter(c=>c.items.length);
+    return changes.filter(c=>(!hero || c.hero===hero) && (type==='全部' || c.type===type));
   }
 
   return {packs,types,changes,select};

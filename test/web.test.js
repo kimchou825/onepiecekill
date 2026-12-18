@@ -61,19 +61,17 @@ test('图鉴调整记录按日期倒序，角色、分类和内容有效且不�
     if (i) assert.ok(changes[i-1].date>=date,'最近的调整应排在前面');
     assert.doesNotMatch(JSON.stringify(change),/人机|机器人|[<>]/);
     assert.ok(items.length);
-    for (const {type,text,comparisons} of items) {
-      assert.ok(types.includes(type),type);
-      if (type==='Bug 修复') {
+    assert.ok(types.includes(change.type),change.type);
+    for (const {text,comparison} of items) {
+      if (!comparison) {
         assert.ok(text.trim());
-        assert.equal(comparisons.length,0);
-      } else {
-        assert.ok(comparisons.length,hero+' 缺少前后对照');
-        for (const {name,before,after} of comparisons) {
-          assert.ok(name.trim() && before.trim() && after.trim());
-          assert.notEqual(before.replaceAll('**',''),after.replaceAll('**',''));
-          for (const effect of [before,after]) assert.doesNotMatch(effect.replace(/\*\*.+?\*\*/g,''),/\*/);
-        }
+        continue;
       }
+      assert.notEqual(change.type,'Bug 修复');
+      const {name,before,after}=comparison;
+      assert.ok(name.trim() && before.trim() && after.trim());
+      assert.notEqual(before.replaceAll('**',''),after.replaceAll('**',''));
+      for (const effect of [before,after]) assert.doesNotMatch(effect.replace(/\*\*.+?\*\*/g,''),/\*/);
     }
     const key = date+hero;
     assert.ok(!seen.has(key),key);
@@ -81,51 +79,43 @@ test('图鉴调整记录按日期倒序，角色、分类和内容有效且不�
   }
 });
 
-test('调整总表同日按图鉴排武将，先分调整类型再按技能顺序，筛选和详情保持一致',()=>{
+test('同日按武将总体评价排序，混合加强和削弱归平调，筛选保留整条记录',()=>{
   const {select,types}=require('../src/js/hero-history');
-  const {generals}=require('../src/js/game');
   const all=select();
-  const sameDay=all.filter(c=>c.date==='2026-12-18');
-  const names=sameDay.map(c=>c.hero);
-  assert.equal(names[0],'幻·光月御田');
-  assert.ok(names.indexOf('唐吉诃德·罗西南迪')<names.indexOf('佩德洛'));
-  assert.ok(names.indexOf('蒙布朗·诺兰度')<names.indexOf('牛鬼丸'));
-  const oden=sameDay[0];
-  assert.deepEqual(oden.items.map(i=>i.type),['加强','削弱']);
-  assert.deepEqual(oden.items[1].comparisons.map(c=>c.name),['【烹刑】触发条件','【开国】']);
-  const chopper=select('托尼·托尼·乔巴','削弱').find(c=>c.date==='2026-12-17');
-  assert.deepEqual(chopper.items[0].comparisons.map(c=>c.name),['【怪物】暂时失去的技能','【船医】']);
-  for (const {hero,items} of all) {
-    const h=generals.find(g=>g.name===hero);
-    const order=[...h.skills,...(h.derived || [])];
-    const kinds=items.map(i=>types.indexOf(i.type));
-    assert.deepEqual(kinds,[...kinds].sort((a,b)=>a-b),hero);
-    for (const kind of new Set(kinds)) {
-      const indices=items.filter(i=>i.type===types[kind]).flatMap(i=>
-        i.comparisons.length ? i.comparisons.map(c=>c.name) : [i.text])
-        .map(label=>order.findIndex(name=>label.startsWith('【'+name+'】'))).filter(i=>i>=0);
-      assert.deepEqual(indices,[...indices].sort((a,b)=>a-b),hero);
-    }
+  for (const [i,entry] of all.entries()) {
+    const prev=all[i-1];
+    if (prev?.date===entry.date) assert.ok(types.indexOf(prev.type)<=types.indexOf(entry.type));
   }
-  for (const type of types) {
-    assert.deepEqual(select(null,type),all.map(c=>({...c,items:c.items.filter(i=>i.type===type)})).filter(c=>c.items.length));
-  }
+  for (const type of types) assert.deepEqual(select(null,type),all.filter(c=>c.type===type));
+  const oden=select('幻·光月御田').find(c=>c.date==='2026-12-18');
+  assert.equal(oden.type,'平调');
+  assert.deepEqual(oden.items.map(i=>i.comparison.name),['【烹刑】触发条件','【烹刑】弃置“烹”后','【开国】']);
+  const chopper=select('托尼·托尼·乔巴','平调').find(c=>c.date==='2026-12-17');
+  assert.deepEqual(chopper.items.map(i=>i.comparison.name),['技能','【变形】','【怪物】发动时','【怪物】暂时失去的技能','【船医】']);
+  const hero='唐吉诃德·罗西南迪';
+  const day=select(hero,'加强').find(c=>c.date==='2026-12-17');
+  assert.deepEqual(day.items.map(i=>i.comparison?.name ?? i.text.slice(0,4)),['【寂静】','【寂静】','【藏孤】']);
+  assert.ok(day.items[1].text.includes('护航'));
+  assert.equal(select(hero,'削弱').find(c=>c.date==='2026-12-16').items.length,3);
+  assert.equal(select(hero,'Bug 修复').find(c=>c.date==='2026-12-18').items.length,1);
 });
 
-test('同日同武将只记一次，筛选保留对应分类，希鲁鲁克对照当天初版与最终版',()=>{
+test('各武将的调整按自身技能顺序展示，希鲁鲁克对照当天初版与最终版',()=>{
   const {select}=require('../src/js/hero-history');
-  const {skills}=require('../src/js/game');
-  const hero='唐吉诃德·罗西南迪';
-  const day=select(hero).find(c=>c.date==='2026-12-17');
-  assert.deepEqual(day.items.map(i=>i.type),['加强','平调','Bug 修复']);
-  assert.deepEqual(select(hero,'加强')[0].items,[day.items[0]]);
-  assert.equal(select(hero,'Bug 修复').find(c=>c.date==='2026-12-16').items.length,2);
+  const {generals,skills}=require('../src/js/game');
+  for (const {hero,items} of select()) {
+    const h=generals.find(g=>g.name===hero);
+    const order=[...h.skills,...(h.derived || [])];
+    const indices=items.map(i=>i.comparison?.name ?? i.text)
+      .map(label=>order.findIndex(name=>label.startsWith('【'+name+'】'))).filter(i=>i>=0);
+    assert.deepEqual(indices,[...indices].sort((a,b)=>a-b),hero);
+  }
   const doctor=select('希鲁鲁克').find(c=>c.date==='2026-12-17');
-  const comparisons=doctor.items.flatMap(item=>item.comparisons);
+  const comparisons=doctor.items.map(i=>i.comparison).filter(Boolean);
   assert.ok(!comparisons.some(c=>c.name==='体力上限'),'当日体力上限恢复原值，无需列出中间改动');
   assert.match(comparisons.find(c=>c.name==='【服毒】').before,/【酒】/);
   const diagnosis=comparisons.find(c=>c.name==='【庸医】');
   assert.doesNotMatch(diagnosis.before,/刮骨疗毒|♦/);
   assert.equal(diagnosis.after.replaceAll('**',''),skills.庸医);
-  assert.ok(select('乙姬','削弱')[0].items[0].comparisons.some(item=>item.after.includes('每回合限一次')));
+  assert.ok(select('乙姬','削弱')[0].items.some(i=>i.comparison?.after.includes('每回合限一次')));
 });
