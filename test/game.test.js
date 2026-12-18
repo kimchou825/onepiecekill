@@ -1994,6 +1994,24 @@ test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻�
   assert.ok(!g.discard.some(c=>c.name==='炎攻'));
 });
 
+test('自陨火杀结算后只能选择其他存活角色，放弃后仍降上限并转换桃酒',()=>{
+  const g=escortGame(), [p,q]=g.players;
+  p.hp=1;
+  let asked=false;
+  exhaust(g.activate(p,'自陨',q),req=>{
+    if (req.title!=='自陨') return;
+    asked=true;
+    assert.ok(req.optional);
+    assert.deepEqual(seatSelection(req,[]).targets,g.living.filter(t=>t!==p));
+    assert.equal(seatSelection(req,[p]).answer,undefined);
+    assert.equal(seatSelection(req,[q]).answer,q);
+    return null;
+  });
+  assert.ok(asked);
+  assert.deepEqual([q.hp,q.max],[3,4]);
+  assert.deepEqual([p.hp,p.max,p.dodgeConversion],[1,1,true]);
+});
+
 test('自陨可在一点体力发动，无自伤或连环传导，满体力者只回复一点，非船长不能发动侠客',()=>{
   const g=escortGame('忠'), [p,q,r]=g.players;
   p.hp=1;p.linked=r.linked=true;
@@ -2012,7 +2030,10 @@ test('自陨目标阵亡停止追加火杀，发动者因火焰伤害阵亡则�
   const g=escortGame(), [p,q]=g.players;
   q.hp=1;
   let attacks=0;
-  exhaust(g.activate(p,'自陨',q),req=>{ if(req.cue?.kind==='attack') attacks++; });
+  exhaust(g.activate(p,'自陨',q),req=>{
+    if (req.cue?.kind==='attack') attacks++;
+    if (req.title==='自陨') assert.ok(!req.options.includes(q));
+  });
   assert.equal(attacks,1);
   assert.ok(!q.alive);
   assert.equal(p.max,1);

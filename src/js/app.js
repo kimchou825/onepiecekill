@@ -568,7 +568,7 @@
       藏孤:'选择体力值为 1 或没有手牌的其他角色',
       赎女:`先给 ${half} 张，再给 ${me.hand.length-half} 张 · 已选 ${count}/2 人`,
       藏子:'选择一人回复体力并获得遗留手牌',
-      自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp} 次，体力上限变为 1` : '可选一人增加体力上限并回复体力'
+      自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp} 次，体力上限变为 1` : '可选一名其他角色增加体力上限并回复体力'
     };
     if (promptCard) {
       const action = count ? '转交给'+targets[0].name : me.skills.includes('服毒') ? '保留可用于服毒，或点武将转交' : '点高亮武将安全转交，或保留';
