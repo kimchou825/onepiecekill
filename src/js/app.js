@@ -1763,7 +1763,8 @@
   const ranges = {0:'全部对局',30:'最近 30 局',100:'最近 100 局',current:'当前规则版'};
   const roleNames = {all:'综合',...Object.fromEntries(Object.entries(roles).map(([r,def])=>[r,def.name]))};
   const sortNames = {rate:'胜率',score:'场均得分',kills:'场均击杀'};
-  const filters = {role:'all',scope:'all',minimum:1,limit:0,order:MatchStats.rankingOrder()};
+  const matchModes = {all:'全部模式',regular:'常规模式',custom:'自定义模式',legacy:'旧版未标注'};
+  const filters = {role:'all',mode:'all',scope:'all',minimum:1,limit:0,order:MatchStats.rankingOrder()};
   const mean = (entry,key) => MatchStats.average(entry,key) || '—';
   const percent = entry => entry?.games ? (100*entry.wins/entry.games).toFixed(1)+'%' : '—';
   const ongoing = () => game && !game.winner;
@@ -1929,10 +1930,11 @@
   function showRates(h) {
     const stats = page==='stats';
     const scope = stats ? filters.scope : 'all';
+    const mode = stats && !shared ? filters.mode : 'all';
     const limit = stats ? filters.limit : 0;
     const {records,warning} = stats && shared ? {} : journal.read();
-    const data = stats && shared ? summary[limit][scope] : MatchStats.totals(journal.select(records,limit),scope);
-    const rates = roleBreakdown(h,data.get(h.name),(stats && shared?'玩家汇总 · ':'个人战绩 · ')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
+    const data = stats && shared ? summary[limit][scope] : MatchStats.totals(journal.select(records,limit,mode),scope);
+    const rates = roleBreakdown(h,data.get(h.name),(stats && shared?'玩家汇总 · ':'个人战绩 · ')+(mode==='all'?'':matchModes[mode]+' · ')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
       (warning ? `<p>${warning}</p>` : '');
     showHeroInfo(h.name,'胜率',rates);
   }
@@ -2137,6 +2139,7 @@
         <button id="open-shared" aria-pressed="${shared}" ${reportRequest?'disabled':''}>玩家汇总${shared?' ↻':''}</button></div>
         <small id="share-feedback" role="status">${shared && summary ? (reportError?'刷新失败，仍显示上次汇总。点击「玩家汇总」重试。':reportRequest?'正在刷新…':'汇总约每分钟更新，点击「玩家汇总」刷新。'):''}</small>`:''}
       <div class="report-tools">
+      ${shared?'':`<select data-filter="mode" aria-label="对局模式">${options('mode',matchModes)}</select>`}
       <select data-filter="scope" aria-label="统计座位">${options('scope',scopes())}</select>
       <select data-filter="limit" aria-label="对局范围">${options('limit',ranges)}</select>
       <select data-filter="minimum" aria-label="最低出场次数">${options('minimum',{1:'出场 ≥ 1 次',5:'出场 ≥ 5 次',10:'出场 ≥ 10 次',30:'出场 ≥ 30 次'})}</select>
@@ -2166,7 +2169,7 @@
       </details>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
       ${shared?'<p class="report-note">最近对局按接收时间选取，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
-        '<p class="report-note">托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
+        '<p class="report-note">「全部模式」包含常规、自定义和旧版未标注的对局。托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
       ${manageSync ? `<div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
         <span data-sync-status aria-live="polite"></span></div>` : ''}`;
     if (endpoint) {
@@ -2178,7 +2181,7 @@
       updateSync();
     }
     const update = ()=>{
-      const {role,limit,minimum,scope,order} = filters;
+      const {role,limit,minimum,scope,order,mode} = filters;
       $('order-label').textContent = order.map(({key,asc})=>sortNames[key]+(asc?'↑':'↓')).join(' › ');
       order.forEach(({key,asc},i)=>{
         archive.querySelector(`[data-priority="${i}"]`).value = key;
@@ -2202,7 +2205,7 @@
         if (reportError) $('retry-report').onclick=loadShared;
         return;
       }
-      const sample = shared ? summary[limit] : journal.select(records,limit);
+      const sample = shared ? summary[limit] : journal.select(records,limit,mode);
       $('match-count').textContent = shared ? sample.count : sample.length;
       const data = shared ? sample[scope] : MatchStats.totals(sample,scope);
       const hasRecords = shared ? summary[0].count : records.length;
@@ -2213,7 +2216,7 @@
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file);
         const period = limit==='current' ? '规则版'+rulesVersion : ranges[limit];
-        link.download = `沧海争锋-${shared?"玩家汇总-":""}${roleNames[role]}榜-${scopes()[scope]}-${period}-至少${minimum}次.csv`;
+        link.download = `沧海争锋-${shared?"玩家汇总-":matchModes[mode]+"-"}${roleNames[role]}榜-${scopes()[scope]}-${period}-至少${minimum}次.csv`;
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       };

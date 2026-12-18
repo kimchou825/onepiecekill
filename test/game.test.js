@@ -1083,6 +1083,59 @@ test('同组能看到明细，组外无懈可击提示、记录和动画不暴�
   assert.ok(g.isHidden(c,q));
 });
 
+test('静组内其他角色打出的无懈可击随暗牌结算，组外看不到牌名、动画牌面或回放编号',()=>{
+  for (const inside of [true,false]) {
+    const g=setup(),[viewer,actor,owner]=g.players;
+    g.active=actor;
+    g.phase='出牌';
+    g.silence={owner,group:inside?[actor,owner,viewer]:[actor,owner]};
+    const duel=deck.find(c=>c.name==='单挑'),counter=deck.find(c=>c.name==='驳令');
+    actor.hand=[duel];
+    owner.hand=[counter];
+    let response;
+    exhaust(g.play(actor,duel,[owner]),req=>{
+      if (req.type==='reply') return req.options[0];
+      if (req.focus===owner && (req.cue?.source ?? req.cue?.from)===owner.id) response=req;
+    });
+    assert.equal(owner.hp,owner.max);
+    assert.ok(g.discard.includes(counter));
+    assert.equal(g.isHidden(counter,viewer),!inside);
+    assert.equal(g.isHidden(counter,actor),false);
+    assert.equal(g.isHidden(counter,owner),false);
+    assert.equal(g.log.some(entry=>entry.text.includes('无懈可击')),inside);
+    assert.equal(g.log.some(entry=>entry.cardId===counter.id),inside);
+    if (inside) assert.equal(response.card,counter);
+    else {
+      assert.ok(g.log.some(entry=>entry.text.startsWith(owner.name+' · 静 · 暗牌结算')));
+      assert.equal(response.card,null);
+      assert.equal(response.cue.kind,'move');
+    }
+    g.silence=null;
+    assert.equal(g.isHidden(counter,viewer),!inside);
+  }
+});
+
+test('寂静仅在有静角色的出牌阶段暗置同组响应，普通回合与组外响应不受影响',()=>{
+  for (const [phase,marked,activeMarked,hidden] of [
+    ['出牌',true,true,true],['判定',true,true,false],['出牌',false,true,false],['出牌',true,false,false]
+  ]) {
+    const g=setup(),[,actor,other]=g.players;
+    g.active=actor;
+    g.phase=phase;
+    g.silence={owner:actor,group:[...(activeMarked?[actor]:[]),...(marked?[other]:[])]};
+    const dodge=card('闪');
+    other.hand=[dodge];
+    const events=[];
+    exhaust(g.reply(other,'闪','响应',actor),req=>{
+      if (req.type==='reply') return dodge;
+      events.push(req);
+    });
+    assert.equal(g.isHidden(dodge),hidden);
+    assert.equal(events[0].card,hidden ? null : dodge);
+    assert.equal(events[0].cue.kind,hidden ? 'move' : 'dodge');
+  }
+});
+
 test('寻医与藏孤每局各限一次，目标离场和换回合不恢复，重开后可再发动', () => {
   const g = expansion();
   const [p,q,r] = g.players;

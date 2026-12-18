@@ -83,6 +83,20 @@ const MatchSync = (()=>{
     return [...records.values()].filter(row=>stats.scored(row) && row.tutorial!==true).sort((a,b)=>b.time-a.time);
   }
 
+  // Keep the summary in the same commit as the matches. Clients always merge
+  // the original matches by ID and never add percentages from other devices.
+  function customWinRates(matches) {
+    const data=stats.totals(matches.filter(row=>row.mode==='custom' && stats.scored(row)));
+    const summary=Object.create(null);
+    for (const [name,roles] of data) {
+      summary[name]={};
+      for (const [role,{games,wins}] of Object.entries(roles)) {
+        if (games) summary[name][role]={games,wins,rate:(100*wins/games).toFixed(1)+'%'};
+      }
+    }
+    return summary;
+  }
+
   async function sync(journal,token,options) {
     const {account,meta,api,base}=await connect(token,options);
     const owner=meta.id===1498673725;
@@ -106,11 +120,12 @@ const MatchSync = (()=>{
       const additions=records.filter(r=>!remote.has(r.id));
       for (const row of records) {
         const other=remote.get(row.id);
-        if (other && (row.time!==other.time || row.winner!==other.winner || row.version!==other.version ||
+        if (other && (row.time!==other.time || row.winner!==other.winner || row.version!==other.version || row.mode!==other.mode ||
             JSON.stringify(row.seats)!==JSON.stringify(other.seats))) throw new Error('发现冲突的对局编号，已停止同步。');
       }
       if (additions.length || !info || remote.size!==originalSize) {
-        const content=encode({format,matches:[...remote.values(),...additions]});
+        const matches=[...remote.values(),...additions];
+        const content=encode({format,matches,customWinRates:customWinRates(matches)});
         try {
           await api(base+file,{message:'同步沧海争锋战绩',content,sha:info?.sha});
         } catch (e) {

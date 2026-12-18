@@ -2197,7 +2197,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   .rank-tabs button { height:40px; font-size:14px; gap:3px; }
   .rank-tabs .badge { width:19px; font-size:14px; }
   .report-tools { gap:5px; }
-  #archive .report-tools select { height:36px; padding-inline:4px; font-size:13px; flex:1; }
+  .report-tools:has([data-filter="mode"]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #archive .report-tools select { max-width:none; height:36px; padding-inline:4px; font-size:13px; flex:1; }
   #archive .report-tools select:last-child { flex:1.15; }
   .report-note,.no-games p { font-size:13px; }
   .report-top strong { font-size:17px; }

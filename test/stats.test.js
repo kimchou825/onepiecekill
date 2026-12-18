@@ -170,8 +170,51 @@ function cloud(metadata={},initial) {
     state={type:'file',sha:String(++revision),content,encoding:'base64'};
     return Response.json({});
   }
-  return {run:log=>sync(log,'github_pat_mock',{request}),counts:()=>({revision,conflicts,access})};
+  return {run:log=>sync(log,'github_pat_mock',{request}),counts:()=>({revision,conflicts,access}),
+    file:()=>JSON.parse(Buffer.from(state.content,'base64').toString('utf8'))};
 }
+
+test('常规和自定义按开局方式记录，旧局计入综合，最近对局先筛模式再取样',()=>{
+  const store=storage(), log=journal(()=>store,'version');
+  const game=new Game({lineup:identities.map(role=>({role,general:'随机'})),human:2,random:()=>0.4});
+  assert.equal(game.mode,'custom');
+  assert.equal(new Game().mode,'regular');
+  assert.equal(log.save(game),false);
+  const stream=game.run();
+  let step=stream.next();
+  while (!step.done) step=stream.next(bot(game,step.value));
+  assert.equal(log.save(game),true);
+  const custom=log.read().records[0];
+  assert.equal(custom.mode,'custom');
+  const regular={...custom,mode:'regular'},old={...custom};
+  delete old.mode;
+  const records=[regular,old,custom];
+  assert.equal(log.select(records,0).length,3);
+  assert.deepEqual(log.select(records,1,'custom'),[custom]);
+  assert.deepEqual(log.select(records,0,'legacy'),[old]);
+  assert.deepEqual(log.select(records,'current','regular'),[regular]);
+});
+
+test('GitHub 在两台设备之间同步自定义对局，按武将和身份合并胜率，不重复统计旧局或常规局',async()=>{
+  const a=storage(),b=storage(),phone=journal(()=>a,'v1'),pc=journal(()=>b,'v1');
+  const remote=cloud();
+  phone.save({...match('主忠'),mode:'custom'});
+  pc.save({...match('反'),mode:'custom'});
+  pc.save({...match('主忠'),mode:'regular'});
+  phone.save(match('主忠'));
+  await Promise.all([remote.run(phone),remote.run(pc)]);
+  for (const device of [phone,pc]) {
+    assert.equal((await remote.run(device)).count,4);
+    const rows=device.select(device.read().records,0,'custom');
+    assert.equal(rows.length,2);
+    assert.equal(totals(rows,'mine').get(generals[0].name).主.wins,1);
+  }
+  const {matches,customWinRates}=remote.file();
+  assert.equal(matches.filter(m=>m.mode==='custom').length,2);
+  assert.deepEqual(customWinRates[generals[0].name].主,{games:2,wins:1,rate:'50.0%'});
+  assert.deepEqual(customWinRates[generals[7].name].all,{games:2,wins:0,rate:'0.0%'});
+  assert.equal(remote.counts().revision,2);
+});
 
 test('手机和电脑同时上传遇到版本冲突后重新合并，旧版战绩根据本机键名去重',async()=>{
   const a=storage(), b=storage(), remote=cloud();

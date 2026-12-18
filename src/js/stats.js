@@ -41,6 +41,7 @@ const MatchStats = (() => {
       if (seen.has(game)) return seen.get(game);
       const id = globalThis.crypto?.randomUUID?.() || Date.now()+'-'+Math.random();
       const record = {id,time:Date.now(), version, winner:game.winner, seats:seatsFor(game)};
+      if (game.mode) record.mode=game.mode;
       const claim=game.declaration;
       if (claim && claim.owner!==claim.target && game.players.some(p=>p.deathOrder===1)) {
         record.forecast=[game.players.indexOf(claim.target),claim.target.deathOrder===1];
@@ -97,7 +98,9 @@ const MatchStats = (() => {
         if (valid(current) && !scored(current)) storage.removeItem(key);
       }
     }
-    function select(records,limit) {
+    function select(records,limit,mode='all') {
+      // Apply the mode first so "recent 30" means the last 30 games in that mode.
+      if (mode!=='all') records=records.filter(row=>(row.mode ?? 'legacy')===mode);
       if (limit==='current') return records.filter(record=>record.version===version);
       return limit ? records.slice(0,limit) : records;
     }

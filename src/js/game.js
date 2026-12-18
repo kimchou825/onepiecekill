@@ -239,6 +239,7 @@ const ZhuLu = (() => {
     constructor({ role = '随机', general = '随机', lineup, human, random = Math.random, forecastHistory } = {}) {
       this.random = random;
       this.forecastHistory = forecastHistory;
+      this.mode = lineup ? 'custom' : 'regular';
       const {seats,names} = lineup ? customLineup(lineup,human,random) : randomLineup(role,general,random);
       this.players = seats.map((role, id) => ({
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0, poisonMarks:0, hiddenMarks:0,
@@ -1300,6 +1301,8 @@ const ZhuLu = (() => {
         if (context.canSkipCounters && choice==='skipCounters') return choice;
         if (options.includes(choice)) {
           this.concealed.delete(choice);
+          // A marked responder shares the active player's audience, even for counterspells.
+          if (this.quietPlay && this.hasSilence(p)) this.conceal(choice);
           const fromHand=p.hand.includes(choice);
           spend(p,choice);
           // A rescue card stays in resolution and cannot be reshuffled into its own judgment.
