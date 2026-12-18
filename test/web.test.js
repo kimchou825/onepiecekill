@@ -81,13 +81,44 @@ test('图鉴调整记录按日期倒序，角色、分类和内容有效且不�
   }
 });
 
+test('调整总表同日按图鉴排武将，先分调整类型再按技能顺序，筛选和详情保持一致',()=>{
+  const {select,types}=require('../src/js/hero-history');
+  const {generals}=require('../src/js/game');
+  const all=select();
+  const sameDay=all.filter(c=>c.date==='2026-12-18');
+  const names=sameDay.map(c=>c.hero);
+  assert.equal(names[0],'幻·光月御田');
+  assert.ok(names.indexOf('唐吉诃德·罗西南迪')<names.indexOf('佩德洛'));
+  assert.ok(names.indexOf('蒙布朗·诺兰度')<names.indexOf('牛鬼丸'));
+  const oden=sameDay[0];
+  assert.deepEqual(oden.items.map(i=>i.type),['加强','削弱']);
+  assert.deepEqual(oden.items[1].comparisons.map(c=>c.name),['【烹刑】触发条件','【开国】']);
+  const chopper=select('托尼·托尼·乔巴','削弱').find(c=>c.date==='2026-12-17');
+  assert.deepEqual(chopper.items[0].comparisons.map(c=>c.name),['【怪物】暂时失去的技能','【船医】']);
+  for (const {hero,items} of all) {
+    const h=generals.find(g=>g.name===hero);
+    const order=[...h.skills,...(h.derived || [])];
+    const kinds=items.map(i=>types.indexOf(i.type));
+    assert.deepEqual(kinds,[...kinds].sort((a,b)=>a-b),hero);
+    for (const kind of new Set(kinds)) {
+      const indices=items.filter(i=>i.type===types[kind]).flatMap(i=>
+        i.comparisons.length ? i.comparisons.map(c=>c.name) : [i.text])
+        .map(label=>order.findIndex(name=>label.startsWith('【'+name+'】'))).filter(i=>i>=0);
+      assert.deepEqual(indices,[...indices].sort((a,b)=>a-b),hero);
+    }
+  }
+  for (const type of types) {
+    assert.deepEqual(select(null,type),all.map(c=>({...c,items:c.items.filter(i=>i.type===type)})).filter(c=>c.items.length));
+  }
+});
+
 test('同日同武将只记一次，筛选保留对应分类，希鲁鲁克对照当天初版与最终版',()=>{
   const {select}=require('../src/js/hero-history');
   const {skills}=require('../src/js/game');
   const hero='唐吉诃德·罗西南迪';
   const day=select(hero).find(c=>c.date==='2026-12-17');
-  assert.deepEqual(day.items.map(i=>i.type),['平调','加强','Bug 修复']);
-  assert.deepEqual(select(hero,'加强')[0].items,[day.items[1]]);
+  assert.deepEqual(day.items.map(i=>i.type),['加强','平调','Bug 修复']);
+  assert.deepEqual(select(hero,'加强')[0].items,[day.items[0]]);
   assert.equal(select(hero,'Bug 修复').find(c=>c.date==='2026-12-16').items.length,2);
   const doctor=select('希鲁鲁克').find(c=>c.date==='2026-12-17');
   const comparisons=doctor.items.flatMap(item=>item.comparisons);

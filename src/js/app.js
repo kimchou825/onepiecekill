@@ -878,7 +878,7 @@
       <i>${h.faction}</i><span style="--chars:${chars.length}">${title}</span>
       ${showFrame ? icon('check') : ''}</button>`;
   }
-  const packs = [...new Set(['幻', ...generals.map(h => h.pack)])];
+  const {packs} = HeroHistory;
   // Keep the same four cards and identity until a match actually starts.
   let draft, lineup, human;
   const seatLabel = i=>'一二三四五六七八'[i]+'号位';

@@ -4,6 +4,28 @@
 // 按技能或属性对照，**标记变动处**。Bug 修复只写说明，不收录人机策略。
 const HeroHistory = (() => {
   const types = ['加强','削弱','平调','Bug 修复'];
+  // 总表沿用图鉴的扩展包和武将顺序，技能顺序取自各自的详情页。
+  const {generals} = typeof module !== 'undefined' ? require('./game') : ZhuLu;
+  const packs = [...new Set(['幻', ...generals.map(h=>h.pack)])];
+  const roster = packs.flatMap(pack=>generals.filter(h=>h.pack===pack));
+  const heroOrder = new Map(roster.map((h,i)=>[h.name,i]));
+
+  function orderedItems(hero,items) {
+    const h = roster[heroOrder.get(hero)];
+    const skills = [...h.skills,...(h.derived || [])];
+    // 属性行在前，已移除的技能保留在末尾。同一技能的多条说明保持原顺序。
+    function rank(label) {
+      const skill = label.match(/^【([^】]+)】/)?.[1];
+      if (!skill) return -1;
+      const index = skills.indexOf(skill);
+      return index<0 ? skills.length : index;
+    }
+    const key = item=>rank(item.comparisons[0]?.name ?? item.text);
+    return items.map(([type,text,comparisons=[]])=>({
+      type,text,comparisons:comparisons.sort((a,b)=>rank(a.name)-rank(b.name))
+    })).sort((a,b)=>types.indexOf(a.type)-types.indexOf(b.type) || key(a)-key(b));
+  }
+
   const diagnosis = '锁定技，当你使用【桃】时，进行一次判定，\n若为♥，此【桃】回复的体力值+1，濒死状态使用时，将体力恢复至2，\n';
   const club = '若为♣，回复体力的角色需弃置一张手牌，\n';
   const poison = '本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）';
@@ -154,8 +176,8 @@ const HeroHistory = (() => {
       ['平调','',[{name:'人物标签',before:'人类',after:'**文斯莫克家族** / 人类'}]],
     ],
   ].map(([date,hero,...items])=>({
-    date,hero,items:items.map(([type,text,comparisons=[]])=>({type,text,comparisons}))
-  }));
+    date,hero,items:orderedItems(hero,items)
+  })).sort((a,b)=>b.date.localeCompare(a.date) || heroOrder.get(a.hero)-heroOrder.get(b.hero));
 
   function select(hero, type='全部') {
     return changes.filter(c=>!hero || c.hero===hero)
@@ -163,7 +185,7 @@ const HeroHistory = (() => {
       .filter(c=>c.items.length);
   }
 
-  return {types,changes,select};
+  return {packs,types,changes,select};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroHistory;
