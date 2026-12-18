@@ -1,14 +1,16 @@
 # 玩家战绩后台
 
-GitHub Pages 继续托管游戏。Netlify Functions 在生产环境接收对局并写入指定私有仓库。玩家无需提供任何令牌。个人战绩的 GitHub 同步独立运行。
+目前已暂停玩家汇总。将 `index.html` 的 `community-endpoint` 留空时，网页不会请求 Netlify，也不会为新对局生成匿名记录。已有队列和上传偏好仍保存在原浏览器，个人战绩的 GitHub 同步独立运行。
+
+恢复时，先确认 Netlify 已部署支持动态武将名单的版本，再按下方第 4 步恢复接口地址并发布网页。此前开启上传的浏览器会重试原有队列，暂停期间的个人战绩不会补传。
 
 ## 首次部署
 
 1. 在 [现有 Netlify 项目](https://app.netlify.com/projects/canghai-stats-kimchou825) 的 Project configuration → Build & deploy → Continuous deployment 下选择 Link repository，关联游戏代码仓库 `kimchou825/onepiecekill` 的 `main` 分支，使用根目录的 `netlify.toml`。发布目录为 `netlify/public`，函数目录为 `netlify/functions`。不需要上传战绩仓库。
 2. 为后台单独[生成细粒度令牌](https://github.com/settings/personal-access-tokens/new?name=Canghai-Reports&contents=write)。在 Only select repositories 中仅选择私有的 `onepiecekill-stats`，Contents 选择 Read and write。GitHub 将权限授予整个所选仓库，请勿在里面存放其他秘密。
 3. 在 Netlify 项目中进入 **Project configuration → Environment variables → Add a variable**，名称填 `CANGHAI_STATS_TOKEN`，值填新令牌。选用可用的最小范围，仅供生产环境 Functions 使用，标记为敏感值。禁止在公开预览、未受信任的分支或外部贡献者的构建中提供令牌。保存后重新部署。不要将令牌写进网页、版本库、聊天或截图。
-4. 游戏已配置生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。正式网页默认在每局结算后自动提交匿名战绩。玩家可在选将或规则中关闭统计。旧版未记录得分和击杀的对局不再入库。
-5. 仓库拥有者可打开[管理页](https://kimchou825.github.io/onepiecekill/?sync=1)，点击「GitHub 同步」查看服务状态。只读 HEAD 检查不会写入对局。正式网页的「对局数据分析」默认展示匿名玩家汇总。无需管理授权，点击「个人战绩」可单独查看本机和已同步的个人记录。
+4. 将 `index.html` 中 `community-endpoint` 的 `content` 设为生产接口 `https://canghai-stats-kimchou825.netlify.app/api/matches`。正式网页默认在每局结算后自动提交匿名战绩。玩家可在选将或规则中关闭统计。旧版未记录得分和击杀的对局不再入库。
+5. 仓库拥有者可打开[管理页](https://kimchou825.github.io/onepiecekill/?sync=1)，点击「GitHub 同步」查看服务状态。只读 HEAD 检查不会写入对局。「对局数据分析」默认展示个人战绩。启用接口后，玩家可点击「玩家汇总」读取匿名榜单，无需管理授权。
 
 ## 自动发布范围
 

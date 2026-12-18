@@ -1788,8 +1788,7 @@
     archive.replaceChildren();
     if (next==='library') showLibrary();
     if (next==='stats') {
-      if (endpoint) loadShared();
-      else showStats();
+      showStats();
       if (syncToken && !syncing) syncNow();
     }
     window.scrollTo(0,0);
@@ -2131,11 +2130,11 @@
     const options = (key,items)=>Object.entries(items).map(([value,label])=>
       `<option value="${value}" ${String(filters[key])===value?'selected':''}>${label}</option>`).join('');
     archive.innerHTML = `<div class="report-top">
-      <strong>武将排行榜</strong><span>已选 <b id="match-count"></b> 局</span>
+      <strong>${endpoint ? '武将排行榜' : '个人战绩'}</strong><span>已选 <b id="match-count"></b> 局</span>
       <button id="save-report">导出 CSV</button></div>
       ${endpoint?`<div class="report-source" role="group" aria-label="战绩来源">
-        <button id="open-shared" aria-pressed="${shared}" ${reportRequest?'disabled':''}>玩家汇总${shared?' ↻':''}</button>
-        <button id="personal" aria-pressed="${!shared}">个人战绩</button></div>
+        <button id="personal" aria-pressed="${!shared}">个人战绩</button>
+        <button id="open-shared" aria-pressed="${shared}" ${reportRequest?'disabled':''}>玩家汇总${shared?' ↻':''}</button></div>
         <small id="share-feedback" role="status">${shared && summary ? (reportError?'刷新失败，仍显示上次汇总。点击「玩家汇总」重试。':reportRequest?'正在刷新…':'汇总约每分钟更新，点击「玩家汇总」刷新。'):''}</small>`:''}
       <div class="report-tools">
       <select data-filter="scope" aria-label="统计座位">${options('scope',scopes())}</select>

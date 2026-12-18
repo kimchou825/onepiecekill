@@ -208,8 +208,12 @@ test('损坏与被拒绝的旧记录不会阻塞新对局，未配置后台时�
   };
   const client=endpoint=>Community.reporter(endpoint,()=>store,()=>{},{uuid:()=>row.id,request});
   const match={phase:'结算',winner:row.winner,players:row.seats.map(([name,role,score,kills])=>({name,role,score,kills}))};
-  await client('').submit(match,row.version);
+  const before=new Map(data);
+  const paused=client('');
+  await paused.flush();
+  await paused.submit(match,row.version);
   assert.equal(requests.length,0);
+  assert.deepEqual(data,before,'暂停时保留原队列，不为新对局增加待上传记录');
   await client(url).submit(match,row.version);
   assert.deepEqual(requests,['old',row.id]);
   assert.equal(data.has(prefix+row.id),false);
