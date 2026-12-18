@@ -902,10 +902,13 @@
   const seatLabel = i=>'一二三四五六七八'[i]+'号位';
   const emptyLineup = ()=>identities.map((_,i)=>({role:i?'随机':'主',general:'随机'}));
 
+  const randomSeat = ()=>Math.floor(Math.random()*lineup.length);
+
   function showNew(hero) {
     draft ??= ZhuLu.regularDraft();
     lineup = emptyLineup();
-    human = 1;
+    // A library pick needs a concrete seat to show the chosen hero in the lineup.
+    human = hero ? randomSeat() : null;
     if (hero) lineup[human].general = hero;
     showSetup(!!hero);
   }
@@ -939,7 +942,7 @@
     }
     panel.querySelector('[data-start]').onclick = ()=>{
       const options = custom
-        ? {lineup,human:human ?? Math.floor(Math.random()*lineup.length)}
+        ? {lineup,human:human ?? randomSeat()}
         : {role:draft.role,general:draft.general};
       draft = null;
       start(options);
@@ -980,7 +983,7 @@
       $('human-seat').focus({preventScroll:true});
       list.querySelector('.my-seat')?.scrollIntoView({block:'nearest'});
     };
-    $('reset-seats').onclick = ()=>{ lineup = emptyLineup(); showSeats(); };
+    $('reset-seats').onclick = ()=>{ lineup = emptyLineup(); human = null; showSeats(); };
     for (const select of list.querySelectorAll('[data-seat-role]')) select.onchange = ()=>{
       const i = Number(select.dataset.seatRole);
       lineup[i].role = select.value;
@@ -1372,7 +1375,7 @@
   function showRules() {
     modal('八人身份场',`
       ${reportSettings()}
-      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政、幻是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式可指定座位或随机入座，还能逐席指定身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
+      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政、幻是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式默认随机入座，也可手动指定座位、身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
       <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
