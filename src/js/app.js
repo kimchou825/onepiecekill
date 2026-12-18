@@ -308,7 +308,9 @@
     }).join('');
     return `<span class="seat-name" aria-label="${name}"><span class="name-lines">${line}</span></span>`;
   }
-  const delayNames = p=>p.delays.map(c=>game.isHidden(c) ? '暗牌' : cardName(c.name));
+  // The engine resolves delays with pop(). Only reverse a copy for display.
+  const judgmentOrder = p=>p.delays.slice().reverse();
+  const delayNames = p=>judgmentOrder(p).map(c=>game.isHidden(c) ? '暗牌' : cardName(c.name));
   const delaySymbols = {'闪电':'雷','兵粮寸断':'兵','乐不思蜀':'乐','暗牌':'暗'};
   function delayStrip(names) {
     if (!names.length) return '';
@@ -1317,8 +1319,8 @@
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
-      <h3>判定区</h3>
-      ${p.delays.map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.id}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
+      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.id}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '') {
@@ -1361,7 +1363,7 @@
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3。</p>
-      <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。判定时从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
+      <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。延时锦囊后放先判，武将牌下方的标记从左到右依次判定。每次判定从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后的手牌【桃】仍只能当【闪】。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <p>多目标锦囊逐人结算【无懈可击】。「本次放弃」只跳过当前询问。「跳过其他人」只跳过这张锦囊对其他角色的无懈和反无懈询问，不消耗手牌。轮到你自己时照常询问。</p>
