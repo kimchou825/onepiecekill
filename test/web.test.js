@@ -38,7 +38,10 @@ test('图鉴问答与扩展包文档一致，按武将及其技能或衍生技�
     for (const [skill,items] of Object.entries(questions[h.name])) {
       assert.ok(names.includes(skill),h.name+' · '+skill);
       assert.ok(items.length);
-      for (const {q,a} of items) assert.ok(q.endsWith('？') && a.trim(),q);
+      for (const {q,a} of items) {
+        assert.ok(q.endsWith('？') && a.trim(),q);
+        assert.doesNotMatch(q+' '+a,/人机|机器人|电脑玩家|托管|\b(?:AI|bots?)\b/i,'图鉴问答不收录人机相关内容');
+      }
     }
   }
 });
