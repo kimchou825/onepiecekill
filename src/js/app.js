@@ -878,12 +878,13 @@
     const chars = [...h.name];
     const title = library ? h.name.replaceAll('·','·<wbr>') :
       chars.length > 5 ? nameRows(chars,chars.length>10 ? 6 : 5).join('<br>') : h.name;
-    const showFrame = h.portrait || h.skills.length;
+    const showFrame = h.preview || h.portrait || h.skills.length;
     const attrs = h.preview
-      ? `data-preview="${h.name}" aria-label="${h.name}，即将推出" aria-haspopup="dialog"`
+      ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
       : `data-hero="${h.name}" aria-label="${h.name}"`;
     return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" ${attrs}>
       ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
+      ${h.preview && !h.portrait ? `<small class="missing-art">${icon('crest')}立绘暂无</small>` : ''}
       <i>${h.faction}</i>${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${chars.length}">${title}</span>
       ${showFrame && !library ? icon('check') : ''}</button>`;
@@ -1988,9 +1989,8 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
-  // Preview portraits are separate from the playable and statistics rosters.
-  const previewPack = '异世之旅';
-  const previewHeroes = [
+  // Preview packs belong only to the library, outside the playable and statistics rosters.
+  const otherworldHeroes = [
     {name:'夏洛特·布蕾', alias:'镜子人', portrait:'assets/generals/brulee.jpg',
       faction:'贼', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
       tags:['BIG MOM海贼团','人类','能力者']},
@@ -2021,29 +2021,44 @@
     {name:'光月时', alias:'时夫人', portrait:'assets/generals/toki.jpg',
       faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
       tags:['和之国','人类','能力者']}
-  ].map(h=>({...h,pack:previewPack,preview:true,skills:[]}));
+  ];
+  const previewPacks = [
+    {name:'异世之旅',after:'燃烧生命',heroes:otherworldHeroes},
+    {name:'囚徒困境',after:'人人果实',type:'补充包',heroes:[
+      {name:'缇娜', alias:'黑槛', faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
+        tags:['人类','能力者']},
+      {name:'福禄寿', alias:'御庭番众队长', faction:'贼', baseHp:3, gender:'男', rarity:'稀有', ability:'打',
+        tags:['凯多海贼团','御庭番众','大蛇','和之国','人类']},
+      {name:'雷藏', alias:'雾之雷藏', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
+        tags:['和之国','佐乌','人类','赤鞘九侠']}
+    ]}
+  ];
+  const libraryPacks = packs.flatMap(name=>[
+    {name,heroes:generals.filter(h=>h.pack===name)},
+    ...previewPacks.filter(p=>p.after===name).map(p=>({
+      name:p.name, type:p.type, preview:true,
+      heroes:p.heroes.map(h=>({...h,pack:p.name,preview:true,skills:[],keywords:[p.type,h.portrait ? '' : '立绘暂无']}))
+    }))
+  ]);
+  const libraryHeroes = new Map(libraryPacks.flatMap(p=>p.heroes.map(h=>[h.name,h])));
 
   function showLibrary() {
-    const library = [...generals,...previewHeroes];
-    const preview = `<details open class="hero-pack pack-preview">
-        <summary>${previewPack}<small></small><strong>即将推出</strong></summary>
-        <div class="hero-picker">${previewHeroes.map(h=>heroChoice(h,true)).join('')}</div>
-      </details>`;
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
       <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
         ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
-      ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
-        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>
-        ${pack==='燃烧生命' ? preview : ''}`).join('')}
+      ${libraryPacks.map(({name,heroes,preview,type})=>`<details open class="hero-pack${preview ? ' pack-preview' : ''}">
+        <summary>${name}${type ? `<small>${type}</small>` : ''}<small class="pack-count"></small>${preview ? '<strong>即将推出</strong>' : ''}</summary>
+        <div class="hero-picker">${heroes.map(h=>heroChoice(h,true)).join('')}</div>
+      </details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();
       const camp = $('faction-filter').value;
       for (const btn of archive.querySelectorAll('[data-hero],[data-preview]')) {
-        const h = library.find(h=>h.name===(btn.dataset.hero || btn.dataset.preview));
+        const h = libraryHeroes.get(btn.dataset.hero || btn.dataset.preview);
         const status = h.preview ? '即将推出 可选角色预告' : '';
         btn.hidden = (camp && camp!==h.faction) ||
           ![h.name,h.alias,h.pack,h.ability,status,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
@@ -2051,7 +2066,7 @@
       for (const group of archive.querySelectorAll('details')) {
         const count = group.querySelectorAll('button:not([hidden])').length;
         group.hidden = !count;
-        group.querySelector('small').textContent = count+' 名';
+        group.querySelector('.pack-count').textContent = count+' 名';
       }
       $('no-heroes').hidden = !!archive.querySelector('details:not([hidden])');
     };
@@ -2429,11 +2444,11 @@
   archive.onclick = e=>{
     const btn = e.target.closest('button');
     if (btn?.dataset.preview) {
-      const h = previewHeroes.find(h=>h.name===btn.dataset.preview);
-      modal(previewPack+' · 即将推出',`
+      const h = libraryHeroes.get(btn.dataset.preview);
+      modal(h.pack+' · 即将推出',`
         <section class="preview-detail">
           ${heroHeader(h,true)}
-          <p>暂未开放对局选用。</p>
+          <p>${h.portrait ? '' : '立绘暂无，'}暂未开放对局选用。</p>
         </section>`);
     }
     if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
