@@ -1872,8 +1872,8 @@
 
   // Keep previews out of the playable roster and match statistics.
   const libraryHeroes = [...generals, {
-    name:'蒙奇·D·路飞', alias:'五档', pack:'人人果实', faction:'贼', upcoming:true,
-    portrait:'assets/generals/luffy_gear5.jpg', skills:[], tags:['草帽一伙','五档路飞','五挡','Luffy','即将登场']
+    name:'蒙奇·D·路飞（五档）', pack:'人人果实', faction:'贼', upcoming:true,
+    portrait:'assets/generals/luffy_gear5.jpg', skills:[], tags:['草帽一伙','五档路飞','路飞五档','五挡','Luffy','即将登场']
   }];
   function showLibrary() {
     archive.innerHTML = `<div class="shelf-tools">
@@ -1934,7 +1934,7 @@
   function showHero(h) {
     if (h.upcoming) return modal('即将登场',`<section class="hero-teaser">
       ${portraitButton(h)}
-      <div><b>${h.name}</b><small>${h.alias}</small></div>
+      <b>${h.name}</b>
     </section>`);
     const changes = HeroHistory.select(h.name);
     const count = Object.values(HeroQA[h.name]).flat().length;

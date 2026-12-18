@@ -2019,6 +2019,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #archive .art-choice { font-size:clamp(13px,2.05cqw,19px); border-color:#ccab69; box-shadow:0 6px 14px #0005; }
 #archive .art-choice span {
   --char-width:calc((100cqw - 7px) / var(--chars));
+  font-feature-settings:"palt";
   font-size:clamp(11.5px,var(--char-width),1em);
   letter-spacing:clamp(-.075em,var(--char-width) - 1em,0px);
   white-space:normal; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance;
@@ -2034,11 +2035,10 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #panel:has(.hero-teaser) { width:min(92vw,380px); }
 .hero-teaser { display:grid; justify-items:center; gap:14px; text-align:center; }
 .hero-teaser .zoom-art { width:min(100%,40dvh,270px); }
-.hero-teaser b { font:700 23px var(--serif); }
-.hero-teaser small { display:block; margin-top:4px; color:#885226; }
+.hero-teaser b { font:700 23px var(--serif); word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; }
 @media (max-height:480px) and (orientation:landscape) {
   .hero-teaser { grid-template-columns:1fr 1fr; align-items:center; }
-  .hero-teaser b { font-size:19px; }
+  .hero-teaser b { font-size:16px; }
 }
 #archive summary { font:600 19px var(--serif); padding:16px 0 13px; color:var(--gold); }
 #archive summary small { color:#d7dbce; font-size:14px; }
