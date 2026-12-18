@@ -2592,6 +2592,46 @@ test('五谷丰登亮牌位置不变，按实体牌标记领取者，无懈跳�
   assert.equal(g.discard.at(-1),revealed[2]);
 });
 
+test('五谷丰登好牌已被取走，只剩毒时人机不会替对手无懈',()=>{
+  const g=setup(),[p,q]=g.players;
+  const poison=card('毒'),peach=card('药'),counter=card('驳令');
+  p.hand=[counter];
+  g.pile=[card('攻'),poison,peach];
+  exhaust(g.mass(p,'分粮',[],[p,q]),req=>bot(g,req));
+  assert.deepEqual(p.hand,[counter,peach]);
+  assert.deepEqual(q.hand,[poison]);
+  assert.equal(g.discard.length,0);
+});
+
+test('五谷丰登人机只按剩余可选的明牌判断是否值得无懈',()=>{
+  const g=setup(),[p,q]=g.players;
+  const counter=card('驳令'),poison=card('毒'),peach=card('药');
+  const respond=(other,cancelled=false)=>bot(g,{type:'reply',p,other,options:[counter],
+    need:'驳令',trick:'分粮',cancelled});
+  g.harvest=new Map([[poison,null],[peach,null]]);
+  assert.equal(respond(q),counter);
+  assert.equal(respond(p,true),counter);
+  g.concealed.set(peach,[q]);
+  assert.equal(respond(q),null);
+  g.concealed.delete(peach);
+  g.harvest.set(peach,p);
+  assert.equal(respond(q),null);
+  assert.equal(respond(q,true),null);
+  assert.equal(respond(p,true),null);
+  assert.equal(respond(p),counter);
+  q.support=3;
+  assert.equal(respond(q),counter);
+  q.support=0;
+  g.harvest.set(card('毒'),null);
+  assert.equal(respond(q),null);
+  g.harvest.set(card('折戟'),null);
+  assert.equal(respond(q),null);
+  assert.equal(respond(p,true),null);
+  g.harvest.clear();
+  assert.equal(respond(q),null);
+  assert.equal(respond(p),null);
+});
+
 test('寂静中五谷丰登只为可选角色亮牌，组外看不到牌面',()=>{
   const g=setup(), [me,p,q]=g.players;
   g.phase='出牌';

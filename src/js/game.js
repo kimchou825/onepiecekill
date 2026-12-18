@@ -1743,7 +1743,7 @@ const ZhuLu = (() => {
         } else if (name === '休整') {
           yield* this.heal(t,p);
         } else if (name === '分粮') {
-          const score = c => c.name === '毒' ? -1 : value(this,t,c);
+          const score = c => harvestValue(this,t,t,c);
           const best = this.quietFor(t) ? pool[0] : pool.slice().sort((a,b) => score(b)-score(a))[0];
           const choice = yield* this.choose(t,name,'选一张牌加入手牌。',pool,best);
           if (choice) {
@@ -2198,6 +2198,31 @@ const ZhuLu = (() => {
     }
     return Math.max(0,Math.min(7,gain*0.75));
   }
+  // Poison is expensive to discard, but a liability to acquire. Assess
+  // another recipient's equipment using only what the responder can see.
+  function harvestValue(g,viewer,t,c) {
+    if (c.name==='毒') return -1;
+    if (c.name==='整军') return 7;
+    if (viewer!==t && cards[c.name].slot) {
+      return gearPower(t,c)>0 ? Math.max(0,equipGain(g,viewer,t,c)*.75) : 0;
+    }
+    return value(g,t,c);
+  }
+
+  function harvestCounter(g,p,target,friendly,cancelled,counter) {
+    let best=-Infinity;
+    for (const [card,recipient] of g.harvest || []) {
+      if (recipient) continue;
+      if (g.isHidden(card,p)) return null;
+      best=Math.max(best,harvestValue(g,p,target,card));
+    }
+    if (best===-Infinity) return null;
+    // Only poison remains. Don't spend a counter to spare an opponent or
+    // to force the poison back onto someone who already avoided it.
+    if (best<0) return friendly && !cancelled ? counter : null;
+    if (best<value(g,p,counter)) return null;
+    return friendly===cancelled ? counter : null;
+  }
   const byCost = (g,p) => (a,b)=>value(g,p,a)-value(g,p,b);
   const cheap = (g,p,list) => list.slice().sort(byCost(g,p))[0];
 
@@ -2397,12 +2422,13 @@ const ZhuLu = (() => {
       if (request.borrowed && (friendly || loss(g,p,p,slot(p,'武器'))<0)) return null;
       if (request.need === '驳令') {
         if (!request.trick) return null;
+        if (request.trick==='分粮') return harvestCounter(g,p,other,friendly,request.cancelled,options[0]);
         const impact=['拆营','夺粮','互市'].includes(request.trick) ?
           [...other.gear,...other.delays].map(c=>loss(g,p,other,c)) : [];
         const canHelp=impact.some(n=>n<0) && (
           (request.actor && (threat(g,p,request.actor)<0)===friendly) ||
           (!other.hand.length && impact.every(n=>n<=0)));
-        const beneficial = canHelp || ['休整','整军','解毒','易装','分粮'].includes(request.trick) ||
+        const beneficial = canHelp || ['休整','整军','解毒','易装'].includes(request.trick) ||
           (request.trick === '连营' && other.linked);
         const shouldBlock = friendly !== beneficial;
         if (shouldBlock === request.cancelled) return null;
