@@ -348,9 +348,12 @@
 
   function markRail(items) {
     if (!items.length) return '';
-    return `<span class="mark-rail" style="--marks:${items.length}" aria-hidden="true">${items.map(
-      ({kind,text})=>`<b class="${kind}">${text}</b>`
-    ).join('')}</span>`;
+    const badges = items.map(({kind,text})=>{
+      // Digits take less room than full-width characters in the badge font.
+      const chars = text.length - .35 * (text.match(/\d/g)?.length || 0);
+      return `<b class="${kind}" style="--chars:${chars}">${text}</b>`;
+    });
+    return `<span class="mark-rail" style="--marks:${items.length}" aria-hidden="true">${badges.join('')}</span>`;
   }
 
   function general(p, detail = false) {
