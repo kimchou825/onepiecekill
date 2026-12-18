@@ -16,22 +16,21 @@ fi
 git diff --exit-code "$@" "$CACHED_COMMIT_REF" "$COMMIT_REF" -- \
   netlify/ ':(exclude)netlify/ignore.sh' netlify.toml package.json package-lock.json >/dev/null || exit 1
 
-# The service consumes general names, the identity distribution, totals and
+# The roster comes from GitHub at runtime. Check identity distribution, totals and
 # validSeats. Compare those inputs without running code from either revision
 # or requiring Node before Netlify has installed the build environment.
 report_inputs() {
   git show "$1:${2}game.js" | awk '
     /^  const identities = / { print; ids++ }
-    /^  generals[.]push\(\{/ { entries++ }
-    /^    name:\047[^\047]+\047,/ { split($0, fields, /\047/); print fields[2]; names++ }
-    END { if (ids != 1 || names < 8 || names != entries) exit 1 }
+    END { if (ids != 1) exit 1 }
   ' || return 1
   git show "$1:${2}stats.js" | awk '
     /^  const roles = / { print; roles++ }
+    /^  const scored = / { print; scored++ }
     /^  function (validSeats|totals)\(/ { inside=1; validators++ }
     inside { print }
     /^  }$/ { inside=0 }
-    END { if (roles != 1 || validators != 2 || inside) exit 1 }
+    END { if (roles != 1 || scored != 1 || validators != 2 || inside) exit 1 }
   '
 }
 

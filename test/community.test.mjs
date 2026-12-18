@@ -5,6 +5,10 @@ import leaderboard from '../netlify/functions/leaderboard.mjs';
 import Community from '../src/js/community.js';
 import MatchSync from '../src/js/sync.js';
 import game from '../src/js/game.js';
+import {parseRoster,rosterCache} from '../netlify/roster.mjs';
+
+const publicRoster='https://raw.githubusercontent.com/kimchou825/onepiecekill/main/src/data/generals.json';
+const manifest={active:[...game.generals.map(h=>h.name),'新武将'],retired:['旧武将']};
 
 const url='https://example.netlify.app/api/matches';
 const root='https://api.github.com/repos/kimchou825/onepiecekill-stats';
@@ -24,6 +28,12 @@ function repo(t,{privateRepo=true}={}) {
   let conflicts=0,writes=0;
   t.mock.method(globalThis,'fetch',async(path,opts)=>{
     assert.equal(opts.redirect,'error');
+    if (path.startsWith(publicRoster+'?t=')) {
+      assert.equal(opts.credentials,'omit');
+      assert.equal(new Headers(opts.headers).has('authorization'),false);
+      assert.match(new URL(path).search,/^\?t=\d+$/);
+      return Response.json(manifest);
+    }
     assert.equal(opts.headers.Authorization,'Bearer '+secret);
     if (path==='https://api.github.com/user') return Response.json(owner);
     if (path===root) return Response.json(meta);
@@ -145,13 +155,13 @@ test('默认提交新结算，离线重试沿用同一编号，关闭上传清�
   assert.equal(requests[3].opts.keepalive,true);
 });
 
-test('战绩服务就绪检查只核对私有仓库，不会添加对局或返回仓库数据',async t=>{
+test('战绩服务就绪检查核对名单和私有仓库，不会添加对局或返回仓库数据',async t=>{
   const db=repo(t);
   const res=await submit(row,'HEAD');
   assert.equal(res.status,204);
   assert.equal(await res.text(),'');
   assert.equal(db.files.size,0);
-  assert.equal(globalThis.fetch.mock.callCount(),1);
+  assert.equal(globalThis.fetch.mock.calls.filter(c=>c.arguments[0]===root).length,1);
 });
 
 test('服务检查不发送战绩或凭据，不接受错误页面',async()=>{
@@ -295,4 +305,58 @@ test('公开榜单拒绝无效参数、写请求、非私有仓库，网络错�
   assert.equal((await leaderboard(new Request(boardURL))).status,503);
   await assert.rejects(Community.leaderboard(url,row.version,undefined,async()=>new Response(null,{status:503})));
   await assert.rejects(Community.leaderboard(url,row.version,undefined,async()=>Response.json({periods:{}})));
+});
+
+test('GitHub 新武将无需打包进函数即可上报和排行，旧名仅兼容历史战绩',async t=>{
+  const db=repo(t);
+  const replace=name=>({...row,version:'123456781234',
+    seats:[[name,...row.seats[0].slice(1)],...row.seats.slice(1)]});
+  const old={...replace('旧武将'),time:1,id:row.id.slice(0,-1)+'5'};
+  db.files.set('a.json',{type:'file',sha:'old',encoding:'base64',content:Buffer.from(JSON.stringify({
+    format:'canghai-community-v1',matches:[old]})).toString('base64')});
+  assert.equal((await submit(replace('未知武将'))).status,400);
+  assert.equal((await submit(replace('旧武将'))).status,400);
+  assert.ok(globalThis.fetch.mock.calls.every(c=>c.arguments[0].startsWith(publicRoster)));
+  assert.equal((await submit(replace('新武将'))).status,204);
+  const stats=await Community.leaderboard(url,old.version,undefined,path=>leaderboard(new Request(path)));
+  assert.equal(stats[0].count,2);
+  for (const name of ['新武将','旧武将']) assert.equal(stats[0].all.get(name).all.games,1);
+  assert.equal(db.counts().writes,1);
+  assert.equal(globalThis.fetch.mock.calls.filter(c=>c.arguments[0].startsWith(publicRoster)).length,1);
+});
+
+test('名单并发读取合并，新版本立即刷新，短暂断网沿用上次有效名单，过期后拒绝',async()=>{
+  let now=0, calls=0;
+  const read=rosterCache(async()=>{
+    calls++;
+    if (calls>2) throw Error('offline');
+    return parseRoster(calls===1 ? {...manifest,active:manifest.active.slice(0,-1)} : manifest);
+  },()=>now);
+  const [a,b]=await Promise.all([read('v1'),read('v1')]);
+  assert.equal(a,b);
+  assert.equal(a.active.has('新武将'),false);
+  now+=5000;
+  assert.equal(await read('v1'),a);
+  assert.equal(calls,1);
+  assert.ok((await read('v2')).active.has('新武将'));
+  assert.equal(calls,2);
+  now+=61000;
+  const cached=await read('v2');
+  assert.ok(cached.stale && cached.active.has('新武将'));
+  now+=900000;
+  await assert.rejects(read('v2'),/offline/);
+  await assert.rejects(rosterCache(async()=>{throw Error('offline');})(),/offline/);
+});
+
+test('拒绝损坏的名单，未能核对的新名字返回可重试错误，不写入战绩',async t=>{
+  for (const active of [[],manifest.active.slice(0,7),...['','重复',null,'旧武将','<p>'].map(name=>
+    [...manifest.active,name,name==='重复'?name:'其他'])]) {
+    assert.throws(()=>parseRoster({...manifest,active}));
+  }
+  process.env.CANGHAI_STATS_TOKEN='github_pat_test';
+  const mock=t.mock.method(globalThis,'fetch',async()=>Response.json({active:[]}));
+  const res=await submit({...row,version:'012300000000',seats:[['待发布',...row.seats[0].slice(1)],...row.seats.slice(1)]});
+  assert.equal(res.status,503);
+  assert.equal(mock.mock.callCount(),1);
+  assert.ok(mock.mock.calls[0].arguments[0].startsWith(publicRoster));
 });

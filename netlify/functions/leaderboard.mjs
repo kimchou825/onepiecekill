@@ -1,4 +1,5 @@
-import {origin,base,format,valid,token,connect} from '../repository.mjs';
+import {origin,base,format,validSaved,token,connect} from '../repository.mjs';
+import {roster} from '../roster.mjs';
 import stats from '../../src/js/stats.js';
 
 export const config = {
@@ -10,7 +11,7 @@ const headers={'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store'};
 const empty=status=>new Response(null,{status,headers});
 const directory=base+'/contents/community-v1';
 
-async function readMatches(github) {
+async function readMatches(github,names) {
   const listing=await github(directory);
   if (listing.status===404) return [];
   if (!listing.ok) throw new Error();
@@ -24,7 +25,7 @@ async function readMatches(github) {
     const data=JSON.parse(Buffer.from(info.content,'base64').toString('utf8'));
     if (data.format!==format || !Array.isArray(data.matches)) throw new Error();
     return data.matches.filter(row=>{
-      if (!valid(row,true) || row.id[0]!==name[0] || seen.has(row.id)) throw new Error();
+      if (!validSaved(row,names) || row.id[0]!==name[0] || seen.has(row.id)) throw new Error();
       seen.add(row.id);
       return row.tutorial!==true && row.seats[0].length===4;
     });
@@ -46,7 +47,8 @@ export default async function handler(request) {
   const secret=token();
   if (!secret?.startsWith('github_pat_')) return empty(503);
   try {
-    const rows=await readMatches(await connect(secret));
+    const names=await roster(version);
+    const rows=await readMatches(await connect(secret),names.all);
     const periods={0:summarize(rows),current:summarize(rows.filter(r=>r.version===version))};
     for (const n of [30,100]) {
       if (rows.length>n) periods[n]=summarize(rows.slice(0,n));

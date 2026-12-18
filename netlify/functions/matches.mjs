@@ -1,4 +1,5 @@
-import {origin,base,format,valid,token as getToken,connect} from '../repository.mjs';
+import {origin,base,format,validShape,validSaved,token as getToken,connect} from '../repository.mjs';
+import {roster} from '../roster.mjs';
 import stats from '../../src/js/stats.js';
 
 export const config = {
@@ -15,6 +16,8 @@ const headers={
 const reply=status=>new Response(null,{status,headers});
 
 async function handleRepository(row,token) {
+  const names=await roster(row?.version);
+  if (row && !row.seats.every(([name])=>names.active.has(name))) return reply(names.stale ? 503 : 400);
   const github=await connect(token);
   if (!row) return reply(204);
 
@@ -31,7 +34,7 @@ async function handleRepository(row,token) {
       sha=info.sha;
       const data=JSON.parse(Buffer.from(info.content,'base64').toString('utf8'));
       if (data.format!==format || !Array.isArray(data.matches) ||
-          !data.matches.every(m=>valid(m,true) && m.id[0]===shard)) return reply(503);
+          !data.matches.every(m=>validSaved(m,names.all) && m.id[0]===shard)) return reply(503);
       matches=data.matches;
       const old=matches.find(m=>m.id===row.id);
       if (old) return reply(old.version===row.version && old.winner===row.winner && old.tutorial===row.tutorial &&
@@ -65,7 +68,7 @@ export default async function handler(request) {
     const body=await request.arrayBuffer();
     if (body.byteLength>2048) return reply(413);
     row=JSON.parse(new TextDecoder().decode(body));
-    if (!valid(row)) return reply(400);
+    if (!validShape(row)) return reply(400);
     // Acknowledge obsolete retries so old clients can drain their queues.
     if (!stats.scored(row)) return reply(204);
   } catch { return reply(400); }

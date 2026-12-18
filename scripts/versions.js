@@ -18,7 +18,19 @@ function versionAssets(html) {
   });
 }
 
+// Keep retired names for validating existing records after a rename or removal.
+function rosterJSON(previous) {
+  const active=require('../src/js/game').generals.map(h=>h.name);
+  const old=previous ? JSON.parse(previous) : {active:[],retired:[]};
+  const retired=[...old.retired,...old.active].filter(name=>!active.includes(name)).sort();
+  return JSON.stringify({active,retired},null,2)+'\n';
+}
+
 if (require.main === module) {
+  const roster=path.join(root,'src/data/generals.json');
+  const old=fs.existsSync(roster) ? fs.readFileSync(roster,'utf8') : null;
+  const names=rosterJSON(old);
+  if (old!==names) fs.writeFileSync(roster,names);
   const qa = path.join(root,'src/js/hero-qa.js');
   const script = require('./hero-qa').qaScript();
   if (!fs.existsSync(qa) || fs.readFileSync(qa,'utf8')!==script) fs.writeFileSync(qa,script);
@@ -27,4 +39,4 @@ if (require.main === module) {
   const updated = versionAssets(source);
   if (updated !== source) fs.writeFileSync(entry,updated);
 }
-module.exports = { versionAssets, localAsset };
+module.exports = { versionAssets, localAsset, rosterJSON };
