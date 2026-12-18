@@ -903,6 +903,7 @@ test('单挑可发动寂静，双方互相可选且互见，下一回合开始�
 
 test('寂静的出牌限制和可见范围包含发动者，未选角色仍可对其用牌',()=>{
   const g=expansion(),[p,q,r]=g.players;
+  q.skills = []; // 普通目标，不受佛陀等额外限制。
   exhaust(g.offerSilence(p),req=>seatSelection(req,[q])?.answer);
   assert.deepEqual(g.silence.group,[p,q]);
   for (const [from,to] of [[p,q],[q,p]]) {
@@ -1007,6 +1008,7 @@ test('回放不会因洗牌或解除寂静暴露暗牌，暗中转交手牌也�
 test('静只在本人出牌阶段限制用牌，涵盖群体、赠予及借刀的第二目标', () => {
   const g = expansion();
   const [p,q,r] = g.players;
+  q.skills = []; // 普通目标，不受佛陀等额外限制。
   g.silence={owner:p,group:[p,q]};
   q.gear.push(card('麒麟弓'));
   assert.deepEqual(g.plan(p,card('攻')).targets,[q]);
@@ -2445,6 +2447,7 @@ test('借刀杀人出牌前锁定持武器者与其可攻击对象，选错顺�
 
 test('借刀杀人第二人可以是使用者，遵守静、藏及船只距离，无懈后不出杀也不交武器',()=>{
   const g=expansion(), [p,q,r]=g.players;
+  q.skills = []; // 普通目标，不受佛陀等额外限制。
   const trick=card('借势'),weapon=card('诸葛连弩'),attack=card('攻');
   p.hand=[trick];q.gear=[weapon];q.hand=[attack];
   g.silence={owner:p,group:[p,q]};

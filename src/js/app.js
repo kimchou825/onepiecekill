@@ -307,8 +307,8 @@
       if (claim.doubters.has(p)) effects.push('疑');
     }
     if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
+    if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
     if (p.linked) statuses.push('连环');
-    if (p.faceDown) statuses.push('背面朝上');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
     const tags = statuses.slice(0,4).map((s,i) => i === 3 && statuses.length > 4
@@ -321,6 +321,8 @@
       <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
         ${p.portrait ? `<img alt="" draggable="false" src="${p.portrait}">` : icon('cloud-border')}
       </span>
+      ${!detail && p.alive && (p.faceDown || (step.focus===p && step.cue?.flip)) ?
+        `<span class="turn-back${p.faceDown?' down':''}" aria-hidden="true">${icon('crest')}<span>翻面</span></span>` : ''}
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
@@ -352,7 +354,7 @@
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
+      p.faceDown && '背面朝上',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
@@ -488,18 +490,24 @@
       <span class="ornament"></span>
     </span>`;
   }
+  function buddhaHint(c) {
+    if (!game.buddhaSeals.length || !game.matchesBuddha(me,c)) return '';
+    if (game.active===me) return '大佛';
+    return !game.buddhaSeals.some(s=>s.hidden) && game.blockedHand(me,c) ? '禁用' : '';
+  }
   function handCard(c) {
     const chosen = selected.includes(c);
     const stored = me.cargo.includes(c);
     const conversion = game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
       step.type==='play' && game.canDose(me,c) ? '服毒' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
+    const hint = buddhaHint(c);
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
     return `<button class="card${convertedClass}${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,conversion)}</button>`;
+      data-card="${c.id}" aria-label="${stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
   }
   function seatPrompt() {
     const {title,reason,promptCard} = seatRequest;
@@ -762,6 +770,8 @@
       options.map(option=>`<li>${skillInline(option)}</li>`).join('') + '</ol>';
   }
   function skillSheet(h,compact=false) {
+    const seals = h===game?.active && game.buddhaSeals.length ?
+      `<p class="form-state">大佛 · ${game.buddhaSeals.map(s=>s.hidden?'暗牌':s.suit+s.rank).join('、')} · 本回合有效</p>` : '';
     const state=h.derived && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
@@ -770,10 +780,10 @@
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${skillText(name)}</section>`).join('');
-    if (!h.derived || compact) return state+current;
+    if (!h.derived || compact) return seals+state+current;
     const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>
       <small>${rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : '变形'}</small>${skillText(name)}</section>`).join('');
-    return state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}>
+    return seals+state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}>
       <summary>衍生技 · 变形与蓝波</summary>
       ${rows}</details>`;
   }
@@ -1222,6 +1232,7 @@
         </div>
       </div>
       ${heroTags(p)}
+      ${p.faceDown ? '<p><b>背面朝上</b> · 若轮到该角色时仍为背面，翻回正面并跳过该回合。</p>' : ''}
       ${declarationInfo(p)}
       ${gearPanel(p)}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
@@ -1381,12 +1392,15 @@
         : dose
           ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
           : skillInline(cardEffect(c.name));
+    const hint = el.closest('#hand') && buddhaHint(c);
+    const restriction = hint==='大佛' ? '<span>大佛 · 使用此牌时可选无法被响应或摸一张牌。</span>' :
+      hint==='禁用' ? '<span>大佛 · 本回合不能使用或打出此手牌，可以弃置。</span>' : '';
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;
     const label = gear ? ' · '+slotLabel(gear) : '';
     const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
-    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b><span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}<span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);

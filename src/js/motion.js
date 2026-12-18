@@ -7,14 +7,18 @@ const TableMotion = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const seat = id => document.querySelector(`[data-seat="${id}"]`);
   let speed = 1;
+  const turning = new Set();
 
   function setSpeed(value) {
     speed = value;
+    for (const a of turning) a.updatePlaybackRate(speed);
     for (const a of layer.getAnimations({subtree:true})) a.updatePlaybackRate(speed);
   }
   function clear() {
     for (const a of layer.getAnimations({subtree:true})) a.cancel();
     layer.replaceChildren();
+    for (const a of turning) a.cancel();
+    turning.clear();
     for (const card of document.querySelectorAll('#hand .dealing')) card.classList.remove('dealing');
   }
   reduced.addEventListener('change',clear);
@@ -289,12 +293,34 @@ const TableMotion = (() => {
     ],700).onfinish = () => badge.remove();
   }
 
+  // Swap faces edge-on. The resting face comes from game state, even after a redraw.
+  function flipSeat(p) {
+    const panel = seat(p.id).querySelector('.general');
+    const back = panel.querySelector('.turn-back');
+    if (!back) return;
+    const angle = p.faceDown ? 90 : -90;
+    const tilt = (degrees,scale)=>`perspective(650px) rotateY(${degrees}deg) scale(${scale})`;
+    turning.add(animate(panel,[
+      {transform:tilt(0,1),easing:'ease-in'},
+      {transform:tilt(angle,1.12),offset:.5},
+      {transform:tilt(-angle,1.12),offset:.5,easing:'ease-out'},
+      {transform:tilt(0,1)}
+    ],700));
+    turning.add(animate(back,[
+      {opacity:Number(!p.faceDown)},
+      {opacity:Number(!p.faceDown),offset:.5},
+      {opacity:Number(p.faceDown),offset:.5},
+      {opacity:Number(p.faceDown)}
+    ],700));
+  }
+
   function play({cue,focus,card},face) {
     if (!cue) return;
     if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) draw(focus.id,cue.count);
     if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus.id,cue);
     if (reduced.matches) return;
+    if (cue.flip) flipSeat(focus);
     if (cue.kind === 'judge') judgment(card,face);
     if (cue.kind === 'use') use(cue,card,face);
     if (cue.kind === 'move') transfer(cue,card,face);
