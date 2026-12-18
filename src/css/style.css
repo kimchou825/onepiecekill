@@ -1980,6 +1980,12 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   box-shadow:inset 0 0 8vw #00101066;
 }
 #home .sea-frame { inset:clamp(9px,2.2vmin,24px); border-color:#edc58369; }
+.release-version {
+  position:absolute; right:max(5vmin,22px,env(safe-area-inset-right));
+  bottom:max(4.6vmin,18px,env(safe-area-inset-bottom));
+  color:#f6d89c; font:600 clamp(12px,1.6vmin,16px)/1.3 var(--serif);
+  letter-spacing:.08em; text-shadow:0 1px 3px #031614;
+}
 .home-tools { position:absolute; top:max(4.6vmin,env(safe-area-inset-top)); right:max(5vmin,env(safe-area-inset-right)); display:flex; gap:10px; }
 .home-tools button {
   display:flex; align-items:center; justify-content:center; gap:6px; padding:0 14px;
