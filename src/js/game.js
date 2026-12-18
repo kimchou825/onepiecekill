@@ -1120,11 +1120,12 @@ const ZhuLu = (() => {
       if (name === '借势') {
         const victims = new Map();
         for (const holder of this.living) {
-          if (holder === p || !weapon(holder) || !this.canTarget(p,holder,name)) continue;
+          const blade = slot(holder,'武器');
+          if (holder === p || !blade || this.isHidden(blade,p) || !this.canTarget(p,holder,name)) continue;
           const inRange = this.inReach(holder,p);
           if (inRange.length) victims.set(holder,inRange);
         }
-        return victims.size ? {min:2,max:2,targets:[...victims.keys()],victims} : no('没有能出杀的持武器角色');
+        return victims.size ? {min:2,max:2,targets:[...victims.keys()],victims} : no('没有符合条件且武器可见的角色');
       }
       const blocked = new Map();
       const targets = this.living.filter(q => {

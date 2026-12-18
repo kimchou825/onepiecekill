@@ -2501,6 +2501,54 @@ test('借刀杀人出牌前锁定持武器者与其可攻击对象，选错顺�
   assert.deepEqual(g.discard,[trick]);
 });
 
+test('借刀杀人不能用不可见的暗装锁定持武器者，强行出牌不消耗手牌',()=>{
+  const g=setup(), [p,q,r,s]=g.players;
+  const trick=card('借势'),blade=card('青釭剑');
+  g.phase='出牌';
+  g.active=q;
+  g.silence={owner:r,group:[q,r]};
+  exhaust(g.equip(q,blade));
+  p.hand=[trick];
+  g.active=p;
+  assert.ok(g.isHidden(blade,p));
+  const plan=g.plan(p,trick);
+  assert.ok(plan.reason);
+  assert.deepEqual(plan.targets,[]);
+  assert.equal(bot(g,{type:'play',p}),null);
+  assert.throws(()=>g.play(p,trick,[q,r]).next(),/借刀杀人/);
+  assert.deepEqual(p.hand,[trick]);
+  assert.deepEqual(q.gear,[blade]);
+  const virtual=g.freedomTrick(p).next().value;
+  assert.ok(!virtual.options.some(c=>c.name==='借势'));
+
+  // A visible weapon remains legal alongside hidden armor. Hidden weapons
+  // do not stop their owners from being the second (Slash) target.
+  s.gear=[card('青釭剑'),card('藤甲')];
+  g.conceal(s.gear[1]);
+  const mixed=g.plan(p,trick);
+  assert.deepEqual(mixed.targets,[s]);
+  assert.ok(validTargets(mixed,[s,q]));
+  assert.equal(bot(g,{type:'play',p}).targets[0],s);
+});
+
+test('借刀杀人按出牌者视角判断武器可见性，静结束后仍保留原可见范围',()=>{
+  const g=setup(), [p,q,r,s]=g.players;
+  const blade=card('诸葛连弩'),trick=card('借势');
+  q.gear=[blade];
+  g.silence={owner:r,group:[q,r]};
+  g.conceal(blade);
+  g.phase='出牌';
+  g.active=r;
+  assert.ok(validTargets(g.plan(r,trick),[q,r]));
+  g.silence=null;
+  assert.ok(validTargets(g.plan(r,trick),[q,r]));
+  assert.ok(g.plan(p,trick).reason);
+  g.active=s;
+  s.hand=[trick];
+  assert.ok(g.plan(s,trick).reason);
+  assert.equal(bot(g,{type:'play',p:s}),null);
+});
+
 test('借刀杀人第二人可以是使用者，遵守静、藏及船只距离，无懈后不出杀也不交武器',()=>{
   const g=expansion(), [p,q,r]=g.players;
   q.skills = []; // 普通目标，不受佛陀等额外限制。
