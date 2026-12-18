@@ -3624,6 +3624,32 @@ test('大话人机按公开座次、体力、防御和首死记录加权，既�
   assert.ok(sample()[1]<seats[1]);
 });
 
+test('大话预言目标由人机控制时选怀疑，其他角色照常投票',()=>{
+  const g=nolandGame(), owner=g.players[0];
+  const target=g.players.find(t=>t.role==='忠');
+  g.random=()=>0; // 即使其他角色都会相信船长，预言目标也应怀疑。
+  exhaust(g.declare(owner),req=>{
+    if (req.type==='pick') return req.p===owner ? target : bot(g,req);
+  });
+  assert.deepEqual([...g.declaration.doubters],[target]);
+  assert.equal(g.declaration.believers.size,6);
+});
+
+test('大话预言目标可手动选择相信，托管时选怀疑',()=>{
+  const g=setup(), [me,owner]=g.players;
+  owner.skills=['大话'];
+  g.random=()=>0;
+  exhaust(g.declare(owner),req=>{
+    if (req.type!=='pick') return;
+    if (req.p===owner) return me;
+    if (req.p!==me) return bot(g,req);
+    assert.deepEqual(req.options,['相信','怀疑']);
+    assert.equal(bot(g,req),'怀疑');
+    return '相信';
+  });
+  assert.ok(g.declaration.believers.has(me));
+});
+
 test('大话双向固定距离为1，不影响其他配对、自己或死亡后的距离',()=>{
   const g=nolandGame('忠'), [p,q,r,,,target]=g.players;
   target.gear=[card('绝影')];

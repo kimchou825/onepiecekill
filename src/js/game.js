@@ -1408,7 +1408,7 @@ const ZhuLu = (() => {
       yield this.event(statement,target,null,{kind:'status',label:'大话'});
       for (const voter of seats.slice(1)) {
         const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。猜中时声明者增加1点体力上限。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的【杀】并摸一张牌。';
-        const chance = threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
+        const chance = voter===target ? 0 : threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
         const vote = yield* this.choose(voter,'大话',reason,['相信','怀疑'],this.random()<chance?'相信':'怀疑');
         (vote==='相信' ? believers : doubters).add(voter);
         this.record(voter.name+' 选择了'+vote+'。');
