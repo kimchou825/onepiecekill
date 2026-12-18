@@ -308,6 +308,49 @@ test('一张牌命中多张烹时逐张受伤、弃置、选人，花色和点�
   for (const mark of [rank,suit,both]) assert.equal(g.discard.filter(c=>c===mark).length,1);
 });
 
+test('烹刑单挑也能放弃选人，先受火伤并弃烹，人机不会给对手送牌',()=>{
+  const {g,p}=table('反');
+  const enemy=g.lord;
+  for (const t of g.players) t.alive=t===p || t===enemy;
+  enemy.hp=1;
+  const mark=card();
+  p.cooking.push(mark);
+  let asked=false;
+  run(g.triggerCooking(enemy,card()),req=>{
+    if (req.title!=='烹刑') return;
+    asked=true;
+    assert.equal(req.optional,true);
+    assert.deepEqual(req.options,[enemy]);
+    assert.equal(p.hp,p.max-1);
+    assert.deepEqual(g.discard,[mark]);
+    assert.equal(bot(g,req),null);
+    return null;
+  });
+  assert.ok(asked);
+  assert.deepEqual(p.cooking,[]);
+  assert.deepEqual([enemy.hp,enemy.hand.length],[1,0]);
+});
+
+test('烹刑每张烹独立决定是否选人，放弃第一张后仍能救助队友',()=>{
+  const {g,p,q,r}=table();
+  const marks=[card('攻','♥','7'),card('闪','♠','3')];
+  p.cooking.push(...marks);
+  r.support=3;
+  r.hp=1;
+  let asks=0;
+  run(g.triggerCooking(q,card()),req=>{
+    if (req.title!=='烹刑') return;
+    assert.equal(req.optional,true);
+    assert.equal(r.hand.length,0);
+    if (++asks===1) return null;
+    assert.equal(bot(g,req),r);
+    return r;
+  });
+  assert.equal(asks,2);
+  assert.deepEqual([p.hp,r.hp,r.hand.length],[p.max-2,2,1]);
+  assert.deepEqual(g.discard,marks.slice().reverse());
+});
+
 test('多张烹插入救援后继续，已匹配的烹不重复触发，期间开国新放的烹不追溯触发',()=>{
   const {g,p,q,r}=table();
   const first=card('闪'),second=card('攻');
