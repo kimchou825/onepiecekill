@@ -1870,7 +1870,14 @@
     };
   }
 
+  function rankButtons() {
+    return Object.entries(roleNames).map(([role,name])=>
+      `<button data-rank="${role}" aria-label="${name}">${role==='all'?'':badge(role)}${name}</button>`).join('');
+  }
+
   function showTiers() {
+    const tabs = $('tier-roles');
+    tabs.innerHTML = rankButtons();
     const list = $('tier-list');
     function tile(name) {
       const h = generals.find(hero=>hero.name===name);
@@ -1880,17 +1887,24 @@
         <span><span class="tier-prefix">${name.slice(0,split)}</span>${name.slice(split)}</span>
       </button>`;
     }
-    list.innerHTML = HeroHistory.tiers.map(({rank,label,heroes})=>`
-      <section class="tier-row">
-        <h3><b>${rank}</b>${label}</h3>
-        <div class="tier-heroes">${heroes.map(tile).join('')}</div>
-      </section>`).join('');
+    function render(role) {
+      for (const button of tabs.children) button.setAttribute('aria-pressed',button.dataset.rank===role);
+      const scope = role==='all' ? '四种身份' : roleNames[role];
+      $('tier-summary').textContent = `参考${scope}的胜率、得分与支援表现，同档不分先后。`;
+      list.innerHTML = HeroHistory.tiers.map(tier=>`
+        <section class="tier-row">
+          <h3><b>${tier.rank}</b>${role==='all' ? tier.label : tier.roleLabel ?? tier.label}</h3>
+          <div class="tier-heroes">${tier[role].map(tile).join('')}</div>
+        </section>`).join('');
+      tierView.querySelector('.tier-body').scrollTop = 0;
+    }
+    for (const button of tabs.children) button.onclick = ()=>render(button.dataset.rank);
     list.onclick = e=>{
       const button = e.target.closest('[data-hero]');
       if (button) showHero(generals.find(h=>h.name===button.dataset.hero));
     };
     tierView.showModal();
-    tierView.querySelector('.tier-body').scrollTop = 0;
+    render('all');
   }
 
   function comparison({name,before,after}) {
@@ -2287,8 +2301,7 @@
           <small>上一项相同时，再比较下一项。</small><button id="reset-order">恢复默认</button>
         </div>
       </details>
-      <div class="rank-tabs">${['all',...Object.keys(roles)].map(role=>
-        `<button data-rank="${role}">${role==='all'?'综合':badge(role)+roles[role].name}</button>`).join('')}</div>
+      <div class="rank-tabs">${rankButtons()}</div>
       <div class="rank-head"><span>排名</span><span>武将</span><span class="stat-count">出场</span><span class="stat-count">胜场</span>
         <button data-sort="rate">胜率</button><button data-sort="score">场均<wbr>得分</button><button data-sort="kills">场均<wbr>击杀</button></div>
       <div id="leaders" aria-live="polite"></div>

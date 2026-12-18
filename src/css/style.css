@@ -2137,8 +2137,10 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   width:min(760px,94vw); max-height:92dvh; --pad:clamp(8px,2.5vw,20px);
 }
 #tier-view .modal-head { padding:7px max(16px,var(--pad)); }
-.tier-body { padding:0 var(--pad) var(--pad); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
-.tier-note { padding:12px 0; text-align:center; font-size:clamp(12px,2.7vw,14px); color:var(--faded); }
+#tier-roles { flex:none; margin:10px var(--pad) 0; }
+#tier-roles button:focus-visible { outline-offset:-4px; }
+.tier-body { padding:0 var(--pad) 10px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.tier-note { padding:8px 0; text-align:center; font-size:clamp(12px,2.7vw,14px); color:var(--faded); }
 .tier-note strong { color:#205044; font-size:1.1em; }
 .tier-note p { text-wrap:balance; }
 #tier-list { display:grid; gap:7px; }
@@ -2157,9 +2159,9 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   outline:1px solid #f3d59873; outline-offset:-4px;
 }
 .tier-row h3 b { font:700 clamp(19px,5vw,30px)/1.1 Georgia,serif; color:#fff4d8; text-shadow:0 2px 2px #0004; }
-.tier-heroes { display:flex; flex-wrap:wrap; padding:5px 3px; }
+.tier-heroes { display:flex; flex-wrap:wrap; justify-content:center; padding:5px 3px; }
 .tier-heroes button {
-  flex:1 0 25%; min-width:0; display:grid; justify-items:center; gap:4px; padding:3px 0; border-radius:5px;
+  flex:0 0 25%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:4px; padding:3px 0; border-radius:5px;
   font:600 clamp(11px,2vw,14px)/1.2 var(--serif); white-space:nowrap;
 }
 .tier-heroes img {
@@ -2167,9 +2169,13 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   border-radius:5px; box-shadow:0 0 0 1px #896638,0 2px 4px #52331038;
 }
 .tier-heroes button:is(:hover,:focus-visible) { background:#b98a4226; color:var(--umber); outline:1px solid #996c2c; outline-offset:-1px; }
-@media (max-width:700px) {
+@media (max-width:740px) {
   .tier-prefix { display:none; }
-  .tier-heroes button { font-size:clamp(11px,3.1vw,14px); }
+  .tier-heroes button { font-size:clamp(10px,3vw,14px); }
+  .tier-heroes button[data-hero$="】"] { letter-spacing:-.1em; }
+}
+@media (max-width:375px) {
+  .tier-heroes button[data-hero$="】"] { letter-spacing:-.2em; }
 }
 #changes-view { width:min(760px,94vw); --inset:clamp(12px,3.6vw,22px); }
 #tier-title,#changes-title { word-break:keep-all; font-size:clamp(16px,4vw,21px); letter-spacing:.02em; overflow-wrap:anywhere; }

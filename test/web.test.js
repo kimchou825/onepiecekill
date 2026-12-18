@@ -47,13 +47,18 @@ test('图鉴问答与扩展包文档一致，按武将及其技能或衍生技�
   }
 });
 
-test('图鉴梯度榜从高到低排列，每名在榜武将均有立绘且只出现一次',()=>{
+test('图鉴综合与四身份梯度榜分别分档，每名在榜武将均有立绘且只出现一次',()=>{
   const {tiers} = require('../src/js/hero-history');
-  const {generals} = require('../src/js/game');
+  const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
-  const names=tiers.flatMap(t=>t.heroes);
+  const names=tiers.flatMap(t=>t.all).sort();
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);
+  for (const role of Object.keys(roles)) {
+    assert.deepEqual(tiers.flatMap(t=>t[role]).sort(),names,role);
+    assert.ok(tiers.every(t=>t[role].length>0),role);
+    assert.notDeepEqual(tiers.map(t=>t[role]),tiers.map(t=>t.all),role);
+  }
 });
 
 test('图鉴调整记录按日期倒序，角色、分类和内容有效且不重复', () => {

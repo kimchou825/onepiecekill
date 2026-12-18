@@ -9,7 +9,7 @@
   <meta name="community-endpoint" content="">
   <title>沧海争锋 v1.0 · 八人身份场</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="src/css/style.css?v=28fa126e87fa">
+  <link rel="stylesheet" href="src/css/style.css?v=21ab35ae7e81">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -202,10 +202,11 @@
   </dialog>
   <dialog id="tier-view" aria-labelledby="tier-title">
     <div class="modal-head"><h2 id="tier-title">武将梯度榜</h2><button id="close-tiers" aria-label="关闭梯度榜"><svg><use href="#close-icon"/></svg></button></div>
+    <div id="tier-roles" class="rank-tabs" role="group" aria-label="梯度榜身份"></div>
     <div class="tier-body">
       <div class="tier-note">
         <strong>八人身份场 · 40,000 局人机模拟</strong>
-        <p>综合四种身份的胜率、得分与支援表现，同档不分先后。</p>
+        <p id="tier-summary" aria-live="polite"></p>
       </div>
       <div id="tier-list"></div>
     </div>
@@ -226,8 +227,8 @@
   <script src="src/js/stats.js?v=f62f2df2c2ec"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>
-  <script src="src/js/hero-history.js?v=48f29a4e31f8"></script>
+  <script src="src/js/hero-history.js?v=e59c02e15e50"></script>
   <script src="src/js/hero-qa.js?v=8ab6fb0fc3b4"></script>
-  <script src="src/js/app.js?v=5c24ce27ed97"></script>
+  <script src="src/js/app.js?v=cf3972d6b357"></script>
 </body>
 </html>
