@@ -189,7 +189,16 @@ const HeroHistory = (() => {
     return changes.filter(c=>(!hero || c.hero===hero) && (type==='全部' || c.type===type));
   }
 
-  return {packs,types,changes,select};
+  // 御田【烹刑】恢复花色匹配后的八人身份场模拟评估，独立于玩家战绩。
+  const tiers = [
+    {rank:'T0',label:'版本核心',heroes:['蒙奇·D·路飞【五档】','战国']},
+    {rank:'T0.5',label:'团队核心',heroes:['佩德洛','幻·光月御田']},
+    {rank:'T1',label:'强势武将',heroes:['唐吉诃德·罗西南迪','牛鬼丸','文斯莫克·索拉']},
+    {rank:'T1.5',label:'环境中坚',heroes:['波特卡斯·D·露玖','贝尔梅尔','托尼·托尼·乔巴','霜月康家']},
+    {rank:'T2',label:'有待观察',heroes:['蒙布朗·诺兰度','费舍尔·泰格','乙姬','希鲁鲁克']}
+  ];
+
+  return {packs,types,changes,select,tiers};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroHistory;

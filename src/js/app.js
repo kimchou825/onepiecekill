@@ -1681,7 +1681,10 @@
     if ('disconnect' in data) return disconnect();
     if ('home' in data) return openLobby();
     if ('report' in data) return openLobby('stats');
-    if (data.selectHero) return showNew(data.selectHero);
+    if (data.selectHero) {
+      tierView.close();
+      return showNew(data.selectHero);
+    }
     if ('cancelSkill' in data) return close();
     if (data.skill) {
       panel.close();
@@ -1784,7 +1787,7 @@
   };
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') hideTip();
-    if (panel.open || artView.open || quickMark.open || changesView.open) return;
+    if (document.querySelector('dialog[open]')) return;
     if (gameBoard.hidden) {
       if (e.key==='Escape' && page!=='home') openLobby();
       return;
@@ -1831,6 +1834,7 @@
     $('archive').hidden = next==='home';
     $('play-game').querySelector('span').textContent = ongoing() ? '继续游戏' : '开始游戏';
     $('fresh').hidden = !ongoing();
+    $('open-tiers').hidden = next!=='library';
     $('archive-name').textContent = next==='library' ? '角色图鉴' : '对局数据分析';
     $('switch-page').textContent = next==='library' ? '对局数据' : '角色图鉴';
     archive.replaceChildren();
@@ -1851,12 +1855,39 @@
   }
 
   const changesView = $('changes-view');
+  const tierView = $('tier-view');
   $('close-changes').onclick = ()=>changesView.close();
-  changesView.onclick = e=>{
-    if (e.target!==changesView) return;
-    const rect = changesView.getBoundingClientRect();
-    if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) changesView.close();
-  };
+  $('close-tiers').onclick = ()=>tierView.close();
+  for (const view of [changesView,tierView]) {
+    view.onclick = e=>{
+      if (e.target!==view) return;
+      const rect = view.getBoundingClientRect();
+      if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) view.close();
+    };
+  }
+
+  function showTiers() {
+    const list = $('tier-list');
+    function tile(name) {
+      const h = generals.find(hero=>hero.name===name);
+      const split = name.lastIndexOf('·')+1;
+      return `<button data-hero="${name}" aria-label="${name}" title="${name}" aria-haspopup="dialog">
+        <img src="${h.portrait}" alt="">
+        <span><span class="tier-prefix">${name.slice(0,split)}</span>${name.slice(split)}</span>
+      </button>`;
+    }
+    list.innerHTML = HeroHistory.tiers.map(({rank,label,heroes})=>`
+      <section class="tier-row">
+        <h3><b>${rank}</b>${label}</h3>
+        <div class="tier-heroes">${heroes.map(tile).join('')}</div>
+      </section>`).join('');
+    list.onclick = e=>{
+      const button = e.target.closest('[data-hero]');
+      if (button) showHero(generals.find(h=>h.name===button.dataset.hero));
+    };
+    tierView.showModal();
+    tierView.querySelector('.tier-body').scrollTop = 0;
+  }
 
   function comparison({name,before,after}) {
     const effect = text=>skillInline(text).replace(/\*\*(.+?)\*\*/g,'<mark>$1</mark>');
@@ -2354,6 +2385,7 @@
   }
   $('play-game').onclick = playFromLobby;
   $('fresh').onclick = ()=>showNew();
+  $('open-tiers').onclick = showTiers;
   $('open-library').onclick = ()=>openLobby('library');
   $('open-stats').onclick = ()=>openLobby('stats');
   $('back-home').onclick = $('go-home').onclick = ()=>openLobby();

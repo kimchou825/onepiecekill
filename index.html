@@ -9,7 +9,7 @@
   <meta name="community-endpoint" content="">
   <title>沧海争锋 v1.0 · 八人身份场</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="src/css/style.css?v=24e7086a61d0">
+  <link rel="stylesheet" href="src/css/style.css?v=801143bbcda0">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -136,7 +136,10 @@
       <header class="archive-head">
         <button id="back-home"><svg><use href="#chevron"/></svg>首页</button>
         <h2 id="archive-name"></h2>
-        <button id="switch-page"></button>
+        <div class="archive-actions">
+          <button id="open-tiers" aria-haspopup="dialog" aria-controls="tier-view" hidden>梯度榜</button>
+          <button id="switch-page"></button>
+        </div>
       </header>
       <div id="archive-content"></div>
     </section>
@@ -197,6 +200,16 @@
     <div class="modal-head"><h2 id="dialog-name"></h2><button id="close" aria-label="关闭"><svg><use href="#close-icon"/></svg></button></div>
     <div id="content"></div>
   </dialog>
+  <dialog id="tier-view" aria-labelledby="tier-title">
+    <div class="modal-head"><h2 id="tier-title">武将梯度榜</h2><button id="close-tiers" aria-label="关闭梯度榜"><svg><use href="#close-icon"/></svg></button></div>
+    <div class="tier-body">
+      <div class="tier-note">
+        <strong>八人身份场 · 40,000 局人机模拟</strong>
+        <p>综合四种身份的胜率、得分与支援表现，同档不分先后。</p>
+      </div>
+      <div id="tier-list"></div>
+    </div>
+  </dialog>
   <dialog id="changes-view" aria-labelledby="changes-title">
     <div class="modal-head"><h2 id="changes-title"></h2><button id="close-changes" aria-label="关闭调整记录"><svg><use href="#close-icon"/></svg></button></div>
     <div class="change-filters" role="group" aria-label="调整类型"></div>
@@ -213,8 +226,8 @@
   <script src="src/js/stats.js?v=f62f2df2c2ec"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>
-  <script src="src/js/hero-history.js?v=afb7fee26c3f"></script>
+  <script src="src/js/hero-history.js?v=48f29a4e31f8"></script>
   <script src="src/js/hero-qa.js?v=8ab6fb0fc3b4"></script>
-  <script src="src/js/app.js?v=c0e45eaa44ee"></script>
+  <script src="src/js/app.js?v=eee720c9f1ed"></script>
 </body>
 </html>
