@@ -72,33 +72,46 @@ test('烹刑按使用牌的点数触发，先受火伤再弃烹，目标回血�
   }
 });
 
-test('烹刑忽略同花色不同点数、重铸和不可见的暗牌，御田自己使用同点数牌会触发',()=>{
+test('烹刑按使用者的有效花色匹配，失感将黑桃视为红桃',()=>{
+  const {g,p,q}=table();
+  g.active=q;
+  q.skills=['失感'];
+  const heart=card('攻','♥','K'),spade=card('闪','♠','2');
+  p.cooking.push(heart,spade);
+  q.hand=[card('酒','♠','8')];
+  run(g.play(q,q.hand[0],[]));
+  assert.deepEqual(p.cooking,[spade]);
+  assert.ok(g.discard.includes(heart));
+  assert.equal(p.hp,p.max-1);
+});
+
+test('烹刑忽略花色点数均不同的牌、重铸和不可见的暗牌，御田自己使用同花色牌会触发',()=>{
   const {g,p,q,r}=table();
   g.active=q;
   const mark=card('闪','♥','7');
   p.cooking.push(mark);
-  const [wine,chain,blade]=q.hand=[card('酒','♥','8'),card('连营'),card('青釭剑')];
+  const [wine,chain,blade]=q.hand=[card('酒','♣','8'),card('连营','♥','8'),card('青釭剑','♥','9')];
   run(g.play(q,wine,[]));
   run(g.play(q,chain,[]));
   g.silence={owner:r,group:[r,q]};
   run(g.play(q,blade,[]));
   assert.equal(p.cooking.at(-1),mark);
   g.active=p;
-  p.hand=[card('贯石斧')];
+  p.hand=[card('贯石斧','♥','6')];
   run(g.play(p,p.hand[0],[]));
   assert.equal(p.hp,4);
   assert.deepEqual(p.cooking,[]);
 });
 
-test('烹刑区分单纯打出与响应时使用的同点数牌',()=>{
-  for (const [need,context,uses] of [
+test('烹刑区分单纯打出与响应时使用的同花色或同点数牌',()=>{
+  for (const [suit,rank] of [['♦','7'],['♠','8']]) for (const [need,context,uses] of [
     ['闪',{},false],['攻',{},false],['攻',{forced:true,borrowed:true},true],
     ['药',{rescue:true},true],['驳令',{},true]
   ]) {
     const {g,p,q,r}=table();
     const mark=card();
     p.cooking=[mark];
-    const response=card(need,'♦','7');
+    const response=card(need,suit,rank);
     q.hand=[response];
     r.hp=0;
     const result=run(g.reply(q,need,'响应',r,context),req=>req.type==='reply'?response:null);
@@ -306,9 +319,9 @@ test('御田置底毒不属于公开移出',()=>{
   assert.deepEqual([p.hp,q.hp],[5,4]);
 });
 
-test('使用一张牌命中多张同点数的烹时逐张受伤、弃置、选人，双方逐次摸牌',()=>{
+test('同花色、同点数和两者都相同的烹各结算一次，双方逐次摸牌',()=>{
   const {g,p,q,r,s}=table();
-  const rank=card('闪','♥','7'),second=card('酒','♦','7'),both=card(),other=card('闪','♠','J');
+  const rank=card('闪','♥','7'),second=card('酒','♠','3'),both=card(),other=card('闪','♦','J');
   p.cooking.push(rank,second,both,other);
   r.hp=s.hp=1;
   q.hand=[card('酒')];
@@ -513,7 +526,7 @@ test('内奸御田只在仍有多名对手、船长危急时出手',()=>{
   assert.equal(wouldOpen(g,g.lord),false);
 });
 
-test('御田单纯打出不用避开烹，使用牌时避开会致命的同点数牌',()=>{
+test('御田单纯打出不用避开烹，使用牌时避开会致命的同点数或同花色牌',()=>{
   const {g,p,q}=table();
   p.cooking.push(card('攻','♥','7'),card('酒','♦','7'));
   p.hp=2;
@@ -523,6 +536,9 @@ test('御田单纯打出不用避开烹，使用牌时避开会致命的同点�
   assert.equal(bot(g,{type:'reply',need:'攻',forced:true,p,options,other:q}),options[1]);
   p.hand=[card('整军','♥','3')];
   assert.equal(bot(g,{type:'play',p}).card,p.hand[0]);
+  p.hp=1;
+  assert.equal(bot(g,{type:'play',p}),null);
+  p.hp=2;
   p.hand=[card('整军')];
   assert.equal(bot(g,{type:'play',p}),null);
   p.hand=[card('连营'),card('雷攻')];

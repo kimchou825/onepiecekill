@@ -26,7 +26,7 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
-    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色，令其回复一点体力，你与其各摸一张牌。若该角色含“赤鞘九侠”特征，则改为令其回复2点体力，你与其各摸两张牌。',
+    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色，令其回复一点体力，你与其各摸一张牌。若该角色含“赤鞘九侠”特征，则改为令其回复2点体力，你与其各摸两张牌。',
     开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
@@ -1637,9 +1637,10 @@ const ZhuLu = (() => {
       }
     }
 
-    cookingMatches(p,card) {
-      const rank=point(card);
-      return p.cooking.filter(c=>!this.pendingCooking.has(c) && point(c)===rank);
+    cookingMatches(p,card,actor=p) {
+      const rank=point(card), suit=this.suit(actor,card);
+      return p.cooking.filter(c=>!this.pendingCooking.has(c) &&
+        (point(c)===rank || (suit && c.suit===suit)));
     }
 
     *triggerCooking(actor,card) {
@@ -1647,7 +1648,7 @@ const ZhuLu = (() => {
       if (!p || this.winner || this.isHidden(card,p)) return;
       // Snapshot the matches once. A rescue can trigger other marks and a reward
       // can add new ones, but neither should change this card's pending effects.
-      const matches=this.cookingMatches(p,card).reverse();
+      const matches=this.cookingMatches(p,card,actor).reverse();
       for (const mark of matches) this.pendingCooking.add(mark);
       for (const mark of matches) {
         if (p.alive && !this.winner) yield* this.resolveCooking(p,mark);
