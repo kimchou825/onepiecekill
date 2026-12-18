@@ -1889,6 +1889,16 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
+  // A text announcement only. Drafts and statistics use the released roster.
+  const packPreview = {
+    name:'异世之旅',
+    notice:'立绘暂无，后续逐步推出，敬请期待！',
+    names:[
+      '夏洛特·布蕾','夏洛特·蒙多尔','田中先生','佩罗娜','布鲁诺',
+      '布鲁克','卡彭·贝基','特拉法尔加·罗','赛尼奥尔·皮克','光月时'
+    ]
+  };
+
   function showLibrary() {
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
@@ -1896,12 +1906,23 @@
         ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
+      <details open class="hero-pack pack-preview">
+        <summary>${packPreview.name}<small></small><strong>可选角色预告</strong></summary>
+        <div class="preview-names">${packPreview.names.map((name,i)=>`
+          <button data-preview="${name}" aria-haspopup="dialog">
+            <span aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${name}
+          </button>`).join('')}</div>
+        <p>${packPreview.notice}</p>
+      </details>
       ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
         <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();
       const camp = $('faction-filter').value;
+      for (const btn of archive.querySelectorAll('[data-preview]')) {
+        btn.hidden = !!camp || ![packPreview.name,'可选角色预告',btn.dataset.preview].join(' ').includes(query);
+      }
       for (const btn of archive.querySelectorAll('[data-hero]')) {
         const h = generals.find(h=>h.name===btn.dataset.hero);
         btn.hidden = (camp && camp!==h.faction) ||
@@ -2287,6 +2308,11 @@
   $('home-rules').onclick = showRules;
   archive.onclick = e=>{
     const btn = e.target.closest('button');
+    if (btn?.dataset.preview) modal(packPreview.name+' · 扩展包预告',`
+      <section class="preview-detail">
+        ${icon('crest')}<b>${btn.dataset.preview}</b>
+        <p>${packPreview.notice}</p>
+      </section>`);
     if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
     if (btn?.hasAttribute('data-play')) playFromLobby();
   };
