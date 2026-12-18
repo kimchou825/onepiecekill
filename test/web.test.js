@@ -124,3 +124,22 @@ test('各武将的调整按自身技能顺序展示，希鲁鲁克对照当天�
   assert.equal(diagnosis.after.replaceAll('**',''),skills.庸医);
   assert.ok(select('乙姬','削弱')[0].items.some(i=>i.comparison?.after.includes('每回合限一次')));
 });
+
+test('12 月 19 日体力上限对照使用可绘制的勾玉数，技能调整与图鉴一致',()=>{
+  const {select}=require('../src/js/hero-history');
+  const {generals,skills}=require('../src/js/game');
+  const day=select().filter(c=>c.date==='2026-12-19');
+  for (const [hero,from,to] of [['唐吉诃德·罗西南迪',3,4],['战国',3,4]]) {
+    const entry=day.find(c=>c.hero===hero);
+    assert.equal(entry.type,to>from?'加强':'削弱');
+    assert.deepEqual(entry.items[0].comparison,{name:'体力上限',before:String(from),after:String(to)});
+    assert.equal(generals.find(h=>h.name===hero).baseHp,to);
+  }
+  const luffy=day.find(c=>c.hero==='蒙奇·D·路飞【五档】');
+  assert.equal(luffy.type,'削弱');
+  assert.deepEqual(luffy.items[0].comparison,{name:'初始体力',before:'4/4',after:'3/4'});
+  for (const [hero,skill] of [['唐吉诃德·罗西南迪','寻医'],['佩德洛','自陨']]) {
+    const entry=day.find(c=>c.hero===hero).items.find(i=>i.comparison?.name==='【'+skill+'】');
+    assert.equal(entry.comparison.after.replaceAll('**',''),skills[skill]);
+  }
+});

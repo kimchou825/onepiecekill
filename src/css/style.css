@@ -1388,6 +1388,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   display:inline-flex; align-items:center; flex:none; color:#375437; gap:1px;
   filter:drop-shadow(0 1px 1px #38281955);
 }
+.hero-life .unfilled { display:inline-flex; gap:1px; --life:0; color:#877b68; filter:grayscale(.85) opacity(.68); }
 .hero-life svg { width:1em; height:1.167em; }
 .hero-meta .hero-life { margin-left:auto; font-size:18px; }
 @media (max-height:560px), (max-width:430px) {
@@ -2185,7 +2186,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .hero-change p { font-size:14px; line-height:1.7; }
 .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 10px; margin-top:10px; }
 .comparison.attribute-change { display:flex; align-items:center; white-space:nowrap; gap:clamp(6px,2vw,10px); }
-.attribute-change span {
+.attribute-change .hero-life { font-size:clamp(13px,4vw,17px); }
+.attribute-change > span:not(.hero-life) {
   overflow-x:auto; scrollbar-width:thin; font:600 clamp(13px,4vw,16px)/1.6 var(--serif); color:var(--faded);
 }
 .comparison h4 { grid-column:1/-1; margin:0; color:var(--umber); }

@@ -572,7 +572,7 @@
       藏孤:'选择体力值为 1 或没有手牌的其他角色',
       赎女:`先给 ${half} 张，再给 ${me.hand.length-half} 张 · 已选 ${count}/2 人`,
       藏子:'选择一人回复体力并获得遗留手牌',
-      自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp} 次，体力上限变为 1` : '可选一名其他角色增加体力上限并回复体力'
+      自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp-1} 次，体力上限变为 1` : '可选一名其他角色增加体力上限并回复体力'
     };
     if (promptCard) {
       const action = count ? '转交给'+targets[0].name : me.skills.includes('服毒') ? '保留可用于服毒，或点武将转交' : '点高亮武将安全转交，或保留';
@@ -844,9 +844,11 @@
   // Changing a selection must never mutate or restart the running match.
   let selectedHero, selectedRole;
   function heroLife(h, captain=false) {
-    const label = `基础体力 ${h.baseHp} 点`+(captain ? '，船长额外增加 1 点' : '');
+    const hp = h.initialHp ?? h.baseHp;
+    const label = `初始体力 ${hp} 点，体力上限 ${h.baseHp} 点`+(captain ? '，船长各增加 1 点' : '');
     const jade = icon('vitality');
-    return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(h.baseHp)}${captain ? '+'+jade : ''}</span>`;
+    const missing = hp<h.baseHp ? `<span class="unfilled">${jade.repeat(h.baseHp-hp)}</span>` : '';
+    return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(hp)}${missing}${captain ? '+'+jade : ''}</span>`;
   }
   function portraitButton(h) {
     return h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
@@ -1858,6 +1860,14 @@
 
   function comparison({name,before,after}) {
     const effect = text=>skillInline(text).replace(/\*\*(.+?)\*\*/g,'<mark>$1</mark>');
+    if (name==='体力上限' || name==='初始体力') {
+      const life = value=>{
+        const [initialHp,baseHp=initialHp] = value.split('/').map(Number);
+        return heroLife({baseHp,initialHp});
+      };
+      return `<section class="comparison attribute-change"><h4>${name}</h4>
+        ${life(before)} → ${life(after)}</section>`;
+    }
     // Skill headings start with 【技能名】 and may include a subtitle.
     if (!name.startsWith('【')) {
       return `<section class="comparison attribute-change"><h4>${name}</h4>

@@ -36,7 +36,7 @@ function judge(g) {
 test('战国加入人人果实，佛陀阻止翻面和横置，自己用非伤害锦囊仍能指定自己',()=>{
   const g=setup(), [p,q]=g.players;
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.gender,p.ability,p.rarity,p.baseHp,p.hp],
-    ['战国','大佛','人人果实','军','男','打','史诗',3,4]);
+    ['战国','大佛','人人果实','军','男','打','史诗',4,5]);
   assert.deepEqual(p.tags,['海军','人类','能力者']);
   assert.ok(require('node:fs').existsSync(p.portrait));
   assert.equal(g.turnOver(p),false);

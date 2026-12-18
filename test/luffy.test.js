@@ -30,7 +30,26 @@ function run(g,stream,answer=req=>bot(g,req)) {
   return step.value;
 }
 
-test('五档路飞归入人人果实，船长体力为5，与泰格各自结算同名技能',()=>{
+test('五档路飞普通身份开局3/4，船长4/5，笑颜补至上限后恢复到初始体力',()=>{
+  for (const role of ['主','忠','反','内']) {
+    const {g,p}=table(role);
+    const max=role==='主' ? 5 : 4;
+    assert.deepEqual([p.hp,p.max],[max-1,max]);
+    let played=false;
+    run(g,g.turn(p),req=>{
+      if (req.type==='play') {
+        played=true;
+        assert.deepEqual([p.hp,p.hand.length],[max,max+2]);
+        return null;
+      }
+      return bot(g,req);
+    });
+    assert.ok(played);
+    assert.deepEqual([p.hp,p.max],[max-1,max]);
+  }
+});
+
+test('五档路飞归入人人果实，船长体力上限为5，与泰格各自结算同名技能',()=>{
   const {g,p,q}=table();
   assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability],['草帽小子','人人果实','贼',4,5,'打']);
   assert.deepEqual(p.tags,['草帽一伙','人类','能力者']);
@@ -74,6 +93,7 @@ test('笑颜先回满、手牌补至体力上限，再正常摸牌，出牌阶�
 
 test('笑颜仅在自己回合免疫伤害，体力流失照常结算，低于原体力时不会补回',()=>{
   const {g,p,q}=table();
+  p.hp=p.max;
   g.smileHp=p.hp;
   run(g,g.damage(p,q,3,'火'));
   assert.equal(p.hp,p.max);
@@ -87,6 +107,7 @@ test('笑颜仅在自己回合免疫伤害，体力流失照常结算，低于�
 
 test('信念按受伤时的手牌判断，弃掉最后一张触发自由也不追加空手减伤',()=>{
   const {g,p,q}=table();
+  p.hp=p.max;
   g.active=q;
   p.hand=[card('闪')];
   run(g,g.damage(p,q,2));
@@ -98,6 +119,7 @@ test('信念按受伤时的手牌判断，弃掉最后一张触发自由也不�
 
 test('信念空手先减一，仍可弃装备，单点伤害不能减免',()=>{
   const {g,p,q}=table();
+  p.hp=p.max;
   g.active=q;
   p.gear=[card('青釭剑')];
   run(g,g.damage(p,q,1));
@@ -112,6 +134,7 @@ test('信念空手先减一，仍可弃装备，单点伤害不能减免',()=>{
 
 test('信念可以同时弃手牌和装备，也可以拒绝弃牌',()=>{
   const {g,p,q}=table();
+  p.hp=p.max;
   g.active=q;
   p.gear=[card('青釭剑')];
   p.hand=[card('闪'),card('攻')];

@@ -433,7 +433,7 @@ test('军八身份、起手牌、船长加体力与首回合', () => {
     const g = new Game({role,random:seeded(11)});
     if (role !== '随机') assert.equal(g.players[0].role,role);
     assert.deepEqual(g.players.map(p=>p.role).sort(),identities.slice().sort());
-    assert.ok(g.players.every(p => p.hand.length === 4 && p.hp === p.baseHp + Number(p === g.lord)));
+    assert.ok(g.players.every(p => p.hand.length === 4 && p.hp === (p.initialHp ?? p.baseHp) + Number(p === g.lord)));
     assert.equal(new Set(g.players.map(p=>p.name)).size,8);
     // Test the base turn independent of start-of-game and extra draw skills.
     for (const p of g.players) p.skills=[];
@@ -443,15 +443,15 @@ test('军八身份、起手牌、船长加体力与首回合', () => {
     assert.equal(state.value.p,g.lord);
     assert.equal(g.lord.hand.length,6);
     const discard = it.next(null).value;
-    if (g.lord.max===6) {
+    if (g.lord.hp===6) {
       assert.notEqual(discard.type,'discard');
       assert.equal(g.lord.hand.length,6);
       continue;
     }
     assert.equal(discard.type,'discard');
-    assert.equal(discard.count,6 - g.lord.max);
+    assert.equal(discard.count,6 - g.lord.hp);
     it.next(g.lord.hand.filter(c => c.name !== '毒').slice(0,discard.count));
-    assert.equal(g.lord.hand.length,g.lord.max);
+    assert.equal(g.lord.hand.length,g.lord.hp);
   }
 });
 
@@ -793,13 +793,13 @@ test('扩展包、势力、人物标签和能力随选将入局，船长加一�
   const g = expansion();
   const p = g.players[0];
   assert.equal(new Set(g.players.map(t=>t.name)).size,8);
-  assert.deepEqual([p.name,p.pack,p.faction,p.hp,p.max,p.ability],['唐吉诃德·罗西南迪','燃烧生命','军',3,3,'射']);
+  assert.deepEqual([p.name,p.pack,p.faction,p.hp,p.max,p.ability],['唐吉诃德·罗西南迪','燃烧生命','军',4,4,'射']);
   assert.equal(p.alias,'柯拉松');
   assert.equal(p.portrait,'assets/generals/rosinante.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   assert.deepEqual(p.tags,['海军','能力者','人类']);
   assert.deepEqual(p.skills,['寂静','寻医','藏孤']);
-  assert.equal(expansion('主').lord.max,4);
+  assert.equal(expansion('主').lord.max,5);
 });
 
 test('每名武将都配置性别并在选将后带入对局', () => {
@@ -1162,7 +1162,7 @@ test('寻医与藏孤每局各限一次，目标离场和换回合不恢复，�
   }
 });
 
-test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃回复或加上限、方块弃置', () => {
+test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃和方块均可回复或加上限', () => {
   const g=expansion();
   const [p,q]=g.players;
   q.hp=1;
@@ -1174,7 +1174,7 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃回�
   // Isolate the treatment draws from other start-of-turn draws.
   for (const t of order) t.skills=t.skills.filter(name=>name!=='笑颜');
   assert.deepEqual(g.treatment.pending,order);
-  const top=[...'♠♣♥♥♦♦♦♦'].map(suit=>({...card('闪'),suit}));
+  const top=[...'♠♣♦♦♥♥♦♥'].map(suit=>({...card('闪'),suit}));
   g.pile=top.slice().reverse();
   for (const [i,t] of order.entries()) {
     const turn=g.turn(t);
@@ -1188,7 +1188,7 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃回�
     assert.equal(g.phase,'准备');
     assert.equal(g.beforeJudgment(t).next().done,true);
   }
-  assert.deepEqual([q.hp,q.max],[2,3]);
+  assert.deepEqual([q.hp,q.max],[4,5]);
   assert.deepEqual(q.hand,top.slice(0,2));
   assert.deepEqual(g.discard,top.slice(2));
   assert.equal(g.treatment,null);
@@ -1969,7 +1969,7 @@ test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃�
 
 test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻击不占次数，受伤者回二',()=>{
   const g=escortGame(), [p,ally,,,q]=g.players;
-  p.hp=3;ally.hp=2;g.attacks=1;
+  p.hp=4;ally.hp=2;g.attacks=1;
   q.hand.push(card('闪'));
   assert.ok(g.distance(p,q)>1);
   assert.ok(g.skillTargets(p,'自陨').includes(q));
@@ -1996,7 +1996,7 @@ test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻�
 
 test('自陨火杀结算后只能选择其他存活角色，放弃后仍降上限并转换桃酒',()=>{
   const g=escortGame(), [p,q]=g.players;
-  p.hp=1;
+  p.hp=2;
   let asked=false;
   exhaust(g.activate(p,'自陨',q),req=>{
     if (req.title!=='自陨') return;
@@ -2012,14 +2012,26 @@ test('自陨火杀结算后只能选择其他存活角色，放弃后仍降上�
   assert.deepEqual([p.hp,p.max,p.dodgeConversion],[1,1,true]);
 });
 
-test('自陨可在一点体力发动，无自伤或连环传导，满体力者只回复一点，非船长不能发动侠客',()=>{
+test('自陨一点体力时不造成自伤也不出火杀，仍能选择其他角色并消耗限定次数',()=>{
+  const g=escortGame('反'),[p,q,r]=g.players;
+  p.hp=1;
+  p.linked=r.linked=true;
+  exhaust(g.activate(p,'自陨',q),req=>{
+    assert.notEqual(req.cue?.kind,'attack');
+    if (req.title==='自陨') return r;
+  });
+  assert.ok(p.used.has('自陨') && p.linked && r.linked);
+  assert.deepEqual([q.hp,r.hp,r.max,p.max],[4,5,5,1]);
+});
+
+test('自陨两点体力时自伤一点并使用一张火杀，满体力者只回复一点',()=>{
   const g=escortGame('忠'), [p,q,r]=g.players;
-  p.hp=1;p.linked=r.linked=true;
+  p.hp=2;
   exhaust(g.activate(p,'自陨',q),req=>{
     assert.notEqual(req.title,'侠客');
     if(req.title==='自陨')return r;
   });
-  assert.equal(p.linked,true);
+  assert.equal(p.hp,1);
   assert.equal(q.hp,3);
   assert.deepEqual([r.hp,r.max],[5,5]);
   assert.equal(p.max,1);
@@ -2049,7 +2061,7 @@ test('自陨后新旧桃酒仅在手中视为闪，不能治疗或救援，存�
   const g=escortGame(), [p,q,r]=g.players;
   const peach=card('药'), wine=card('酒'), stored=card('药');
   p.hand.push(peach);
-  p.hp=1;
+  p.hp=2;
   exhaust(g.activate(p,'自陨',q));
   g.resetTurn();
   g.pile.push(card('攻'),wine);g.draw(p,1);
@@ -2071,7 +2083,7 @@ test('静和藏限制自陨的目标，船长自陨后不再改变距离',()=>{
   g.silence={owner:s,group:[p,q,r]};
   g.guard={owner:s,target:r};
   assert.deepEqual(g.skillTargets(p,'自陨'),[q]);
-  p.hp=1;s.tags.push('毛皮族');
+  p.hp=2;s.tags.push('毛皮族');
   const before=g.distance(q,p);
   exhaust(g.activate(p,'自陨',q),req=>assert.notEqual(req.title,'侠客'));
   assert.equal(g.distance(q,p),before);
@@ -2090,7 +2102,7 @@ test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复两�
     if (req.title==='鼓舞') { assert.equal(req.p,s); asked++; }
   });
   assert.equal(asked,1);
-  assert.equal(q.hp,2);
+  assert.equal(q.hp,3);
   assert.deepEqual([r.hp,r.linked,p.linked],[2,false,false]);
   assert.deepEqual([s.hp,s.max],[4,5]);
   assert.equal(g.hasWine(p),false);

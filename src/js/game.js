@@ -58,12 +58,12 @@ const ZhuLu = (() => {
     失感: '锁定技，你所有的花色均视为♥。',
     隐居: '出牌阶段开始时，你可以选择一张手牌和一名角色，令其猜测该手牌的真实花色是否为♥，若其猜错，你可以弃置一张牌并获得其区域中的一张牌，若其猜对，则你获得一个“隐”标记，若“隐”标记超过体力上限，则你死亡。',
     寂静: '出牌阶段开始前，你可以选择至多X名攻击范围内的连续角色，令你和这些角色获得“静”标记，在你自己的下一回合开始前，被选择的角色在自己的出牌阶段中使用牌时不能选择没有“静”标记的目标。且所有需明牌的操作均变为暗牌。（X为你的体力值）',
-    寻医: '限定技，你可以选择一名体力值为1的角色，从你的下家开始到你结束，每名角色的判定阶段开始前，亮出牌堆顶的一张牌，若为♠，♣，则被选择的角色获得此牌，若为♥，则被选择的角色回复一点体力，若体力值已满，则改为增加一点体力上限。',
-    藏孤: '限定技，在你的出牌阶段，你可以选择一名体力值为1或没有手牌的其他角色，直到你死亡前，该角色不会成为除你和其本人以外的角色使用的牌的目标。',
+    寻医: '限定技，你可以选择一名体力值为1的角色，从你的下家开始到你结束，每名角色的判定阶段开始前，亮出牌堆顶的一张牌，若为♠，♣，则被选择的角色获得此牌，若为♥，♦，则被选择的角色回复一点体力，若体力值已满，则改为增加一点体力上限。',
+    藏孤: '限定技，在你的出牌阶段，你可以选择一名体力值为1或没有手牌的其他角色，直到你死亡前，该角色不会成为除你和其以外的角色使用的牌的目标。',
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
-    自陨: '限定技，出牌阶段，你可以对自己造成X-1点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，若其体力值不等于体力上限，则回复的体力+1。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值）。',
+    自陨: '限定技，出牌阶段，你可以对自己造成X点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，若其体力值不等于体力上限，则回复的体力+1。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
@@ -81,7 +81,7 @@ const ZhuLu = (() => {
   const generals = [];
   generals.push({
     name:'唐吉诃德·罗西南迪', alias:'柯拉松', portrait:'assets/generals/rosinante.jpg',
-    pack:'燃烧生命', faction:'军', baseHp:3, gender:'男',
+    pack:'燃烧生命', faction:'军', baseHp:4, gender:'男',
     tags:['海军','能力者','人类'], ability:'射', rarity:'史诗', skills:['寂静','寻医','藏孤']
   });
   generals.push({
@@ -137,7 +137,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'战国', alias:'大佛', portrait:'assets/generals/sengoku.jpg',
-    pack:'人人果实', faction:'军', baseHp:3, gender:'男',
+    pack:'人人果实', faction:'军', baseHp:4, gender:'男',
     tags:['海军','人类','能力者'], ability:'打', rarity:'史诗', skills:['佛陀','大佛','元帅']
   });
   generals.push({
@@ -147,7 +147,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'蒙奇·D·路飞【五档】', alias:'草帽小子', portrait:'assets/generals/luffy_gear5.jpg',
-    pack:'人人果实', faction:'贼', baseHp:4, gender:'男',
+    pack:'人人果实', faction:'贼', baseHp:4, initialHp:3, gender:'男',
     tags:['草帽一伙','人类','能力者'], ability:'打', rarity:'史诗',
     skills:['自由','笑颜','信念','解放'], keywords:['五档路飞','路飞五档','五挡','Luffy'],
     // The captain skill shares its displayed name with Tiger's limited skill.
@@ -252,7 +252,8 @@ const ZhuLu = (() => {
       const {seats,names} = lineup ? customLineup(lineup,human,random) : randomLineup(role,general,random);
       this.players = seats.map((role, id) => ({
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0, poisonMarks:0, hiddenMarks:0,
-        hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
+        hp: (names[id].initialHp ?? names[id].baseHp) + Number(role === '主'),
+        max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], cooking: [], linked: false, faceDown:false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
         support: role === '主' ? 5 : 0
@@ -560,9 +561,9 @@ const ZhuLu = (() => {
     }
 
     *lastStand(p,target) {
-      const x = p.hp;
+      const x = p.hp-1;
       yield this.event(`${p.name} 发动自陨，X 为 ${x}`,p,null,{kind:'status',label:'自陨'});
-      if (x > 1) yield* this.damage(p,p,x-1,'火');
+      if (x>0) yield* this.damage(p,p,x,'火');
       // Virtual attacks have no physical suit, cost or normal attack quota.
       for (let i=1; i<=x && p.alive && !this.winner && this.canTarget(p,target); i++) {
         yield this.event(`${p.name} 对${target.name}使用「火杀」（${i}/${x}）`,target,null,attackCue(p,[target],'炎攻'));
@@ -819,8 +820,7 @@ const ZhuLu = (() => {
         effect = '获得此牌';
       } else {
         this.discard.push(card);
-        if (card.suit === '♦') effect = '无事发生';
-        else if (target.hp === target.max) {
+        if (target.hp === target.max) {
           target.max++;
           effect = '体力上限 +1';
         } else {
@@ -3098,10 +3098,15 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill === '自陨') {
-        const target = g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0 && t.hp<=p.hp)
+        const targets = g.skillTargets(p,skill);
+        if (p.hp===1) {
+          const ally = targets.find(t=>threat(g,p,t)<0 && t.hp<t.max);
+          if (ally) return {skill,target:ally};
+          continue;
+        }
+        const target = targets.filter(t=>threat(g,p,t)>0 && t.hp<=p.hp-1)
           .sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
-        if (target && (p.hp===1 || threat(g,p,target)>=5) && !p.linked &&
-            !(armor(p)==='藤甲' && p.hp>1) && !p.inspired) return {skill,target};
+        if (target && threat(g,p,target)>=5 && !p.linked && armor(p)!=='藤甲' && !p.inspired) return {skill,target};
         continue;
       }
       // A permanent protection is safe for the AI only on a known ally.
