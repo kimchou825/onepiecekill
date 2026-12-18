@@ -501,24 +501,25 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .delay-strip [title="闪电"] { color:#b8dcf4; }
 .delay-strip [title="兵粮寸断"] { color:#ffda8e; }
 .delay-strip [title="暗牌"] { color:#c5c7bf; }
-/* Keep the same badge width across seats, even when a label includes a count. */
+/* Ordinary marks stay outside the portrait. Only attached cards extend inward. */
 .mark-rail {
   --room:min(3vw - 3px,48px);
-  --mark-width:clamp(34px,42cqw,54px);
+  --mark-width:var(--room);
   --row:calc(85cqw / var(--marks));
   --min-row:9.5px;
   --gap:clamp(0px,var(--row) - 12px,1.6cqw);
   top:clamp(0px,100% - var(--min-row) * var(--marks),14%);
-  left:100%; width:var(--mark-width); gap:var(--gap);
-  grid-template-columns:100%;
+  left:100%; width:var(--room); gap:var(--gap);
+  grid-template-columns:100%; justify-items:end;
   grid-auto-rows:clamp(var(--min-row),var(--row) - var(--gap),1.45em);
-  translate:min(0px,calc(var(--room) - 100%)) 0;
   font-size:clamp(8px,min(13cqw,var(--row) * .69),17px);
 }
 .mark-rail b {
-  font-size:min(1em,calc((var(--mark-width) - 5px) / var(--chars)));
+  width:var(--mark-width);
+  font-size:min(1em,calc((var(--mark-width) - 3px) / var(--chars)));
   border-radius:2px 5px 5px 2px; background:linear-gradient(#214441,#102827);
 }
+.mark-rail .attached { --mark-width:max(var(--room),clamp(34px,42cqw,54px)); }
 .mark-rail .status { background:linear-gradient(#58352a,#351f19); color:#ffe0ac; }
 #mine .mark-rail { --room:clamp(18px,2.7vw,42px); }
 @media (orientation:portrait) and (max-width:1200px), (max-width:700px) {

@@ -318,9 +318,9 @@
       `<b title="${name}">${delaySymbols[name]}</b>`).join('')}</span>`;
   }
   function seatMarks(p,detail=false) {
-    const statuses = detail ? delayNames(p) : [];
+    const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
-    if (hiddenGear) statuses.push('暗装×'+hiddenGear);
+    if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (seatRequest?.title==='解放' && p.alive && !detail) {
@@ -335,23 +335,24 @@
     }
     if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
+    const items=effects.map(text=>({text,kind:'skill'}));
     const top=p.cooking.at(-1);
     if (top && !detail) {
       const count=p.cooking.length>1 ? '×'+p.cooking.length : '';
-      effects.unshift('烹'+count+(game.isHidden(top) ? '' : top.suit+top.rank));
+      items.unshift({text:'烹'+count+(game.isHidden(top) ? '' : top.suit+top.rank),kind:'skill',attached:true});
     }
-    if (detail && p.linked) statuses.push('连环');
-    if (game.hasWine(p)) statuses.unshift('酒');
-    if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
-    return [...effects.map(text=>({text,kind:'skill'})),...statuses.map(text=>({text,kind:'status'}))];
+    if (detail && p.linked) statuses.push({text:'连环',kind:'status'});
+    if (game.hasWine(p)) statuses.unshift({text:'酒',kind:'status'});
+    if (p.inspired) statuses.unshift({text:'鼓舞+'+p.inspired,kind:'status'});
+    return [...items,...statuses];
   }
 
   function markRail(items) {
     if (!items.length) return '';
-    const badges = items.map(({kind,text})=>{
+    const badges = items.map(({kind,text,attached})=>{
       // Digits take less room than full-width characters in the badge font.
       const chars = text.length - .35 * (text.match(/\d/g)?.length || 0);
-      return `<b class="${kind}" style="--chars:${chars}">${text}</b>`;
+      return `<b class="${kind}${attached?' attached':''}" style="--chars:${chars}">${text}</b>`;
     });
     return `<span class="mark-rail" style="--marks:${items.length}" aria-hidden="true">${badges.join('')}</span>`;
   }
