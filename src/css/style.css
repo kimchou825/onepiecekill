@@ -480,38 +480,29 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 }
 .held { gap: 2cqw; margin-right: 4%; font-size: 12.5cqw; color: #fff6d8; }
 .held svg { width: 12cqw; height: 12cqw; color: #ffe3a5; }
-/* Judgement pennants hang below the card. Skill and status tabs share their brass trim. */
+/* Judgement cards below the portrait and status labels on its right. */
 .delay-strip,.mark-rail {
-  position:absolute; display:grid;
-  color:#ffedc5; text-shadow:0 1px 1px #130c04;
-  filter:drop-shadow(0 1px 1px #090803b3);
-  white-space:nowrap; font:700 clamp(10px,12cqw,16px)/1 var(--serif);
+  position:absolute; display:grid; white-space:nowrap;
+  font:700 clamp(10px,13cqw,17px)/1 var(--serif);
+  color:var(--ivory); text-shadow:0 1px 1px #130c04;
 }
 .delay-strip b,.mark-rail b {
-  position:relative; isolation:isolate; display:grid; place-items:center;
-  background:linear-gradient(125deg,#886032,#ffdfa1 30%,#b48345 65%,#eac487);
-  clip-path:var(--cut);
-}
-.delay-strip b::before,.mark-rail b::before {
-  content:''; position:absolute; inset:1px; z-index:-1; clip-path:var(--cut);
-  background:linear-gradient(100deg,#0004,transparent 32% 68%,#0004),
-    linear-gradient(var(--enamel),#140e09 145%);
-  box-shadow:inset 0 1px #fff2cd44;
+  display:grid; place-items:center;
+  box-shadow:inset 0 0 0 1px var(--brass),0 2px 3px #08080780;
 }
 .delay-strip {
-  --cut:polygon(0 0,100% 0,100% 82%,50% 100%,0 82%);
-  --enamel:#902f21;
-  inset:100% 0 auto; grid-auto-flow:column; grid-auto-columns:24%;
+  inset:calc(100% + 1px) 0 auto; grid-auto-flow:column; grid-auto-columns:26%;
   justify-content:center; column-gap:3cqw;
 }
-.delay-strip b { height:1.45em; padding-bottom:.16em; }
-.delay-strip [title="闪电"] { --enamel:#384f78; }
-.delay-strip [title="兵粮寸断"] { --enamel:#86541d; }
-.delay-strip [title="暗牌"] { --enamel:#4c5359; }
+.delay-strip b {
+  height:1.35em; border-radius:2px 2px 5px 5px;
+  background:var(--lacquer); color:#ffb39d;
+}
+.delay-strip [title="闪电"] { color:#b8dcf4; }
+.delay-strip [title="兵粮寸断"] { color:#ffda8e; }
+.delay-strip [title="暗牌"] { color:#c5c7bf; }
 /* Long labels extend back over the portrait when the gap between seats is narrow. */
 .mark-rail {
-  --cut:polygon(0 0,calc(100% - .3em) 0,100% 50%,calc(100% - .3em) 100%,0 100%);
-  --enamel:#196058;
   --room:min(3vw - 3px,48px);
   --row:calc(85cqw / var(--marks));
   --min-row:9.5px;
@@ -522,10 +513,11 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   font-size:clamp(8px,min(13cqw,var(--row) * .69),17px);
 }
 .mark-rail b {
-  min-width:max(1.75em,min(var(--room),100%)); padding-inline:.28em .48em;
+  min-width:max(1.75em,min(var(--room),100%)); padding-inline:.32em;
+  border-radius:2px 5px 5px 2px; background:linear-gradient(#214441,#102827);
   height:clamp(var(--min-row),var(--row) - var(--gap),1.45em);
 }
-.mark-rail .status { --enamel:#872f20; }
+.mark-rail .status { background:linear-gradient(#58352a,#351f19); color:#ffe0ac; }
 #mine .mark-rail { --room:clamp(18px,2.7vw,42px); }
 @media (orientation:portrait) and (max-width:1200px), (max-width:700px) {
   .mark-rail { --room:max(16px,5vw); }
