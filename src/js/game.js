@@ -26,7 +26,7 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
-    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色打出或使用了与“烹”点数或花色相同的牌，则你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力并摸一张牌，若该角色含“赤鞘九侠”特征，则改为回复2点体力并摸两张牌。',
+    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色，令其回复一点体力，你与其各摸一张牌。若该角色含“赤鞘九侠”特征，则改为令其回复2点体力，你与其各摸两张牌。',
     开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
@@ -183,6 +183,7 @@ const ZhuLu = (() => {
   const gearName = (p,c) => c && cards[c.name].slot==='武器' && p.skills.includes('秋水') ? '秋水' : c?.name;
   const weapon = p => gearName(p,slot(p,'武器'));
   const point = c => ({A:1,J:11,Q:12,K:13}[c.rank] ?? Number(c.rank));
+  const replyIsUse = (need,context) => context.forced || context.rescue || need==='驳令';
   const armor = p => slot(p,'防具')?.name;
   const blocksSlash = (protection,element,suit) =>
     (protection === '藤甲' && element === '普通') || (protection === '仁王盾' && black(suit));
@@ -1332,7 +1333,7 @@ const ZhuLu = (() => {
           // A rescue card stays in resolution and cannot be reshuffled into its own judgment.
           // A card used in response can itself be unanswerable. Merely playing a
           // Slash for Duel or Savage Assault does not count as using a card.
-          const use = context.forced || context.rescue || need==='驳令';
+          const use = replyIsUse(need,context);
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
           const cue = context.forced ? attackCue(p,[other],this.playName(p,choice))
             : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
@@ -1340,11 +1341,11 @@ const ZhuLu = (() => {
             need === '闪' && choice.name !== '闪' ? cardName(choice.name)+'（视为闪）' :
             need === '药' && choice.name === '酒' && this.wineAsPeach(p)
             ? '酒（视为桃）' : cardName(choice.name);
-          const action = context.escort ? '发动护航，替'+other.name+'打出' : '打出';
+          const action = context.escort ? '发动护航，替'+other.name+'打出' : use ? '使用' : '打出';
           const pending = use && p===this.active && this.matchesBuddha(p,choice);
           if (!context.rescue && !pending) this.discard.push(choice);
           yield this.event(`${p.name} ${action}「${label}」`,p,choice,cue);
-          yield* this.triggerCooking(p,choice);
+          if (use) yield* this.triggerCooking(p,choice);
           if (pending) {
             context.unanswerable = yield* this.buddhaChoice(p,choice,this.playName(p,choice));
             if (!context.rescue) this.discard.push(choice);
@@ -1636,13 +1637,17 @@ const ZhuLu = (() => {
       }
     }
 
+    cookingMatches(p,card) {
+      const rank=point(card);
+      return p.cooking.filter(c=>!this.pendingCooking.has(c) && point(c)===rank);
+    }
+
     *triggerCooking(actor,card) {
       const p=this.players.find(t=>t.alive && t.cooking.length);
       if (!p || this.winner || this.isHidden(card,p)) return;
       // Snapshot the matches once. A rescue can trigger other marks and a reward
       // can add new ones, but neither should change this card's pending effects.
-      const matches=p.cooking.filter(c=>!this.pendingCooking.has(c) &&
-        (this.suit(actor,card)===c.suit || point(card)===point(c))).reverse();
+      const matches=this.cookingMatches(p,card).reverse();
       for (const mark of matches) this.pendingCooking.add(mark);
       for (const mark of matches) {
         if (p.alive && !this.winner) yield* this.resolveCooking(p,mark);
@@ -1666,12 +1671,15 @@ const ZhuLu = (() => {
         return help-threat(this,p,t);
       };
       const best=others.filter(t=>threat(this,p,t)<0).sort((a,b)=>score(b)-score(a))[0];
-      const t=yield* this.choose(p,'烹刑','可选一名其他角色回复 1 点体力并摸 1 张牌，或放弃。赤鞘九侠改为回复 2 点体力并摸 2 张牌。',others,best ?? null,true);
+      const t=yield* this.choose(p,'烹刑','可选一名其他角色回复 1 点体力，双方各摸 1 张牌。若选赤鞘九侠，对方回复 2 点，双方各摸 2 张。',others,best ?? null,true);
       if (!t) return;
       this.signal(p,t,true);
-      const n=Math.min(reward(t),t.max-t.hp);
+      const count=reward(t);
+      const n=Math.min(count,t.max-t.hp);
       if (n) yield* this.heal(t,p,t.name+' 因【烹刑】回复 '+n+' 点体力',null,{kind:'recover'},n);
-      if (t.alive && !this.winner) yield* this.drawCards(t,reward(t));
+      for (const recipient of [t,p]) {
+        if (recipient.alive && !this.winner) yield* this.drawCards(recipient,count);
+      }
     }
 
     *offerOpening(t) {
@@ -2917,8 +2925,7 @@ const ZhuLu = (() => {
   const cookingDamage = p => armor(p)==='藤甲' ? 2 : 1;
 
   function cookingRisk(g,p,card) {
-    const hits=p.cooking.filter(c=>!g.pendingCooking.has(c) && !g.isHidden(c,p) &&
-      (c.suit===g.suit(p,card) || point(c)===point(card)));
+    const hits=g.cookingMatches(p,card).filter(c=>!g.isHidden(c,p));
     return hits.length*cookingDamage(p);
   }
 
@@ -3044,7 +3051,7 @@ const ZhuLu = (() => {
         const shouldBlock = friendly !== beneficial;
         if (shouldBlock === request.cancelled) return null;
       }
-      if (p.cooking.length && options.length>1) {
+      if (p.cooking.length && options.length>1 && replyIsUse(request.need,request)) {
         const cost=c=>cookingRisk(g,p,c)*2+Number(c.name!=='酒');
         return options.slice().sort((a,b)=>cost(a)-cost(b))[0];
       }
