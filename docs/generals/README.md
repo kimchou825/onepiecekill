@@ -16,7 +16,7 @@
 
 - [幻](phantom.md) · 武将资料、技能与结算问答
 - [燃烧生命](burning-life.md) · 武将资料、技能与结算问答
-- [异世之旅](otherworld-journey.md) · 可选角色预告
+- [异世之旅](otherworld-journey.md) · 即将推出，查看十位角色立绘
 - [人人果实](human-human.md) · 武将资料、技能与结算问答
 
 ## 牌的范围

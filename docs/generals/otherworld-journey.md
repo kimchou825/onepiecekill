@@ -2,7 +2,7 @@
 
 [返回武将图鉴](README.md)
 
-**扩展包预告**　以下十位角色尚未开放对局选用。点击已公开的插画链接可查看完整立绘。
+**即将推出**　十位角色的立绘已全部公开，暂未开放对局选用。
 
 | 武将 | 势力 | 基础体力 | 能力 |
 | --- | --- | ---: | --- |
@@ -21,58 +21,58 @@
 
 ## 夏洛特·布蕾
 
-预告 · [查看插画](../../assets/generals/brulee.jpg)
+即将推出 · [查看插画](../../assets/generals/brulee.jpg)
 
 <a id="mont-dor"></a>
 
 ## 夏洛特·蒙多尔
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/montdor.jpg)
 
 <a id="tanaka"></a>
 
 ## 田中先生
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/tanaka.jpg)
 
 <a id="perona"></a>
 
 ## 佩罗娜
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/perona.jpg)
 
 <a id="blueno"></a>
 
 ## 布鲁诺
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/blueno.jpg)
 
 <a id="brook"></a>
 
 ## 布鲁克
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/brook.jpg)
 
 <a id="bege"></a>
 
 ## 卡彭·贝基
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/bege.jpg)
 
 <a id="law"></a>
 
 ## 特拉法尔加·罗
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/law.jpg)
 
 <a id="senor-pink"></a>
 
 ## 赛尼奥尔·皮克
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/senor_pink.jpg)
 
 <a id="toki"></a>
 
 ## 光月时
 
-预告 · 立绘暂无
+即将推出 · [查看插画](../../assets/generals/toki.jpg)

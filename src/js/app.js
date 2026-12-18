@@ -879,10 +879,14 @@
     const title = library ? h.name.replaceAll('·','·<wbr>') :
       chars.length > 5 ? nameRows(chars,chars.length>10 ? 6 : 5).join('<br>') : h.name;
     const showFrame = h.portrait || h.skills.length;
-    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
+    const attrs = h.preview
+      ? `class="art-choice" data-preview="${h.name}" aria-label="${h.name}，即将推出" aria-haspopup="dialog"`
+      : `class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}"`;
+    return `<button ${attrs}>
       ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
-      <i>${h.faction}</i><span style="--chars:${chars.length}">${title}</span>
-      ${showFrame ? icon('check') : ''}</button>`;
+      ${h.preview ? '<strong>即将推出</strong>' : `<i>${h.faction}</i>`}
+      <span style="--chars:${chars.length}">${title}</span>
+      ${showFrame && !library ? icon('check') : ''}</button>`;
   }
   const {packs} = HeroHistory;
   // Keep the same four cards and identity until a match actually starts.
@@ -1973,23 +1977,25 @@
   // Preview portraits are separate from the playable and statistics rosters.
   const packPreview = {
     name:'异世之旅',
-    notice:'预告角色暂未开放选用。',
-    portraits:{'夏洛特·布蕾':'assets/generals/brulee.jpg'},
-    names:[
-      '夏洛特·布蕾','夏洛特·蒙多尔','田中先生','佩罗娜','布鲁诺',
-      '布鲁克','卡彭·贝基','特拉法尔加·罗','赛尼奥尔·皮克','光月时'
-    ]
+    portraits:{
+      '夏洛特·布蕾':'assets/generals/brulee.jpg',
+      '夏洛特·蒙多尔':'assets/generals/montdor.jpg',
+      '田中先生':'assets/generals/tanaka.jpg',
+      '佩罗娜':'assets/generals/perona.jpg',
+      '布鲁诺':'assets/generals/blueno.jpg',
+      '布鲁克':'assets/generals/brook.jpg',
+      '卡彭·贝基':'assets/generals/bege.jpg',
+      '特拉法尔加·罗':'assets/generals/law.jpg',
+      '赛尼奥尔·皮克':'assets/generals/senor_pink.jpg',
+      '光月时':'assets/generals/toki.jpg'
+    }
   };
 
   function showLibrary() {
     const preview = `<details open class="hero-pack pack-preview">
-        <summary>${packPreview.name}<small></small><strong>可选角色预告</strong></summary>
-        <div class="preview-names">${packPreview.names.map((name,i)=>`
-          <button data-preview="${name}" aria-haspopup="dialog">
-            ${packPreview.portraits[name] ? `<img src="${packPreview.portraits[name]}" loading="lazy" alt="">` :
-              `<span aria-hidden="true">${String(i+1).padStart(2,'0')}</span>`}${name}
-          </button>`).join('')}</div>
-        <p>${packPreview.notice}</p>
+        <summary>${packPreview.name}<small></small><strong>即将推出</strong></summary>
+        <div class="hero-picker">${Object.entries(packPreview.portraits).map(([name,portrait])=>
+          heroChoice({name,portrait,preview:true},true)).join('')}</div>
       </details>`;
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
@@ -2005,7 +2011,7 @@
       const query = $('hero-search').value.trim().toLowerCase();
       const camp = $('faction-filter').value;
       for (const btn of archive.querySelectorAll('[data-preview]')) {
-        btn.hidden = !!camp || ![packPreview.name,'可选角色预告',btn.dataset.preview].join(' ').includes(query);
+        btn.hidden = !!camp || ![packPreview.name,'即将推出','可选角色预告',btn.dataset.preview].join(' ').includes(query);
       }
       for (const btn of archive.querySelectorAll('[data-hero]')) {
         const h = generals.find(h=>h.name===btn.dataset.hero);
@@ -2396,10 +2402,10 @@
     if (btn?.dataset.preview) {
       const name = btn.dataset.preview;
       const portrait = packPreview.portraits[name];
-      modal(packPreview.name+' · 扩展包预告',`
+      modal(packPreview.name+' · 即将推出',`
         <section class="preview-detail">
-          ${portrait ? portraitButton({name,portrait}) : icon('crest')}<b>${name}</b>
-          <p>${packPreview.notice}</p>
+          ${portraitButton({name,portrait})}<b>${name}</b>
+          <p>暂未开放对局选用。</p>
         </section>`);
     }
     if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
