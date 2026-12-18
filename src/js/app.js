@@ -106,8 +106,8 @@
     if (step.type === 'multi' && !auto) return showMulti();
     if (step.cue?.kind === 'compare' && !auto && step.cue.players.includes(me)) {
       const {players,cards,won}=step.cue;
-      const result=players[0].name+(won ? '拼点获胜' : '拼点未赢');
-      const faces=cards.map((c,i)=>cardOption(null,i,c,players[i].name));
+      const result=tableText(players[0].name)+(won ? '拼点获胜' : '拼点未赢');
+      const faces=cards.map((c,i)=>cardOption(null,i,c,tableText(players[i].name)));
       modal('夺刀 · 拼点',cardHeading(result)+
         `<div class="choice-grid" style="--columns:2;--wide-columns:2">${faces.join('')}</div>
         <button class="primary wide" data-continue>继续</button>`,true);
@@ -295,6 +295,13 @@
     const old = visibleGear(p,key);
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
+  // 仅在牌桌文案中缩写已知武将名，保留技能、卡牌的【】和战绩中的完整名称。
+  const tableNames = generals.filter(h=>h.name.endsWith('】'))
+    .map(({name})=>[name,name.replace(/【[^【】]+】$/u,'')]);
+  function tableText(text) {
+    for (const [full,short] of tableNames) text = text.replaceAll(full,short);
+    return text;
+  }
   function nameplate(name) {
     const chars = [...name];
     const tail = name.endsWith('】') ? 6 : 4;
@@ -342,7 +349,7 @@
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
-      ${nameplate(p.name)}
+      ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
       ${effects.length ? '<span class="buffs">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
         p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
@@ -372,7 +379,7 @@
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
-    return `<button class="${classes}" data-seat="${p.id}" aria-label="${label}"
+    return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
       ${targetable ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
@@ -651,17 +658,17 @@
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
   function renderPrompt() {
-    const [phase,hint] = prompt();
+    const [phase,hint] = prompt().map(tableText);
     $('status').innerHTML = `<strong>${phase}</strong><span></span>`;
     const message = $('status').lastElementChild;
     message.textContent = hint;
     if (step.cue?.kind==='judge') $('status').dataset.judging = step.cue.label+' · 判定中';
     // Keep the action visible when several long names compete for space.
-    const named = game.players.filter(p => [...p.name].length > 4 && hint.includes(p.name));
+    const named = game.players.filter(p => [...p.name].length > 4 && hint.includes(tableText(p.name)));
     if (named.length && message.scrollHeight > message.clientHeight + 1) {
       message.title = hint;
       for (const p of named.sort((a,b)=>b.name.length-a.name.length)) {
-        message.textContent = message.textContent.replaceAll(p.name,seatNumber(p)+'号位');
+        message.textContent = message.textContent.replaceAll(tableText(p.name),seatNumber(p)+'号位');
       }
     }
   }
@@ -1002,21 +1009,21 @@
   }
   function askSkill(action = 'data-begin') {
     const reason = step.reason.replace(/。是否发动？$/,'。');
-    modal('是否发动「'+step.title+'」？',`<p>${skillInline(reason)}</p>
+    modal('是否发动「'+step.title+'」？',`<p>${skillInline(tableText(reason))}</p>
       <div class="decision"><button data-decline>放弃</button><button ${action}>发动</button></div>`,true);
   }
   function showResult() {
     const won = game.winner.includes(me.role);
     const team = {主忠:'船长与忠臣',反:'反贼',内:'内奸'}[game.winner];
     modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
-      <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${p.name}${p===me?'（我）':''}<small>${p.alive?'存活':'阵亡'}</small></span><strong>${p.score} 分<small>击杀 ${p.kills}</small></strong></div>`).join('')}</div>
+      <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${tableText(p.name)}${p===me?'（我）':''}<small>${p.alive?'存活':'阵亡'}</small></span><strong>${p.score} 分<small>击杀 ${p.kills}</small></strong></div>`).join('')}</div>
       ${matchSaved?'':'<p class="report-saved">本局战绩无法保存在本机，刷新后将丢失。</p>'}
       <div class="result-links"><button data-home>返回首页</button><button data-replay>对局回放</button><button data-report>对局数据</button></div>
       <button class="primary wide" data-new>再来一局</button>`);
   }
   function cardHeading(reason) {
     const hint = matchMedia('(hover:none)').matches ? '长按明牌查看牌效' : '悬停明牌查看牌效';
-    return `<div class="choice-head"><p>${skillInline(reason)}</p><small>${hint}</small></div>`;
+    return `<div class="choice-head"><p>${skillInline(tableText(reason))}</p><small>${hint}</small></div>`;
   }
   function showMulti() {
     const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : ''));
@@ -1067,7 +1074,7 @@
     return `<button data-${action}="${index}" aria-label="${[caption,label].filter(Boolean).join(' ')}">${body}</button>`;
   }
   function rumbleHeading() {
-    return `<p>${skillInline(step.reason)}</p><small>点技能名查看效果，点牌面选牌</small>`;
+    return `<p>${skillInline(tableText(step.reason))}</p><small>点技能名查看效果，点牌面选牌</small>`;
   }
   function previewRumble(button) {
     hideTip();
@@ -1155,7 +1162,7 @@
   function showPick() {
     if (step.optional && step.options.length===1 && step.options[0]==='发动') {
       if (skills[step.title]) return askSkill('data-pick="0"');
-      return modal(step.title,`<p>${skillInline(step.reason)}</p>
+      return modal(step.title,`<p>${skillInline(tableText(step.reason))}</p>
         <div class="decision"><button data-decline>放弃</button><button data-pick="0">发动</button></div>`,true);
     }
     if (step.title==='变形') {
@@ -1166,14 +1173,14 @@
     if (step.options[0]?.name && cards[step.options[0].name]) {
       const choices = step.options.map((c,i)=>{
         const owner = game.players.find(t=>t.delays.includes(c));
-        const caption = owner ? owner.name : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
+        const caption = owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
         return cardOption('pick',i,c,caption);
       });
       return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
     }
     const layout = ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
-    modal(step.title,'<p>'+skillInline(step.reason)+'</p><div class="choices'+layout+'">'+
-      step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(label)}</span></button>`).join('')+
+    modal(step.title,'<p>'+skillInline(tableText(step.reason))+'</p><div class="choices'+layout+'">'+
+      step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(tableText(label))}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
   }
   function showTake() {
@@ -1185,7 +1192,7 @@
       target.gear.includes(c) ? equippedCaption(c) : '判定区')));
     const hint = (handCount ? '手牌按原顺序编号。' : '') + (name==='夺粮' ? '取牌时不公开牌面。' : '');
     const reason = multi ? '可选至多两张牌，再交还等量手牌。' : `选择要${action}的牌。`;
-    cardDialog(cardName(name)+' · '+target.name,reason+hint,choices,
+    cardDialog(cardName(name)+' · '+tableText(target.name),reason+hint,choices,
       step.optional ? '<button class="skip-card" data-take="stop">不取牌</button>' : '',false,
       multi ? [...backs,...visible] : null);
   }
@@ -1359,7 +1366,7 @@
   function showReplay() {
     const entries = game.log, last = entries.length-1;
     const rows = entries.map((e,i)=>`<button data-step="${i}">
-      <small>${i+1}</small><span>${e.text}</span>
+      <small>${i+1}</small><span>${tableText(e.text)}</span>
     </button>`).reverse();
     modal('对局回放',`<section class="replay">
       <div id="review-focus" aria-live="polite"></div>
@@ -1385,8 +1392,8 @@
       $('review-focus').innerHTML = `
         ${entry.cardId!==undefined ? reviewCard(entry.cardId) : ''}
         <div><div class="review-meta"><b>第 ${entry.round} 轮 · ${entry.phase}</b><span>${i+1} / ${entries.length}</span></div>
-        <small>${entry.turn} 的回合</small>
-        <p>${entry.summary || entry.text}</p>
+        <small>${tableText(entry.turn)} 的回合</small>
+        <p>${tableText(entry.summary || entry.text)}</p>
         ${discarded ? `<div class="review-discards" aria-label="本次弃牌">${discarded.map(reviewCard).join('')}</div>` : ''}
         ${entry.health ? '<strong>体力 '+entry.health+'</strong>' : ''}</div>`;
       current.scrollIntoView({block:'nearest'});
@@ -1408,7 +1415,7 @@
     modal('对局记录',game.log.map(e=>{
       const title = e.round !== last ? '<h3>第 '+e.round+' 轮</h3>' : '';
       last = e.round;
-      return title + '<p class="line">'+e.text+'</p>';
+      return title + '<p class="line">'+tableText(e.text)+'</p>';
     }).join(''));
     $('content').scrollTop = $('content').scrollHeight;
   }
