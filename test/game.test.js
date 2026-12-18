@@ -1263,6 +1263,44 @@ test('寂静暗置防具只对能看见的出牌人限制选人，组外不泄�
   }
 });
 
+test('组外玩家可以对暗置藤甲或仁王盾使用黑色普通杀，消耗杀但不泄露防具名',()=>{
+  for (const name of ['藤甲','仁王盾']) {
+    const g=setup(),[p,q,r]=g.players;
+    g.phase='出牌';
+    g.active=q;
+    g.silence={owner:r,group:[q,r]};
+    exhaust(g.equip(q,card(name)));
+    g.active=p;
+    const slash=card('攻');
+    p.hand=[slash];
+    const plan=g.plan(p,slash);
+    assert.ok(validTargets(plan,[q]));
+    assert.equal(plan.blocked,undefined);
+    exhaust(g.play(p,slash,[q]));
+    assert.equal(q.hp,q.max);
+    assert.equal(g.attacks,1);
+    assert.deepEqual(g.discard,[slash]);
+    assert.ok(g.log.some(e=>e.text.includes('暗置装备挡下')));
+    assert.ok(!g.log.some(e=>e.text.includes(name)));
+  }
+});
+
+test('仅剩暗置藤甲目标时仍能使用南蛮入侵和万箭齐发，结算时藤甲生效',()=>{
+  for (const name of ['伏兵','箭雨']) {
+    const g=setup(),[p,q]=g.players;
+    for (const t of g.players.slice(2)) t.alive=false;
+    const armor=card('藤甲'),trick=card(name);
+    p.hand=[trick];
+    q.gear=[armor];
+    assert.ok(g.plan(p,trick).reason);
+    g.concealed.set(armor,[q]);
+    assert.ok(!g.plan(p,trick).reason);
+    exhaust(g.play(p,trick,[]));
+    assert.equal(q.hp,q.max);
+    assert.deepEqual(g.discard,[trick]);
+  }
+});
+
 test('朱雀羽扇先转火杀可选藤甲，保留原颜色，确认后不重复询问',()=>{
   const g=setup(),[p,q,,,,,,r]=g.players;
   p.gear=[card('朱雀羽扇')];
@@ -1411,6 +1449,23 @@ test('麒麟弓可从两艘船中指定一艘弃置，另一艘及其他三栏�
     assert.equal(g.distance(p,q),key==='进攻船'?3:2);
     assert.equal(g.distance(q,p),key==='防御船'?3:4);
   }
+});
+
+test('麒麟弓只能选择对射手可见的船，暗船仍修正距离',()=>{
+  const g=setup(), [p,q,r]=g.players;
+  const hidden=card('绝影'),visible=card('赤兔');
+  q.gear=[hidden,visible];
+  g.concealed.set(hidden,[q,r]);
+  assert.equal(g.distance(p,q),2);
+  exhaust(g.damage(q,p,1,'普通',{bow:true}),req=>{
+    if (req.title==='麒麟弓') {
+      assert.deepEqual(req.options,[visible]);
+      return visible;
+    }
+  });
+  assert.deepEqual(q.gear,[hidden]);
+  exhaust(g.damage(q,p,1,'普通',{bow:true}),req=>assert.notEqual(req.title,'麒麟弓'));
+  assert.equal(g.distance(p,q),2);
 });
 
 test('木牛流马限存一次，转移携带存牌，不能占用已有宝具的装备栏，存牌可打出', () => {

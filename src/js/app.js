@@ -254,14 +254,10 @@
   const slotLabel = key => key==='进攻船' || key==='防御船' ? key+' '+slotMarks[key] : key;
 
   // Concealed equipment contributes to the total without disclosing its slot.
-  function visibleGear(p,key) {
-    const card = slot(p,key);
-    return card && !game.isHidden(card) ? card : null;
-  }
   function gearStrip(p) {
     if (!p.gear.length) return '';
     return '<span class="gear-strip" aria-hidden="true">'+equipmentSlots.map(key=>{
-      const c = visibleGear(p,key);
+      const c = game.visibleGear(p,key);
       return `<i${c ? ' class="filled"' : ''}>${c ? slotMarks[key] : '·'}</i>`;
     }).join('')+'</span>';
   }
@@ -272,7 +268,7 @@
   function gearPanel(p) {
     const hidden = p.gear.filter(c=>game.isHidden(c)).length;
     const cells = equipmentSlots.map(key=>{
-      const c = visibleGear(p,key);
+      const c = game.visibleGear(p,key);
       const label = `<span>${slotLabel(key)}</span>`;
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
       const name = gearName(p,c);
@@ -292,7 +288,7 @@
     const key = cards[c.name].slot;
     if (gearName(p,c)==='秋水') return '装备后视为【秋水】 · 攻击距离 '+autumnBlade.range;
     if (c.name==='七星宝刀') return '武器 · 将清空其余装备和判定区';
-    const old = visibleGear(p,key);
+    const old = game.visibleGear(p,key);
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
   // 仅在牌桌文案中缩写已知武将名，保留技能、卡牌的【】和战绩中的完整名称。
@@ -561,7 +557,7 @@
     const half = Math.floor(me.hand.length/2);
     const hints = {
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
-      夺刀:'选择有手牌且装备了武器的其他角色拼点',
+      夺刀:'选择有手牌且武器对你可见的其他角色拼点',
       隐居:'选择一名其他角色猜测真实花色',
       寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
@@ -636,7 +632,7 @@
     const selectedGear = cards[selected[0].name].slot;
     if (mode==='赠予' && targets.length && selectedGear) {
       const t = targets[0];
-      const blocked = visibleGear(t,'防御船')?.name==='战象';
+      const blocked = game.visibleGear(t,'防御船')?.name==='战象';
       return ['赠予',t.name+' · '+(blocked ? '战象会弃置赠牌' : equipHint(t,selected[0]))];
     }
     if (!mode && selectedGear) return [cardName(selected[0].name),equipHint(me,selected[0])];
@@ -1372,7 +1368,7 @@
       <h3>装备区</h3>
       <p>每人最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
       <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
-      <p>选中【杀】时，能抵挡此牌的可见防具会标出「×」，该角色不可选。【仁王盾】挡黑色杀，【藤甲】挡普通杀和刺杀。【青釭剑】忽略防具。装备【朱雀羽扇】时，可先点「转火杀」再选目标。</p>
+      <p>选中【杀】时，能抵挡此牌的可见防具会标出「×」，该角色不可选。看不见的防具不影响选人，结算时仍生效。【仁王盾】挡黑色杀，【藤甲】挡普通杀和刺杀。【青釭剑】忽略防具。装备【朱雀羽扇】时，可先点「转火杀」再选目标。</p>
       <h3>混合牌库</h3>
       <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
       <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。想暗送时，先选【信鸽】点「装备」，再选要送的手牌，点「信鸽」、选人并确认。每个出牌阶段限一次，无需「赠」标记。</p>

@@ -438,7 +438,7 @@ const ZhuLu = (() => {
           !p.skills.includes(skill) || p.used.has(skill)) return [];
       if (skill === '夺刀') {
         if (this.disarmLost || !p.hand.length) return [];
-        return this.living.filter(t=>t!==p && t.hand.length && weapon(t));
+        return this.living.filter(t=>t!==p && t.hand.length && this.visibleGear(t,'武器',p));
       }
       if (skill === '寻医') return this.living.filter(t => t.hp === 1);
       if (skill === '藏孤') return this.living.filter(t => t !== p && (t.hp === 1 || !t.hand.length));
@@ -851,6 +851,11 @@ const ZhuLu = (() => {
       const audience = this.concealed.get(card);
       return !!audience && !audience.includes(viewer);
     }
+    // Targeting uses the actor's view. Equipment effects use the actual slot.
+    visibleGear(p,key,viewer = this.players[0]) {
+      const card = slot(p,key);
+      return card && !this.isHidden(card,viewer) ? card : null;
+    }
     equipmentName(p,name,viewer = this.players[0]) {
       const gear = p.gear.find(c => c.name === name);
       return this.isHidden(gear,viewer) ? '暗置装备' : gearName(p,gear) || name;
@@ -1120,8 +1125,7 @@ const ZhuLu = (() => {
       if (name === '借势') {
         const victims = new Map();
         for (const holder of this.living) {
-          const blade = slot(holder,'武器');
-          if (holder === p || !blade || this.isHidden(blade,p) || !this.canTarget(p,holder,name)) continue;
+          if (holder === p || !this.visibleGear(holder,'武器',p) || !this.canTarget(p,holder,name)) continue;
           const inRange = this.inReach(holder,p);
           if (inRange.length) victims.set(holder,inRange);
         }
@@ -1135,9 +1139,8 @@ const ZhuLu = (() => {
         if (q === p) return false;
         if (def.attack) {
           if (!jump && !this.inAttackRange(p,q)) return false;
-          // Never disclose a concealed armor through target highlights or bot choices.
-          const gear = slot(q,'防具');
-          if (!gear || weapon(p)==='青釭剑' || this.isHidden(gear,p)) return true;
+          const gear = this.visibleGear(q,'防具',p);
+          if (!gear || weapon(p)==='青釭剑') return true;
           if (!blocksSlash(gear.name,def.attack,this.suit(p,card))) return true;
           if (mode==='丈八蛇矛' && this.spearPartners(p,card,q).length) return true;
           blocked.set(q,gear.name);
@@ -1168,7 +1171,7 @@ const ZhuLu = (() => {
         if (name === '连营') return targets.includes(t);
         if (name === '休整') return t.hp < t.max;
         if (name === '分粮') return true;
-        return t !== p && armor(t) !== '藤甲';
+        return t !== p && this.visibleGear(t,'防具',p)?.name !== '藤甲';
       });
     }
 
@@ -1265,8 +1268,8 @@ const ZhuLu = (() => {
       return black(this.suit(p,first)) && black(this.suit(p,second)) ? first.suit : null;
     }
     spearPartners(p,first,q) {
-      const gear = slot(q,'防具');
-      return p.hand.filter(c => c !== first && !this.blockedHand(p,c) && (!gear || this.isHidden(gear,p) ||
+      const gear = this.visibleGear(q,'防具',p);
+      return p.hand.filter(c => c !== first && !this.blockedHand(p,c) && (!gear ||
         !blocksSlash(gear.name,'普通',this.spearSuit(p,first,c))));
     }
     *spear(p, first, target, partners = p.hand.filter(c => c !== first)) {
@@ -1821,7 +1824,7 @@ const ZhuLu = (() => {
         if (transferred!==null) return transferred;
       }
       if (options.bow && source?.alive) {
-        const ships = p.gear.filter(isShip);
+        const ships = p.gear.filter(c => isShip(c) && !this.isHidden(c,source));
         const best=removals(this,source,p,ships,0)[0];
         const pick = yield* this.choose(source,'麒麟弓','可弃置对方一艘船。',ships,best?.score>0 ? best.card : null,true);
         if (pick) yield* this.drop(p,[pick]);
@@ -2184,6 +2187,7 @@ const ZhuLu = (() => {
 
     *mass(p,name,targets,eligible = this.massTargets(p,name,targets),unanswerable=false) {
       const def = cards[name];
+      if (def.replyWith) eligible = eligible.filter(t => armor(t) !== '藤甲');
       const pool = [];
       const outerHarvest=this.harvest;
       if (name === '分粮') {

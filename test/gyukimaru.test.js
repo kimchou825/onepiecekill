@@ -34,6 +34,44 @@ test('牛鬼丸入局，夺刀只看其他角色的武器和双方手牌，不�
   assert.deepEqual(g.skillTargets(p,'夺刀'),[t]);
 });
 
+test('夺刀不能凭暗置武器发起拼点，明武器旁有暗防具不受影响',()=>{
+  const {g,p,q,r}=table();
+  const blade=card('青釭剑'),stake=card('闪','K'),other=card('闪','3');
+  p.hand=[stake];
+  q.hand=[other];
+  g.active=q;
+  g.silence={owner:r,group:[q,r]};
+  resolve(g,g.equip(q,blade));
+  g.active=p;
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[]);
+  assert.equal(bot(g,{type:'play',p}),null);
+  assert.throws(()=>g.activate(p,'夺刀',q).next(),/技能或目标无效/);
+  assert.deepEqual(p.hand,[stake]);
+  assert.deepEqual(q.hand,[other]);
+  assert.deepEqual(q.gear,[blade]);
+  r.hand=[card('闪','4')];
+  r.gear=[card('贯石斧'),card('藤甲')];
+  g.conceal(r.gear[1]);
+  g.silence=null;
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[r]);
+});
+
+test('夺刀看发动者的视角，同组能看见武器就能拼点',()=>{
+  const {g,p,q,r}=table();
+  const blade=card('青釭剑');
+  q.gear=[blade];
+  q.hand=[card('闪','3')];
+  r.skills=['夺刀','秋水'];
+  r.hand=[card('闪','K')];
+  g.silence={owner:q,group:[q,r]};
+  g.conceal(blade);
+  g.active=r;
+  assert.ok(g.isHidden(blade,p));
+  assert.deepEqual(g.skillTargets(r,'夺刀'),[q]);
+  resolve(g,g.activate(r,'夺刀',q));
+  assert.ok(r.hand.includes(blade));
+});
+
 test('夺刀同时亮牌，各消耗一张手牌，赢取实体武器后可继续拼点',()=>{
   const {g,p,q,r}=table();
   const stake=card('攻','K'),other=card('闪','Q'),w=card('青釭剑');
