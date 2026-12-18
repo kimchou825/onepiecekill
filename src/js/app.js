@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
@@ -104,6 +104,15 @@
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
+    if (step.cue?.kind === 'compare' && !auto && step.cue.players.includes(me)) {
+      const {players,cards,won}=step.cue;
+      const result=players[0].name+(won ? '拼点获胜' : '拼点未赢');
+      const faces=cards.map((c,i)=>cardOption(null,i,c,players[i].name));
+      modal('夺刀 · 拼点',cardHeading(result)+
+        `<div class="choice-grid" style="--columns:2;--wide-columns:2">${faces.join('')}</div>
+        <button class="primary wide" data-continue>继续</button>`,true);
+      return;
+    }
     if (step.cue?.kind === 'showHand' && !auto) {
       modal('赎女 · 展示手牌',`${cardHeading(step.focus.name+' 的手牌共 '+step.cue.cards.length+' 张')}
         <div class="share-cards">${step.cue.cards.map(c=>face(c)).join('')}</div>
@@ -258,7 +267,7 @@
   }
   function gearSummary(p) {
     return p.gear.map(c=>game.isHidden(c) ? '暗置装备' :
-      slotLabel(cards[c.name].slot)+' '+cardName(c.name)).join(' · ');
+      slotLabel(cards[c.name].slot)+' '+cardName(gearName(p,c))).join(' · ');
   }
   function gearPanel(p) {
     const hidden = p.gear.filter(c=>game.isHidden(c)).length;
@@ -266,8 +275,10 @@
       const c = visibleGear(p,key);
       const label = `<span>${slotLabel(key)}</span>`;
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
-      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+cardName(c.name);
-      return `<button data-inspect="${c.id}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${cards[c.name].text}">
+      const name = gearName(p,c);
+      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+cardName(name);
+      const effect = name==='秋水' ? autumnBlade.text : cards[c.name].text;
+      return `<button data-inspect="${c.id}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
         ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
       </button>`;
     }).join('');
@@ -279,6 +290,7 @@
   }
   function equipHint(p,c) {
     const key = cards[c.name].slot;
+    if (gearName(p,c)==='秋水') return '装备后视为【秋水】 · 攻击距离 '+autumnBlade.range;
     if (c.name==='七星宝刀') return '武器 · 将清空其余装备和判定区';
     const old = visibleGear(p,key);
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
@@ -516,6 +528,7 @@
     const half = Math.floor(me.hand.length/2);
     const hints = {
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
+      夺刀:'选择有手牌且装备了武器的其他角色拼点',
       隐居:'选择一名其他角色猜测真实花色',
       寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
@@ -669,10 +682,11 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name =>
-      phaseSkills.includes(name) || name==='爆笑' || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
+      phaseSkills.includes(name) || name==='夺刀' || name==='爆笑' || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
       const ready = myTurn() && !seatRequest && step.type === 'play' && game.skillTargets(me,name).length;
       const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
+        name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
         name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
@@ -764,6 +778,8 @@
   }
   function skillText(name) {
     const paragraphs = skills[name].split('\n').map(line=>`<p>${skillInline(line)}</p>`).join('');
+    if (name==='秋水') return paragraphs+
+      `<p><strong class="skill-card">【秋水】</strong>武器牌 · 攻击距离 ${autumnBlade.range}</p><p>${skillInline(autumnBlade.text)}</p>`;
     const options = skillOptions[name];
     if (!options) return paragraphs;
     return paragraphs + '<ol class="skill-options">' +
@@ -779,6 +795,7 @@
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
+      ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name)}</section>`).join('');
     if (!h.derived || compact) return seals+state+current;
     const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>
@@ -1016,7 +1033,9 @@
     confirm.onclick = () => { panel.close(); advance(cardPicks.map(i=>options[i])); };
   }
   function equippedCaption(c) {
-    return game.isHidden(c) ? '装备区' : slotLabel(cards[c.name].slot);
+    if (game.isHidden(c)) return '装备区';
+    const owner=game.players.find(t=>t.gear.includes(c));
+    return owner && gearName(owner,c)==='秋水' ? '武器 · 秋水' : slotLabel(cards[c.name].slot);
   }
   function cardOption(action,index,card,caption = '') {
     const ownHand = (action==='pick' || action==='option') && me.hand.includes(card);
@@ -1383,6 +1402,10 @@
   function showTip(el) {
     const c = deck[el?.dataset.inspect];
     if (!c) return;
+    const wearer = el.closest('.gear-slots,.choice-grid,.share-cards') && game?.players.find(p=>p.gear.includes(c));
+    if (wearer && gearName(wearer,c)==='秋水') {
+      return placeTip(el,`<b>秋水 · 武器 · 攻击距离 ${autumnBlade.range}</b><span>${skillInline(autumnBlade.text)}</span><span>原牌 · ${cardName(c.name)} ${c.suit}${c.rank}</span>`);
+    }
     const inHand = me?.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
     const dose = c.name==='毒' && me?.skills.includes('服毒') && (inHand || me.cargo.includes(c) && el.closest('#hand'));
     const info = inHand && game.asDodge(me,c)

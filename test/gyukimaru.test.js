@@ -1,0 +1,163 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot,range,limit,slot,gearName,deck,cards}=require('../src/js/game');
+const card=(name,rank='7',suit='♠')=>({name,rank,suit});
+function table() {
+  const g=new Game({general:'牛鬼丸',role:'主',random:()=>.32});
+  for (const t of g.players) {
+    t.hand=[];
+    if (t.id) { t.skills=[]; t.hp=t.max=4; }
+  }
+  g.phase='出牌';
+  const [p,q,r]=g.players;
+  return {g,p,q,r};
+}
+function resolve(g,stream,answer=req=>bot(g,req)) {
+  const events=[];
+  for(let step=stream.next();!step.done;step=stream.next(answer(step.value))) events.push(step.value);
+  return events;
+}
+
+test('牛鬼丸入局，夺刀只看其他角色的武器和双方手牌，不受距离影响，存牌不算手牌',()=>{
+  const {g,p,q}=table(), t=g.players[4];
+  assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability,p.gender,p.rarity],
+    ['劫路桥的牛鬼','人人果实','民',4,5,'斩','男','稀有']);
+  assert.deepEqual(p.tags,['和之国','动物','能力者','人类']);
+  p.gear=[card('折戟')];
+  q.gear=[card('贯石斧')];
+  q.cargo=[card('闪')];
+  t.gear=[card('倚天剑')];
+  t.hand=[card('酒')];
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[]);
+  p.hand=[card('闪')];
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[t]);
+});
+
+test('夺刀同时亮牌，各消耗一张手牌，赢取实体武器后可继续拼点',()=>{
+  const {g,p,q,r}=table();
+  const stake=card('攻','K'),other=card('闪','Q'),w=card('青釭剑');
+  p.hand=[stake,card('闪','A')];
+  q.hand=[other,card('酒','J')];
+  q.gear=[w,card('藤甲')];
+  r.hand=[card('酒','A')];
+  r.gear=[card('贯石斧')];
+  const stream=g.activate(p,'夺刀',q);
+  assert.equal(stream.next().value.p,p);
+  const next=stream.next(stake).value;
+  assert.equal(next.p,q);
+  assert.ok(p.hand.includes(stake));
+  assert.equal(g.discard.length,0);
+  assert.ok(!g.log.some(x=>x.text.includes('♠K')));
+  assert.deepEqual(stream.next(other).value.cue.cards,[stake,other]);
+  resolve(g,stream);
+  assert.deepEqual(g.discard,[stake,other]);
+  assert.ok(p.hand.includes(w));
+  assert.equal(q.hand.length,1);
+  assert.equal(q.gear[0].name,'藤甲');
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[r]);
+});
+
+test('没装备武器时拼点没赢可再拼，平点交出武器后本回合失去夺刀',()=>{
+  const {g,p,q}=table();
+  p.hand=[card('攻','A'),card('攻','10'),card('闪','2')];
+  q.hand=[card('酒','K'),card('酒','10'),card('闪','3')];
+  q.gear=[card('贯石斧')];
+  const first=r=>r.options?.[0];
+  resolve(g,g.activate(p,'夺刀',q),first);
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[q]);
+  const w=card('折戟');
+  p.gear=[w];
+  resolve(g,g.activate(p,'夺刀',q),first);
+  assert.ok(q.hand.includes(w));
+  assert.equal(w.name,'折戟');
+  assert.equal(range(p),1);
+  g.extraPlay=true;
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[]);
+  g.resetTurn();
+  assert.deepEqual(g.skillTargets(p,'夺刀'),[q]);
+});
+
+test('拼点中的毒公开移出时扣血，静中拼点对组外隐藏牌面',()=>{
+  for (const quiet of [false,true]) {
+    const {g,p,q,r}=table();
+    g.active=q;
+    q.skills=['夺刀','秋水'];
+    q.hand=[card('毒','J')];
+    r.hand=[card('闪','Q')];
+    r.gear=[card('折戟')];
+    if (quiet) g.silence={owner:r,group:[q,r]};
+    const events=resolve(g,g.activate(q,'夺刀',r));
+    assert.equal(q.hp,quiet?4:3);
+    assert.equal(g.discard.length,2);
+    assert.equal(g.isHidden(g.discard[0],p),quiet);
+    assert.equal(g.isHidden(g.discard[0],q),false);
+    assert.equal(events.some(e=>e.cue?.kind==='compare'),!quiet);
+    assert.equal(g.log.some(e=>e.text.includes('♠J')),!quiet);
+  }
+});
+
+test('秋水只替换装备效果，折戟变距离三，连弩不连杀，七星宝刀不清场',()=>{
+  const {g,p,q}=table();
+  p.gear=[card('藤甲')];
+  p.delays=[card('断粮')];
+  for (const c of deck.filter(c=>cards[c.name].slot==='武器')) {
+    resolve(g,g.equip(p,c));
+    assert.equal(slot(p,'武器'),c);
+    assert.equal(range(p),3);
+    assert.equal(limit(p),1);
+    assert.equal(gearName(p,c),'秋水');
+    assert.equal(gearName(q,c),c.name);
+  }
+  assert.equal(p.gear.length,2);
+  assert.equal(p.delays.length,1);
+  q.gear=[card('仁王盾')];
+  assert.ok(!g.plan(p,card('攻')).targets.includes(q));
+});
+
+test('秋水不能弃自身和木牛存牌，放弃时只需一闪',()=>{
+  for (const decline of [false,true]) {
+    const {g,p,q}=table();
+    const slash=card('攻');
+    p.gear=[card('贯石斧'),card('木牛流马')];
+    p.cargo=[card('折戟')];
+    p.hand=decline?[slash,card('折戟')]:[slash,card('酒')];
+    q.hand=[card('闪')];
+    const events=resolve(g,g.play(p,slash,[q]),r=>r.title==='秋水'?null:bot(g,r));
+    assert.equal(events.some(e=>e.title==='秋水'),decline);
+    assert.equal(p.gear.length,2);
+    assert.equal(p.hand.length,1);
+    assert.equal(q.hp,4);
+  }
+});
+
+test('秋水只支付一次，酒和火杀叠加，少一闪仍承受完整伤害',()=>{
+  for (const count of [0,1,2]) {
+    const {g,p,q}=table();
+    const slash=card('炎攻'),cost=card('折戟');
+    p.gear=[card('青釭剑')];
+    p.hand=[slash,cost];
+    g.wineTargets.add(p);
+    q.hand=Array.from({length:count},()=>card('闪'));
+    const events=resolve(g,g.play(p,slash,[q]));
+    assert.ok(g.discard.includes(cost));
+    assert.equal(events.filter(e=>e.type==='reply').length,count);
+    assert.equal(q.hand.length,0);
+    assert.equal(q.hp,count===2?4:1);
+    assert.equal(range(p),3);
+  }
+});
+
+test('秋水两张手牌一起支付，八卦阵对两次闪分别判定',()=>{
+  const {g,p,q}=table();
+  const slash=card('攻');
+  p.hand=[slash,card('酒'),card('单挑')];
+  p.gear=[card('青釭剑')];
+  q.gear=[card('八卦阵')];
+  g.pile=[card('攻','5','♥'),card('闪','2','♦')];
+  const events=resolve(g,g.play(p,slash,[q]));
+  assert.equal(events.find(e=>e.type==='multi').count,2);
+  assert.equal(p.hand.length,0);
+  assert.equal(q.hp,4);
+  assert.equal(g.pile.length,0);
+});
