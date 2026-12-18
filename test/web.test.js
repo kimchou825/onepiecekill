@@ -87,7 +87,8 @@ test('同日按武将总体评价排序，筛选保留整条记录',()=>{
     if (prev?.date===entry.date) assert.ok(types.indexOf(prev.type)<=types.indexOf(entry.type));
   }
   for (const type of types) assert.deepEqual(select(null,type),all.filter(c=>c.type===type));
-  const oden=select('幻·光月御田','加强').find(c=>c.date==='2026-12-18');
+  const oden=select('幻·光月御田','削弱').find(c=>c.date==='2026-12-18');
+  assert.ok(oden,'【烹刑】局部加强后，御田当日的总体评价仍为削弱');
   assert.deepEqual(oden.items.map(i=>i.comparison.name),['【烹刑】','【开国】']);
   assert.equal(oden.items[0].comparison.after.replaceAll('**',''),require('../src/js/game').skills.烹刑);
   assert.match(oden.items[1].text,/每张都要结算一次火焰伤害/);
