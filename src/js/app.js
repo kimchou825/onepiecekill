@@ -312,8 +312,15 @@
     }).join('');
     return `<span class="seat-name" aria-label="${name}"><span class="name-lines">${line}</span></span>`;
   }
+  const delayNames = p=>p.delays.map(c=>game.isHidden(c) ? '暗牌' : cardName(c.name));
+  const delaySymbols = {'闪电':'雷','兵粮寸断':'兵','乐不思蜀':'乐','暗牌':'暗'};
+  function delayStrip(names) {
+    if (!names.length) return '';
+    return `<span class="delay-strip" aria-hidden="true">${names.map(name=>
+      `<b title="${name}">${delaySymbols[name]}</b>`).join('')}</span>`;
+  }
   function seatMarks(p,detail=false) {
-    const statuses = p.delays.map(c => game.isHidden(c) ? '暗牌' : cardName(c.name));
+    const statuses = detail ? delayNames(p) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push('暗装×'+hiddenGear);
     const effects = [p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
@@ -346,12 +353,11 @@
   function markRail(items) {
     if (!items.length) return '';
     const lines=text=>text.match(/[+×]?\d+|./gu);
-    const short={'乐不思蜀':'乐','兵粮寸断':'兵','闪电':'雷','预言':'预'};
     let space=6;
     const compact=items.reduce((n,m)=>n+lines(m.text).length,0)>space;
     const labels=[];
     for (const {text,kind} of items) {
-      const glyphs=lines(compact ? short[text] || text : text);
+      const glyphs=lines(compact && text==='预言' ? '预' : text);
       const remaining=items.length-labels.length;
       const reserve=remaining>1 ? 1 : 0;
       if (glyphs.length+reserve>space || labels.length+reserve>3) {
@@ -404,16 +410,17 @@
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
-    const indicators=seatMarks(p);
+    const indicators=seatMarks(p), delays=delayNames(p);
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
-      ...indicators.map(m=>m.text)].filter(Boolean).join('，');
+      ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
       ${targetable ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
       ${markRail(indicators)}
+      ${delayStrip(delays)}
       ${blocked ? `<span class="reach outside">${blocked} ×</span>` : ''}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
