@@ -330,7 +330,11 @@
     }
     if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
-    if (p.cooking) effects.unshift(game.isHidden(p.cooking) ? '烹' : '烹'+p.cooking.suit+p.cooking.rank);
+    const top=p.cooking.at(-1);
+    if (top && !detail) {
+      const count=p.cooking.length>1 ? '×'+p.cooking.length : '';
+      effects.unshift('烹'+count+(game.isHidden(top) ? '' : top.suit+top.rank));
+    }
     if (p.linked) statuses.push('连环');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
@@ -1295,8 +1299,6 @@
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
-            ${p.cooking ? '<dt>烹</dt><dd>'+(game.isHidden(p.cooking) ? '暗牌' :
-              `<span data-inspect="${p.cooking.id}">${p.cooking.suit}${p.cooking.rank} ${cardName(p.cooking.name)}</span>`)+'</dd>' : ''}
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
             ${distance}
@@ -1304,6 +1306,8 @@
         </div>
       </div>
       ${indicators ? '<p class="current-marks"><b>当前标记</b>　'+indicators+'</p>' : ''}
+      ${p.cooking.length ? `<h3>烹 × ${p.cooking.length} · 最新放置的在左侧</h3>
+        <div class="review-discards" aria-label="烹标记">${p.cooking.slice().reverse().map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
       ${heroTags(p)}
       ${p.faceDown ? '<p><b>背面朝上</b> · 若轮到该角色时仍为背面，翻回正面并跳过该回合。</p>' : ''}
       ${declarationInfo(p)}

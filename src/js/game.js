@@ -26,8 +26,8 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
-    烹刑: '出牌阶段结束时，若你没有“烹”，你可以将一张手牌置于武将牌上称为“烹”，直到你的下个回合开始前，若场上有角色打出或使用了与“烹”点数或花色相同的牌，则你受到一点火焰伤害，并将“烹”放入弃牌区，令场上除你以外的任意一名角色回复一点体力并摸一张牌，若该角色含“赤鞘九侠”特征，则回复的体力+1。',
-    开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸一张牌（若此时你没有“烹”则改为摸两张），然后交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。',
+    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色打出或使用了与“烹”点数或花色相同的牌，则你受到一点火焰伤害，然后你将这张“烹”放入弃牌区，令场上除你以外的任意一名角色回复一点体力并摸一张牌，若该角色含“赤鞘九侠”特征，则改为回复2点体力并摸两张牌。',
+    开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
     笑颜: '锁定技，你的回合开始时，你回复所有体力，并将手牌摸至体力上限。在你的回合内，你免疫所有伤害。出牌阶段结束时，将体力流失至与回合开始前相同。',
@@ -252,7 +252,7 @@ const ZhuLu = (() => {
       this.players = seats.map((role, id) => ({
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0, poisonMarks:0, hiddenMarks:0,
         hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
-        hand: [], gear: [], delays: [], cargo: [], linked: false, faceDown:false, alive: true,
+        hand: [], gear: [], delays: [], cargo: [], cooking: [], linked: false, faceDown:false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
         support: role === '主' ? 5 : 0
       }));
@@ -271,6 +271,7 @@ const ZhuLu = (() => {
       this.treatment = null;
       this.guard = null;
       this.concealed = new Map();
+      this.pendingCooking = new Set();
       this.unanswerableDelays = new WeakSet();
       this.resetTurn();
       for (const p of this.players) this.draw(p, 4);
@@ -1601,11 +1602,7 @@ const ZhuLu = (() => {
       yield* this.unload(p);
       this.removeEffects(p);
       const hand = p.hand.splice(0);
-      const discarded = [...hand,...p.gear.splice(0),...p.delays.splice(0)];
-      if (p.cooking) {
-        discarded.push(p.cooking);
-        p.cooking=null;
-      }
+      const discarded = [...hand,...p.gear.splice(0),...p.delays.splice(0),...p.cooking.splice(0)];
       this.discard.push(...discarded);
       const cleanup = discarded.length ? `，弃置 ${discarded.length} 张牌` : '';
       yield this.event(`${p.name} 阵亡，身份为${roles[p.role].name}${cleanup}`,p,null,null,discarded);
@@ -1634,56 +1631,54 @@ const ZhuLu = (() => {
       }
     }
 
-    *offerCooking(p) {
-      if (p.cooking || !p.hand.length) return;
-      const friend=this.living.some(t=>t!==p && t.hp<t.max && threat(this,p,t)<0);
-      const safe=p.hp>(armor(p)==='藤甲' ? 3 : 2) && !p.linked;
-      if (!(yield* this.confirm(p,'烹刑','将一张手牌置于武将牌上作为“烹”。',friend && safe))) return;
-      const card=yield* this.choose(p,'烹刑','选择一张手牌作为“烹”。',p.hand.slice(),cheap(this,p,p.hand));
-      p.cooking=remove(p.hand,card);
-      this.concealed.delete(card);
-      yield this.event(p.name+' 发动【烹刑】，将「'+cardLabel(card)+'」置为“烹”',p,card,moveCue(p,null));
-      if (card.name==='毒' && !this.quietPlay) yield* this.poison(p,1);
+    *triggerCooking(actor,card) {
+      const p=this.players.find(t=>t.alive && t.cooking.length);
+      if (!p || this.winner || this.isHidden(card,p)) return;
+      // Snapshot the matches once. A rescue can trigger other marks and a reward
+      // can add new ones, but neither should change this card's pending effects.
+      const matches=p.cooking.filter(c=>!this.pendingCooking.has(c) &&
+        (this.suit(actor,card)===c.suit || point(card)===point(c))).reverse();
+      for (const mark of matches) this.pendingCooking.add(mark);
+      for (const mark of matches) {
+        if (p.alive && !this.winner) yield* this.resolveCooking(p,mark);
+        this.pendingCooking.delete(mark);
+      }
     }
 
-    *triggerCooking(actor,card) {
-      const p=this.players.find(t=>t.alive && t.cooking && !t.cookingTriggered);
-      if (!p || this.winner || this.isHidden(card,p)) return;
-      const mark=p.cooking;
-      if (this.suit(actor,card)!==mark.suit && point(card)!==point(mark)) return;
-      // Keep the mark in place through rescue, without triggering it a second time.
-      p.cookingTriggered=true;
+    *resolveCooking(p,mark) {
       yield this.event(p.name+' 的【烹刑】触发',p,null,{kind:'status',label:'烹刑'});
       yield* this.damage(p,null,1,'火');
-      p.cookingTriggered=false;
       if (!p.alive) return;
-      p.cooking=null;
-      this.discard.push(mark);
+      this.discard.push(remove(p.cooking,mark));
       yield this.event(p.name+' 将“烹”置入弃牌堆',p,null,null,[mark]);
       if (this.winner) return;
       const others=this.living.filter(t=>t!==p);
-      const recovery=t=>t.tags.includes('赤鞘九侠') ? 2 : 1;
-      const score=t=>threat(this,p,t)-Math.min(recovery(t),t.max-t.hp)*2;
+      const reward=t=>t.tags.includes('赤鞘九侠') ? 2 : 1;
+      const score=t=>threat(this,p,t)-Math.min(reward(t),t.max-t.hp)*2-reward(t);
       const best=others.slice().sort((a,b)=>score(a)-score(b))[0];
-      const t=yield* this.choose(p,'烹刑','选择一名其他角色回复体力并摸一张牌。',others,best);
+      const t=yield* this.choose(p,'烹刑','选择一名其他角色回复 1 点体力并摸 1 张牌。赤鞘九侠改为回复 2 点体力并摸 2 张牌。',others,best);
       if (!t) return;
       this.signal(p,t,true);
-      const n=Math.min(recovery(t),t.max-t.hp);
+      const n=Math.min(reward(t),t.max-t.hp);
       if (n) yield* this.heal(t,p,t.name+' 因【烹刑】回复 '+n+' 点体力',null,{kind:'recover'},n);
-      if (t.alive && !this.winner) yield* this.drawCards(t,1);
+      if (t.alive && !this.winner) yield* this.drawCards(t,reward(t));
     }
 
     *offerOpening(t) {
       if (!t.alive || this.winner || this.ownTurn(t) || this.phase==='开局' || t.openingRound===this.round) return;
       const p=this.players.find(q=>q.alive && q.skills.includes('开国'));
       if (!p) return;
-      const n=p.cooking ? 1 : 2;
+      const n=p.cooking.length+1;
       const who=t===p ? '自己' : t.name;
-      const reason=who+'在回合外获得手牌。摸 '+n+' 张牌，再交给'+who+'一张手牌，装备牌直接置入装备区。';
+      const reason=who+'在回合外获得手牌。摸 '+n+' 张牌，再交给'+who+'一张手牌，装备牌直接置入装备区。之后将牌堆顶一张牌置为“烹”。';
       const ally=threat(this,p,t)<0;
       const gain=c=>equipGain(this,p,t,c)*(ally ? 1 : -1);
       const useful=c=>cards[c.name].slot && gain(c)>0;
-      if (!(yield* this.confirm(p,'开国',reason,ally || p.hand.some(useful) || (!p.cooking && p.hand.some(c=>c.name==='毒'))))) return;
+      // Budget for the fire damage from all outstanding marks, including the new one.
+      const reserve=p.role==='主' ? 3 : p.role==='内' ? 2 : 1;
+      const safe=p.hp-n*(armor(p)==='藤甲' ? 2 : 1)>=reserve;
+      const recommend=safe && (ally || p.hand.some(useful) || p.hand.some(c=>c.name==='毒'));
+      if (!(yield* this.confirm(p,'开国',reason,recommend))) return;
       // Reserve the recipient before a nested draw, poison transfer or equipment trigger.
       t.openingRound=this.round;
       yield this.event(p.name+' 对'+who+'发动【开国】',p,null,{kind:'status',label:'开国'});
@@ -1702,6 +1697,11 @@ const ZhuLu = (() => {
         t.hand.push(remove(p.hand,card));
         yield this.event(p.name+' 因【开国】交给'+who+'一张手牌',t,null,moveCue(p,t));
       }
+      if (!p.alive || this.winner) return;
+      const mark=this.top();
+      if (!mark) return;
+      p.cooking.push(mark);
+      yield this.event(p.name+' 将牌堆顶的「'+cardLabel(mark)+'」置为“烹”（共 '+p.cooking.length+' 张）',p,mark,moveCue(null,p));
     }
 
     // null leaves the hit on its original target. Otherwise return the result of the redirected hit.
@@ -2466,12 +2466,6 @@ const ZhuLu = (() => {
     *resolveTurn(p) {
       this.phase = '准备';
       if (this.silence?.owner === p) this.silence = null;
-      if (p.cooking) {
-        const mark=p.cooking;
-        p.cooking=null;
-        this.discard.push(mark);
-        yield this.event(p.name+' 的“烹”未触发，置入弃牌堆',p,null,null,[mark]);
-      }
       if (p.rumble) {
         p.skills=p.normalSkills;
         p.normalSkills=null;
@@ -2566,7 +2560,6 @@ const ZhuLu = (() => {
         yield* this.play(p,card,targets,mode);
       }
       if (this.winner || !p.alive) return;
-      if (p.skills.includes('烹刑')) yield* this.offerCooking(p);
       if (this.ransomDue) yield* this.settleRansom(p);
       yield* this.settleSmile(p);
     }
