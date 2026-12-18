@@ -348,27 +348,11 @@
     return [...effects.map(text=>({text,kind:'skill'})),...statuses.map(text=>({text,kind:'status'}))];
   }
 
-  // Keep numbers (including ranks and counts) on a single line. Reserve the last
-  // slot for the remaining count when there are too many marks for a phone seat.
   function markRail(items) {
     if (!items.length) return '';
-    const lines=text=>text.match(/[+×]?\d+|./gu);
-    let space=6;
-    const compact=items.reduce((n,m)=>n+lines(m.text).length,0)>space;
-    const labels=[];
-    for (const {text,kind} of items) {
-      const glyphs=lines(compact && text==='预言' ? '预' : text);
-      const remaining=items.length-labels.length;
-      const reserve=remaining>1 ? 1 : 0;
-      if (glyphs.length+reserve>space || labels.length+reserve>3) {
-        labels.push(`<b class="more">+${remaining}</b>`);
-        break;
-      }
-      const body=glyphs.map(g=>g.length>1 ? `<span class="numeral">${g}</span>` : `<span>${g}</span>`).join('');
-      labels.push(`<b class="${kind}">${body}</b>`);
-      space-=glyphs.length;
-    }
-    return `<span class="mark-rail" aria-hidden="true">${labels.join('')}</span>`;
+    return `<span class="mark-rail" style="--marks:${items.length}" aria-hidden="true">${items.map(
+      ({kind,text})=>`<b class="${kind}">${text}</b>`
+    ).join('')}</span>`;
   }
 
   function general(p, detail = false) {
