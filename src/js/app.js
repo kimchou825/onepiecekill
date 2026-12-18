@@ -2020,13 +2020,13 @@
       tags:['堂吉诃德家族','人类','能力者']},
     {name:'光月时', alias:'时夫人', portrait:'assets/generals/toki.jpg',
       faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
-      tags:['和之国','人类','能力者']}
+      tags:['和之国','光月家','人类','能力者']}
   ];
   const previewPacks = [
     {name:'异世之旅',after:'燃烧生命',heroes:otherworldHeroes},
     {name:'囚徒困境',after:'人人果实',type:'补充包',heroes:[
       {name:'缇娜', alias:'黑槛', faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
-        tags:['人类','能力者']},
+        tags:['海军','人类','能力者']},
       {name:'福禄寿', alias:'御庭番众队长', faction:'贼', baseHp:3, gender:'男', rarity:'稀有', ability:'打',
         tags:['凯多海贼团','御庭番众','大蛇','和之国','人类']},
       {name:'雷藏', alias:'雾之雷藏', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
