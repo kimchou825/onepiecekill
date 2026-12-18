@@ -812,11 +812,14 @@
     const jade = icon('vitality');
     return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(h.baseHp)}${captain ? '+'+jade : ''}</span>`;
   }
+  function portraitButton(h) {
+    return h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
+        <img class="hero-art" src="${h.portrait}" alt="${h.name}插画">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : '';
+  }
   function heroHeader(h,library=false) {
     return `<header class="hero-title ${faction[h.faction]}">
-      ${h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
-        <img class="hero-art" src="${h.portrait}" alt="${h.name}插画">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : ''}
+      ${portraitButton(h)}
       <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
         <b>${h.name.replaceAll('·','·<wbr>')}</b>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
@@ -833,10 +836,10 @@
     const chars = [...h.name];
     const title = chars.length > 5 ? nameRows(chars,5).join('<br>') : h.name;
     const showFrame = h.portrait || h.skills.length;
-    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
+    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}${h.upcoming ? ' · 即将登场' : ''}">
       ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
       <i>${h.faction}</i><span>${title}</span>
-      ${showFrame ? icon('check') : ''}</button>`;
+      ${h.upcoming ? '<em class="upcoming-badge">即将登场</em>' : showFrame ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))];
   // Keep the same four cards and identity until a match actually starts.
@@ -1865,6 +1868,11 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
+  // Keep previews out of the playable roster and match statistics.
+  const libraryHeroes = [...generals, {
+    name:'蒙奇·D·路飞', alias:'五档', pack:'人人果实', faction:'贼', upcoming:true,
+    portrait:'assets/generals/luffy_gear5.jpg', skills:[], tags:['草帽一伙','五档路飞','五挡','Luffy','即将登场']
+  }];
   function showLibrary() {
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
@@ -1873,13 +1881,13 @@
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
-        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(heroChoice).join('')}</div></details>`).join('')}
+        <div class="hero-picker">${libraryHeroes.filter(h=>h.pack===pack).map(heroChoice).join('')}</div></details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();
       const camp = $('faction-filter').value;
       for (const btn of archive.querySelectorAll('[data-hero]')) {
-        const h = generals.find(h=>h.name===btn.dataset.hero);
+        const h = libraryHeroes.find(h=>h.name===btn.dataset.hero);
         btn.hidden = (camp && camp!==h.faction) ||
           ![h.name,h.alias,h.pack,h.ability,...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
       }
@@ -1922,6 +1930,10 @@
   }
 
   function showHero(h) {
+    if (h.upcoming) return modal('即将登场',`<section class="hero-teaser">
+      ${portraitButton(h)}
+      <div><b>${h.name}</b><small>${h.pack} · ${h.alias}</small></div>
+    </section>`);
     const changes = HeroHistory.select(h.name);
     const count = Object.values(HeroQA[h.name]).flat().length;
     const row = (id,symbol,label,hint)=>`
@@ -2261,7 +2273,7 @@
   $('home-rules').onclick = showRules;
   archive.onclick = e=>{
     const btn = e.target.closest('button');
-    if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
+    if (btn?.dataset.hero) showHero(libraryHeroes.find(h=>h.name===btn.dataset.hero));
     if (btn?.hasAttribute('data-play')) playFromLobby();
   };
   renderAudio();

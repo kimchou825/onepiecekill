@@ -21,6 +21,7 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   require('node:child_process').execFileSync(process.execPath,[build,'game.html'],{cwd});
   const html = fs.readFileSync(path.join(cwd,'game.html'),'utf8');
   assert.equal(/<script src=|<link rel="stylesheet"|url\("\.\.\//.test(html),false);
+  assert.doesNotMatch(html,/assets\/generals\//,'图鉴与对局立绘均应内嵌');
   assert.equal(html.split('<script>').length-1,9);
   assert.ok(html.includes('url("data:image/webp;base64,'));
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
