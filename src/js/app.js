@@ -768,8 +768,9 @@
     }
     schedule();
   }
-  function heroTags(h) {
-    return `<div class="traits"><span class="pack-name">【${h.pack}】</span>${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
+  function heroTags(h,library=false) {
+    return `<div class="traits">${library ? '' : `<span class="pack-name">【${h.pack}】</span>`}
+      ${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
   function skillInline(text) {
@@ -824,7 +825,7 @@
         <b>${h.name.replaceAll('·','·<wbr>')}</b>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
       </div></header>
-      ${library?`<p>${h.gender} · ${h.rarity}</p>`:''}${heroTags(h)}`;
+      ${library?`<p>${h.gender} · ${h.rarity}</p>`:''}${heroTags(h,library)}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -1933,7 +1934,7 @@
   function showHero(h) {
     if (h.upcoming) return modal('即将登场',`<section class="hero-teaser">
       ${portraitButton(h)}
-      <div><b>${h.name}</b><small>${h.pack} · ${h.alias}</small></div>
+      <div><b>${h.name}</b><small>${h.alias}</small></div>
     </section>`);
     const changes = HeroHistory.select(h.name);
     const count = Object.values(HeroQA[h.name]).flat().length;
