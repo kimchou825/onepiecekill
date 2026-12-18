@@ -158,18 +158,51 @@ const ZhuLu = (() => {
     }
     return list;
   }
+  function regularDraft(random = Math.random) {
+    const role = identities[Math.floor(random()*identities.length)];
+    return {role, choices:shuffle(generals.slice(),random).slice(0,4)};
+  }
+
+  // Setup uses captain-first seat numbers. Internally seat zero is always the human.
+  function customLineup(lineup, human, random) {
+    if (!Array.isArray(lineup) || lineup.length!==identities.length || lineup[0]?.role!=='主' ||
+        !Number.isInteger(human) || human<0 || human>=lineup.length) throw new Error('座次无效');
+    const pool = identities.slice();
+    const available = generals.slice();
+    const names = lineup.map(({role,general})=>{
+      if (role!=='随机') {
+        if (!pool.includes(role)) throw new Error('身份名额不足');
+        remove(pool,role);
+      }
+      if (general==='随机') return null;
+      const hero = available.find(h=>h.name===general);
+      if (!hero) throw new Error('武将重复或不存在');
+      return remove(available,hero);
+    });
+    shuffle(pool,random);
+    shuffle(available,random);
+    const seats = lineup.map(({role})=>role==='随机' ? pool.pop() : role);
+    const rotate = list=>list.slice(human).concat(list.slice(0,human));
+    return {seats:rotate(seats),names:rotate(names.map(h=>h || available.pop()))};
+  }
+
+  function randomLineup(role,general,random) {
+    const pool = identities.slice();
+    const own = role === '随机' ? pool[Math.floor(random()*pool.length)] : role;
+    remove(pool, own);
+    const seats = [own, ...shuffle(pool, random)];
+    const chosen = generals.find(h => h.name === general);
+    if (general !== '随机' && !chosen) throw new Error('未知武将');
+    const names = shuffle(generals.filter(h => h !== chosen),random);
+    if (chosen) names.unshift(chosen);
+    return {seats,names};
+  }
+
   class Game {
-    constructor({ role = '随机', general = '随机', random = Math.random, forecastHistory } = {}) {
+    constructor({ role = '随机', general = '随机', lineup, human, random = Math.random, forecastHistory } = {}) {
       this.random = random;
       this.forecastHistory = forecastHistory;
-      const pool = identities.slice();
-      const own = role === '随机' ? pool[Math.floor(random()*8)] : role;
-      remove(pool, own);
-      const seats = [own, ...shuffle(pool, random)];
-      const chosen = generals.find(h => h.name === general);
-      if (general !== '随机' && !chosen) throw new Error('未知武将');
-      const names = shuffle(generals.filter(h => h !== chosen),random);
-      if (chosen) names.unshift(chosen);
+      const {seats,names} = lineup ? customLineup(lineup,human,random) : randomLineup(role,general,random);
       this.players = seats.map((role, id) => ({
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0, poisonMarks:0, hiddenMarks:0,
         hp: names[id].baseHp + Number(role === '主'), max: names[id].baseHp + Number(role === '主'),
@@ -2634,7 +2667,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;

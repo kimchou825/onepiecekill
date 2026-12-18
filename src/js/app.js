@@ -736,6 +736,8 @@
     $('content').scrollTop = 0;
   }
   function close() {
+    const edit = panel.querySelector('[data-back-seats]');
+    if (edit) return showSetup(true,Number(edit.dataset.backSeats));
     hideTip();
     panel.close();
     if (required) {
@@ -778,12 +780,6 @@
 
   // Changing a selection must never mutate or restart the running match.
   let selectedHero, selectedRole;
-  function updateSetup() {
-    for (const btn of panel.querySelectorAll('[data-hero]')) btn.setAttribute('aria-pressed',btn.dataset.hero === selectedHero);
-    for (const btn of panel.querySelectorAll('[data-role-choice]')) btn.setAttribute('aria-pressed',btn.dataset.roleChoice === selectedRole);
-    $('role-goal').textContent = roles[selectedRole]?.goal || '随机分配船长、忠臣、反贼或内奸。';
-    previewHero(selectedHero);
-  }
   function heroLife(h, captain=false) {
     const label = `基础体力 ${h.baseHp} 点`+(captain ? '，船长额外增加 1 点' : '');
     const jade = icon('vitality');
@@ -816,31 +812,134 @@
       ${showFrame ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))];
+  // Keep the same four cards and identity until a match actually starts.
+  let draft, lineup, human;
+  const seatLabel = i=>'一二三四五六七八'[i]+'号位';
+  const emptyLineup = ()=>identities.map((_,i)=>({role:i?'随机':'主',general:'随机'}));
+
   function showNew(hero) {
-    selectedHero = hero || generals.find(h => h.pack === packs[0]).name;
-    selectedRole = '随机';
-    modal('选将开局',`<div class="setup">
+    draft ??= ZhuLu.regularDraft();
+    lineup = emptyLineup();
+    human = 1;
+    if (hero) lineup[human].general = hero;
+    showSetup(!!hero);
+  }
+
+  function showSetup(custom, focusSeat) {
+    const roster = custom ? '<div class="seat-list"></div>' : `
       <div class="roster">
-        <div class="role-picker">${['随机',...Object.keys(roles)].map(r =>
-          `<button data-role-choice="${r}">${roles[r]?.name || r}</button>`).join('')}</div>
-        <p id="role-goal"></p>
-        <div class="pack-bar"><b>武将扩展包</b><button data-hero="随机">随机选将</button></div>
+        <div class="draft-role">${badge(draft.role)}<b>你的身份 · ${roles[draft.role].name}</b><small>随机分配</small></div>
+        <p id="role-goal">${roles[draft.role].goal}</p>
+        <div class="pack-bar"><b>选择武将</b><small>随机四选一</small></div>
+        <div class="hero-picker">${draft.choices.map(heroChoice).join('')}</div>
+      </div>
+      <div id="brief"></div>`;
+    modal('开始游戏',`<div class="mode-picker" role="group" aria-label="对局模式">
+        <button data-mode="regular" aria-pressed="${!custom}">常规模式</button>
+        <button data-mode="custom" aria-pressed="${custom}">自定义模式</button>
+      </div>
+      <div class="setup ${custom?'custom-setup':'regular-setup'}">${roster}</div>
+      ${ongoing()?'<p class="replace-tip">开始新对局将结束当前对局，未完成的对局不计战绩。</p>':''}
+      ${reportSettings()}
+      <div class="launch">${gameBoard.hidden?'':'<button data-home>返回首页</button>'}
+      <button class="primary" data-start>开始对局</button></div>`);
+    for (const button of panel.querySelectorAll('[data-mode]')) button.onclick = ()=>{
+      if (button.getAttribute('aria-pressed')==='false') showSetup(!custom);
+    };
+    if (custom) {
+      showSeats();
+      if (focusSeat!==undefined) panel.querySelector(`[data-edit-seat="${focusSeat}"]`).focus();
+    } else {
+      setupPicker(draft.general || draft.choices[0].name,draft.role,name=>draft.general=name);
+    }
+    panel.querySelector('[data-start]').onclick = ()=>{
+      const options = custom ? {lineup,human} : {role:draft.role,general:draft.general};
+      draft = null;
+      start(options);
+    };
+  }
+
+  function showSeats() {
+    const list = panel.querySelector('.seat-list');
+    const seatOptions = lineup.map(({role},i)=>
+      `<option value="${i}" ${i===human?'selected':''}>${seatLabel(i)} · ${roles[role]?.name || '随机'}</option>`).join('');
+    const remaining = identities.slice();
+    for (const {role} of lineup) if (role!=='随机') remaining.splice(remaining.indexOf(role),1);
+    list.innerHTML = `<div class="seat-tools">
+      <label>我的座位 <select id="human-seat">${seatOptions}</select></label>
+      <button id="reset-seats">重置阵容</button>
+      </div>
+      <div class="seat-grid seat-labels"><span>座位</span><span>身份</span><span>武将 · 点击选将</span></div>
+      ${lineup.map(({role,general},i)=>{
+        const hero = generals.find(h=>h.name===general);
+        const options = ['随机','忠','反','内'].map(r=>
+          `<option value="${r}" ${r===role?'selected':r!=='随机' && !remaining.includes(r)?'disabled':''}>${roles[r]?.name || '随机'}</option>`).join('');
+        return `<div class="seat-grid seat-row ${i===human?'my-seat':''}">
+          <span>${seatLabel(i)}<small>${i===human?'我':'人机'}</small></span>
+          ${i ? `<select data-seat-role="${i}" aria-label="${seatLabel(i)}身份">${options}</select>`
+              : `<strong>${badge('主')}船长</strong>`}
+          <button data-edit-seat="${i}" aria-label="${seatLabel(i)}选将，${general}">
+            ${hero?.portrait ? `<img src="${hero.portrait}" alt="">` : '<i>?</i>'}
+            <span>${hero?.name || '随机选将'}</span>${icon('chevron')}
+          </button>
+        </div>`;
+      }).join('')}
+      <small>一号位固定为船长。未指定的身份和武将将随机分配，武将不重复。</small>`;
+    $('human-seat').onchange = e=>{
+      human = Number(e.target.value);
+      showSeats();
+      $('human-seat').focus({preventScroll:true});
+      list.querySelector('.my-seat').scrollIntoView({block:'nearest'});
+    };
+    $('reset-seats').onclick = ()=>{ lineup = emptyLineup(); showSeats(); };
+    for (const select of list.querySelectorAll('[data-seat-role]')) select.onchange = ()=>{
+      const i = Number(select.dataset.seatRole);
+      lineup[i].role = select.value;
+      showSeats();
+      list.querySelector(`[data-seat-role="${i}"]`).focus({preventScroll:true});
+    };
+    for (const button of list.querySelectorAll('[data-edit-seat]')) button.onclick = ()=>editSeat(Number(button.dataset.editSeat));
+  }
+
+  function editSeat(i) {
+    const {general,role} = lineup[i];
+    const taken = new Set(lineup.filter((_,j)=>j!==i).map(s=>s.general));
+    modal(seatLabel(i)+' · '+(i===human?'我的武将':'人机选将'),`<div class="setup">
+      <div class="roster">
+        <div class="pack-bar"><b>${roles[role]?.name || '随机身份'}</b><button data-hero="随机">随机选将</button></div>
         ${packs.map(pack => {
-          const heroes = generals.filter(h => h.pack === pack);
-          return `<details class="hero-pack" ${pack === packs[0] || heroes.some(h=>h.name===selectedHero) || innerWidth >= 960 ? 'open' : ''}>
-            <summary>${pack}<small>${heroes.length} 名</small></summary>
+          const heroes = generals.filter(h => h.pack === pack && !taken.has(h.name));
+          if (!heroes.length) return '';
+          return `<details class="hero-pack" open>
+            <summary>${pack}<small>${heroes.length} 名可选</small></summary>
             <div class="hero-picker">${heroes.map(heroChoice).join('')}</div>
           </details>`;
         }).join('')}
       </div>
       <div id="brief"></div>
     </div>
-    ${ongoing()?'<p class="replace-tip">开始新对局将结束当前对局，未完成的对局不计战绩。</p>':''}
-    ${reportSettings()}
-    <div class="launch">${gameBoard.hidden?'':'<button data-home>返回首页</button>'}
-    <button class="primary" data-start>开始对局</button></div>`);
-    updateSetup();
-    for (const btn of panel.querySelectorAll('.hero-picker button')) {
+    <div class="launch"><button data-back-seats="${i}">返回阵容</button>
+      <button class="primary" data-confirm-seat>确认选将</button></div>`);
+    setupPicker(general,role);
+    panel.querySelector('[data-back-seats]').onclick = close;
+    panel.querySelector('[data-confirm-seat]').onclick = ()=>{
+      lineup[i].general = selectedHero;
+      showSetup(true,i);
+    };
+  }
+
+  function setupPicker(general,role,onChoose) {
+    selectedRole = role;
+    const buttons = panel.querySelectorAll('.roster [data-hero]');
+    const choose = name=>{
+      selectedHero = name;
+      onChoose?.(name);
+      for (const btn of buttons) btn.setAttribute('aria-pressed',btn.dataset.hero===name);
+      previewHero(name);
+    };
+    choose(general);
+    for (const btn of buttons) {
+      btn.onclick = ()=>choose(btn.dataset.hero);
       btn.onpointerenter = e => {
         if (e.pointerType === 'mouse' && btn.dataset.hero !== selectedHero) previewHero(btn.dataset.hero);
       };
@@ -1174,7 +1273,7 @@
   function showRules() {
     modal('八人身份场',`
       ${reportSettings()}
-      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。选将时可按扩展包浏览。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
+      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式可以指定座位、身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
       <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
@@ -1482,9 +1581,6 @@
     if ('home' in data) return openLobby();
     if ('report' in data) return openLobby('stats');
     if (data.selectHero) return showNew(data.selectHero);
-    if (data.hero) { selectedHero = data.hero; updateSetup(); }
-    if (data.roleChoice) { selectedRole = data.roleChoice; updateSetup(); }
-    if ('start' in data) start({role:selectedRole,general:selectedHero});
     if ('cancelSkill' in data) return close();
     if (data.skill) {
       panel.close();
@@ -1800,7 +1896,7 @@
       row('hero-questions','book','Q&A',count+' 问')+
       row('hero-rates','chart','胜率','综合与各身份')+
       skillSheet(h)+
-      `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">选用此武将</button></div>`);
+      `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`);
     panel.querySelector('.hero-history').onclick = ()=>showChanges(h.name);
     panel.querySelector('.hero-questions').onclick = ()=>showQuestions(h.name);
     panel.querySelector('.hero-rates').onclick = ()=>showRates(h);
