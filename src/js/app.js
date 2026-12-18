@@ -312,9 +312,8 @@
     }).join('');
     return `<span class="seat-name" aria-label="${name}"><span class="name-lines">${line}</span></span>`;
   }
-  function general(p, detail = false) {
-    const role = revealed(p) ? p.role : marks[p.id] || '?';
-    const statuses = p.delays.map(c => game.isHidden(c) ? '暗牌' : c.name);
+  function seatMarks(p,detail=false) {
+    const statuses = p.delays.map(c => game.isHidden(c) ? '暗牌' : cardName(c.name));
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push('暗装×'+hiddenGear);
     const effects = [p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
@@ -335,9 +334,35 @@
     if (p.linked) statuses.push('连环');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
-    const tags = statuses.slice(0,4).map((s,i) => i === 3 && statuses.length > 4
-      ? `<small>+${statuses.length-3}</small>`
-      : `<small class="effect">${cardName(s)}</small>`).join('');
+    return [...effects.map(text=>({text,kind:'skill'})),...statuses.map(text=>({text,kind:'status'}))];
+  }
+
+  // Keep numbers (including ranks and counts) on a single line. Reserve the last
+  // slot for the remaining count when there are too many marks for a phone seat.
+  function markRail(items) {
+    if (!items.length) return '';
+    const lines=text=>text.match(/[+×]?\d+|./gu);
+    const short={'乐不思蜀':'乐','兵粮寸断':'兵','闪电':'雷','连环':'链','预言':'预'};
+    let space=6;
+    const compact=items.reduce((n,m)=>n+lines(m.text).length,0)>space;
+    const labels=[];
+    for (const {text,kind} of items) {
+      const glyphs=lines(compact ? short[text] || text : text);
+      const remaining=items.length-labels.length;
+      const reserve=remaining>1 ? 1 : 0;
+      if (glyphs.length+reserve>space || labels.length+reserve>3) {
+        labels.push(`<b class="more">+${remaining}</b>`);
+        break;
+      }
+      const body=glyphs.map(g=>g.length>1 ? `<span class="numeral">${g}</span>` : `<span>${g}</span>`).join('');
+      labels.push(`<b class="${kind}">${body}</b>`);
+      space-=glyphs.length;
+    }
+    return `<span class="mark-rail" aria-hidden="true">${labels.join('')}</span>`;
+  }
+
+  function general(p, detail = false) {
+    const role = revealed(p) ? p.role : marks[p.id] || '?';
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
@@ -352,9 +377,7 @@
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
-      ${effects.length ? '<span class="buffs'+(p.cooking?' cooking':'')+'">'+effects.map(e=>'<b>'+e+'</b>').join('')+'</span>' :
-        p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
-      ${detail ? '' : `<span class="tags" data-count="${statuses.length}">${tags}</span>`}
+      ${p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${!p.alive ? '<strong class="fallen">阵亡</strong>' : ''}
       <span class="stats">
         ${badge(role,!detail && !revealed(p))}
@@ -376,14 +399,16 @@
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
+    const indicators=seatMarks(p);
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
-      p.hiddenMarks && '隐标记 '+p.hiddenMarks+' 枚',p.poisonMarks && '毒标记 '+p.poisonMarks+' 枚',p.timeMarks && '时标记 '+p.timeMarks+' 枚'].filter(Boolean).join('，');
+      ...indicators.map(m=>m.text)].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
       ${targetable ? `aria-pressed="${targets.includes(p)}"` : ''}>
       ${general(p)}
+      ${markRail(indicators)}
       ${blocked ? `<span class="reach outside">${blocked} ×</span>` : ''}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
@@ -1258,6 +1283,7 @@
   quickMark.onclose=()=>schedule();
 
   function showPlayer(p) {
+    const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const hidden = !revealed(p);
     const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
@@ -1277,6 +1303,7 @@
           </dl>
         </div>
       </div>
+      ${indicators ? '<p class="current-marks"><b>当前标记</b>　'+indicators+'</p>' : ''}
       ${heroTags(p)}
       ${p.faceDown ? '<p><b>背面朝上</b> · 若轮到该角色时仍为背面，翻回正面并跳过该回合。</p>' : ''}
       ${declarationInfo(p)}
