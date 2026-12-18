@@ -930,7 +930,9 @@
       setupPicker(draft.general || draft.choices[0].name,draft.role,name=>draft.general=name);
     }
     panel.querySelector('[data-start]').onclick = ()=>{
-      const options = custom ? {lineup,human} : {role:draft.role,general:draft.general};
+      const options = custom
+        ? {lineup,human:human ?? Math.floor(Math.random()*lineup.length)}
+        : {role:draft.role,general:draft.general};
       draft = null;
       start(options);
     };
@@ -943,7 +945,9 @@
     const remaining = identities.slice();
     for (const {role} of lineup) if (role!=='随机') remaining.splice(remaining.indexOf(role),1);
     list.innerHTML = `<div class="seat-tools">
-      <label>我的座位 <select id="human-seat">${seatOptions}</select></label>
+      <label>我的座位 <select id="human-seat">
+        <option value="random" ${human===null?'selected':''}>随机座位</option>${seatOptions}
+      </select></label>
       <button id="reset-seats">重置阵容</button>
       </div>
       <div class="seat-grid seat-labels"><span>座位</span><span>身份</span><span>武将 · 点击选将</span></div>
@@ -952,7 +956,7 @@
         const options = ['随机','忠','反','内'].map(r=>
           `<option value="${r}" ${r===role?'selected':r!=='随机' && !remaining.includes(r)?'disabled':''}>${roles[r]?.name || '随机'}</option>`).join('');
         return `<div class="seat-grid seat-row ${i===human?'my-seat':''}">
-          <span>${seatLabel(i)}<small>${i===human?'我':'人机'}</small></span>
+          <span>${seatLabel(i)}${human===null?'':`<small>${i===human?'我':'人机'}</small>`}</span>
           ${i ? `<select data-seat-role="${i}" aria-label="${seatLabel(i)}身份">${options}</select>`
               : `<strong>${badge('主')}船长</strong>`}
           <button data-edit-seat="${i}" aria-label="${seatLabel(i)}选将，${general}">
@@ -961,12 +965,12 @@
           </button>
         </div>`;
       }).join('')}
-      <small>一号位固定为船长。未指定的身份和武将将随机分配，武将不重复。</small>`;
+      <small>一号位固定为船长。${human===null?'开局时从八席中等概率抽取你的座位。':''}未指定的身份和武将随机分配，武将不重复。</small>`;
     $('human-seat').onchange = e=>{
-      human = Number(e.target.value);
+      human = e.target.value==='random' ? null : Number(e.target.value);
       showSeats();
       $('human-seat').focus({preventScroll:true});
-      list.querySelector('.my-seat').scrollIntoView({block:'nearest'});
+      list.querySelector('.my-seat')?.scrollIntoView({block:'nearest'});
     };
     $('reset-seats').onclick = ()=>{ lineup = emptyLineup(); showSeats(); };
     for (const select of list.querySelectorAll('[data-seat-role]')) select.onchange = ()=>{
@@ -981,7 +985,7 @@
   function editSeat(i) {
     const {general,role} = lineup[i];
     const taken = new Set(lineup.filter((_,j)=>j!==i).map(s=>s.general));
-    modal(seatLabel(i)+' · '+(i===human?'我的武将':'人机选将'),`<div class="setup">
+    modal(seatLabel(i)+' · '+(human===null?'选将':i===human?'我的武将':'人机选将'),`<div class="setup">
       <div class="roster">
         <div class="pack-bar"><b>${roles[role]?.name || '随机身份'}</b><button data-hero="随机">随机选将</button></div>
         ${packs.map(pack => {
@@ -1361,7 +1365,7 @@
   function showRules() {
     modal('八人身份场',`
       ${reportSettings()}
-      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政、幻是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式可以指定座位、身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
+      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政、幻是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式可指定座位或随机入座，还能逐席指定身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
       <h3>身份与胜利条件</h3>
       <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
