@@ -335,7 +335,7 @@
       const count=p.cooking.length>1 ? '×'+p.cooking.length : '';
       effects.unshift('烹'+count+(game.isHidden(top) ? '' : top.suit+top.rank));
     }
-    if (p.linked) statuses.push('连环');
+    if (detail && p.linked) statuses.push('连环');
     if (game.hasWine(p)) statuses.unshift('酒');
     if (p.inspired) statuses.unshift('鼓舞+'+p.inspired);
     return [...effects.map(text=>({text,kind:'skill'})),...statuses.map(text=>({text,kind:'status'}))];
@@ -346,7 +346,7 @@
   function markRail(items) {
     if (!items.length) return '';
     const lines=text=>text.match(/[+×]?\d+|./gu);
-    const short={'乐不思蜀':'乐','兵粮寸断':'兵','闪电':'雷','连环':'链','预言':'预'};
+    const short={'乐不思蜀':'乐','兵粮寸断':'兵','闪电':'雷','预言':'预'};
     let space=6;
     const compact=items.reduce((n,m)=>n+lines(m.text).length,0)>space;
     const labels=[];
@@ -376,6 +376,7 @@
       </span>
       ${!detail && p.alive && (p.faceDown || (step.focus===p && step.cue?.flip)) ?
         `<span class="turn-back${p.faceDown?' down':''}" aria-hidden="true">${icon('crest')}<span>翻面</span></span>` : ''}
+      ${p.linked ? '<svg class="chain-mark" aria-hidden="true"><use href="#chain-mark"/></svg>' : ''}
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
@@ -406,7 +407,7 @@
     const indicators=seatMarks(p);
     const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      p.faceDown && '背面朝上',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
+      p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       ...indicators.map(m=>m.text)].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
@@ -1323,7 +1324,6 @@
       ${skillSheet(p)}
       ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`
       : `<p>${roles[p.role].goal}</p>`}
-      ${p.linked ? '<p>连环状态</p>' : ''}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}

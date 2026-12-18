@@ -9,11 +9,34 @@
   <meta name="community-endpoint" content="">
   <title>沧海争锋 · 八人身份场</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="src/css/style.css?v=bfa18fa9f2ee">
+  <link rel="stylesheet" href="src/css/style.css?v=32b50071719e">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
     <defs>
+      <linearGradient id="chain-steel" x2="0" y2="1">
+        <stop stop-color="#f5fbff"/><stop offset=".5" stop-color="#889aaf"/><stop offset="1" stop-color="#dce7ed"/>
+      </linearGradient>
+      <g id="chain-link">
+        <rect x="-10" y="-5" width="20" height="10" rx="5" stroke="#0b111f" stroke-width="9"/>
+        <rect x="-10" y="-5" width="20" height="10" rx="5" stroke="url(#chain-steel)" stroke-width="4.5"/>
+      </g>
+      <g id="chain-half">
+        <use href="#chain-link" x="21"/><use href="#chain-link" x="51"/><use href="#chain-link" x="81"/>
+        <path d="M27 0h18m12 0h18" stroke="#0b111f" stroke-width="9"/>
+        <path d="M27 0h18m12 0h18" stroke="#c7d5df" stroke-width="4"/>
+      </g>
+      <symbol id="chain-mark" viewBox="0 0 144 58">
+        <g transform="translate(72 29)">
+          <use href="#chain-half" transform="rotate(15)"/><use href="#chain-half" transform="rotate(195)"/>
+          <use href="#chain-half" transform="rotate(-15)"/><use href="#chain-half" transform="rotate(165)"/>
+          <path d="M-12 -3v-7a12 12 0 0 1 24 0v7" stroke="#1b1310" stroke-width="11"/>
+          <path d="M-12 -3v-7a12 12 0 0 1 24 0v7" stroke="#ffdf91" stroke-width="5"/>
+          <rect x="-21" y="-6" width="42" height="31" rx="6" fill="#b87226" stroke="#26170b" stroke-width="5"/>
+          <rect x="-18" y="-4" width="36" height="25" rx="4" fill="#efae45" stroke="#ffe6a2" stroke-width="3"/>
+          <path d="M-3 10a6 6 0 1 1 6 0l2 8H-5Z" fill="#281912" stroke="none"/>
+        </g>
+      </symbol>
       <!-- Keep the 赠 strokes and border in one coordinate system on small cards. -->
       <symbol id="gift-stamp" viewBox="0 0 40 40">
         <rect x="1.6" y="1.6" width="36.8" height="36.8" rx="4" stroke-width="3.2"/>
@@ -194,6 +217,6 @@
   <script src="src/js/community.js?v=0c794e4cfd00"></script>
   <script src="src/js/hero-history.js?v=aa7f972e90f8"></script>
   <script src="src/js/hero-qa.js?v=477f25c85327"></script>
-  <script src="src/js/app.js?v=d3a2d9a8303a"></script>
+  <script src="src/js/app.js?v=591387db3b85"></script>
 </body>
 </html>

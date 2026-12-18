@@ -278,6 +278,12 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   box-shadow:inset 0 0 0 1px #dbb276,inset 0 0 0 3px #132031,inset 0 0 0 4px #947044;
 }
 .turn-back.down { opacity:1; }
+.chain-mark {
+  position:absolute; left:24%; bottom:calc(var(--art-bottom,17%) + 2cqw);
+  width:72%; height:auto; aspect-ratio:144/58; pointer-events:none;
+  filter:drop-shadow(0 1px 1px #000b);
+}
+.turn-back:has(+ .chain-mark) span { translate:0 -9cqw; }
 .turn-back svg { position:absolute; width:88%; height:auto; color:#c49a54; opacity:.6; }
 .turn-back span {
   position:relative; color:#ffeabc; background:#15202e; padding:4cqw 2cqw;
