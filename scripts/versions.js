@@ -19,6 +19,9 @@ function versionAssets(html) {
 }
 
 if (require.main === module) {
+  const qa = path.join(root,'src/js/hero-qa.js');
+  const script = require('./hero-qa').qaScript();
+  if (!fs.existsSync(qa) || fs.readFileSync(qa,'utf8')!==script) fs.writeFileSync(qa,script);
   const entry = path.join(root,'index.html');
   const source = fs.readFileSync(entry,'utf8');
   const updated = versionAssets(source);

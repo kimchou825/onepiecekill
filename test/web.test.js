@@ -8,7 +8,7 @@ const { versionAssets } = require('../scripts/versions');
 test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const files = [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))(?:\?[^"]*)?"/g)].map(m => m[1]);
-  assert.deepEqual(files,['src/css/style.css',...['deck','game','motion','stats','sync','community','hero-history','app'].map(name=>'src/js/'+name+'.js')]);
+  assert.deepEqual(files,['src/css/style.css',...['deck','game','motion','stats','sync','community','hero-history','hero-qa','app'].map(name=>'src/js/'+name+'.js')]);
   assert.match(html,/name="rules-version" content="[a-f0-9]{12}"/);
   assert.equal(versionAssets(html),html,'请运行 node scripts/versions.js 更新首页资源版本');
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
@@ -21,9 +21,26 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   require('node:child_process').execFileSync(process.execPath,[build,'game.html'],{cwd});
   const html = fs.readFileSync(path.join(cwd,'game.html'),'utf8');
   assert.equal(/<script src=|<link rel="stylesheet"|url\("\.\.\//.test(html),false);
-  assert.equal(html.split('<script>').length-1,8);
+  assert.equal(html.split('<script>').length-1,9);
   assert.ok(html.includes('url("data:image/webp;base64,'));
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
+});
+
+test('图鉴问答与扩展包文档一致，按武将及其技能或衍生技分组',()=>{
+  const {generals}=require('../src/js/game');
+  const {heroQuestions,qaScript}=require('../scripts/hero-qa');
+  assert.equal(fs.readFileSync(path.join(__dirname,'../src/js/hero-qa.js'),'utf8'),qaScript(),
+    '请运行 node scripts/versions.js 更新图鉴问答');
+  const questions=heroQuestions();
+  assert.deepEqual(Object.keys(questions).sort(),generals.map(h=>h.name).sort());
+  for (const h of generals) {
+    const names=[...h.skills,...(h.derived || [])];
+    for (const [skill,items] of Object.entries(questions[h.name])) {
+      assert.ok(names.includes(skill),h.name+' · '+skill);
+      assert.ok(items.length);
+      for (const {q,a} of items) assert.ok(q.endsWith('？') && a.trim(),q);
+    }
+  }
 });
 
 test('图鉴调整记录按日期倒序，角色、分类和内容有效且不重复', () => {

@@ -1694,25 +1694,42 @@
     </section>`).join('');
   }
 
-  function showChanges(hero) {
+  function showHeroInfo(hero,label,html,filterable=false) {
     hideTip();
-    $('changes-title').textContent = hero ? hero+' · 调整记录' : '武将调整记录';
+    $('changes-title').textContent = (hero ? hero+' · ' : '武将')+label;
+    $('close-changes').setAttribute('aria-label','关闭'+label);
     changesView.style.minHeight = '';
+    changesView.querySelector('.change-filters').hidden = !filterable;
+    const list = $('change-list');
+    list.setAttribute('aria-label',label);
+    list.innerHTML = html;
+    changesView.showModal();
+    list.scrollTop = 0;
+    // Keep the filter row in place when switching to a short or empty list.
+    if (filterable) changesView.style.minHeight = 'min('+changesView.offsetHeight+'px, 84dvh)';
+  }
+
+  function showChanges(hero) {
     const filters = changesView.querySelector('.change-filters');
     filters.innerHTML = ['全部',...HeroHistory.types].map(type=>`<button aria-pressed="${type==='全部'}">${type}</button>`).join('');
-    const list = $('change-list');
-    const renderList = type=>{
-      list.innerHTML = changeList(HeroHistory.select(hero,type),!hero);
-      list.scrollTop = 0;
-    };
+    const render = type=>changeList(HeroHistory.select(hero,type),!hero);
     for (const button of filters.children) button.onclick = ()=>{
       for (const tab of filters.children) tab.setAttribute('aria-pressed',tab===button);
-      renderList(button.textContent);
+      $('change-list').innerHTML = render(button.textContent);
+      $('change-list').scrollTop = 0;
     };
-    renderList('全部');
-    changesView.showModal();
-    // Keep the filter row in place when switching to a short or empty list.
-    changesView.style.minHeight = 'min('+changesView.offsetHeight+'px, 84dvh)';
+    showHeroInfo(hero,'调整记录',render('全部'),true);
+  }
+
+  function showQuestions(hero) {
+    const html = Object.entries(HeroQA[hero]).map(([skill,items])=>`
+      <section class="change-day hero-qa"><h3>${skill}</h3>
+        ${items.map(({q,a})=>`<article class="hero-change">
+          <h4><b>Q</b><span>${skillInline(q)}</span></h4>
+          <p><b>A</b><span>${skillInline(a)}</span></p>
+        </article>`).join('')}
+      </section>`).join('');
+    showHeroInfo(hero,'Q&A',html);
   }
 
   function showLibrary() {
@@ -1753,28 +1770,40 @@
         <td>${entry?.wins || 0}</td><td>${percent(entry)}</td>
         <td>${mean(entry,'score')}</td><td>${mean(entry,'kills')}</td></tr>`;
     };
-    return `<h3>身份战绩 · ${scope}</h3>
+    return `<h3>${scope}</h3>
       <table class="breakdown" aria-label="${h.name}各身份战绩"><thead><tr><th>身份</th><th>出场</th><th>胜场</th><th>胜率</th><th>场均得分</th><th>场均击杀</th></tr></thead>
       <tbody>${['all',...Object.keys(roles)].map(row).join('')}</tbody></table>
       <small>场均统计覆盖 ${entries?.all.samples || 0} 局。</small>`;
   }
 
   const scopeNames = {all:'全部座位',mine:'我的座位',bots:'人机座位'};
-  function showHero(h) {
+  function showRates(h) {
     const stats = page==='stats';
     const scope = stats ? filters.scope : 'all';
     const limit = stats ? filters.limit : 0;
     const {records,warning} = stats && shared ? {} : journal.read();
     const data = stats && shared ? summary[limit][scope] : MatchStats.totals(journal.select(records,limit),scope);
-    const rates = roleBreakdown(h,data.get(h.name),(stats && shared?'玩家汇总 · ':'')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
+    const rates = roleBreakdown(h,data.get(h.name),(stats && shared?'玩家汇总 · ':'个人战绩 · ')+scopes()[scope]+(limit?' · '+ranges[limit]:''))+
       (warning ? `<p>${warning}</p>` : '');
-    const skills = skillSheet(h);
+    showHeroInfo(h.name,'胜率',rates);
+  }
+
+  function showHero(h) {
     const changes = HeroHistory.select(h.name);
-    const history = `<button class="hero-history" aria-haspopup="dialog">${icon('history')}调整记录
-      <small>${changes.length ? changes.length+' 条' : '暂无调整'}</small>${icon('chevron')}</button>`;
-    modal(stats?'身份战绩':'角色图鉴',heroHeader(h,true)+history+(stats?rates+skills:skills+rates)+
+    const count = Object.values(HeroQA[h.name]).flat().length;
+    const row = (id,symbol,label,hint)=>`
+      <button class="hero-info ${id}" aria-haspopup="dialog" aria-controls="changes-view">
+        ${icon(symbol)}${label}<small>${hint}</small>${icon('chevron')}
+      </button>`;
+    modal('角色图鉴',heroHeader(h,true)+
+      row('hero-history','history','调整记录',changes.length ? changes.length+' 条' : '暂无调整')+
+      row('hero-questions','book','Q&A',count+' 问')+
+      row('hero-rates','chart','胜率','综合与各身份')+
+      skillSheet(h)+
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">选用此武将</button></div>`);
     panel.querySelector('.hero-history').onclick = ()=>showChanges(h.name);
+    panel.querySelector('.hero-questions').onclick = ()=>showQuestions(h.name);
+    panel.querySelector('.hero-rates').onclick = ()=>showRates(h);
   }
 
   const service=document.querySelector('meta[name=community-endpoint]').content;
