@@ -818,14 +818,18 @@
         <img class="hero-art" src="${h.portrait}" alt="${h.name}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : '';
   }
+  function heroGender(gender) {
+    const symbol = gender==='男' ? 'male' : gender==='女' ? 'female' : null;
+    return symbol ? `<span class="hero-gender ${symbol}" role="img" aria-label="${gender}" title="${gender}">${icon(symbol)}</span>` : '';
+  }
   function heroHeader(h,library=false) {
     return `<header class="hero-title ${faction[h.faction]}">
       ${portraitButton(h)}
       <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
-        <b>${h.name.replaceAll('·','·<wbr>')}</b>
+        <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
       </div></header>
-      ${library?`<p>${h.gender} · ${h.rarity}</p>`:''}${heroTags(h,library)}`;
+      ${heroTags(h,library)}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);

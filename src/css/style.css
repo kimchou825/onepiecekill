@@ -1311,6 +1311,11 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .hero-heading small { color:#87462d; font-size:12px; }
 .hero-heading { min-width:0; flex:1; }
+.hero-name { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+.hero-gender { display:flex; flex:none; }
+.hero-gender.male { color:#166abe; }
+.hero-gender.female { color:#d5327b; }
+.hero-gender svg { width:23px; height:23px; stroke-width:2.6; }
 .hero-meta {
   display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:9px;
   font:600 16px/1.2 var(--serif); color:var(--deep);
