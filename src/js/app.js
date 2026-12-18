@@ -805,6 +805,7 @@
   }
   function heroTags(h,library=false) {
     return `<div class="traits">${library ? '' : `<span class="pack-name">【${h.pack}】</span>`}
+      ${h.preview ? '<span class="rarity">'+h.rarity+'</span>' : ''}
       ${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
@@ -880,11 +881,11 @@
       chars.length > 5 ? nameRows(chars,chars.length>10 ? 6 : 5).join('<br>') : h.name;
     const showFrame = h.portrait || h.skills.length;
     const attrs = h.preview
-      ? `class="art-choice" data-preview="${h.name}" aria-label="${h.name}，即将推出" aria-haspopup="dialog"`
-      : `class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}"`;
-    return `<button ${attrs}>
+      ? `data-preview="${h.name}" aria-label="${h.name}，即将推出" aria-haspopup="dialog"`
+      : `data-hero="${h.name}" aria-label="${h.name}"`;
+    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" ${attrs}>
       ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
-      ${h.preview ? '<strong>即将推出</strong>' : `<i>${h.faction}</i>`}
+      <i>${h.faction}</i>${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${chars.length}">${title}</span>
       ${showFrame && !library ? icon('check') : ''}</button>`;
   }
@@ -1975,27 +1976,45 @@
   }
 
   // Preview portraits are separate from the playable and statistics rosters.
-  const packPreview = {
-    name:'异世之旅',
-    portraits:{
-      '夏洛特·布蕾':'assets/generals/brulee.jpg',
-      '夏洛特·蒙多尔':'assets/generals/montdor.jpg',
-      '田中先生':'assets/generals/tanaka.jpg',
-      '佩罗娜':'assets/generals/perona.jpg',
-      '布鲁诺':'assets/generals/blueno.jpg',
-      '布鲁克':'assets/generals/brook.jpg',
-      '卡彭·贝基':'assets/generals/bege.jpg',
-      '特拉法尔加·罗':'assets/generals/law.jpg',
-      '赛尼奥尔·皮克':'assets/generals/senor_pink.jpg',
-      '光月时':'assets/generals/toki.jpg'
-    }
-  };
+  const previewPack = '异世之旅';
+  const previewHeroes = [
+    {name:'夏洛特·布蕾', alias:'镜子人', portrait:'assets/generals/brulee.jpg',
+      faction:'贼', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
+      tags:['BIG MOM海贼团','人类','能力者']},
+    {name:'夏洛特·蒙多尔', alias:'文书官', portrait:'assets/generals/montdor.jpg',
+      faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'特',
+      tags:['BIG MOM海贼团','人类','能力者']},
+    {name:'田中先生', alias:'田中教师', portrait:'assets/generals/tanaka.jpg',
+      faction:'贼', baseHp:4, gender:'男', rarity:'普通', ability:'特',
+      tags:['黄金城','FILM','人类','能力者']},
+    {name:'佩罗娜', alias:'幽灵公主', portrait:'assets/generals/perona.jpg',
+      faction:'贼', baseHp:3, gender:'女', rarity:'史诗', ability:'特',
+      tags:['恐怖三桅帆船','莫利亚海贼团','人类','能力者']},
+    {name:'布鲁诺', alias:'蠢牛', portrait:'assets/generals/blueno.jpg',
+      faction:'政', baseHp:3, gender:'男', rarity:'稀有', ability:'特',
+      tags:['CP','七水之都','司法岛','人类','能力者']},
+    {name:'布鲁克', alias:'鼻歌', portrait:'assets/generals/brook.jpg',
+      faction:'贼', baseHp:4, initialHp:3, gender:'男', rarity:'史诗', ability:'特',
+      tags:['草帽一伙','人类','能力者']},
+    {name:'卡彭·贝基', alias:'匪帮', portrait:'assets/generals/bege.jpg',
+      faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'射',
+      tags:['火焰坦克海贼团','BIG MOM海贼团','人类','超新星','能力者']},
+    {name:'特拉法尔加·罗', alias:'死亡外科医生', portrait:'assets/generals/law.jpg',
+      faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
+      tags:['心脏海贼团','超新星','人类','能力者']},
+    {name:'赛尼奥尔·皮克', alias:'粉红先生', portrait:'assets/generals/senor_pink.jpg',
+      faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'特',
+      tags:['堂吉诃德家族','人类','能力者']},
+    {name:'光月时', alias:'时夫人', portrait:'assets/generals/toki.jpg',
+      faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
+      tags:['和之国','人类','能力者']}
+  ].map(h=>({...h,pack:previewPack,preview:true,skills:[]}));
 
   function showLibrary() {
+    const library = [...generals,...previewHeroes];
     const preview = `<details open class="hero-pack pack-preview">
-        <summary>${packPreview.name}<small></small><strong>即将推出</strong></summary>
-        <div class="hero-picker">${Object.entries(packPreview.portraits).map(([name,portrait])=>
-          heroChoice({name,portrait,preview:true},true)).join('')}</div>
+        <summary>${previewPack}<small></small><strong>即将推出</strong></summary>
+        <div class="hero-picker">${previewHeroes.map(h=>heroChoice(h,true)).join('')}</div>
       </details>`;
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
@@ -2010,13 +2029,11 @@
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();
       const camp = $('faction-filter').value;
-      for (const btn of archive.querySelectorAll('[data-preview]')) {
-        btn.hidden = !!camp || ![packPreview.name,'即将推出','可选角色预告',btn.dataset.preview].join(' ').includes(query);
-      }
-      for (const btn of archive.querySelectorAll('[data-hero]')) {
-        const h = generals.find(h=>h.name===btn.dataset.hero);
+      for (const btn of archive.querySelectorAll('[data-hero],[data-preview]')) {
+        const h = library.find(h=>h.name===(btn.dataset.hero || btn.dataset.preview));
+        const status = h.preview ? '即将推出 可选角色预告' : '';
         btn.hidden = (camp && camp!==h.faction) ||
-          ![h.name,h.alias,h.pack,h.ability,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
+          ![h.name,h.alias,h.pack,h.ability,h.rarity,status,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
       }
       for (const group of archive.querySelectorAll('details')) {
         const count = group.querySelectorAll('button:not([hidden])').length;
@@ -2400,11 +2417,10 @@
   archive.onclick = e=>{
     const btn = e.target.closest('button');
     if (btn?.dataset.preview) {
-      const name = btn.dataset.preview;
-      const portrait = packPreview.portraits[name];
-      modal(packPreview.name+' · 即将推出',`
+      const h = previewHeroes.find(h=>h.name===btn.dataset.preview);
+      modal(previewPack+' · 即将推出',`
         <section class="preview-detail">
-          ${portraitButton({name,portrait})}<b>${name}</b>
+          ${heroHeader(h,true)}
           <p>暂未开放对局选用。</p>
         </section>`);
     }

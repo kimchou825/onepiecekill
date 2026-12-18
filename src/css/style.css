@@ -2101,21 +2101,15 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   font:600 13px/1.4 var(--serif); letter-spacing:.05em;
 }
 .pack-preview summary strong { margin-left:12px; }
-.pack-preview .art-choice { --deep:#102827; }
 .pack-preview .art-choice strong {
-  position:absolute; top:5px; left:5px; padding:1px 5px;
-  font-size:clamp(10px,8cqw,13px); box-shadow:0 1px 4px #0007;
+  position:absolute; top:5px; right:5px; padding:4px 2px;
+  writing-mode:vertical-rl; font-size:clamp(10px,8cqw,13px);
+  line-height:1.2; box-shadow:0 1px 4px #0007;
 }
-@container (max-width:145px) {
-  .pack-preview .art-choice strong {
-    writing-mode:vertical-rl; padding:4px 1px; line-height:1.25;
-  }
-}
-#panel:has(.preview-detail) { width:min(92vw,400px); }
+#panel:has(.preview-detail) { width:min(92vw,480px); }
 .modal-head:has(+ #content .preview-detail) h2 { font-size:clamp(16px,5vw,21px); letter-spacing:.03em; }
-.preview-detail { text-align:center; font-size:clamp(13px,4vw,15px); text-wrap:balance; }
-.preview-detail .zoom-art { width:min(88%,39dvh); margin:4px auto 14px; }
-.preview-detail b { font-size:23px; }
+.preview-detail .rarity { color:#fff0c7; background:#842f24; }
+#content .preview-detail p { border-top:1px solid var(--rule); padding-top:12px; margin:0; font-size:14px; }
 .shelf-tools,.report-tools,.rank-tabs,.report-top,.result-links { display:flex; align-items:center; gap:10px; }
 #archive input,#archive select {
   min-width:0; height:40px; padding:0 11px; border-radius:5px; background:#051f20bd; border:1px solid #ad9967ad;
