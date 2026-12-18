@@ -270,6 +270,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   box-shadow: inset 0 0 0 1px #674325,inset 0 0 14px #71401c5e;
 }
 .turn-back {
+  padding-bottom:var(--gear-height,0px);
   position:absolute; inset:3% 4% 17% 24%; border-radius:3%; overflow:hidden;
   display:grid; place-items:center; opacity:0; pointer-events:none;
   background:var(--grain),repeating-linear-gradient(45deg,#e3c1830c 0 1px,transparent 1px 5px),
@@ -279,7 +280,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 }
 .turn-back.down { opacity:1; }
 .chain-mark {
-  position:absolute; left:24%; bottom:calc(var(--art-bottom,17%) + 2cqw);
+  position:absolute; left:24%; bottom:calc(var(--art-bottom,17%) + var(--gear-height,0px) + 2cqw);
   width:72%; height:auto; aspect-ratio:144/58; pointer-events:none;
   filter:drop-shadow(0 1px 1px #000b);
 }
@@ -313,7 +314,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   color: var(--deep);
   opacity: .19;
 }
-/* The header and any occupied gear row get their own space outside the art. */
+/* Keep the illustration at full size. Only the chain moves above equipped items. */
 .general.has-portrait {
   --header-height: 10.5%;
   --art-top: calc(3% + var(--header-height));
@@ -321,7 +322,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   display: grid;
   grid-template: 3% var(--header-height) 1fr / 25% auto minmax(0,1fr) 6%;
 }
-.has-portrait:has(.gear-strip) { --art-bottom: calc(17.7% + 13cqw); }
+.has-portrait:has(.gear-strip) { --gear-height:13cqw; }
 .portrait.illustrated, .has-portrait .turn-back {
   top:var(--art-top);
   bottom:var(--art-bottom);
@@ -358,8 +359,11 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   box-shadow:inset 0 0 0 1px #edcd8677;
 }
 .has-portrait .gear-strip {
-  bottom:17.7%; height:13cqw; align-items:stretch;
-  border:0; font-size:10cqw; line-height:13cqw;
+  bottom:var(--art-bottom); height:var(--gear-height); align-items:stretch;
+  border:0; font-size:10cqw; line-height:var(--gear-height);
+  background:linear-gradient(#130e0866,#130e08ad);
+  color:#fff2cb; text-shadow:0 1px 2px #120c08;
+  box-shadow:inset 0 1px #e3c18780;
 }
 .general.has-portrait .hp i {
   filter: grayscale(.85) opacity(.68) drop-shadow(0 1px 1px #120c08);
@@ -1824,13 +1828,13 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 .gear-strip i { font-style:normal; text-align:center; }
 .gear-strip i+i { border-left:1px solid #e3c18759; }
-.gear-strip .filled { background:#644025; color:#fff2cb; }
+.gear-strip .filled { background:#644025bc; color:#fff2cb; }
 .gear-strip i:nth-child(3),.gear-strip i:nth-child(4) {
   font-family:Arial,sans-serif; font-variant-numeric:tabular-nums;
   display:grid; place-items:center;
 }
-.gear-strip i.filled:is(:nth-child(3),:nth-child(4)) { background:#135355; }
-.gear-strip i.filled:last-child { background:#51355b; }
+.gear-strip i.filled:is(:nth-child(3),:nth-child(4)) { background:#135355bc; }
+.gear-strip i.filled:last-child { background:#51355bbc; }
 @container (max-width:72px) {
   .gear-strip i { border:0; letter-spacing:-.06em; }
   .gear-strip i:is(:nth-child(3),:nth-child(4)) { letter-spacing:-.16em; }
