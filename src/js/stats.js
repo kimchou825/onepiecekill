@@ -6,6 +6,9 @@ const MatchStats = (() => {
   const prefix = 'zhulu:match:1:';
   const roles = [...'主忠反内'];
 
+  // Merge the original release spelling without rewriting synced match records.
+  const currentName = name => name==='蒙奇·D·路飞【五档】' ? '蒙奇·D·路飞（五档）' : name;
+
   function completed(game) {
     return ['主忠','反','内'].includes(game?.winner) && game.phase==='结算';
   }
@@ -61,7 +64,7 @@ const MatchStats = (() => {
         if (!Array.isArray(forecast)) return;
         const [id,hit]=forecast;
         if (!Number.isInteger(id) || !record.seats[id] || typeof hit!=='boolean') return;
-        const name=record.seats[id][0];
+        const name=currentName(record.seats[id][0]);
         const sample=forecasts.get(name) || {predictions:0,first:0};
         sample.predictions++;
         if (hit) sample.first++;
@@ -112,7 +115,8 @@ const MatchStats = (() => {
   function totals(records,scope='all') {
     const byHero = new Map();
     for (const {winner,seats} of records) {
-      seats.forEach(([name,role,score,kills],index)=>{
+      seats.forEach(([recorded,role,score,kills],index)=>{
+        const name=currentName(recorded);
         if ((scope==='mine' && index!==0) || (scope==='bots' && index===0)) return;
         if (!byHero.has(name)) byHero.set(name,Object.fromEntries(['all',...roles].map(r=>[r,{games:0,wins:0}])));
         for (const category of ['all',role]) {

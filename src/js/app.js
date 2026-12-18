@@ -296,10 +296,13 @@
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
   function nameplate(name) {
-    // Keep the full version on the vertical strip without sideways brackets.
-    const chars = [...name.replace(/【(.+)】$/,'$1')];
-    const letters = chars.length <= 9 ? chars : [...chars.slice(0,4),'…',...chars.slice(-4)];
-    const line = letters.map(ch=>`<i${separator(ch) ? ' class="separator"' : ''}>${ch}</i>`).join('');
+    const chars = [...name];
+    const tail = name.endsWith('）') ? 6 : 4;
+    const letters = chars.length <= 5+tail ? chars : [...chars.slice(0,4),'…',...chars.slice(-tail)];
+    const line = letters.map(ch=>{
+      const style = separator(ch) ? 'separator' : '（）'.includes(ch) ? 'paren' : '';
+      return `<i${style ? ' class="'+style+'"' : ''}>${ch}</i>`;
+    }).join('');
     return `<span class="seat-name" aria-label="${name}"><span class="name-lines">${line}</span></span>`;
   }
   function general(p, detail = false) {

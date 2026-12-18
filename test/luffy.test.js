@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { Game, bot, generals, cards } = require('../src/js/game');
 
-const name = '蒙奇·D·路飞【五档】';
+const name = '蒙奇·D·路飞（五档）';
 const card = name => ({name,rank:'7',suit:'♠'});
 
 function table(role='主') {

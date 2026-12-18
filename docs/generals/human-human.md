@@ -7,7 +7,7 @@
 | [托尼·托尼·乔巴](#chopper) | 贼 | 3 | 打 |
 | [战国](#sengoku) | 军 | 3 | 打 |
 | [牛鬼丸](#gyukimaru) | 民 | 4 | 斩 |
-| [蒙奇·D·路飞【五档】](#luffy-gear5) | 贼 | 4 | 打 |
+| [蒙奇·D·路飞（五档）](#luffy-gear5) | 贼 | 4 | 打 |
 
 <a id="chopper"></a>
 
@@ -144,7 +144,7 @@
 
 <a id="luffy-gear5"></a>
 
-## 蒙奇·D·路飞【五档】
+## 蒙奇·D·路飞（五档）
 
 草帽小子 · 男 · 史诗 · 草帽一伙 / 人类 / 能力者 · [查看插画](../../assets/generals/luffy_gear5.jpg)
 

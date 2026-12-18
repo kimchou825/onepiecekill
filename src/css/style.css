@@ -383,6 +383,8 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   position:absolute; inset:2% 0;
 }
 .name-lines i { display:grid; place-items:center; flex:0 1 1.18em; min-height:0; font-style:normal; line-height:0; }
+.name-lines .paren { flex:0 0 .78em; writing-mode:vertical-rl; font-size:.8em; color:#ffe4a5; translate:0 -.22em; }
+.name-lines .paren:last-child { translate:0 .22em; }
 .name-lines .separator { flex:0 0 .42em; color:#ffe4a5; }
 .name-lines:not(:has(:nth-child(6)))::before,
 .name-lines:not(:has(:nth-child(6)))::after {
