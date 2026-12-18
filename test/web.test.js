@@ -79,7 +79,7 @@ test('图鉴调整记录按日期倒序，角色、分类和内容有效且不�
   }
 });
 
-test('同日按武将总体评价排序，混合加强和削弱归平调，筛选保留整条记录',()=>{
+test('同日按武将总体评价排序，筛选保留整条记录',()=>{
   const {select,types}=require('../src/js/hero-history');
   const all=select();
   for (const [i,entry] of all.entries()) {
@@ -87,11 +87,14 @@ test('同日按武将总体评价排序，混合加强和削弱归平调，筛�
     if (prev?.date===entry.date) assert.ok(types.indexOf(prev.type)<=types.indexOf(entry.type));
   }
   for (const type of types) assert.deepEqual(select(null,type),all.filter(c=>c.type===type));
-  const oden=select('幻·光月御田').find(c=>c.date==='2026-12-18');
-  assert.equal(oden.type,'平调');
-  assert.deepEqual(oden.items.map(i=>i.comparison.name),['【烹刑】触发条件','【烹刑】弃置“烹”后','【开国】']);
-  const chopper=select('托尼·托尼·乔巴','平调').find(c=>c.date==='2026-12-17');
-  assert.deepEqual(chopper.items.map(i=>i.comparison.name),['技能','【变形】','【怪物】发动时','【怪物】暂时失去的技能','【船医】']);
+  const oden=select('幻·光月御田','削弱').find(c=>c.date==='2026-12-18');
+  assert.deepEqual(oden.items.map(i=>i.comparison.name),['【烹刑】','【开国】']);
+  assert.match(oden.items[1].text,/每张都要结算一次火焰伤害/);
+  const chopper=select('托尼·托尼·乔巴','加强').find(c=>c.date==='2026-12-17');
+  assert.deepEqual(chopper.items.map(i=>i.comparison.name),['【变形】','【怪物】','【船医】']);
+  assert.equal(chopper.items[2].comparison.before,'无此技能。');
+  assert.ok(select('蒙布朗·诺兰度','削弱').some(c=>c.date==='2026-12-17'));
+  assert.ok(select('佩德洛','平调').some(c=>c.date==='2026-12-18'));
   const hero='唐吉诃德·罗西南迪';
   const day=select(hero,'加强').find(c=>c.date==='2026-12-17');
   assert.deepEqual(day.items.map(i=>i.comparison?.name ?? i.text.slice(0,4)),['【寂静】','【寂静】','【藏孤】']);
