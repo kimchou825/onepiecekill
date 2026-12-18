@@ -37,6 +37,24 @@ test('未结束的对局不计入，结算后反复查看只记一次，重新�
   assert.ok(records[0].seats.every(([, ,score,kills])=>Number.isInteger(score) && Number.isInteger(kills)));
 });
 
+test('大话只按本机已结算的有效预言学习，旧战绩、自选和重复保存不计入，导出不带预言',()=>{
+  const store=storage(),log=journal(()=>store,'v1');
+  log.save(match('反'));
+  for (const [id,correct] of [[0,true],[1,true],[1,false],[2,false]]) {
+    const game=match('反');
+    game.declaration={owner:game.players[0],target:game.players[id]};
+    game.players[correct ? id : 0].deathOrder=1;
+    log.save(game);
+    log.save(game);
+  }
+  const {forecasts,records}=journal(()=>store,'v2').read();
+  assert.equal(forecasts.size,2);
+  assert.deepEqual(forecasts.get(generals[1].name),{predictions:2,first:1});
+  assert.deepEqual(forecasts.get(generals[2].name),{predictions:1,first:0});
+  assert.equal(records.length,5);
+  assert.ok(records.every(record=>!('forecast' in record)));
+});
+
 test('胜负依身份而非存活计算，忠臣随船长获胜，内奸单独获胜，玩家和人机可分开查看',()=>{
   for (const winner of ['主忠','反','内']) {
     const store = storage(), log = journal(()=>store,'v1');

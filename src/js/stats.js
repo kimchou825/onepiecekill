@@ -38,6 +38,10 @@ const MatchStats = (() => {
       if (seen.has(game)) return seen.get(game);
       const id = globalThis.crypto?.randomUUID?.() || Date.now()+'-'+Math.random();
       const record = {id,time:Date.now(), version, winner:game.winner, seats:seatsFor(game)};
+      const claim=game.declaration;
+      if (claim && claim.owner!==claim.target && game.players.some(p=>p.deathOrder===1)) {
+        record.forecast=[game.players.indexOf(claim.target),claim.target.deathOrder===1];
+      }
       const key = prefix + id;
       try {
         getStorage().setItem(key,JSON.stringify(record));
@@ -49,7 +53,21 @@ const MatchStats = (() => {
       return saved;
     }
     function read({includeLegacy=false}={}) {
-      const records = [...pending.values()];
+      const records = [], forecasts=new Map();
+      // Keep forecast outcomes local. Old records have no death order and
+      // must not be counted as misses. Only aggregate the predicted hero.
+      function add({forecast,...record}) {
+        records.push(record);
+        if (!Array.isArray(forecast)) return;
+        const [id,hit]=forecast;
+        if (!Number.isInteger(id) || !record.seats[id] || typeof hit!=='boolean') return;
+        const name=record.seats[id][0];
+        const sample=forecasts.get(name) || {predictions:0,first:0};
+        sample.predictions++;
+        if (hit) sample.first++;
+        forecasts.set(name,sample);
+      }
+      for (const record of pending.values()) add(record);
       let warning = pending.size ? '部分战绩只保存在本页，刷新后将丢失。' : '';
       try {
         const storage = getStorage();
@@ -58,14 +76,14 @@ const MatchStats = (() => {
           if (!key?.startsWith(prefix)) continue;
           let record;
           try { record = JSON.parse(storage.getItem(key)); } catch { /* skip damaged entries */ }
-          if (valid(record)) records.push({...record,id:key.slice(prefix.length)});
+          if (valid(record)) add({...record,id:key.slice(prefix.length)});
           else warning = '部分战绩无法读取，已跳过。';
         }
       } catch {
         warning = '浏览器未开放本地存储，战绩只在本页有效。';
       }
       const visible = includeLegacy ? records : records.filter(scored);
-      return {records:visible.sort((a,b)=>b.time-a.time),warning};
+      return {records:visible.sort((a,b)=>b.time-a.time),warning,forecasts};
     }
     function removeLegacy(records) {
       const storage = getStorage();

@@ -3304,6 +3304,36 @@ test('诺兰度开局可声明自己首个阵亡，跳过选数字，七名其�
   assert.deepEqual([believers.size,doubters.size],[4,3]);
 });
 
+test('大话人机按公开座次、体力、防御和首死记录加权，既不锁定最低血也不查看暗身份',()=>{
+  const g=nolandGame(),[p,q,r]=g.players;
+  for (const t of g.players.slice(1)) t.name='新角色';
+  function sample() {
+    const req=g.declare(p).next().value,counts=g.players.map(()=>0);
+    for (let i=0;i<1000;i++) {
+      g.random=()=>(i+.5)/1000;
+      counts[bot(g,req).id]++;
+    }
+    return counts;
+  }
+  const seats=sample();
+  assert.equal(seats[0],0);
+  assert.ok(seats.slice(1).every(n=>n>0));
+  assert.ok(seats[1]>seats[5]);
+  [q.role,r.role]=[r.role,q.role];
+  q.hand=[card('药'),card('闪')];
+  assert.deepEqual(sample(),seats);
+  q.hp=3;
+  const frail=sample()[1];
+  assert.ok(frail>seats[1] && frail<1000);
+  q.skills=['感化'];
+  assert.ok(sample()[1]<frail);
+  q.name='新武将';
+  g.forecastHistory=new Map([[q.name,{predictions:20,first:15}]]);
+  assert.ok(sample()[1]>frail);
+  g.forecastHistory.get(q.name).first=0;
+  assert.ok(sample()[1]<seats[1]);
+});
+
 test('大话双向固定距离为1，不影响其他配对、自己或死亡后的距离',()=>{
   const g=nolandGame('忠'), [p,q,r,,,target]=g.players;
   target.gear=[card('绝影')];
@@ -3416,6 +3446,39 @@ test('诺兰度首个阵亡且猜错，怀疑者不能对阵亡者出杀但仍�
   assert.equal(p.alive,false);
   assert.equal(q.hp,3);
   assert.ok(!g.activeDeclaration);
+});
+
+test('船长诺兰度首死仍结算欺君，相信者中途阵亡不打断后续流失',()=>{
+  const g=nolandGame(),[owner,a,b,...doubters]=g.players;
+  makeClaim(g,b,[a,b]);
+  a.hp=1;
+  exhaust(g.die(owner,null),req=>{
+    assert.equal(g.winner,null);
+    assert.notEqual(req.cue?.kind,'attack');
+  });
+  assert.equal(g.winner,'反');
+  assert.equal(g.declaration.resolution.correct,false);
+  assert.ok(!owner.skills.includes('大话'));
+  assert.ok(doubters.every(t=>t.hand.length===1));
+  assert.equal(a.deathOrder,2);
+  assert.equal(b.hp,3);
+  assert.equal(g.log.filter(e=>e.text.includes('声明落空')).length,1);
+});
+
+test('船长诺兰度被欺君的杀击倒，跳过后续杀并完成摸牌和体力流失才判胜负',()=>{
+  const g=nolandGame(),[owner,dead,believer,...doubters]=g.players;
+  makeClaim(g,believer,[believer]);
+  owner.hp=1;
+  let attacks=0;
+  exhaust(g.die(dead,null),req=>{
+    if (req.cue?.kind==='attack') attacks++;
+  });
+  assert.equal(attacks,1);
+  assert.equal(owner.deathOrder,2);
+  assert.equal(dead.hand.length,0);
+  assert.ok(doubters.every(t=>t.hand.length===1));
+  assert.equal(believer.hp,3);
+  assert.equal(g.winner,'反');
 });
 
 test('金乡仅限船长，空岛和咚塔塔一族均生效，同一次交牌不重复摸',()=>{

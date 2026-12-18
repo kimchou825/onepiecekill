@@ -159,8 +159,9 @@ const ZhuLu = (() => {
     return list;
   }
   class Game {
-    constructor({ role = '随机', general = '随机', random = Math.random } = {}) {
+    constructor({ role = '随机', general = '随机', random = Math.random, forecastHistory } = {}) {
       this.random = random;
+      this.forecastHistory = forecastHistory;
       const pool = identities.slice();
       const own = role === '随机' ? pool[Math.floor(random()*8)] : role;
       remove(pool, own);
@@ -1137,8 +1138,7 @@ const ZhuLu = (() => {
 
     *declare(owner) {
       const seats = this.order(owner);
-      const suggested = seats.slice(1).sort((a,b)=>a.hp-b.hp || threat(this,owner,b)-threat(this,owner,a))[0];
-      const target = yield* this.choose(owner,'大话','选择一名角色，预测谁会第一个阵亡。',seats,suggested);
+      const target = yield* this.choose(owner,'大话','选择一名角色，预测谁会第一个阵亡。',seats);
       const believers = new Set(), doubters = new Set();
       this.declaration = {owner,target,believers,doubters};
       const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
@@ -1348,13 +1348,21 @@ const ZhuLu = (() => {
       const cleanup = discarded.length ? `，弃置 ${discarded.length} 张牌` : '';
       yield this.event(`${p.name} 阵亡，身份为${roles[p.role].name}${cleanup}`,p,null,null,discarded);
       if (p.skills.includes('藏子')) yield* this.bequeath(p,hand);
-      if (!this.lord.alive) {
-        this.winner = this.living.length === 1 && this.living[0].role === '内' ? '内' : '反';
-      } else if (!this.living.some(q => q.role === '内' || q.role === '反')) {
-        this.winner = '主忠';
+      // A captain's own failed prediction must finish even if he dies first
+      // or during the virtual attacks. Nested deaths cannot end it early.
+      if (p.deathOrder===1 && this.declaration && (this.lord.alive || this.declaration.owner===p)) {
+        this.settlingClaim=true;
+        try { yield* this.checkClaim(p); }
+        finally { this.settlingClaim=false; }
       }
-      if (!this.winner) yield* this.checkClaim(p);
-      if (this.winner || !source?.alive) return;
+      if (!this.settlingClaim) {
+        if (!this.lord.alive) {
+          this.winner = this.living.length === 1 && this.living[0].role === '内' ? '内' : '反';
+        } else if (!this.living.some(q => q.role === '内' || q.role === '反')) {
+          this.winner = '主忠';
+        }
+      }
+      if (this.winner || !this.lord.alive || !source?.alive) return;
       if (p.role === '反') {
         this.record(source.name+' 击败反贼，奖励摸牌。');
         yield* this.drawCards(source,3);
@@ -2344,8 +2352,44 @@ const ZhuLu = (() => {
     return p.hp===2 && allies.length<2 && rescue;
   }
 
+  // P(first death | predicted), measured with 40,000 uniform predictions
+  // by scripts/forecast.js. Seat 1 is the public captain, never a device ID.
+  const forecastRates = {
+    '文斯莫克·索拉':660/3950, '托尼·托尼·乔巴':1553/4085, '霜月康家':475/4050,
+    '贝尔梅尔':909/3995, '唐吉诃德·罗西南迪':2271/3962, '波特卡斯·D·露玖':289/3916,
+    '费舍尔·泰格':925/3914, '乙姬':1154/4022, '希鲁鲁克':668/4124, '佩德洛':1079/3982
+  };
+  const seatRates = [1718/5046,1424/4986,1200/4926,1079/5023,1063/4993,1029/4991,1100/4986,1370/5049];
+  // Offset 1 is the next player after Noland in turn order.
+  const offsetRates = [0,1701/5713,1623/5713,1458/5717,1311/5713,1352/5714,1228/5714,1310/5716];
+  function forecastTarget(g,owner,options) {
+    const candidates=options.filter(t=>t!==owner);
+    const weights=candidates.map(t=>{
+      const seat=(t.id-g.lord.id+g.players.length)%g.players.length;
+      const offset=(t.id-owner.id+g.players.length)%g.players.length;
+      const prior=forecastRates[t.name] ?? .25;
+      // Start with 20 equivalent observations so one unlucky game has little influence.
+      const history=g.forecastHistory?.get(t.name);
+      const rate=history ? (20*prior+history.first)/(20+history.predictions) : prior;
+      // Public defensive abilities only. Transformation hasn't been chosen yet.
+      const defense=t.skills.includes('藏子') || t.skills.includes('感化') ? 1 :
+        t.skills.includes('船医') || t.skills.includes('变形') ? .5 : 0;
+      const captain=t===g.lord ? (owner.role==='反' ? 1.3 : .65) : 1;
+      const exposure=seatRates[seat]*offsetRates[offset];
+      // Each extra effective HP roughly halves risk, without ruling a seat out.
+      return (rate * exposure * captain) ** 1.35 * 2 ** (4-t.hp-defense);
+    });
+    let roll=g.random()*weights.reduce((sum,w)=>sum+w,0);
+    for (let i=0;i<candidates.length;i++) {
+      roll-=weights[i];
+      if (roll<0) return candidates[i];
+    }
+    return candidates.at(-1);
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
+    if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
       const friendly = threat(g,p,other) < 0;

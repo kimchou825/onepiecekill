@@ -60,6 +60,7 @@
     enterBoard();
     matchSaved = false;
     game = new Game(options);
+    if (game.players.some(p=>p.skills.includes('大话'))) game.forecastHistory=journal.read().forecasts;
     me = game.players[0];
     marks = {};
     stream = game.run();
