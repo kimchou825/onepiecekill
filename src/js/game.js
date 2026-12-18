@@ -272,6 +272,7 @@ const ZhuLu = (() => {
       this.guard = null;
       this.concealed = new Map();
       this.pendingCooking = new Set();
+      this.pendingOpenings = 0;
       this.unanswerableDelays = new WeakSet();
       this.resetTurn();
       for (const p of this.players) this.draw(p, 4);
@@ -1654,7 +1655,13 @@ const ZhuLu = (() => {
       if (this.winner) return;
       const others=this.living.filter(t=>t!==p);
       const reward=t=>t.tags.includes('赤鞘九侠') ? 2 : 1;
-      const score=t=>threat(this,p,t)-Math.min(reward(t),t.max-t.hp)*2-reward(t);
+      const score=t=>{
+        const intent=threat(this,p,t);
+        const recovery=Math.min(reward(t),t.max-t.hp);
+        const inspire=recovery && t!==this.active && t.skills.includes('鼓舞');
+        const help=reward(t)+recovery*2+Number(t.hp===1)*2+Number(inspire)*2;
+        return intent+(intent<0 ? -help : help);
+      };
       const best=others.slice().sort((a,b)=>score(a)-score(b))[0];
       const t=yield* this.choose(p,'烹刑','选择一名其他角色回复 1 点体力并摸 1 张牌。赤鞘九侠改为回复 2 点体力并摸 2 张牌。',others,best);
       if (!t) return;
@@ -1671,20 +1678,23 @@ const ZhuLu = (() => {
       const n=p.cooking.length+1;
       const who=t===p ? '自己' : t.name;
       const reason=who+'在回合外获得手牌。摸 '+n+' 张牌，再交给'+who+'一张手牌，装备牌直接置入装备区。之后将牌堆顶一张牌置为“烹”。';
-      const ally=threat(this,p,t)<0;
-      const gain=c=>equipGain(this,p,t,c)*(ally ? 1 : -1);
-      const useful=c=>cards[c.name].slot && gain(c)>0;
-      // Budget for the fire damage from all outstanding marks, including the new one.
-      const reserve=p.role==='主' ? 3 : p.role==='内' ? 2 : 1;
-      const safe=p.hp-n*(armor(p)==='藤甲' ? 2 : 1)>=reserve;
-      const recommend=safe && (ally || p.hand.some(useful) || p.hand.some(c=>c.name==='毒'));
-      if (!(yield* this.confirm(p,'开国',reason,recommend))) return;
+      if (!(yield* this.confirm(p,'开国',reason,shouldOpen(this,p,t)))) return;
       // Reserve the recipient before a nested draw, poison transfer or equipment trigger.
       t.openingRound=this.round;
+      // A nested draw or equipment effect can offer 开国 again before the mark is placed.
+      this.pendingOpenings++;
+      try {
+        yield* this.giveOpening(p,t,who,n);
+      } finally {
+        this.pendingOpenings--;
+      }
+    }
+
+    *giveOpening(p,t,who,n) {
       yield this.event(p.name+' 对'+who+'发动【开国】',p,null,{kind:'status',label:'开国'});
       yield* this.drawCards(p,n);
       if (!p.alive || !t.alive || this.winner || !p.hand.length) return;
-      const cost=c=>cards[c.name].slot ? value(this,p,c)-gain(c)*2 : transferCost(this,p,t,c);
+      const cost=c=>openingCost(this,p,t,c);
       const best=p.hand.slice().sort((a,b)=>cost(a)-cost(b))[0];
       const card=yield* this.choose(p,'开国','交给'+who+'一张手牌，装备牌将直接装备。',p.hand.slice(),best);
       if (cards[card.name].slot) {
@@ -2900,6 +2910,59 @@ const ZhuLu = (() => {
     return finish || repeat || (t===g.lord && t.hand.length<=1);
   }
 
+  const cookingDamage = p => armor(p)==='藤甲' ? 2 : 1;
+
+  function cookingRisk(g,p,card) {
+    const hits=p.cooking.filter(c=>!g.pendingCooking.has(c) && !g.isHidden(c,p) &&
+      (c.suit===g.suit(p,card) || point(c)===point(card)));
+    return hits.length*cookingDamage(p);
+  }
+
+  function shouldOpen(g,p,t) {
+    const lord=g.lord, others=g.living.filter(q=>q!==p);
+    // In a duel the opponent is the only possible beneficiary.
+    if (others.length<2) return false;
+    const friends=others.filter(q=>threat(g,p,q)<0);
+    const aid=friends.some(q=>q.hp<q.max);
+    const urgent=p.role==='忠' && lord.hp<=2;
+    const chain=p.linked && others.some(q=>q.linked && threat(g,p,q)>0);
+    if (p.linked && friends.some(q=>q.linked)) return false;
+    if (!friends.length && !chain) return false;
+
+    // Count the fire from unfinished gifts, without counting them toward the draw.
+    const after=p.hp-(p.cooking.length+g.pendingOpenings+1)*cookingDamage(p);
+    if (after<1 && !(after===0 && urgent && playable(p).some(c=>g.canSelfRescue(p,c)))) return false;
+    // Captains need a credible wounded ally. A renegade only buys time for a
+    // critical captain while several rivals still remain.
+    if (p.role==='主' && (after<3 || !friends.some(q=>q.support>=2 && q.hp<q.max))) return false;
+    if (p.role==='内' && (after<2 || lord.hp>1 || others.length<3)) return false;
+    if (after===1 && !aid && !chain) return false;
+
+    // An extra self-trigger before the first mark usually trades another HP for just one card.
+    if (g.pendingOpenings && !p.cooking.length && !urgent) return false;
+    if (t===p || friends.includes(t)) return aid || chain || p.cooking.length>0 || t.hand.length<=2;
+    // Only give an opponent a card for a substantial, visible equipment downgrade.
+    return (aid || chain || t===lord) && threat(g,p,t)>=2 &&
+      p.hand.some(c=>cards[c.name].slot && equipGain(g,p,t,c)<=-4);
+  }
+
+  function openingCost(g,p,t,c) {
+    const friend=threat(g,p,t)<0;
+    if (cards[c.name].slot) {
+      const gain=equipGain(g,p,t,c);
+      if (p===t) return c.name==='藤甲' ? 10 : -gain;
+      return value(g,p,c)-(friend ? gain : -gain)*2;
+    }
+    if (p===t) return 0;
+    const exposed=p.hp<=(p.cooking.length+g.pendingOpenings)*cookingDamage(p);
+    if (exposed && g.canSelfRescue(p,c)) return 20;
+    if (friend && t.hp<=2 && p.hp>1) {
+      if (c.name==='药' && !g.peachesChanged) return -9;
+      if (c.name==='闪' || c.name==='酒' || g.combatPeach(p,c)) return -4;
+    }
+    return transferCost(g,p,t,c);
+  }
+
   function shouldRansom(g,p) {
     if (p.hand.length>2) return false;
     const allies=g.living.filter(t=>t!==p && threat(g,p,t)<0);
@@ -2976,6 +3039,10 @@ const ZhuLu = (() => {
           (request.trick === '连营' && other.linked);
         const shouldBlock = friendly !== beneficial;
         if (shouldBlock === request.cancelled) return null;
+      }
+      if (p.cooking.length && options.length>1) {
+        const cost=c=>cookingRisk(g,p,c)*2+Number(c.name!=='酒');
+        return options.slice().sort((a,b)=>cost(a)-cost(b))[0];
       }
       return options.find(c => c.name === '酒') || options[0];
     }
@@ -3079,6 +3146,14 @@ const ZhuLu = (() => {
       if (plan.reason) continue;
       const name = g.playName(p,card,mode);
       const def = cards[name];
+      // 烹刑 resolves even before a healing card takes effect. Recast instead if possible.
+      if (p.cooking.length && (name==='藤甲' || cookingRisk(g,p,card)>=p.hp)) {
+        if (name==='连营' && !plan.min && high<6) {
+          best={card,targets:[]};
+          high=6;
+        }
+        continue;
+      }
       const priority = t => threat(g,p,t) + (4-t.hp) * 0.45 - t.hand.length * 0.1;
       if (['拆营','夺粮','互市'].includes(name)) {
         const choice=removalTarget(g,p,plan.targets,name==='互市' ? 2 : 1);

@@ -2,7 +2,7 @@
 
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game}=require('../src/js/game');
+const {Game,bot}=require('../src/js/game');
 
 const card=(name='闪',suit='♠',rank='7')=>({name,suit,rank});
 function table(role='主') {
@@ -349,4 +349,95 @@ test('烹刑致死时所有烹一并弃置，不能触发后续回复和摸牌',
   assert.equal(p.alive,false);
   assert.deepEqual(p.cooking,[]);
   assert.deepEqual(g.discard,marks);
+});
+
+function wouldOpen(g,t) {
+  const request=g.offerOpening(t).next().value;
+  assert.equal(request.title,'开国');
+  return bot(g,request)==='发动';
+}
+
+test('船长御田先观察公开立场，保护受伤队友，不为未知身份冒险',()=>{
+  const {g,p,q}=table();
+  q.hp=2;
+  assert.equal(wouldOpen(g,q),false);
+  q.support=3;
+  assert.equal(wouldOpen(g,q),true);
+  p.cooking.push(card());
+  assert.equal(wouldOpen(g,q),true);
+  p.gear.push(card('藤甲'));
+  assert.equal(wouldOpen(g,q),false);
+  p.gear=[];
+  p.linked=q.linked=true;
+  assert.equal(wouldOpen(g,q),false);
+});
+
+test('忠臣御田保船长时计算待放的烹，避免嵌套摸牌透支体力',()=>{
+  const {g,p,q}=table('忠');
+  g.active=q;
+  g.lord.hp=1;
+  p.hp=2;
+  p.hand=[card('药')];
+  const offers=[];
+  run(g.offerOpening(g.lord),req=>{
+    const answer=bot(g,req);
+    if (req.optional) offers.push(answer);
+    return answer;
+  });
+  // A rescue card lets the second activation go through, but must be kept.
+  assert.deepEqual(offers,['发动','发动']);
+  assert.equal(p.cooking.length,2);
+  assert.ok(p.hand.some(c=>c.name==='药'));
+  assert.equal(g.pendingOpenings,0);
+  assert.equal(g.lord.hand[0].name,'闪');
+});
+
+test('没有自救牌时，不为同一次开国追加致命的烹',()=>{
+  const {g,p,q}=table('忠');
+  g.active=q;
+  g.lord.hp=1;
+  p.hp=2;
+  run(g.offerOpening(g.lord),req=>bot(g,req));
+  assert.equal(p.cooking.length,1);
+  assert.equal(p.openingRound,undefined);
+  assert.equal(g.pendingOpenings,0);
+});
+
+test('反贼御田只在能压制敌方装备时向船长开国，单挑不再给对手送收益',()=>{
+  const {g,p,q}=table('反');
+  q.support=-3;
+  g.lord.gear.push(card('诸葛连弩'));
+  p.hand=[card('毒')];
+  assert.equal(wouldOpen(g,g.lord),false);
+  const blade=card('折戟');
+  p.hand.push(blade);
+  assert.equal(wouldOpen(g,g.lord),true);
+  run(g.offerOpening(g.lord),req=>bot(g,req));
+  assert.deepEqual(g.lord.gear,[blade]);
+  for (const t of g.players) t.alive=t===p || t===g.lord;
+  g.active=g.lord;
+  assert.equal(wouldOpen(g,p),false);
+});
+
+test('内奸御田只在仍有多名对手、船长危急时出手',()=>{
+  const {g,p,q}=table('内');
+  assert.equal(wouldOpen(g,g.lord),false);
+  g.lord.hp=1;
+  assert.equal(wouldOpen(g,g.lord),true);
+  for (const t of g.players) t.alive=[p,q,g.lord].includes(t);
+  assert.equal(wouldOpen(g,g.lord),false);
+});
+
+test('御田响应优先避开烹，主动出牌避免同时命中多张烹而阵亡',()=>{
+  const {g,p,q}=table();
+  p.cooking.push(card('攻','♠','2'),card('酒','♦','7'));
+  p.hp=2;
+  const [bad,safe]=p.hand=[card(),card('闪','♥','3')];
+  assert.equal(bot(g,{type:'reply',need:'闪',p,options:[bad,safe],other:q}),safe);
+  p.hand=[card('整军')];
+  assert.equal(bot(g,{type:'play',p}),null);
+  p.hand=[card('连营'),card('雷攻')];
+  const play=bot(g,{type:'play',p});
+  assert.equal(play.card.name,'连营');
+  assert.deepEqual(play.targets,[]);
 });
