@@ -221,7 +221,7 @@ test('摸牌提示只含实际张数，重铸和首回合摸牌沿用相同事�
   const recast = g.play(p,p.hand[0],[]);
   recast.next();
   assert.deepEqual(recast.next().value.cue,{kind:'draw',count:1});
-  const first = new Game({role:'主',random:seeded(4)});
+  const first = new Game({role:'主',general:'贝尔梅尔',random:seeded(4)});
   const stream = first.run();
   let cur = stream.next().value;
   while (cur.cue?.kind !== 'draw') cur = stream.next(cur.type === 'event' ? undefined : bot(first,cur)).value;
@@ -1118,6 +1118,8 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃回�
   exhaust(g.activate(p,'寻医',q));
   assert.throws(()=>g.activate(p,'寻医',q).next(),/无效/);
   const order=[...g.players.slice(1),p];
+  // Isolate the treatment draws from other start-of-turn draws.
+  for (const t of order) t.skills=t.skills.filter(name=>name!=='笑颜');
   assert.deepEqual(g.treatment.pending,order);
   const top=[...'♠♣♥♥♦♦♦♦'].map(suit=>({...card('闪'),suit}));
   g.pile=top.slice().reverse();
@@ -1494,6 +1496,7 @@ function supportGame() {
   const g = new Game({general:hero.name,role:'忠',random:seeded(41)});
   for (const t of g.players) t.hand=[];
   g.active=g.players[1];
+  g.active.skills=[]; // The card user should not trigger a skill when their hand empties.
   g.phase='出牌';
   return g;
 }

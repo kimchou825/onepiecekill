@@ -296,7 +296,8 @@
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
   function nameplate(name) {
-    const chars = [...name];
+    // Keep the full version on the vertical strip without sideways brackets.
+    const chars = [...name.replace(/【(.+)】$/,'$1')];
     const letters = chars.length <= 9 ? chars : [...chars.slice(0,4),'…',...chars.slice(-4)];
     const line = letters.map(ch=>`<i${separator(ch) ? ' class="separator"' : ''}>${ch}</i>`).join('');
     return `<span class="seat-name" aria-label="${name}"><span class="name-lines">${line}</span></span>`;
@@ -493,9 +494,9 @@
     const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
-    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.id}">
+    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.freedom ? c.name : c.id}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
-      <span class="face-meta"><span class="kind">${conversion || kind}</span>
+      <span class="face-meta"><span class="kind">${c.freedom ? '自由' : conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
@@ -777,8 +778,8 @@
     return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|领袖技|转换技|隐匿技|使命技/g,
       token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
-  function skillText(name) {
-    const paragraphs = skills[name].split('\n').map(line=>`<p>${skillInline(line)}</p>`).join('');
+  function skillText(name,hero) {
+    const paragraphs = (hero?.leaderSkills?.[name] || skills[name]).split('\n').map(line=>`<p>${skillInline(line)}</p>`).join('');
     if (name==='秋水') return paragraphs+
       `<p><strong class="skill-card">【秋水】</strong>武器牌 · 攻击距离 ${autumnBlade.range}</p><p>${skillInline(autumnBlade.text)}</p>`;
     const options = skillOptions[name];
@@ -792,12 +793,12 @@
     const state=h.derived && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      ${(name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${(name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
-      ${skillText(name)}</section>`).join('');
+      ${skillText(name,h)}</section>`).join('');
     if (!h.derived || compact) return seals+state+current;
     const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>
       <small>${rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : '变形'}</small>${skillText(name)}</section>`).join('');
@@ -840,12 +841,12 @@
   function heroChoice(h,library=false) {
     const chars = [...h.name];
     const title = library ? h.name.replaceAll('·','·<wbr>') :
-      chars.length > 5 ? nameRows(chars,5).join('<br>') : h.name;
+      chars.length > 5 ? nameRows(chars,chars.length>10 ? 6 : 5).join('<br>') : h.name;
     const showFrame = h.portrait || h.skills.length;
-    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}${h.upcoming ? ' · 即将登场' : ''}">
+    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" data-hero="${h.name}" aria-label="${h.name}">
       ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
       <i>${h.faction}</i><span style="--chars:${chars.length}">${title}</span>
-      ${h.upcoming ? '<em class="upcoming-badge">即将登场</em>' : showFrame ? icon('check') : ''}</button>`;
+      ${showFrame ? icon('check') : ''}</button>`;
   }
   const packs = [...new Set(generals.map(h => h.pack))];
   // Keep the same four cards and identity until a match actually starts.
@@ -1409,7 +1410,11 @@
     $('content').scrollTop = $('content').scrollHeight;
   }
   function showTip(el) {
-    const c = deck[el?.dataset.inspect];
+    const key=el?.dataset.inspect;
+    if (cards[key]?.kind==='锦囊') {
+      return placeTip(el,`<b>${cardName(key)} · 自由</b><span>${skillInline(cardEffect(key))}</span>`);
+    }
+    const c = deck[key];
     if (!c) return;
     const wearer = el.closest('.gear-slots,.choice-grid,.share-cards') && game?.players.find(p=>p.gear.includes(c));
     if (wearer && gearName(wearer,c)==='秋水') {
@@ -1874,11 +1879,6 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
-  // Keep previews out of the playable roster and match statistics.
-  const libraryHeroes = [...generals, {
-    name:'蒙奇·D·路飞（五档）', pack:'人人果实', faction:'贼', upcoming:true,
-    portrait:'assets/generals/luffy_gear5.jpg', skills:[], tags:['草帽一伙','五档路飞','路飞五档','五挡','Luffy','即将登场']
-  }];
   function showLibrary() {
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
@@ -1887,15 +1887,15 @@
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       ${packs.map(pack=>`<details open class="hero-pack"><summary>${pack}<small></small></summary>
-        <div class="hero-picker">${libraryHeroes.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>`).join('')}
+        <div class="hero-picker">${generals.filter(h=>h.pack===pack).map(h=>heroChoice(h,true)).join('')}</div></details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{
       const query = $('hero-search').value.trim().toLowerCase();
       const camp = $('faction-filter').value;
       for (const btn of archive.querySelectorAll('[data-hero]')) {
-        const h = libraryHeroes.find(h=>h.name===btn.dataset.hero);
+        const h = generals.find(h=>h.name===btn.dataset.hero);
         btn.hidden = (camp && camp!==h.faction) ||
-          ![h.name,h.alias,h.pack,h.ability,...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
+          ![h.name,h.alias,h.pack,h.ability,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
       }
       for (const group of archive.querySelectorAll('details')) {
         const count = group.querySelectorAll('button:not([hidden])').length;
@@ -1936,10 +1936,6 @@
   }
 
   function showHero(h) {
-    if (h.upcoming) return modal('即将登场',`<section class="hero-teaser">
-      ${portraitButton(h)}
-      <b>${h.name}</b>
-    </section>`);
     const changes = HeroHistory.select(h.name);
     const count = Object.values(HeroQA[h.name]).flat().length;
     const row = (id,symbol,label,hint)=>`
@@ -2279,7 +2275,7 @@
   $('home-rules').onclick = showRules;
   archive.onclick = e=>{
     const btn = e.target.closest('button');
-    if (btn?.dataset.hero) showHero(libraryHeroes.find(h=>h.name===btn.dataset.hero));
+    if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
     if (btn?.hasAttribute('data-play')) playFromLobby();
   };
   renderAudio();

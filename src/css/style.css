@@ -2031,20 +2031,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   padding-inline:3px;
 }
 #archive .art-choice i { font-size:clamp(13px,14cqw,19px); width:1.7em; top:6px; left:6px; }
-.upcoming-badge {
-  position:absolute; top:4px; right:0; padding:2px .55em;
-  border:1px solid #ffe299; border-right:none; border-radius:4px 0 0 4px;
-  background:linear-gradient(#a53626,#681710); color:#fff2c8;
-  font:700 clamp(10px,9cqw,15px)/1.3 var(--serif); box-shadow:0 2px 5px #210d0866;
-}
-#panel:has(.hero-teaser) { width:min(92vw,380px); }
-.hero-teaser { display:grid; justify-items:center; gap:14px; text-align:center; }
-.hero-teaser .zoom-art { width:min(100%,40dvh,270px); }
-.hero-teaser b { font:700 23px var(--serif); word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; }
-@media (max-height:480px) and (orientation:landscape) {
-  .hero-teaser { grid-template-columns:1fr 1fr; align-items:center; }
-  .hero-teaser b { font-size:16px; }
-}
 #archive summary { font:600 19px var(--serif); padding:16px 0 13px; color:var(--gold); }
 #archive summary small { color:#d7dbce; font-size:14px; }
 .shelf-tools,.report-tools,.rank-tabs,.report-top,.result-links { display:flex; align-items:center; gap:10px; }
