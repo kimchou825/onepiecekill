@@ -2198,10 +2198,44 @@ const ZhuLu = (() => {
     }
     return Math.max(0,Math.min(7,gain*0.75));
   }
-  // Poison is expensive to discard, but a liability to acquire. Assess
-  // another recipient's equipment using only what the responder can see.
+  function harvestPoisonValue(g,viewer,t) {
+    if (!t.skills.includes('服毒') || t.hp<=2 || t.poisonMarks>=2) return -1;
+    // Only the current user's silent play is guaranteed to waive the cost.
+    const acting=t===g.active && g.phase==='出牌';
+    const cost=acting && g.quietPlay ? 0 : g.equipmentName(t,armor(t),viewer)==='引蜂衣' ? 2 : 1;
+    const reserve=t.hp-cost-t.poisonMarks;
+    if (reserve<=1) return -1;
+
+    // A responder can infer cooperation from public actions, never from
+    // the recipient's hidden role, hand or stored cards.
+    const allies=g.living.filter(q=>{
+      if (q===t) return false;
+      if (viewer===t) return threat(g,viewer,q)<0;
+      if (viewer===q) return threat(g,viewer,t)<0;
+      return q.support*t.support>0;
+    });
+    const support=allies.some(q=>q.skills.includes('船医') && !q.shipDoctorUsed &&
+      (q.hand.length || q.gear.length));
+    const heal=allies.some(q=>(q.hp<q.max || q.linked || q.faceDown) && (!acting || g.canTarget(t,q)));
+    let score=reserve>=4 ? 6.5 : reserve===3 ? 5 : 2;
+    if (support) score+=2;
+    if (heal && reserve>=3) score+=1.5;
+    if (viewer===t) {
+      const own=playable(t);
+      if (own.some(c=>c.name==='毒')) return 0;
+      if (reserve>=3 && !t.poisonMarks) {
+        const attackReady=own.some(c=>cards[g.playName(t,c)].attack && (!acting ||
+          g.plan(t,c,g.fanMode(t,c)).targets.some(q=>threat(g,t,q)>0)));
+        const tricks=own.filter(c=>cards[c.name].replyWith || c.name==='单挑' || c.name==='火计');
+        score+=Math.min(3,(attackReady ? 2 : 0)+tricks.length);
+      }
+    }
+    return score-3*t.poisonMarks;
+  }
+
+  // Assess another recipient's equipment using only what the responder can see.
   function harvestValue(g,viewer,t,c) {
-    if (c.name==='毒') return -1;
+    if (c.name==='毒') return harvestPoisonValue(g,viewer,t);
     if (c.name==='整军') return 7;
     if (viewer!==t && cards[c.name].slot) {
       return gearPower(t,c)>0 ? Math.max(0,equipGain(g,viewer,t,c)*.75) : 0;

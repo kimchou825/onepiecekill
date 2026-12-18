@@ -2972,6 +2972,73 @@ test('服毒不影响赠予，非出牌阶段不能使用毒，濒死不能用�
   assert.equal(exhaust(g.reply(p,'药','救援',q),reply),false);
 });
 
+test('五谷丰登中希鲁鲁克能主动取毒，残血、毒标记过多或已有毒则优先选闪',()=>{
+  const pick=prepare=>{
+    const g=doctorGame(),[p,q]=g.players;
+    const poison=card('毒'),dodge=card('闪');
+    g.pile=[card('攻'),poison,dodge];
+    prepare(g,p);
+    exhaust(g.mass(p,'分粮',[],[p,q]),req=>bot(g,req));
+    return p.hand.at(-1).name;
+  };
+  assert.equal(pick(()=>{}),'毒');
+  assert.equal(pick((g,p)=>p.hp=1),'闪');
+  assert.equal(pick((g,p)=>p.poisonMarks=2),'闪');
+  assert.equal(pick((g,p)=>p.cargo.push(card('毒'))),'闪');
+  assert.equal(pick((g,p)=>p.hp=4),'闪');
+  assert.equal(pick((g,p)=>{p.hp=4;p.hand.push(card('攻'));}),'毒');
+  assert.equal(pick((g,p)=>{p.hp=4;p.hand.push(card('单挑'),card('箭雨'));}),'毒');
+  assert.equal(pick((g,p)=>{p.hp=4;p.hand.push(card('攻'));g.attacks=1;}),'闪');
+  assert.equal(pick((g,p)=>{p.hp=4;g.lord.hp--;}),'毒');
+  assert.equal(pick((g,p)=>{p.hp=4;g.lord.skills=['船医'];g.lord.hand=[card('闪')];}),'毒');
+});
+
+test('五谷丰登最后一张毒，敌人会阻止健康的希鲁鲁克获得，队友能反无懈',()=>{
+  for (const protect of [false,true]) {
+    const g=doctorGame(),[p,enemy]=g.players;
+    const poison=card('毒'),counter=card('驳令');
+    g.pile=[card('攻'),poison];
+    enemy.hand=[counter];
+    p.support=3;
+    if (protect) g.lord.hand=[card('驳令')];
+    exhaust(g.mass(p,'分粮',[],[p]),req=>bot(g,req));
+    assert.ok(g.discard.includes(counter));
+    assert.equal(p.hand.includes(poison),protect);
+    assert.equal(g.discard.includes(poison),!protect);
+    assert.equal(g.lord.hand.length,0);
+  }
+});
+
+test('人机为希鲁鲁克判断无懈只看可见信息，考虑船医、引蜂衣和残生风险',()=>{
+  const g=doctorGame(),[p,enemy,,doctor]=g.players;
+  const poison=card('毒'),counter=card('驳令');
+  g.harvest=new Map([[poison,null]]);
+  const respond=(viewer=enemy)=>bot(g,{type:'reply',p:viewer,other:p,options:[counter],
+    need:'驳令',trick:'分粮',cancelled:false});
+  p.support=3;
+  assert.equal(respond(),counter);
+  assert.equal(respond(g.lord),null);
+  p.hand=[card('毒')];p.cargo=[card('毒')];p.role='反';
+  assert.equal(respond(),counter);
+  p.hp=4;
+  const armor=card('引蜂衣');
+  p.gear=[armor];
+  assert.equal(respond(),null);
+  g.concealed.set(armor,[p]);
+  assert.equal(respond(),counter);
+  g.concealed.delete(armor);
+  doctor.support=3;doctor.skills=['船医'];doctor.hand=[card('攻')];
+  assert.equal(respond(),counter);
+  doctor.shipDoctorUsed=true;
+  assert.equal(respond(),null);
+  p.gear=[];p.hp=1;
+  assert.equal(respond(),null);
+  assert.equal(respond(g.lord),counter);
+  p.hp=5;p.poisonMarks=2;
+  assert.equal(respond(),null);
+  assert.equal(respond(g.lord),counter);
+});
+
 test('希鲁鲁克人机会保留毒并在合适时机发动，体力不足时不冒险',()=>{
   const g=doctorGame(),[p]=g.players;
   const a=card('毒');
