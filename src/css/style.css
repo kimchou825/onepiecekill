@@ -2108,7 +2108,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 #panel:has(.preview-detail) { width:min(92vw,480px); }
 .modal-head:has(+ #content .preview-detail) h2 { font-size:clamp(16px,5vw,21px); letter-spacing:.03em; }
-.preview-detail .rarity { color:#fff0c7; background:#842f24; }
 #content .preview-detail p { border-top:1px solid var(--rule); padding-top:12px; margin:0; font-size:14px; }
 .shelf-tools,.report-tools,.rank-tabs,.report-top,.result-links { display:flex; align-items:center; gap:10px; }
 #archive input,#archive select {

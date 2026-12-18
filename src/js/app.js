@@ -805,7 +805,6 @@
   }
   function heroTags(h,library=false) {
     return `<div class="traits">${library ? '' : `<span class="pack-name">【${h.pack}】</span>`}
-      ${h.preview ? '<span class="rarity">'+h.rarity+'</span>' : ''}
       ${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
@@ -2033,7 +2032,7 @@
         const h = library.find(h=>h.name===(btn.dataset.hero || btn.dataset.preview));
         const status = h.preview ? '即将推出 可选角色预告' : '';
         btn.hidden = (camp && camp!==h.faction) ||
-          ![h.name,h.alias,h.pack,h.ability,h.rarity,status,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
+          ![h.name,h.alias,h.pack,h.ability,status,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
       }
       for (const group of archive.querySelectorAll('details')) {
         const count = group.querySelectorAll('button:not([hidden])').length;
