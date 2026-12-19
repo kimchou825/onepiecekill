@@ -2116,7 +2116,7 @@ function shelterGame() {
   const g=new Game({general:'波特卡斯·D·露玖',role:'忠',random:seeded(30)});
   for (const p of g.players) {
     p.hand=[];
-    if (p.id) p.skills=[];
+    if (p.id) { p.skills=[]; p.hp=p.max; }
   }
   g.pile=[];
   g.phase='出牌';
@@ -2892,7 +2892,7 @@ function doctorGame(suit='♦') {
   const g=new Game({general:'希鲁鲁克',role:'忠',random:seeded(60)});
   for (const t of g.players) {
     t.hand=[];
-    if (t.id) t.skills=[];
+    if (t.id) { t.skills=[]; t.hp=t.max; }
   }
   g.active=g.players[0];
   g.phase='出牌';

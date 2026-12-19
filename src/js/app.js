@@ -100,7 +100,7 @@
     if (gameBoard.hidden || panel.open || quickMark.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (['寂静','橘园','共处','解放'].includes(step.title)) return askSkill();
+      if (['寂静','橘园','共处','解放','供金'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -323,6 +323,7 @@
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
+    if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && p.alive && !detail) {
       const count = game.liberationCount([p]);
       if (count) effects.unshift('摸+'+count);
@@ -386,7 +387,7 @@
 
   function seat(p) {
     const active = !game.winner && game.active === p && p.alive;
-    const measuring = seatRequest?.title==='寂静' && p.alive && p!==me;
+    const measuring = ['寂静','供金'].includes(seatRequest?.title) && p.alive && p!==me;
     const distance = measuring ? game.distance(me,p) : null;
     const fixed = measuring && game.claimFixesDistance(me,p);
     const outside = measuring && !game.inAttackRange(me,p);
@@ -563,6 +564,7 @@
     const half = Math.floor(me.hand.length/2);
     const hints = {
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
+      供金:'选择攻击范围内一名有牌的其他角色',
       书室:'选择有手牌的其他角色拼点',
       夺刀:'选择有手牌且武器对你可见的其他角色拼点',
       隐居:'选择一名其他角色猜测真实花色',
@@ -1354,6 +1356,7 @@
 
   function showPlayer(p) {
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
+    const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
     const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${game.mirrorReach(me,p)?'（镜世 · 用牌无距离限制）':''}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
@@ -1383,6 +1386,7 @@
       ${gearPanel(p)}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
+      ${partners.length ? '<p>供金 · 本回合不能与'+partners.join('、')+'互相用牌、赠予或通过【信鸽】送牌。</p>' : ''}
       ${game.protected(p) ? '<p>藏孤 · 只有该角色本人和'+game.guard.owner.name+'使用的牌能以该角色为目标。</p>' : ''}
       ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
       ${skillSheet(p)}
@@ -2054,9 +2058,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'田中先生', alias:'田中教师', portrait:'assets/generals/tanaka.jpg',
-      faction:'贼', baseHp:4, gender:'男', rarity:'普通', ability:'特',
-      tags:['黄金城','FILM','人类','能力者']},
     {name:'佩罗娜', alias:'幽灵公主', portrait:'assets/generals/perona.jpg',
       faction:'贼', baseHp:3, gender:'女', rarity:'史诗', ability:'特',
       tags:['恐怖三桅帆船','莫利亚海贼团','人类','能力者']},

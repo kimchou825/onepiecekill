@@ -26,6 +26,8 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌；其他角色的出牌阶段开始时，若你在其攻击范围内，你可以选择交给其一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
+    穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你可以弃置对方一张牌并将其背置于武将牌上，称为“书”。当你受到火焰伤害时，你弃置武将牌的一张“书”，全场翻面状态下的角色可以复原其武将牌。',
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于武将牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
     镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。你永远视为拥有“镜”标记。',
@@ -172,6 +174,11 @@ const ZhuLu = (() => {
     pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
     tags:['BIG MOM海贼团','人类','能力者'], ability:'特', rarity:'史诗', skills:['书室','文书']
   });
+  generals.push({
+    name:'田中先生', alias:'田中教师', portrait:'assets/generals/tanaka.jpg',
+    pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
+    tags:['黄金城','FILM','人类','能力者'], ability:'特', rarity:'普通', skills:['供金','穿梭']
+  });
   const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
   const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人','动物']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
@@ -308,6 +315,7 @@ const ZhuLu = (() => {
       this.attacks = 0;
       this.wineTargets = new Set();
       this.recastCards = new Set();
+      this.tributePartners = new Set();
       this.sent = false;
       this.stored = false;
       this.buddhaSeals = [];
@@ -334,11 +342,14 @@ const ZhuLu = (() => {
     distance(p, q, sourceSkills=p.skills) {
       if (p === q) return 0;
       if (this.claimFixesDistance(p,q)) return 1;
-      if (has(q,'驽马')) return 1;
+      const shuttle=sourceSkills.includes('穿梭');
+      if (!shuttle && has(q,'驽马')) return 1;
       const alive = this.living;
       const diff = Math.abs(alive.indexOf(p) - alive.indexOf(q));
       return Math.max(1, Math.min(diff, alive.length - diff)
-        + Number(!!slot(q,'防御船')) - Number(!!slot(p,'进攻船'))
+        + Number(!shuttle && !!slot(q,'防御船'))
+        - Number(!q.skills.includes('穿梭') && !!slot(p,'进攻船'))
+        - Number(shuttle)
         - Number(sourceSkills.includes('人兽') || sourceSkills.includes('兽类'))
         + Number(q.skills.includes('兽类')) + Number(q.skills.includes('脚力')));
     }
@@ -366,7 +377,15 @@ const ZhuLu = (() => {
     }
     hasSilence(p) { return !!this.silence?.group.includes(p); }
     protected(p) { return this.guard?.target === p && this.guard.owner.alive; }
+    tributeBetween(p,q) {
+      return (p===this.active && this.tributePartners.has(q)) ||
+        (q===this.active && this.tributePartners.has(p));
+    }
     canTarget(p,q,name) {
+      if (this.tributeBetween(p,q)) return false;
+      return this.canSelect(p,q,name);
+    }
+    canSelect(p,q,name) {
       if (!q.alive) return false;
       if (name && p!==q && q.skills.includes('佛陀') &&
           ['锦囊','延时'].includes(cards[name]?.kind) && !damageTricks.has(name)) return false;
@@ -447,7 +466,7 @@ const ZhuLu = (() => {
       const moves = [];
       for (const from of this.living) {
         for (const card of from.delays) {
-          const targets = this.living.filter(t => t !== from && this.canTarget(p,t) &&
+          const targets = this.living.filter(t => t !== from && this.canSelect(p,t) &&
             !t.delays.some(c=>c.name === card.name));
           if (targets.length) moves.push({from,card,targets});
         }
@@ -890,19 +909,58 @@ const ZhuLu = (() => {
       for (const t of targets) {
         if (!p.alive || this.winner) break;
         if (!t.alive || exempt.includes(t)) continue;
-        const cards=[...t.hand,...t.gear.filter(c=>!c.writing)];
+        const cards=this.transferable(t);
         if (!cards.length) continue;
         const given=yield* this.choose(t,'鹿角','交给'+p.name+'一张手牌或装备牌。',cards,cards.slice().sort(byTransfer(this,t,p))[0]);
-        const equipped=t.gear.includes(given);
-        p.hand.push(remove(equipped ? t.gear : t.hand,given));
-        yield this.event(t.name+' 因鹿角交给'+p.name+'一张牌',p,null,moveCue(t,p));
-        yield* this.offerOpening(p);
-        if (equipped) yield* this.lostGear(t,given);
-        else {
-          yield* this.offerFreedom(t);
-          yield* this.goldenLand(t,p);
-        }
+        yield* this.giveCard(t,p,given,'鹿角');
       }
+    }
+
+    transferable(p) {
+      return [...p.hand,...p.gear.filter(c=>!c.writing)];
+    }
+    *giveCard(from,to,card,skill) {
+      const equipped=from.gear.includes(card);
+      to.hand.push(remove(equipped ? from.gear : from.hand,card));
+      const effect=skill==='供金' ? '，本回合双方不能互相用牌' : '';
+      yield this.event(from.name+' 因'+skill+'交给'+to.name+'一张牌'+effect,to,null,moveCue(from,to));
+      yield* this.offerOpening(to);
+      if (equipped) yield* this.lostGear(from,card);
+      else {
+        yield* this.offerFreedom(from);
+        yield* this.goldenLand(from,to);
+      }
+    }
+
+    *offerTribute(active) {
+      const owner=this.living.find(t=>t.skills.includes('供金'));
+      if (!owner) return;
+      let giver=owner;
+      if (owner===active) {
+        const options=this.living.filter(t=>t!==active && this.inAttackRange(active,t) && this.transferable(t).length);
+        if (!options.length) return;
+        const priority=t=>threat(this,active,t)-t.hand.length*.2;
+        const best=options.slice().sort((a,b)=>priority(a)-priority(b))[0];
+        giver=yield* this.choose(active,'供金','选择攻击范围内的一名其他角色。若其交给你一张牌，本回合双方不能互相用牌。',options,best,true);
+        if (!giver) return;
+      } else if (!this.inAttackRange(active,owner)) return;
+      const pool=this.transferable(giver);
+      if (!pool.length) return;
+      const best=pool.slice().sort(byTransfer(this,giver,active))[0];
+      const friendly=threat(this,giver,active)<0;
+      const cost=transferCost(this,giver,active,best);
+      const danger=giver.hp<=2 || (active.hand.length>=3 && !giver.hand.some(c=>c.name==='闪'));
+      const pay=friendly ? cost<4 : cost<=0 || (danger && cost<5);
+      const reason='可交给'+active.name+'一张手牌或装备牌。本回合双方不能互相用牌、赠予或通过【信鸽】送牌。';
+      if (owner===giver && !(yield* this.confirm(owner,'供金',reason,pay))) return;
+      const card=yield* this.choose(giver,'供金',reason,pool,pay ? best : null,true);
+      if (!card) {
+        if (active===owner) yield this.event(giver.name+' 拒绝了【供金】',giver);
+        return;
+      }
+      // The restriction applies even to card uses triggered by this transfer.
+      this.tributePartners.add(giver);
+      yield* this.giveCard(giver,active,card,'供金');
     }
 
     *laugh(p) {
@@ -2208,7 +2266,7 @@ const ZhuLu = (() => {
       // Visibility at the moment the card leaves the hand determines the cost,
       // even if the recipient can see it or the gift is blocked.
       const publicPoison = card.name === '毒' && !this.quietPlay;
-      if (has(q,'战象')) {
+      if (!p.skills.includes('穿梭') && has(q,'战象')) {
         this.discard.push(card);
         yield this.event(`${this.equipmentName(q,'战象')}阻止了赠予，弃置「${cardLabel(card)}」`,q,card,moveCue(p,null));
       } else {
@@ -2691,6 +2749,7 @@ const ZhuLu = (() => {
       } finally {
         this.buddhaSeals = [];
         this.wineTargets.clear();
+        this.tributePartners.clear();
         for (const t of this.players) t.inspired = 0;
       }
     }
@@ -2774,6 +2833,7 @@ const ZhuLu = (() => {
       }
       if (p.alive && !this.winner) yield* this.settleTime(p);
       if (p.alive && !this.winner) yield* this.offerSeclusion(p);
+      if (p.alive && !this.winner) yield* this.offerTribute(p);
       // An empty hand is still a play phase. Only a pass ends it voluntarily.
       while (p.alive && !this.winner) {
         const action = yield { type: 'play', p, remaining };
@@ -2947,7 +3007,7 @@ const ZhuLu = (() => {
   }
 
   function giftGain(g,p,t,c) {
-    if (t.gear.some(old=>!g.isHidden(old,p) && old.name==='战象')) return 0;
+    if (!p.skills.includes('穿梭') && t.gear.some(old=>!g.isHidden(old,p) && old.name==='战象')) return 0;
     return equipGain(g,p,t,c)*(threat(g,p,t)<0 ? 1 : -1);
   }
 
