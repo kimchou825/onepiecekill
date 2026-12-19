@@ -6,7 +6,7 @@ const HeroHistory = (() => {
   const types = ['加强','削弱','平调','Bug 修复'];
   // 同日同类武将沿用图鉴顺序，技能顺序取自各自的详情页。
   const {generals} = typeof module !== 'undefined' ? require('./game') : ZhuLu;
-  const packs = [...new Set(['幻', ...generals.map(h=>h.pack)])];
+  const packs = [...new Set(['幻','燃烧生命','异世之旅', ...generals.map(h=>h.pack)])];
   const roster = packs.flatMap(pack=>generals.filter(h=>h.pack===pack));
   const heroOrder = new Map(roster.map((h,i)=>[h.name,i]));
 

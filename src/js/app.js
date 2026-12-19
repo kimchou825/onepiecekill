@@ -321,7 +321,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+    const effects = [game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (seatRequest?.title==='解放' && p.alive && !detail) {
       const count = game.liberationCount([p]);
@@ -1297,7 +1297,7 @@
   function showPlayer(p) {
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const hidden = !revealed(p);
-    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}</dd>` : '';
+    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${game.mirrorReach(me,p)?'（镜世 · 用牌无距离限制）':''}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
       <div class="profile">
         ${general(p,true)}
@@ -1991,9 +1991,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'夏洛特·布蕾', alias:'镜子人', portrait:'assets/generals/brulee.jpg',
-      faction:'贼', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
-      tags:['BIG MOM海贼团','人类','能力者']},
     {name:'夏洛特·蒙多尔', alias:'文书官', portrait:'assets/generals/montdor.jpg',
       faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'特',
       tags:['BIG MOM海贼团','人类','能力者']},
@@ -2023,7 +2020,7 @@
       tags:['和之国','光月家','人类','能力者']}
   ];
   const previewPacks = [
-    {name:'异世之旅',after:'燃烧生命',heroes:otherworldHeroes},
+    {name:'异世之旅',heroes:otherworldHeroes},
     {name:'囚徒困境',after:'人人果实',type:'补充包',heroes:[
       {name:'缇娜', alias:'黑槛', faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
         tags:['海军','人类','能力者']},
@@ -2033,13 +2030,14 @@
         tags:['和之国','佐乌','人类','赤鞘九侠']}
     ]}
   ];
-  const libraryPacks = packs.flatMap(name=>[
-    {name,heroes:generals.filter(h=>h.pack===name)},
-    ...previewPacks.filter(p=>p.after===name).map(p=>({
-      name:p.name, type:p.type, preview:true,
-      heroes:p.heroes.map(h=>({...h,pack:p.name,preview:true,skills:[],keywords:[p.type,h.portrait ? '' : '立绘暂无']}))
-    }))
-  ]);
+  const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{
+    const pack = previewPacks.find(p=>p.name===name);
+    const active = generals.filter(h=>h.pack===name);
+    const upcoming = (pack?.heroes || []).map(h=>({
+      ...h,pack:name,preview:true,skills:[],keywords:[pack.type,h.portrait ? '' : '立绘暂无']
+    }));
+    return {name,type:pack?.type,preview:!active.length,heroes:active.concat(upcoming)};
+  });
   const libraryHeroes = new Map(libraryPacks.flatMap(p=>p.heroes.map(h=>[h.name,h])));
 
   function showLibrary() {
@@ -2049,7 +2047,7 @@
         ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
-      ${libraryPacks.map(({name,heroes,preview,type})=>`<details open class="hero-pack${preview ? ' pack-preview' : ''}">
+      ${libraryPacks.map(({name,heroes,preview,type})=>`<details open class="hero-pack${heroes.some(h=>h.preview) ? ' pack-preview' : ''}">
         <summary>${name}${type ? `<small>${type}</small>` : ''}<small class="pack-count"></small>${preview ? '<strong>即将推出</strong>' : ''}</summary>
         <div class="hero-picker">${heroes.map(h=>heroChoice(h,true)).join('')}</div>
       </details>`).join('')}
