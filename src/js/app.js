@@ -2018,8 +2018,8 @@
     }
     function render(role) {
       for (const button of tabs.children) button.setAttribute('aria-pressed',button.dataset.rank===role);
-      const scope = role==='all' ? '四种身份' : roleNames[role];
-      $('tier-summary').textContent = `参考${scope}的胜率、得分与支援表现，同档不分先后。`;
+      const scope = role==='all' ? '四身份等权' : roleNames[role];
+      $('tier-summary').textContent = `${scope} · 胜率占 60%，场均得分占 40%，同档不分先后。`;
       list.innerHTML = HeroHistory.tiers.map(tier=>`
         <section class="tier-row" data-tier="${tier.rank}">
           <h3><b>${tier.rank}</b>${role==='all' ? tier.label : tier.roleLabel ?? tier.label}</h3>
