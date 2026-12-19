@@ -100,7 +100,7 @@
     if (gameBoard.hidden || panel.open || quickMark.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (['寂静','橘园','共处','解放','供金'].includes(step.title)) return askSkill();
+      if (['寂静','橘园','共处','解放','供金','手术'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -321,7 +321,8 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+    const effects = [game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
+      p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -571,6 +572,8 @@
     const count = targets.length;
     const half = Math.floor(me.hand.length/2);
     const hints = {
+      手术:'选择「Room」的新持有者，放弃则保留原标记',
+      心脏:'选择一名受伤的其他心脏海贼团角色，再弃置一张红桃牌',
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
       消极:'选择其他角色，弃一张手牌并交给其一枚灵',
       炸弹:'弃置 1 枚灵，本回合幽灵失效，造成 1 点火焰伤害',
@@ -671,6 +674,9 @@
       const effect = c.name==='毒' ? '暗送毒，不失去体力' : '暗送【'+cardName(c.name)+'】';
       return [mode,effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
+    if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛')) {
+      return [mode || cardName(c.name),'Room · 无距离和次数限制，伤害改为获得「屠」'];
+    }
     if (!mode && game.combatPeach(me,c)) {
       const hint = targets.length ? '目标 · '+targets.map(t=>t.name).join('、') :
         choice.max===3 ? '请选择一至三名角色' : '请选择一名高亮角色';
@@ -738,12 +744,13 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name =>
-      phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书'].includes(name) || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
+      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书'].includes(name) || (!['解放','永生'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = name==='文书' && step.type==='reply' && step.options.some(c=>c.writing);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
+        name==='心脏' ? (game.heartUsed ? '已用' : '弃红桃') :
         name==='坚城' ? (me.fortified ? '已用' : me.fortress.length+'/'+game.fortressLimit(me)) :
         name==='门门' ? (game.openDoor===me ? '已开启' : me.doorUsed ? '已用' : '弃手牌') :
         name==='书室' ? (game.phaseUsed.has(name) ? '已用' : '拼点') :
@@ -852,10 +859,11 @@
   function skillSheet(h,compact=false) {
     const seals = h===game?.active && game.buddhaSeals.length ?
       `<p class="form-state">大佛 · ${game.buddhaSeals.map(s=>s.hidden?'暗牌':s.suit+s.rank).join('、')} · 本回合有效</p>` : '';
-    const state=h.derived && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
+    const state=h.rumbleCount!==undefined && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
       ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
       ${name==='坦克' && h===me ? `<small>攻击范围 ${range(h)} · 原范围 ${range(h)-h.fortress.length}</small>` : ''}
       ${name==='匪帮' && h===game?.lord ? '<small>'+(game.tankCrew(h) ? '火焰伤害 · 坚城上限 +'+game.tankCrew(h) : '场上没有其他同团角色')+'</small>' : ''}
@@ -867,6 +875,11 @@
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name,h)}</section>`).join('');
     if (!h.derived || compact) return seals+state+current;
+    if (h.derived.includes('屠心')) {
+      if (h.skills.includes('屠心')) return current;
+      return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · 永生</summary>
+        <section class="skill-copy"><b>屠心</b>${skillText('屠心',h)}</section></details>`;
+    }
     const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>
       <small>${rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : '变形'}</small>${skillText(name)}</section>`).join('');
     return seals+state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}>
@@ -1383,7 +1396,7 @@
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
-    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${game.mirrorReach(me,p)?'（镜世 · 用牌无距离限制）':''}</dd>` : '';
+    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${game.roomTarget(me,p)?'（手术 · 用牌无距离和次数限制）':game.mirrorReach(me,p)?'（镜世 · 用牌无距离限制）':''}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
       <div class="profile">
         ${general(p,true)}
@@ -2092,9 +2105,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'特拉法尔加·罗', alias:'死亡外科医生', portrait:'assets/generals/law.jpg',
-      faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
-      tags:['心脏海贼团','超新星','人类','能力者']},
     {name:'赛尼奥尔·皮克', alias:'粉红先生', portrait:'assets/generals/senor_pink.jpg',
       faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'特',
       tags:['堂吉诃德家族','人类','能力者']},

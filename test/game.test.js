@@ -1182,8 +1182,8 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃和�
   for (const [i,t] of order.entries()) {
     const turn=g.turn(t);
     let first=turn.next().value;
-    if(t.skills.includes('变形')){
-      assert.equal(first.title,'变形');
+    if(t.skills.includes('变形') || t.skills.includes('手术')){
+      assert.equal(first.title,t.skills.includes('变形') ? '变形' : '手术');
       assert.equal(g.pile.at(-1),top[i]);
       first=turn.next(null).value;
     }
