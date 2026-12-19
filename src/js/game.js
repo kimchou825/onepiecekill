@@ -27,8 +27,8 @@ const ZhuLu = (() => {
   };
   const skills = {
     幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得对应数量的“灵”标记。',
-    消极:'出牌阶段限一次，你可以弃置一张手牌并将一个“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为♣，则其在出牌阶段不能使用或打出手牌。',
-    炸弹:'出牌阶段限一次，你可以失去一点体力并弃置一枚“灵”标记，令本回合“幽灵”失效，然后对一名攻击范围内的角色造成一点火焰伤害。',
+    消极:'出牌阶段限一次，你可以弃置一张手牌并将一个“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为黑色，则其在出牌阶段不能使用或打出手牌。',
+    炸弹:'出牌阶段限一次，你可以弃置一枚“灵”标记，令本回合“幽灵”失效，然后对一名攻击范围内的角色造成一点火焰伤害。',
     供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌；其他角色的出牌阶段开始时，若你在其攻击范围内，你可以选择交给其一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你可以弃置对方一张牌并将其背置于武将牌上，称为“书”。当你受到火焰伤害时，你弃置武将牌的一张“书”，全场翻面状态下的角色可以复原其武将牌。',
@@ -563,8 +563,6 @@ const ZhuLu = (() => {
         return;
       }
       this.phaseUsed.add(skill);
-      yield* this.loseHp(p,1,skill);
-      if (!p.alive || this.winner) return;
       p.spirits--;
       this.ghostSuppressed=p;
       yield this.event(p.name+' 对'+target.name+'发动【炸弹】，本回合【幽灵】失效',target,null,{kind:'status',label:'炸弹'});
@@ -2900,7 +2898,7 @@ const ZhuLu = (() => {
       if (p.spirits && !p.skills.includes('幽灵')) {
         p.spirits--;
         const c=yield* this.judge(p,'消极');
-        if (c && this.suit(p,c)==='♣') {
+        if (c && black(this.suit(p,c))) {
           this.negative=p;
           yield this.event(p.name+' 因【消极】本阶段不能使用或打出手牌',p,null,{kind:'status',label:'消极'});
         } else yield this.event(p.name+' 移去一枚“灵”，【消极】未生效',p);
@@ -3464,15 +3462,12 @@ const ZhuLu = (() => {
 
   function spiritMove(g,p) {
     const enemies=t=>threat(g,p,t)>0;
-    // Spend HP for a finishing blow, a vulnerable target or reliable follow-up.
-    const followup=p.hand.some(c=>attack(c) && g.plan(p,c).targets.some(enemies));
     const friendlyChain=g.living.some(t=>t.linked && !enemies(t));
     let target,high=0;
-    if (p.hp>1) for (const t of g.skillTargets(p,'炸弹')) {
+    for (const t of g.skillTargets(p,'炸弹')) {
       if (!enemies(t) || (t.linked && friendlyChain) || t.skills.includes('毛皮') || t.rumble==='怪物') continue;
       const fire=g.visibleGear(t,'防具',p)?.name==='藤甲' ? 2 : 1;
       const finish=t.hp<=fire;
-      if (!finish && (p.hp<=2 || !(followup || fire>1 || t.linked))) continue;
       const score=threat(g,p,t)+fire+(finish?8:0);
       if (score>high) { target=t; high=score; }
     }

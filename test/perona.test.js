@@ -109,7 +109,7 @@ test('每次实际出牌阶段只消耗一灵，跳过保留，额外阶段重�
   assert.equal(g.negative,null);
   g.extraPlay=true;
   phase=begin(g,t);
-  assert.equal(g.negative,null);
+  assert.equal(g.negative,t);
   assert.equal(t.spirits,1);
   phase.return();
   t.skills=['失感'];
@@ -117,6 +117,18 @@ test('每次实际出牌阶段只消耗一灵，跳过保留，额外阶段重�
   assert.equal(g.negative,null);
   assert.equal(t.spirits,0);
   phase.return();
+});
+
+test('消极判出红桃或方块均不限制手牌',()=>{
+  for (const suit of ['♥','♦']) {
+    const g=table(),t=g.players[1];
+    t.spirits=1;
+    g.pile=[card(suit)];
+    const phase=begin(g,t);
+    assert.equal(g.negative,null);
+    assert.equal(t.spirits,0);
+    phase.return();
+  }
 });
 
 test('消极♣限制手牌使用、响应与救援，仍可赠予、信鸽、存牌、重铸、使用存牌和虚拟牌',()=>{
@@ -144,46 +156,44 @@ test('消极♣限制手牌使用、响应与救援，仍可赠予、信鸽、�
   assert.ok(g.canRescue(t,peach,p));
 });
 
-test('炸弹仅限攻击范围，先扣体力，幽灵对双方伤害失效至回合结束',()=>{
+test('炸弹仅限攻击范围，只消耗一枚灵，幽灵对双方伤害失效至回合结束',()=>{
   const g=table(),[p,t,u]=g.players;
   g.pile=[card('♠')];p.spirits=2;p.hand=[card()];
   p.mirror=u.mirror=true;
   assert.ok(!g.skillTargets(p,'炸弹').includes(u));
   assert.ok(g.skillTargets(p,'消极').includes(u));
   run(g.activate(p,'炸弹',t));
-  assert.deepEqual([p.hp,p.spirits,t.hp,g.pile.length],[3,1,3,1]);
+  assert.deepEqual([p.hp,p.spirits,t.hp,g.pile.length],[4,1,3,1]);
   assert.deepEqual(g.skillTargets(p,'炸弹'),[]);
   const phase=begin(g,p);
   assert.ok(g.skillTargets(p,'炸弹').includes(t));
   run(g.damage(t,p));run(g.damage(p,t));
-  assert.deepEqual([p.hp,t.hp,g.pile.length],[2,2,1]);
+  assert.deepEqual([p.hp,t.hp,g.pile.length],[3,2,1]);
   phase.return();
   g.resetTurn();
   assert.equal(run(g.damage(p,t)),false);
   assert.equal(g.pile.length,0);
 });
 
-test('一血炸弹先插入濒死，获救才继续，未获救不造成伤害',()=>{
-  for (const saved of [false,true]) {
-    const g=table(),[p,t]=g.players;
-    p.hp=1;p.spirits=1;
-    if (saved) p.hand=[card('♥','药')];
-    run(g.activate(p,'炸弹',t),r=>{
-      assert.equal(t.hp,4);
-      assert.equal(p.spirits,1);
-      assert.equal(r.need,'药');
-      return r.options[0];
-    });
-    assert.equal(p.alive,saved);
-    assert.equal(t.hp,saved?3:4);
-  }
+test('一血发动炸弹不进入濒死，不消耗桃，火焰伤害仍触发藤甲',()=>{
+  const g=table(),[p,t]=g.players;
+  p.hp=1;
+  assert.deepEqual(g.skillTargets(p,'炸弹'),[]);
+  p.spirits=1;
+  const peach=card('♥','药');
+  p.hand=[peach];
+  t.gear=[card('♠','藤甲')];
+  run(g.activate(p,'炸弹',t),()=>assert.fail('不应请求救援'));
+  assert.deepEqual([p.alive,p.hp,p.spirits,t.hp],[true,1,0,2]);
+  assert.deepEqual(p.hand,[peach]);
 });
 
-test('人机能用炸弹收尾，一血不冒险，消极避开失感',()=>{
+test('人机一血也会用炸弹，消极避开失感',()=>{
   const g=table(),[p,t,u]=g.players;
-  p.spirits=1;t.hp=1;t.support=-5;
+  p.hp=1;p.spirits=1;t.support=-5;
   assert.deepEqual(bot(g,{type:'play',p}),{skill:'炸弹',target:t});
-  p.hp=1; t.skills=['失感'];u.support=-3;
+  g.phaseUsed.add('炸弹');
+  t.skills=['失感'];u.support=-3;
   p.hand=[card('♠','折戟')];
   assert.deepEqual(bot(g,{type:'play',p}),{skill:'消极',target:u});
 });
