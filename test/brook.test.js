@@ -50,6 +50,29 @@ test('乐师在八卦阵判定后按红色花色分别回复或摸牌，不改�
   assert.deepEqual([p.hp,p.hand.length,p.souls.length],[4,1,1]);
 });
 
+test('八卦阵判出黑桃时，乐师提供虚拟酒的动画牌面，之后仍可正常出闪',()=>{
+  const g=table('主'),[p,q]=g.players;
+  const judgment={name:'刺攻',suit:'♠',rank:'6'},dodge=card('♥');
+  g.pile.push(judgment);
+  p.gear=[card('♣','八卦阵')];
+  p.hand=[dodge];
+  const stream=g.reply(p,'闪','测试',q);
+  assert.equal(stream.next().value.title,'八卦阵');
+  assert.equal(stream.next('发动').value.card,judgment);
+  const wine=stream.next().value;
+  assert.equal(wine.cue.kind,'use');
+  assert.deepEqual(wine.cue.targets,[p.id]);
+  assert.equal(wine.card.name,'酒');
+  assert.ok(wine.card.musician && wine.card.id==null);
+  assert.deepEqual([wine.card.rank,wine.card.suit],['','']);
+  assert.ok(g.hasWine(p));
+  assert.deepEqual(g.discard,[judgment]);
+  assert.equal(stream.next().value.need,'闪');
+  assert.equal(stream.next(dodge).value.cue.kind,'dodge');
+  assert.equal(run(g,stream),dodge);
+  assert.deepEqual(g.discard,[judgment,dodge]);
+});
+
 test('灵魂在救援失败后才询问，红桃复活后回复至两点，保留场上区域，不结算击杀和首死',()=>{
   const g=table('主'),[p,q]=g.players;
   const old=card('♣'),armor=card('♣','仁王盾'),delay=card('♥','围城'),heart=card('♥');

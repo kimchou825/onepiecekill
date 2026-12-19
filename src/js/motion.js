@@ -322,7 +322,7 @@ const TableMotion = (() => {
     if (reduced.matches) return;
     if (cue.flip) flipSeat(focus);
     if (cue.kind === 'judge') judgment(card,face);
-    if (cue.kind === 'use') use(cue,card,face);
+    if (cue.kind === 'use' && card) use(cue,card,face);
     if (cue.kind === 'move') transfer(cue,card,face);
   }
   return { play, aim, clear, setSpeed };

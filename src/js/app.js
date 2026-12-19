@@ -92,8 +92,9 @@
     }
     if (step.type === 'event' && audio) tone(step.cue?.kind === 'loss' ? 'damage' : 'play');
     render();
-    TableMotion.play(step,face);
-    schedule();
+    // A failed visual effect must not strand the current decision or event.
+    try { TableMotion.play(step,face); }
+    finally { schedule(); }
   }
   function schedule() {
     clearTimeout(timer);
@@ -531,9 +532,10 @@
     const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
-    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.freedom || c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : c.freedom ? '自由' : ''}">
+    const virtual = c.timeCost ? '时间' : c.musician ? '乐师' : c.writing ? '文书' : c.freedom ? '自由' : '';
+    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${virtual ? c.name : c.id}" data-virtual="${virtual}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
-      <span class="face-meta"><span class="kind">${c.timeCost ? '时间' : c.writing ? '文书' : c.freedom ? '自由' : conversion || kind}</span>
+      <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
