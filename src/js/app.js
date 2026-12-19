@@ -329,13 +329,22 @@
     return `<span class="delay-strip" aria-hidden="true">${names.map(name=>
       `<b title="${name}">${delaySymbols[name]}</b>`).join('')}</span>`;
   }
+  const pileMarks = {fortress:'城',souls:'魂',books:'书',cooking:'烹'};
+  function pileCards(p,key) {
+    // Keep the same visibility and order in both the hover preview and the profile.
+    const visible=p[key].map(c=>game.isHidden(c) ? null : c);
+    return key==='cooking' ? visible.reverse() : visible;
+  }
+  function pileReview(p,key) {
+    return pileCards(p,key).map(c=>reviewCard(c?.id)).join('');
+  }
   function seatMarks(p,detail=false) {
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.toughCount && '硬汉'+p.toughCount, p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && (p.entrusted ? '托志·休整' : '休整'), p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
-      p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+      p.toughCount && '硬汉'+p.toughCount, p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && p.alive && !detail) {
@@ -351,10 +360,15 @@
     if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
     const items=effects.map(text=>({text,kind:'skill'}));
-    const top=p.cooking.at(-1);
-    if (top && !detail) {
-      const count=p.cooking.length>1 ? '×'+p.cooking.length : '';
-      items.unshift({text:'烹'+count+(game.isHidden(top) ? '' : top.suit+top.rank),kind:'skill',attached:true});
+    for (const [pile,label] of Object.entries(pileMarks)) {
+      const count=p[pile].length;
+      if (!count) continue;
+      if (pile==='cooking') {
+        if (detail) continue;
+        const top=p.cooking.at(-1);
+        const text=label+(count>1 ? '×'+count : '')+(game.isHidden(top) ? '' : top.suit+top.rank);
+        items.unshift({text,kind:'skill',attached:true,pile});
+      } else items.push({text:label+count,kind:'skill',pile});
     }
     if (detail && p.linked) statuses.push({text:'连环',kind:'status'});
     if (game.hasWine(p)) statuses.unshift({text:'酒',kind:'status'});
@@ -364,10 +378,10 @@
 
   function markRail(items) {
     if (!items.length) return '';
-    const badges = items.map(({kind,text,attached})=>{
+    const badges = items.map(({kind,text,attached,pile})=>{
       // Digits take less room than full-width characters in the badge font.
       const chars = text.length - .35 * (text.match(/\d/g)?.length || 0);
-      return `<b class="${kind}${attached?' attached':''}" style="--chars:${chars}">${text}</b>`;
+      return `<b${pile ? ` data-pile="${pile}"` : ''} class="${kind}${attached?' attached':''}" style="--chars:${chars}">${text}</b>`;
     });
     return `<span class="mark-rail" style="--marks:${items.length}" aria-hidden="true">${badges.join('')}</span>`;
   }
@@ -742,7 +756,7 @@
     // Keep the preview and its touch target stable across unrelated bot actions.
     const inspectingTop = top && !game.isHidden(top) && top===topPreview;
     const inspectingHarvest = game.harvest?.has(previewCard) && !game.isHidden(previewCard);
-    if (!inspectingTop && !inspectingHarvest && !hoverTarget && !playable(me).includes(previewCard)) hideTip();
+    if (!inspectingTop && !inspectingHarvest && !hoverTarget && !cardPress?.pileTarget && !playable(me).includes(previewCard)) hideTip();
     TableMotion.clear();
     $('roles').innerHTML = Object.keys(roles).map(r => counts(
       identities.filter(role => role === r).length - game.players.filter(p => !p.alive && p.role === r).length, r
@@ -828,7 +842,7 @@
     $('auto').setAttribute('aria-pressed',auto);
     $('speed').innerHTML = icon('fast') + speed + '×';
     previewAttack();
-    if (hoverTarget && !$('tip').hidden) showSkillTip();
+    if (hoverTarget && !$('tip').hidden) showSeatTip();
   }
 
   function modal(name, body, lock = false) {
@@ -1475,14 +1489,14 @@
       </div>
       ${indicators ? '<p class="current-marks"><b>当前标记</b>　'+indicators+'</p>' : ''}
       ${p.fortress.length ? `<h3>坚城 · ${p.fortress.length} / ${game.fortressLimit(p)}</h3>
-        <div class="review-discards" aria-label="坚城存牌">${p.fortress.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
+        <div class="review-discards" aria-label="坚城存牌">${pileReview(p,'fortress')}</div>` : ''}
       ${p.souls.length ? `<h3>魂 × ${p.souls.length}</h3>
-        <div class="review-discards" aria-label="魂标记">${p.souls.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
+        <div class="review-discards" aria-label="魂标记">${pileReview(p,'souls')}</div>` : ''}
       ${p.books.length ? `<h3>书 × ${p.books.length} · 按放入顺序消耗</h3>
-        <div class="review-discards" aria-label="书标记">${p.books.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
+        <div class="review-discards" aria-label="书标记">${pileReview(p,'books')}</div>` : ''}
       ${p.writtenNames.size ? `<h3>文书记录</h3><p>${[...p.writtenNames].map(name=>p.hiddenWriting?.has(name) ? '暗牌' : cardName(name)).join('、')}</p>` : ''}
       ${p.cooking.length ? `<h3>烹 × ${p.cooking.length} · 最新放置的在左侧</h3>
-        <div class="review-discards" aria-label="烹标记">${p.cooking.slice().reverse().map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
+        <div class="review-discards" aria-label="烹标记">${pileReview(p,'cooking')}</div>` : ''}
       ${heroTags(p)}
       ${p.faceDown ? '<p><b>背面朝上</b> · 若轮到该角色时仍为背面，翻回正面并跳过该回合。</p>' : ''}
       ${declarationInfo(p)}
@@ -1668,10 +1682,26 @@
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
     placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}${wineHint}<span>${info}${el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
-  function showSkillTip() {
+  function seatTipTarget(node) {
+    const seat=node?.closest?.('[data-seat]');
+    if (!seat) return null;
+    const pile=node.closest('[data-pile]')?.dataset.pile;
+    return `[data-seat="${seat.dataset.seat}"]`+(pile ? ` [data-pile="${pile}"]` : '');
+  }
+  function pilePreview(p,key) {
+    const list=pileCards(p,key);
+    const label=key==='fortress' ? '坚城' : pileMarks[key];
+    const cols=Math.min(4,list.length);
+    const rows=Math.ceil(list.length/cols);
+    const cards=list.map(c=>c ? face(c) : `<span class="back" aria-label="暗牌">${icon('crest')}</span>`);
+    return `<b class="tip-heading">${label} · ${list.length} 张</b>
+      <div class="pile-cards" style="--cols:${cols};--rows:${rows}">${cards.join('')}</div>`;
+  }
+  function showSeatTip() {
     const el = gameBoard.querySelector(hoverTarget);
     if (panel.open || !el) return hideTip();
-    const p = game.players[el.dataset.seat];
+    const p = game.players[el.closest('[data-seat]').dataset.seat];
+    if (el.dataset.pile) return placeTip(el,pilePreview(p,el.dataset.pile),true);
     const gear = gearSummary(p);
     const mark = prediction(p);
     const body = (mark ? '<p>'+mark+'</p>' : '')+
@@ -1684,6 +1714,7 @@
     const handPreview = touchInput && el.closest('#hand');
     tip.classList.toggle('hand-preview',!!handPreview);
     tip.classList.toggle('skill-tip',skill);
+    tip.classList.toggle('pile-preview',!!el.dataset.pile);
     tip.innerHTML = html;
     if (panel.open) panel.append(tip);
     tip.hidden = false;
@@ -1755,19 +1786,25 @@
     hideTip();
     if (!touchInput || !e.isPrimary || e.target.closest('[data-rumble-info]')) return;
     // Holding an anonymous choice must neither reveal it nor select it.
-    if (!face && !e.target.closest('.choice-grid button, .share-cards button')) return;
+    const pileTarget=e.target.closest('[data-pile]') && seatTipTarget(e.target);
+    if (!face && !pileTarget && !e.target.closest('.choice-grid button, .share-cards button')) return;
     if (face?.closest('#discard')) topPreview = deck[face.dataset.inspect];
     if (face?.closest('#hand,#harvest')) previewCard = deck[face.dataset.inspect];
     const {clientX:x,clientY:y,pointerId:id} = e;
     const timer = setTimeout(()=>{
       heldCard = true;
+      if (pileTarget) {
+        if (seatTipTarget(document.elementFromPoint(x,y))!==pileTarget) return;
+        hoverTarget=pileTarget;
+        return showSeatTip();
+      }
       if (!face) return;
       // A bot action may have re-rendered the hand or the harvest while held.
       const current = inspectFace(document.elementFromPoint(x,y));
       if (!current || current.dataset.inspect !== face.dataset.inspect) return;
       showTip(current);
     },420);
-    cardPress = {timer,id,x,y};
+    cardPress = {timer,id,x,y,pileTarget};
   });
   document.addEventListener('pointermove',e=>{
     const press = cardPress;
@@ -1788,17 +1825,15 @@
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
   gameBoard.addEventListener('pointerover',e=>{
-    const el = e.target.closest('[data-seat]');
-    if (e.pointerType !== 'mouse' || e.buttons || !el || el.contains(e.relatedTarget)) return;
-    const target = `[data-seat="${el.dataset.seat}"]`;
-    if (hoverTarget === target) return;
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    const target = seatTipTarget(e.target);
+    if (!target || hoverTarget === target) return;
     hideTip();
     hoverTarget = target;
-    hoverTimer = setTimeout(showSkillTip,220);
+    hoverTimer = setTimeout(showSeatTip,220);
   });
   gameBoard.addEventListener('pointerout',e=>{
-    const el = e.target.closest('[data-seat]');
-    if (e.pointerType === 'mouse' && el && !el.contains(e.relatedTarget)) hideTip();
+    if (e.pointerType === 'mouse' && hoverTarget && seatTipTarget(e.relatedTarget)!==hoverTarget) hideTip();
   });
   window.addEventListener('blur',hideTip);
   document.addEventListener('pointerover',e=>{
