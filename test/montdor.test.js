@@ -96,7 +96,7 @@ test('文书每阶段只能放一次，至多三张，暗放毒不扣血，移�
   assert.ok(p.writingUsed);
   assert.equal(g.writingCards(p,'闪').length,0);
 });
-test('书室一次火伤只弃一本，只有成功弃书后，翻面角色才能各自选择复原',()=>{
+test('书室一次火伤只弃一本，没有书时翻面角色仍可各自选择复原',()=>{
   const g=table(2),[p,a,b,c]=g.players;
   a.faceDown=b.faceDown=true;
   a.linked=c.linked=true;
@@ -106,11 +106,22 @@ test('书室一次火伤只弃一本，只有成功弃书后，翻面角色才�
   run(g.damage(p,null,1,'普通'),()=>assert.fail());
   assert.equal(p.books.length,1);
   run(g.damage(p,null,1,'火'),()=>null);
-  p.hp=4;
-  run(g.damage(p,null,1,'火'),()=>assert.fail());
+  assert.equal(p.books.length,0);
   assert.equal(b.faceDown,true);
+  p.hp=4;
+  a.faceDown=true;
+  const asked=[];
+  run(g.damage(p,null,1,'火'),r=>{
+    assert.equal(r.title,'书室');
+    asked.push(r.p);
+    return r.p===b ? '发动' : null;
+  });
+  assert.deepEqual(asked,[a,b]);
+  assert.deepEqual([a.faceDown,b.faceDown,c.linked],[true,false,true]);
+  assert.equal(g.discard.length,2);
+  assert.ok(!g.log.some(e=>e.text.includes('移去 0 张')));
 });
-test('文书重复先受火伤，消耗两本后剩余的书可触发书室，整局记录',()=>{
+test('文书重复先受火伤，即使用完最后两本书也能复原，再结算虚拟牌',()=>{
   for (const remain of [0,1]) {
     const g=table(4+remain),[p,t]=g.players;
     write(g,'整军');
@@ -125,7 +136,7 @@ test('文书重复先受火伤，消耗两本后剩余的书可触发书室，�
       }
       return r.options.find(c=>c.name==='整军') || '移去两张书';
     });
-    assert.equal(t.faceDown,!remain);
+    assert.equal(t.faceDown,false);
     assert.deepEqual([p.hp,p.books.length,p.hand.length],[4,0,4]);
     assert.deepEqual([...p.writtenNames],['整军']);
   }
