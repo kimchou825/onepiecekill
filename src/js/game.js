@@ -37,6 +37,7 @@ const ZhuLu = (() => {
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于武将牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
     镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。你永远视为拥有“镜”标记。',
     反射: '当场上没有“镜”标记的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以令该牌或该技能对拥有“镜”标记的角色无效。',
+    镜镜: '锁定技，没有“镜”标记的角色对你造成伤害后，获得一枚“镜”标记。',
     烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色，令其回复一点体力，你与其各摸一张牌。若该角色含“赤鞘九侠”特征，则改为令其回复2点体力，你与其各摸两张牌。',
     开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
@@ -172,7 +173,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'夏洛特·布蕾', alias:'镜子人', portrait:'assets/generals/brulee.jpg',
     pack:'异世之旅', faction:'贼', baseHp:4, gender:'女',
-    tags:['BIG MOM海贼团','人类','能力者'], ability:'特', rarity:'稀有', skills:['镜世','反射']
+    tags:['BIG MOM海贼团','人类','能力者'], ability:'特', rarity:'稀有', skills:['镜世','反射','镜镜']
   });
   generals.push({
     name:'夏洛特·蒙多尔', alias:'文书官', portrait:'assets/generals/montdor.jpg',
@@ -2210,6 +2211,10 @@ const ZhuLu = (() => {
       if (shattered && !this.winner) {
         const owner=this.living.find(t=>t.skills.includes('镜世'));
         if (owner) yield* this.drawCards(owner,1,'镜世');
+      }
+      if (n>0 && p.alive && !this.winner && p.skills.includes('镜镜') && source?.alive && !this.hasMirror(source)) {
+        source.mirror=true;
+        yield this.event(`${p.name} 发动【镜镜】，${source.name}获得一枚「镜」`,source,null,{kind:'status',label:'镜'});
       }
       if (n>0 && p.alive && !this.winner && element==='火' && p.skills.includes('书室')) yield* this.burnBooks(p);
       if (options.slash && source !== p && source.alive && !this.winner && source.skills.includes('橘园')) {

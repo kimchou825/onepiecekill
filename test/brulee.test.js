@@ -69,7 +69,38 @@ test('流失体力、防止伤害不碎镜，实际伤害与传导分别碎镜�
   assert.ok(!g.hasMirror(q));
 });
 
-test('镜世只在其他角色首次实际受伤时各摸一张，多点、重复受伤和布蕾自身受伤不额外摸牌',()=>{
+test('镜镜让无镜的伤害来源重新有镜，恢复用牌距离特权，之后碎镜仍触发镜世',()=>{
+  const g=table(),[b,p,q,,,r]=g.players;
+  resolve(g.damage(p,q));
+  assert.ok(!g.plan(p,card('攻')).targets.includes(r));
+  assert.deepEqual(resolve(g.damage(b,p,2)),[]);
+  assert.ok(g.hasMirror(p) && g.plan(p,card('攻')).targets.includes(r));
+  assert.equal(b.hand.length,1);
+  resolve(g.damage(b,p));
+  assert.equal(g.log.filter(e=>e.text.includes('【镜镜】')).length,1);
+  p.hand=[card('连营')];
+  assert.equal(prompts(resolve(g.play(p,p.hand[0],[q,r]))).length,0);
+  resolve(g.damage(p,q));
+  assert.ok(!g.hasMirror(p));
+  assert.equal(b.hand.length,2);
+});
+
+test('镜镜只在布蕾实际受伤后给伤害来源镜，无来源、流失体力和防止伤害均不触发',()=>{
+  const g=table(),[b,p,q]=g.players;
+  p.mirror=false;
+  resolve(g.damage(b,null));
+  resolve(g.loseHp(b,1,'测试'));
+  p.hand=[card('箭雨')];
+  assert.equal(prompts(resolve(g.play(p,p.hand[0],[]))).length,1);
+  assert.equal(b.hp,3);
+  assert.ok(!g.hasMirror(p));
+  assert.ok(!g.log.some(e=>e.text.includes('【镜镜】')));
+  b.linked=q.linked=true;
+  resolve(g.damage(q,p,1,'火'));
+  assert.ok(g.hasMirror(p) && !g.hasMirror(q));
+});
+
+test('镜世每次碎镜各摸一张，多点、重复受伤和布蕾自身受伤不额外摸牌',()=>{
   const g=table(),[b,p]=g.players;
   resolve(g.damage(b,p,2));
   resolve(g.damage(b,p));
