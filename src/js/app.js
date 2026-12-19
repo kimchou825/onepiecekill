@@ -865,6 +865,13 @@
     const symbol = gender==='男' ? 'male' : gender==='女' ? 'female' : null;
     return symbol ? `<span class="hero-gender ${symbol}" role="img" aria-label="${gender}" title="${gender}">${icon(symbol)}</span>` : '';
   }
+  function heroTiers(name) {
+    const ranks = Object.entries(roleNames).map(([role,label])=>[label,HeroHistory.tierFor(name,role)]);
+    const body = ranks.every(([,rank])=>rank==='待评') ? '<small>待评</small>' :
+      `<dl>${ranks.map(([label,rank])=>
+        `<div><dt>${label}</dt><dd data-tier="${rank}">${rank}</dd></div>`).join('')}</dl>`;
+    return `<section class="hero-tiers"><b>参考梯度</b>${body}</section>`;
+  }
   function heroHeader(h,library=false) {
     return `<header class="hero-title ${faction[h.faction]}">
       ${portraitButton(h)}
@@ -872,7 +879,7 @@
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
       </div></header>
-      ${heroTags(h,library)}`;
+      ${heroTags(h,library)}${library ? heroTiers(h.name) : ''}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -880,19 +887,22 @@
       '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
     $('brief').scrollTop = 0;
   }
-  function heroChoice(h,library=false) {
+  function heroChoice(h,{library=false,role}={}) {
     const chars = [...h.name];
     const title = library ? h.name.replaceAll('·','·<wbr>') :
       chars.length > 5 ? nameRows(chars,chars.length>10 ? 6 : 5).join('<br>') : h.name;
+    const rank = role && HeroHistory.tierFor(h.name,role);
+    const hint = role ? `${roleNames[role]}参考梯度 ${rank}` : '';
     const showFrame = h.preview || h.portrait || h.skills.length;
     const attrs = h.preview
       ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
-      : `data-hero="${h.name}" aria-label="${h.name}"`;
+      : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
     return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" ${attrs}>
       ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
       ${h.preview && !h.portrait ? `<small class="missing-art">${icon('crest')}立绘暂无</small>` : ''}
       <i>${h.faction}</i>${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${chars.length}">${title}</span>
+      ${rank ? `<strong class="draft-tier" data-tier="${rank}" title="${hint}">${rank}</strong>` : ''}
       ${showFrame && !library ? icon('check') : ''}</button>`;
   }
   const {packs} = HeroHistory;
@@ -917,8 +927,8 @@
       <div class="roster">
         <div class="draft-role">${badge(draft.role)}<b>你的身份 · ${roles[draft.role].name}</b><small>随机分配</small></div>
         <p id="role-goal">${roles[draft.role].goal}</p>
-        <div class="pack-bar"><b>选择武将</b><small>随机四选一</small></div>
-        <div class="hero-picker">${draft.choices.map(h=>heroChoice(h)).join('')}</div>
+        <div class="pack-bar"><b>选择武将</b><small>随机四选一 · ${roleNames[draft.role]}参考梯度</small></div>
+        <div class="hero-picker">${draft.choices.map(h=>heroChoice(h,{role:draft.role})).join('')}</div>
       </div>
       <div id="brief"></div>`;
     modal('开始游戏',`<div class="mode-picker" role="group" aria-label="对局模式">
@@ -1944,7 +1954,7 @@
       const scope = role==='all' ? '四种身份' : roleNames[role];
       $('tier-summary').textContent = `参考${scope}的胜率、得分与支援表现，同档不分先后。`;
       list.innerHTML = HeroHistory.tiers.map(tier=>`
-        <section class="tier-row">
+        <section class="tier-row" data-tier="${tier.rank}">
           <h3><b>${tier.rank}</b>${role==='all' ? tier.label : tier.roleLabel ?? tier.label}</h3>
           <div class="tier-heroes">${tier[role].map(tile).join('')}</div>
         </section>`).join('');
@@ -2097,7 +2107,7 @@
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       ${libraryPacks.map(({name,heroes,preview,type})=>`<details open class="hero-pack${heroes.some(h=>h.preview) ? ' pack-preview' : ''}">
         <summary>${name}${type ? `<small>${type}</small>` : ''}<small class="pack-count"></small>${preview ? '<strong>即将推出</strong>' : ''}</summary>
-        <div class="hero-picker">${heroes.map(h=>heroChoice(h,true)).join('')}</div>
+        <div class="hero-picker">${heroes.map(h=>heroChoice(h,{library:true})).join('')}</div>
       </details>`).join('')}
       <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
     const filter = ()=>{

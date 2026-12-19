@@ -61,6 +61,21 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜武将均有�
   }
 });
 
+test('图鉴和常规选将按指定身份查询梯度，未上榜时显示待评',()=>{
+  const {tiers,tierFor}=require('../src/js/hero-history');
+  const {roles,generals}=require('../src/js/game');
+  for (const role of ['all',...Object.keys(roles)]) {
+    for (const tier of tiers) {
+      for (const name of tier[role]) assert.equal(tierFor(name,role),tier.rank);
+    }
+    for (const {name} of generals) {
+      if (!tiers.some(t=>t[role].includes(name))) assert.equal(tierFor(name,role),'待评');
+    }
+    assert.equal(tierFor('未上榜角色',role),'待评');
+  }
+  assert.equal(tierFor(tiers[0].all[0]),tiers[0].rank);
+});
+
 test('图鉴调整记录按日期倒序，角色、分类和内容有效且不重复', () => {
   const {generals} = require('../src/js/game');
   const {changes,types} = require('../src/js/hero-history');

@@ -224,7 +224,11 @@ const HeroHistory = (() => {
       内:['蒙布朗·诺兰度','霜月康家','文斯莫克·索拉','希鲁鲁克']}
   ];
 
-  return {packs,types,changes,select,tiers};
+  function tierFor(name,role='all') {
+    return tiers.find(t=>t[role]?.includes(name))?.rank ?? '待评';
+  }
+
+  return {packs,types,changes,select,tiers,tierFor};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroHistory;
