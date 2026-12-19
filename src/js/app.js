@@ -2126,6 +2126,14 @@
       {name:'缇娜', alias:'黑槛', portrait:'assets/generals/hina.jpg',
         faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
         tags:['海军','人类','能力者']}
+    ]},
+    {name:'兄弟团圆',after:'人人果实',heroes:[
+      {name:'蒙奇·D·路飞', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
+        tags:['草帽一伙','人类','能力者']},
+      {name:'萨博', alias:'炎帝', faction:'革', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
+        tags:['革命军','人类','能力者']},
+      {name:'波特卡斯·D·艾斯', alias:'火拳', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
+        tags:['白胡子海贼团','人类','能力者']}
     ]}
   ];
   const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{
