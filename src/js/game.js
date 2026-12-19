@@ -31,7 +31,7 @@ const ZhuLu = (() => {
     托志:'锁定技，你死亡时，可以选择一名角色，其进入休整状态，其结束休整状态时，增加一点体力上限并回复一点体力，然后将手牌摸至体力上限。',
     游泳:'锁定技，你使用牌对装备区有装备的角色无距离限制。',
     硬汉:'锁定技，本局游戏每有一名女性角色阵亡时，你加一点体力上限并回复一点体力，然后本局游戏受到的伤害+1，你造成的伤害+1。',
-    手术:'游戏开始时，你拥有一个“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌没有距离和次数限制。当你对其造成伤害后，其防止此伤害并获得对应伤害数量的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一个“屠”标记。',
+    手术:'游戏开始时，你拥有一个“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌没有距离和次数限制。当你即将对其造成伤害时，你防止此伤害，并令其获得等同于伤害值的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一个“屠”标记。',
     屠宰:'锁定技，每当有角色失去体力时，你摸一张牌。',
     永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复原武将牌。恢复体力至3并摸3张牌。然后你获得技能【屠心】。',
     心脏:'领袖技，出牌阶段每回合限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
@@ -2530,6 +2530,20 @@ const ZhuLu = (() => {
       if (n>0 && source?.alive && source.skills.includes('幽灵') && this.ghostSuppressed!==source &&
           (yield* this.ghost(source,n))) return false;
       if (options.ice && original && (yield* this.iceSword(source,p,n))) return false;
+      const commitSourceBonus=()=>{
+        if (poison) this.record(`${source.name} 的残生令本次伤害 +${poison}。`);
+        if (bonus) {
+          this.record(`${source.name} 的鼓舞令本次伤害 +${bonus}。`);
+          source.inspired = 0;
+        }
+      };
+      // 手术在来源端替代伤害，目标尚未进入“受到伤害时”。
+      if (n>0 && source && this.roomTarget(source,p)) {
+        commitSourceBonus();
+        p.slaughterMarks+=n;
+        yield this.event(source.name+' 发动【手术】，防止了 '+n+' 点伤害，'+p.name+' 获得 '+n+' 枚「屠」',p,null,{kind:'status',label:'屠 +'+n});
+        return false;
+      }
       if (p.skills.includes('笑颜') && this.ownTurn(p)) {
         yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
         return false;
@@ -2559,19 +2573,10 @@ const ZhuLu = (() => {
       if (!p.alive || this.winner) return false;
       // Only the original sole target qualifies. Chain propagation never carries this flag.
       if (options.soleCard && (yield* this.offerShelter(p,source,options.soleCard,n))) return false;
-      if (poison) this.record(`${source.name} 的残生令本次伤害 +${poison}。`);
-      if (bonus) {
-        this.record(`${source.name} 的鼓舞令本次伤害 +${bonus}。`);
-        source.inspired = 0;
-      }
+      commitSourceBonus();
       if (n>0 && !options.transferred && p.tags.includes('和之国')) {
         const transferred=yield* this.offerTransfer(p,source,n,element,options);
         if (transferred!==null) return transferred;
-      }
-      if (n>0 && source && this.roomTarget(source,p)) {
-        p.slaughterMarks+=n;
-        yield this.event('手术 · '+p.name+' 防止了 '+n+' 点伤害，获得 '+n+' 枚「屠」',p,null,{kind:'status',label:'屠 +'+n});
-        return false;
       }
       if (options.bow && source?.alive) {
         const ships = p.gear.filter(c => isShip(c) && !this.isHidden(c,source));

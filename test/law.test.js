@@ -81,7 +81,7 @@ test('手术保留防具、寂静和藏孤的选人限制，方天画戟混选�
   assert.equal(r.hp,4);
 });
 
-test('手术按最终伤害给屠，不传导、不碎镜，其他来源的伤害照常生效',()=>{
+test('手术先于白银狮子按来源伤害给屠，不传导、不碎镜，其他来源的伤害照常生效',()=>{
   const [g,p,q,r]=table();
   g.room=r;
   r.mirror=true;
@@ -93,11 +93,48 @@ test('手术按最终伤害给屠，不传导、不碎镜，其他来源的伤�
   assert.equal(r.hp,4);
   r.gear=[card('白银狮子')];
   run(g,g.damage(r,p,3));
-  assert.equal(r.slaughterMarks,3);
+  assert.equal(r.slaughterMarks,5);
   run(g,g.damage(r,q,1));
   assert.equal(r.hp,3);
   assert.equal(r.mirror,false);
   assert.equal(p.hand.length,0);
+});
+
+for (const skill of ['感化','藏子','幽灵']) {
+  test('手术先于'+skill+'转化伤害，移走 Room 后流失体力也不触发'+skill,()=>{
+    const [g,p,q]=table();
+    g.room=q;
+    q.skills=[skill];
+    const noPrompt=req=>assert.fail('意外触发'+req.title);
+    const hit=card('攻');
+    p.hand=[hit];
+    const size=g.pile.length;
+    run(g,g.play(p,hit,[q]),noPrompt);
+    assert.deepEqual([q.hp,q.slaughterMarks],[4,1]);
+    run(g,g.moveRoom(p),()=>p);
+    run(g,g.settleSurgery(p),noPrompt);
+    assert.deepEqual([q.hp,q.slaughterMarks,q.timeMarks,q.spirits],[3,0,0,0]);
+    assert.equal(g.pile.length,size-1); // 只有屠宰摸牌，幽灵未判定
+    assert.equal(p.hand.length,1);
+    // 同一目标失去 Room 后恢复常规伤害流程。
+    const prompts=[];
+    run(g,g.damage(q,p,1,'普通',{soleCard:'攻'}),req=>{ prompts.push(req.title); return null; });
+    if (skill==='幽灵') assert.equal(q.spirits,1);
+    else assert.deepEqual(prompts,[skill]);
+  });
+}
+
+test('手术计入并消耗来源的鼓舞，目标的藤甲不追加屠',()=>{
+  const [g,p,q]=table();
+  g.room=q;
+  q.gear=[card('藤甲')];
+  p.inspired=1;
+  run(g,g.damage(q,p,1,'火'));
+  assert.equal(p.inspired,0);
+  assert.equal(q.slaughterMarks,2);
+  run(g,g.damage(q,p,1,'火'));
+  assert.equal(q.slaughterMarks,3);
+  assert.equal(q.hp,4);
 });
 
 test('手术每人各移去一枚屠，Room 持有者暂缓，屠宰按实际流失事件摸牌',()=>{
