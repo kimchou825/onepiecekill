@@ -100,7 +100,7 @@
     if (gameBoard.hidden || panel.open || quickMark.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (['寂静','橘园','共处','解放','供金','手术'].includes(step.title)) return askSkill();
+      if (['寂静','橘园','共处','解放','供金','手术','托志'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -272,9 +272,9 @@
       const label = `<span>${slotLabel(key)}</span>`;
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
       const name = gearName(p,c);
-      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.writing ? '文书 · ' : '')+cardName(name);
+      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.timeCost ? '时间 · ' : c.writing ? '文书 · ' : '')+cardName(name);
       const effect = name==='秋水' ? autumnBlade.text : cards[c.name].text;
-      return `<button data-inspect="${c.writing ? c.name : c.id}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
+      return `<button data-inspect="${c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : ''}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
         ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
       </button>`;
     }).join('');
@@ -322,7 +322,7 @@
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.toughCount && '硬汉'+p.toughCount, p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.toughCount && '硬汉'+p.toughCount, p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && (p.entrusted ? '托志·休整' : '休整'), p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -531,9 +531,9 @@
     const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
-    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.freedom || c.writing ? c.name : c.id}" data-virtual="${c.freedom ? '自由' : ''}">
+    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.freedom || c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : c.freedom ? '自由' : ''}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
-      <span class="face-meta"><span class="kind">${c.writing ? '文书' : c.freedom ? '自由' : conversion || kind}</span>
+      <span class="face-meta"><span class="kind">${c.timeCost ? '时间' : c.writing ? '文书' : c.freedom ? '自由' : conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
@@ -572,6 +572,7 @@
     const count = targets.length;
     const half = Math.floor(me.hand.length/2);
     const hints = {
+      托志:'令一人休整至其下回合，体力上限 +1、回复 1 点并补足手牌',
       手术:'选择「Room」的新持有者，放弃则保留原标记',
       心脏:'选择一名受伤的其他心脏海贼团角色，再弃置一张红桃牌',
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
@@ -604,7 +605,7 @@
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
       const need = [...new Set(step.options.map(c => bartendReply(c) ? '酒保·酒' : game.asDodge(me,c) ? '闪' : game.combatPeach(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
-      return ['请响应',step.reason + ' · ' + need + (step.options.some(c=>c.writing) ? '（可点文书）' : '')];
+      return ['请响应',step.reason + ' · ' + need + (step.options.some(c=>c.writing) ? '（可点文书）' : step.options.some(c=>c.timeCost) ? '（可点时间）' : '')];
     }
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
@@ -744,8 +745,8 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name =>
-      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书'].includes(name) || (!['解放','永生'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
-      const reply = name==='文书' && step.type==='reply' && step.options.some(c=>c.writing);
+      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书','时间'].includes(name) || (!['解放','永生'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
+      const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
@@ -754,6 +755,7 @@
         name==='坚城' ? (me.fortified ? '已用' : me.fortress.length+'/'+game.fortressLimit(me)) :
         name==='门门' ? (game.openDoor===me ? '已开启' : me.doorUsed ? '已用' : '弃手牌') :
         name==='书室' ? (game.phaseUsed.has(name) ? '已用' : '拼点') :
+        name==='时间' ? (game.phaseUsed.has(name) ? '已用' : cardName(me.lastHandName) || '待用牌') :
         name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
         name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
@@ -1095,6 +1097,14 @@
     return me.writtenNames.has(c.name) ? '已记录 · 火伤 1' : '未记录';
   }
   function chooseSkillTarget(name) {
+    if (name==='时间' && myTurn() && step.type==='reply') {
+      const choices=step.options.filter(c=>c.timeCost).map(c=>cardOption('write',step.options.indexOf(c),c.timeCost,'当'+cardName(c.name)));
+      if (choices.length) {
+        pendingCard=null;
+        return cardDialog('时间','选择一张手牌当【'+cardName(me.lastHandName)+'】响应。',choices,
+          '<button data-cancel-skill>返回</button>',false,null,false);
+      }
+    }
     if (name==='文书' && myTurn() && step.type==='reply') {
       const choices=step.options.filter(c=>c.writing).map(c=>cardOption('write',step.options.indexOf(c),c,writingCaption(c)));
       if (choices.length) {
@@ -1105,7 +1115,7 @@
     }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='门门' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='时间' || name==='门门' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
     if (name === '赎女' || name === '爆笑') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -1170,7 +1180,7 @@
     return owner && gearName(owner,c)==='秋水' ? '武器 · 秋水' : slotLabel(cards[c.name].slot);
   }
   function cardOption(action,index,card,caption = '') {
-    const ownHand = (action==='pick' || action==='option') && me.hand.includes(card);
+    const ownHand = (action==='pick' || action==='option' || action==='write') && me.hand.includes(card);
     const hidden = !card || (game.isHidden(card,me) && !ownHand);
     const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank;
     const art = hidden ? '<span class="back"><span class="filigree"></span>'+icon('crest')+'</span>' : face(card);
@@ -1445,7 +1455,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
-      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing ? c.name : c.id}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '') {
@@ -1517,8 +1527,8 @@
       <p id="art-status" role="status">已配置 ${art.size} 种牌图。</p>
     `);
   }
-  function reviewCard(id) {
-    const c = deck[id];
+  function reviewCard(id,timeName) {
+    const c = timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
     if (!c) return `<span class="back" role="img" aria-label="暗牌">${icon('crest')}</span>`;
     return `<button class="review-card" aria-label="查看${cardName(c.name)} ${c.suit}${c.rank}牌效">${face(c)}</button>`;
   }
@@ -1549,11 +1559,11 @@
       $('previous').disabled = i===0;
       $('next').disabled = $('latest').disabled = i===last;
       $('review-focus').innerHTML = `
-        ${entry.cardId!==undefined ? reviewCard(entry.cardId) : ''}
+        ${entry.cardId!==undefined ? reviewCard(entry.cardId,entry.timeName) : ''}
         <div><div class="review-meta"><b>第 ${entry.round} 轮 · ${entry.phase}</b><span>${i+1} / ${entries.length}</span></div>
         <small>${tableText(entry.turn)} 的回合</small>
         <p>${tableText(entry.summary || entry.text)}</p>
-        ${discarded ? `<div class="review-discards" aria-label="本次弃牌">${discarded.map(reviewCard).join('')}</div>` : ''}
+        ${discarded ? `<div class="review-discards" aria-label="本次弃牌">${discarded.map(id=>reviewCard(id)).join('')}</div>` : ''}
         ${entry.health ? '<strong>体力 '+entry.health+'</strong>' : ''}</div>`;
       current.scrollIntoView({block:'nearest'});
     }
@@ -2108,13 +2118,7 @@
   }
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
-  const otherworldHeroes = [
-    {name:'光月时', alias:'时夫人', portrait:'assets/generals/toki.jpg',
-      faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
-      tags:['和之国','光月家','人类','能力者']}
-  ];
   const previewPacks = [
-    {name:'异世之旅',heroes:otherworldHeroes},
     {name:'囚徒困境',after:'人人果实',type:'补充包',heroes:[
       // 拼接立绘排在前两格，双列图鉴也能同排显示。
       {name:'雷藏', alias:'雾之雷藏', portrait:'assets/generals/raizo.jpg',
