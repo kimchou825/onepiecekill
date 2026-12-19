@@ -108,7 +108,7 @@
       const {players,cards,won}=step.cue;
       const result=tableText(players[0].name)+(won ? '拼点获胜' : '拼点未赢');
       const faces=cards.map((c,i)=>cardOption(null,i,c,tableText(players[i].name)));
-      modal('夺刀 · 拼点',cardHeading(result)+
+      modal(step.cue.skill+' · 拼点',cardHeading(result)+
         `<div class="choice-grid" style="--columns:2;--wide-columns:2">${faces.join('')}</div>
         <button class="primary wide" data-continue>继续</button>`,true);
       return;
@@ -272,9 +272,9 @@
       const label = `<span>${slotLabel(key)}</span>`;
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
       const name = gearName(p,c);
-      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+cardName(name);
+      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.writing ? '文书 · ' : '')+cardName(name);
       const effect = name==='秋水' ? autumnBlade.text : cards[c.name].text;
-      return `<button data-inspect="${c.id}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
+      return `<button data-inspect="${c.writing ? c.name : c.id}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
         ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
       </button>`;
     }).join('');
@@ -321,7 +321,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+    const effects = [p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (seatRequest?.title==='解放' && p.alive && !detail) {
       const count = game.liberationCount([p]);
@@ -528,9 +528,9 @@
     const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
-    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.freedom ? c.name : c.id}">
+    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${c.freedom || c.writing ? c.name : c.id}" data-virtual="${c.freedom ? '自由' : ''}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
-      <span class="face-meta"><span class="kind">${c.freedom ? '自由' : conversion || kind}</span>
+      <span class="face-meta"><span class="kind">${c.writing ? '文书' : c.freedom ? '自由' : conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
@@ -563,6 +563,7 @@
     const half = Math.floor(me.hand.length/2);
     const hints = {
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
+      书室:'选择有手牌的其他角色拼点',
       夺刀:'选择有手牌且武器对你可见的其他角色拼点',
       隐居:'选择一名其他角色猜测真实花色',
       寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
@@ -588,7 +589,7 @@
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
       const need = [...new Set(step.options.map(c => game.asDodge(me,c) ? '闪' : game.combatPeach(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
-      return ['请响应',step.reason + ' · ' + need];
+      return ['请响应',step.reason + ' · ' + need + (step.options.some(c=>c.writing) ? '（可点文书）' : '')];
     }
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
@@ -717,10 +718,13 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name =>
-      phaseSkills.includes(name) || name==='夺刀' || name==='爆笑' || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
-      const ready = myTurn() && !seatRequest && step.type === 'play' && game.skillTargets(me,name).length;
+      phaseSkills.includes(name) || ['夺刀','爆笑','书室','文书'].includes(name) || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
+      const reply = name==='文书' && step.type==='reply' && step.options.some(c=>c.writing);
+      const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
+        name==='书室' ? (game.phaseUsed.has(name) ? '已用' : '拼点') :
+        name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
         name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
@@ -828,6 +832,8 @@
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${name==='文书' && h.writingUsed ? '<small>本回合已转化</small>' : ''}
+      ${name==='文书' && h===game?.active && game.phaseUsed.has(name) ? '<small>本阶段已放书</small>' : ''}
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
@@ -1034,10 +1040,21 @@
     }
   }
 
+  function writingCaption(c) {
+    return me.writtenNames.has(c.name) ? '已记录 · 火伤 1' : '未记录';
+  }
   function chooseSkillTarget(name) {
+    if (name==='文书' && myTurn() && step.type==='reply') {
+      const choices=step.options.filter(c=>c.writing).map(c=>cardOption('write',step.options.indexOf(c),c,writingCaption(c)));
+      if (choices.length) {
+        pendingCard=null;
+        return cardDialog('文书','移去两张“书”响应。选择已记录的牌名会受到 1 点火焰伤害。',choices,
+          '<button data-cancel-skill>返回</button>',false,null,false);
+      }
+    }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if (phaseSkills.includes(name)) return playSoundAndAdvance({skill:name,target:me});
+    if (phaseSkills.includes(name) || name==='文书') return playSoundAndAdvance({skill:name,target:me});
     if (name === '赎女' || name === '爆笑') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -1130,7 +1147,7 @@
       ? `<p><b>【${name}】${label}</b>　${skillInline(skills[name])}</p>`
       : rumbleHeading();
   }
-  function cardDialog(title,reason,choices,skip = '',browse = false,multi = null) {
+  function cardDialog(title,reason,choices,skip = '',browse = false,multi = null,lock = !browse) {
     const touch = matchMedia('(hover:none)').matches;
     const columns = Math.min(choices.length,4);
     const confirm = multi ? '<button data-confirm></button>' :
@@ -1138,7 +1155,7 @@
     const actions = browse ? '' : `<div class="share-actions">${skip}${confirm}</div>`;
     const heading=title==='蓝波' ? `<div id="rumble-preview" aria-live="polite">${rumbleHeading()}</div>` : cardHeading(reason);
     modal(title,`${heading}
-      <div class="choice-grid${browse ? ' discard-grid' : title==='蓝波' ? ' rumble-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,!browse);
+      <div class="choice-grid${browse ? ' discard-grid' : title==='蓝波' ? ' rumble-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,lock);
     if (multi) return bindMulti(multi,1,Math.min(step.count,multi.length));
     if (!browse && pendingCard !== null) {
       markCard(pendingCard);
@@ -1201,6 +1218,22 @@
     });
     cardDialog(title,'最近弃置的牌排在前面。',items,'',true);
   }
+  function filterWriting(kind) {
+    hideTip();
+    for (const tab of panel.querySelectorAll('[data-writing-kind]')) {
+      tab.setAttribute('aria-pressed',tab.dataset.writingKind===kind);
+    }
+    for (const button of panel.querySelectorAll('.choice-grid [data-pick]')) {
+      button.hidden=cards[step.options[button.dataset.pick].name].kind!==kind;
+      button.setAttribute('aria-pressed',false);
+    }
+    pendingCard=null;
+    const confirm=panel.querySelector('[data-confirm-card]');
+    confirm.disabled=true;
+    confirm.hidden=matchMedia('(hover:hover)').matches;
+    confirm.textContent='确认选择';
+    $('content').scrollTop=0;
+  }
   function showPick() {
     if (step.optional && step.options.length===1 && step.options[0]==='发动') {
       if (skills[step.title]) return askSkill('data-pick="0"');
@@ -1215,10 +1248,23 @@
     if (step.options[0]?.name && cards[step.options[0].name]) {
       const choices = step.options.map((c,i)=>{
         const owner = game.players.find(t=>t.delays.includes(c));
-        const caption = owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
+        const caption = c.writing ? writingCaption(c) : owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
         return cardOption('pick',i,c,caption);
       });
-      return cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
+      cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
+      if (step.options[0].writing) {
+        const kinds=[...new Set(step.options.map(c=>cards[c.name].kind))];
+        const kind=cards[step.options[pendingCard ?? 0].name].kind;
+        const tabs=kinds.map(k=>`<button data-writing-kind="${k}">${k}</button>`).join('');
+        panel.querySelector('.choice-grid').insertAdjacentHTML('beforebegin',`<div class="writing-tabs">${tabs}</div>`);
+        const index=pendingCard;
+        filterWriting(kind);
+        if (index!==null) {
+          markCard(index);
+          panel.querySelector('.choice-grid [aria-pressed=true]').scrollIntoView({block:'nearest'});
+        }
+      }
+      return;
     }
     const layout = ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
     modal(step.title,'<p>'+skillInline(tableText(step.reason))+'</p><div class="choices'+layout+'">'+
@@ -1314,6 +1360,9 @@
         </div>
       </div>
       ${indicators ? '<p class="current-marks"><b>当前标记</b>　'+indicators+'</p>' : ''}
+      ${p.books.length ? `<h3>书 × ${p.books.length} · 按放入顺序消耗</h3>
+        <div class="review-discards" aria-label="书标记">${p.books.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
+      ${p.writtenNames.size ? `<h3>文书记录</h3><p>${[...p.writtenNames].map(name=>p.hiddenWriting?.has(name) ? '暗牌' : cardName(name)).join('、')}</p>` : ''}
       ${p.cooking.length ? `<h3>烹 × ${p.cooking.length} · 最新放置的在左侧</h3>
         <div class="review-discards" aria-label="烹标记">${p.cooking.slice().reverse().map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
       ${heroTags(p)}
@@ -1331,7 +1380,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
-      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.id}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing ? c.name : c.id}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '') {
@@ -1466,8 +1515,9 @@
   }
   function showTip(el) {
     const key=el?.dataset.inspect;
-    if (cards[key]?.kind==='锦囊') {
-      return placeTip(el,`<b>${cardName(key)} · 自由</b><span>${skillInline(cardEffect(key))}</span>`);
+    if (cards[key]) {
+      const source=el.dataset.virtual || '文书';
+      return placeTip(el,`<b>${cardName(key)} · ${source}</b><span>${skillInline(cards[key].text)}</span>`);
     }
     const c = deck[key];
     if (!c) return;
@@ -1664,6 +1714,7 @@
   artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
+    if (btn?.matches('[data-writing-kind]')) return filterWriting(btn.dataset.writingKind);
     if (btn?.matches('[data-rumble-info]')) return previewRumble(btn);
     if (btn?.matches('.review-card, .gear-slots button')) return showTip(inspectFace(btn));
     if (isTap(e)) {
@@ -1690,7 +1741,7 @@
       tierView.close();
       return showNew(data.selectHero);
     }
-    if ('cancelSkill' in data) return close();
+    if ('cancelSkill' in data) { pendingCard=null; return close(); }
     if (data.skill) {
       panel.close();
       advance({skill:data.skill,target:game.players[data.recipient]});
@@ -1721,8 +1772,8 @@
       panel.close();
       advance(null);
     }
-    if ('pick' in data) {
-      const choice = step.options[Number(data.pick)] ?? null;
+    if ('pick' in data || 'write' in data) {
+      const choice = step.options[Number(data.pick ?? data.write)] ?? null;
       panel.close();
       advance(choice);
     }
@@ -1991,9 +2042,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'夏洛特·蒙多尔', alias:'文书官', portrait:'assets/generals/montdor.jpg',
-      faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'特',
-      tags:['BIG MOM海贼团','人类','能力者']},
     {name:'田中先生', alias:'田中教师', portrait:'assets/generals/tanaka.jpg',
       faction:'贼', baseHp:4, gender:'男', rarity:'普通', ability:'特',
       tags:['黄金城','FILM','人类','能力者']},

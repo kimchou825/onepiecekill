@@ -1736,6 +1736,11 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   display:grid; grid-template-columns:repeat(var(--columns),minmax(0,98px));
   justify-content:center; align-items:start; margin:16px 0 5px; gap:14px 12px;
 }
+.writing-tabs {
+  position:sticky; top:0; z-index:2; display:flex; gap:5px; padding-block:7px; background:var(--paper);
+}
+.writing-tabs button { flex:1; min-height:35px; border:1px solid var(--rule); border-radius:5px; }
+.writing-tabs [aria-pressed=true] { background:#20564b; color:#fff2ce; }
 .choice-grid button { position:relative; min-width:0; border-radius:6px; text-align:center; }
 .choice-grid button:active .face, .choice-grid button:active .back { filter:brightness(.95); }
 .choice-grid .back, .share-cards .back { width:100%; height:auto; aspect-ratio:.71; box-shadow:0 2px 1px #b48e51,0 3px 7px #23130877; }

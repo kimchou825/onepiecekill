@@ -565,7 +565,7 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
       assert.equal(new Set(p.gear.map(c=>cards[c.name].slot)).size,p.gear.length);
       assert.ok(p.gear.length<=5);
     }
-    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear,...p.delays,...p.cargo,...p.cooking])];
+    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear.filter(c=>!c.writing),...p.delays.filter(c=>!c.writing),...p.cargo,...p.cooking,...p.books])];
     assert.equal(all.length,size);
     assert.equal(new Set(all.map(c => c.id)).size,size);
   }
@@ -2299,7 +2299,7 @@ function orangeGame() {
   const g=new Game({general:'贝尔梅尔',role:'忠',random:seeded(31)});
   for (const t of g.players) {
     t.hand=[];
-    if (t.id) t.skills=[];
+    if (t.id) { t.skills=[]; t.hp=t.max=4; }
   }
   g.pile=[];
   g.phase='出牌';
@@ -2512,6 +2512,7 @@ test('静组外看不到赎女展示的牌，组内可见，只有一名其他�
 
 test('牌桌选择寂静时只高亮能接续的座位，逆序点选也能提交原有连续组',()=>{
   const g=expansion(), [p,q,,,,,,last]=g.players;
+  for (const t of g.players.slice(1)) t.skills=[]; // Isolate seat selection from 反射.
   const run=g.offerSilence(p);
   const request=run.next().value;
   const plan=chosen=>seatSelection(request,chosen);
