@@ -26,6 +26,8 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    游泳:'锁定技，你使用牌对装备区有装备的角色无距离限制。',
+    硬汉:'锁定技，本局游戏每有一名女性角色阵亡时，你加一点体力上限，然后本局游戏受到的伤害+1，你造成的伤害+1。',
     手术:'游戏开始时，你拥有一个“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌没有距离和次数限制。当你对其造成伤害后，其防止此伤害并获得对应伤害数量的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一个“屠”标记。',
     屠宰:'锁定技，每当有角色失去体力时，你摸一张牌。',
     永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复原武将牌。恢复体力至3并摸3张牌。然后你获得技能【屠心】。',
@@ -221,6 +223,11 @@ const ZhuLu = (() => {
     tags:['心脏海贼团','超新星','人类','能力者'], ability:'斩', rarity:'史诗',
     skills:['手术','屠宰','永生','心脏'], derived:['屠心']
   });
+  generals.push({
+    name:'赛尼奥尔·皮克', alias:'粉红先生', portrait:'assets/generals/senor_pink.jpg',
+    pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
+    tags:['堂吉诃德家族','人类','能力者'], ability:'特', rarity:'稀有', skills:['游泳','硬汉']
+  });
   const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
   const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人','动物']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
@@ -327,7 +334,7 @@ const ZhuLu = (() => {
       this.mode = lineup ? 'custom' : 'regular';
       const {seats,names} = lineup ? customLineup(lineup,human,random) : randomLineup(role,general,random);
       this.players = seats.map((role, id) => ({
-        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), slaughterMarks:0, spirits:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
+        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), toughCount:0, slaughterMarks:0, spirits:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
         hp: (names[id].initialHp ?? names[id].baseHp) + Number(role === '主'),
         max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], cooking: [], books: [], souls: [], fortress: [], writtenNames: new Set(), linked: false, faceDown:false, resting:false, alive: true,
@@ -414,6 +421,13 @@ const ZhuLu = (() => {
         - Number(shuttle)
         - Number(sourceSkills.includes('人兽') || sourceSkills.includes('兽类'))
         + Number(q.skills.includes('兽类')) + Number(q.skills.includes('脚力')));
+    }
+    swimReach(p,q) {
+      return p.skills.includes('游泳') && q.gear.length>0;
+    }
+    // Card-specific exemptions never change seat distance or skill ranges.
+    unlimitedReach(p,q) {
+      return this.swimReach(p,q) || this.mirrorReach(p,q) || this.roomTarget(p,q);
     }
     roomTarget(p,q) {
       return !!q && q===this.room && q.alive && p.alive && p.skills.includes('手术');
@@ -1615,7 +1629,7 @@ const ZhuLu = (() => {
       const def = cards[name];
       const stored = storedCard(p,card);
       const jump = (p.skills.includes('跳跃') || (door && mode!=='丈八蛇矛')) && p.hand.includes(card);
-      const unlimited = q=>jump || this.mirrorReach(p,q) || this.roomTarget(p,q);
+      const unlimited = q=>jump || this.unlimitedReach(p,q);
       // 毒 always targets its user. Choose the recipient of the virtual 桃 before committing.
       if (!mode && this.canDose(p,card)) {
         return {min:1,max:1,targets:this.living.filter(t=>this.canTarget(p,t))};
@@ -1685,7 +1699,7 @@ const ZhuLu = (() => {
 
     inReach(p,chooser = p) {
       return this.living.filter(q => q !== p && this.canTarget(chooser,q) && this.canTarget(p,q) &&
-        (this.inAttackRange(p,q) || this.mirrorReach(p,q) || this.roomTarget(p,q)));
+        (this.inAttackRange(p,q) || this.unlimitedReach(p,q)));
     }
 
     massTargets(p,name,targets = [],stored=false) {
@@ -2190,6 +2204,15 @@ const ZhuLu = (() => {
       this.discard.push(...discarded);
       const cleanup = discarded.length ? `，弃置 ${discarded.length} 张牌` : '';
       yield this.event(`${p.name} 阵亡，身份为${roles[p.role].name}${cleanup}`,p,null,null,discarded);
+      if (p.gender==='女') {
+        for (const t of this.living) {
+          if (!t.skills.includes('硬汉')) continue;
+          t.toughCount++;
+          t.max++;
+          yield this.event(t.name+' 发动【硬汉】，体力上限增至 '+t.max+'，造成和受到的伤害各 +'+t.toughCount,
+            t,null,{kind:'status',label:'硬汉 +'+t.toughCount});
+        }
+      }
       if (p!==this.lord && p.tags.includes('火焰坦克海贼团')) yield* this.trimFortress(this.lord);
       if (p.skills.includes('藏子')) yield* this.bequeath(p,hand);
       // A captain's own failed prediction must finish even if he dies first
@@ -2431,7 +2454,8 @@ const ZhuLu = (() => {
       const poison = n>0 && original && source?.skills.includes('残生') ? source.poisonMarks : 0;
       const power = n>0 && source && original ?
         Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物' && !source.tankMuted) : 0;
-      n += bonus + poison + power;
+      const outgoing=n>0 && original && source?.skills.includes('硬汉') ? source.toughCount : 0;
+      n += bonus + poison + power + outgoing;
       // 造成伤害时❷ precedes the recipient's modifiers, including 藤甲 and 白银狮子.
       if (n>0 && source?.alive && source.skills.includes('幽灵') && this.ghostSuppressed!==source &&
           (yield* this.ghost(source,n))) return false;
@@ -2440,6 +2464,7 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
+      if (n>0 && p.skills.includes('硬汉')) n+=p.toughCount;
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
       if (!options.ignore && element==='火') n+=effects(p).filter(c=>c.name==='藤甲').length;

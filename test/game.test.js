@@ -1034,7 +1034,7 @@ test('静的牌面按观看者隔离，换装、弃牌、失去标记后仍暗�
   g.silence={owner:outside,group:[p,q]};
   const armor=card('白银狮子'), other=card('藤甲'), cost=card('药');
   p.hand.push(armor,other,cost);
-  p.hp--;
+  p.hp=p.max-1; // 随机武将的初始体力可能低于上限。
   for (const c of [armor,other]) {
     exhaust(g.play(p,c,[]),e=>{
       assert.ok(!e.card);

@@ -322,7 +322,7 @@
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.toughCount && '硬汉'+p.toughCount, p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -863,6 +863,7 @@
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
       ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
       ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
       ${name==='坦克' && h===me ? `<small>攻击范围 ${range(h)} · 原范围 ${range(h)-h.fortress.length}</small>` : ''}
@@ -1396,7 +1397,10 @@
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
-    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${game.roomTarget(me,p)?'（手术 · 用牌无距离和次数限制）':game.mirrorReach(me,p)?'（镜世 · 用牌无距离限制）':''}</dd>` : '';
+    const reach = game.roomTarget(me,p) ? '（手术 · 用牌无距离和次数限制）' :
+      game.swimReach(me,p) ? '（游泳 · 用牌无距离限制）' :
+      game.mirrorReach(me,p) ? '（镜世 · 用牌无距离限制）' : '';
+    const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${reach}</dd>` : '';
     modal(p.name+' · '+p.faction+' · '+p.gender,`
       <div class="profile">
         ${general(p,true)}
@@ -2105,9 +2109,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'赛尼奥尔·皮克', alias:'粉红先生', portrait:'assets/generals/senor_pink.jpg',
-      faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'特',
-      tags:['堂吉诃德家族','人类','能力者']},
     {name:'光月时', alias:'时夫人', portrait:'assets/generals/toki.jpg',
       faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
       tags:['和之国','光月家','人类','能力者']}
