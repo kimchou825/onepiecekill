@@ -2100,15 +2100,16 @@
   const previewPacks = [
     {name:'异世之旅',heroes:otherworldHeroes},
     {name:'囚徒困境',after:'人人果实',type:'补充包',heroes:[
-      {name:'缇娜', alias:'黑槛', portrait:'assets/generals/hina.jpg',
-        faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
-        tags:['海军','人类','能力者']},
+      // 拼接立绘排在前两格，双列图鉴也能同排显示。
+      {name:'雷藏', alias:'雾之雷藏', portrait:'assets/generals/raizo.jpg',
+        faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
+        tags:['和之国','佐乌','人类','赤鞘九侠']},
       {name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
         faction:'贼', baseHp:3, gender:'男', rarity:'稀有', ability:'打',
         tags:['凯多海贼团','御庭番众','大蛇','和之国','人类']},
-      {name:'雷藏', alias:'雾之雷藏', portrait:'assets/generals/raizo.jpg',
-        faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['和之国','佐乌','人类','赤鞘九侠']}
+      {name:'缇娜', alias:'黑槛', portrait:'assets/generals/hina.jpg',
+        faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
+        tags:['海军','人类','能力者']}
     ]}
   ];
   const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{

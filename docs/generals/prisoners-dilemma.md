@@ -6,15 +6,15 @@
 
 | 武将 | 势力 | 基础体力 | 能力 |
 | --- | --- | ---: | --- |
-| [缇娜](#hina) | 军 | 4 | 特 |
-| [福禄寿](#fukurokuju) | 贼 | 3 | 打 |
 | [雷藏](#raizo) | 民 | 3 | 特 |
+| [福禄寿](#fukurokuju) | 贼 | 3 | 打 |
+| [缇娜](#hina) | 军 | 4 | 特 |
 
-<a id="hina"></a>
+<a id="raizo"></a>
 
-## 缇娜
+## 雷藏
 
-黑槛 · 女 · 稀有 · 海军 / 人类 / 能力者 · [查看插画](../../assets/generals/hina.jpg)
+雾之雷藏 · 男 · 史诗 · 和之国 / 佐乌 / 人类 / 赤鞘九侠 · [查看插画](../../assets/generals/raizo.jpg)
 
 <a id="fukurokuju"></a>
 
@@ -22,8 +22,8 @@
 
 御庭番众队长 · 男 · 稀有 · 凯多海贼团 / 御庭番众 / 大蛇 / 和之国 / 人类 · [查看插画](../../assets/generals/fukurokuju.jpg)
 
-<a id="raizo"></a>
+<a id="hina"></a>
 
-## 雷藏
+## 缇娜
 
-雾之雷藏 · 男 · 史诗 · 和之国 / 佐乌 / 人类 / 赤鞘九侠 · [查看插画](../../assets/generals/raizo.jpg)
+黑槛 · 女 · 稀有 · 海军 / 人类 / 能力者 · [查看插画](../../assets/generals/hina.jpg)
