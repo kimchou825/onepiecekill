@@ -30,16 +30,16 @@ function run(g,stream,answer=req=>bot(g,req)) {
   return step.value;
 }
 
-test('五档路飞普通身份开局3/4，船长4/5，笑颜补至上限后恢复到初始体力',()=>{
+test('五档路飞普通身份开局4/5，船长5/6，笑颜补至上限后恢复到初始体力',()=>{
   for (const role of ['主','忠','反','内']) {
     const {g,p}=table(role);
-    const max=role==='主' ? 5 : 4;
+    const max=role==='主' ? 6 : 5;
     assert.deepEqual([p.hp,p.max],[max-1,max]);
     let played=false;
     run(g,g.turn(p),req=>{
       if (req.type==='play') {
         played=true;
-        assert.deepEqual([p.hp,p.hand.length],[max,max+2]);
+        assert.deepEqual([p.hp,p.hand.length],[max,max]);
         return null;
       }
       return bot(g,req);
@@ -49,9 +49,9 @@ test('五档路飞普通身份开局3/4，船长4/5，笑颜补至上限后恢�
   }
 });
 
-test('五档路飞归入人人果实，船长体力上限为5，与泰格各自结算同名技能',()=>{
+test('五档路飞归入人人果实，船长体力上限为6，与泰格各自结算同名技能',()=>{
   const {g,p,q}=table();
-  assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability],['草帽小子','人人果实','贼',4,5,'打']);
+  assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability],['草帽小子','人人果实','贼',5,6,'打']);
   assert.deepEqual(p.tags,['草帽一伙','人类','能力者']);
   assert.deepEqual(p.skills,['自由','笑颜','信念','解放']);
   assert.equal(g.offerLiberation(p).next().done,true);
@@ -66,29 +66,66 @@ test('五档路飞归入人人果实，船长体力上限为5，与泰格各自�
   assert.equal(p.linked,false);
 });
 
-test('笑颜先回满、手牌补至体力上限，再正常摸牌，出牌阶段结束后按原体力弃牌',()=>{
-  for (const skip of [false,true]) {
-    const {g,p}=table();
+test('笑颜在正常摸牌后才补足手牌，已超过上限时不额外摸牌或提前弃牌',()=>{
+  for (const [start,expected] of [[1,5],[4,6]]) {
+    const {g,p}=table('反');
     p.hp=2;
-    p.hand=[card('闪')];
-    if (skip) p.delays.push(card('围城'));
-    let played=false,discarded=false;
+    p.hand=Array.from({length:start},()=>card('闪'));
+    const phases=[];
     run(g,g.turn(p),req=>{
+      if (g.phase==='摸牌') {
+        assert.deepEqual([p.hp,p.hand.length],[2,start+2]);
+        phases.push('摸牌');
+      }
       if (req.type==='play') {
-        played=true;
-        assert.deepEqual([p.hp,p.hand.length],[5,7]);
+        phases.push('出牌');
+        assert.deepEqual([p.hp,p.hand.length],[5,expected]);
         return null;
       }
       if (req.type==='discard') {
-        discarded=true;
-        assert.deepEqual([p.hp,p.hand.length,req.count],[2,7,5]);
+        phases.push('弃牌');
+        assert.deepEqual([p.hp,p.hand.length,req.count],[2,expected,expected-2]);
       }
       return bot(g,req);
     });
-    assert.equal(played,!skip);
-    assert.ok(discarded);
+    assert.deepEqual(phases,['摸牌','出牌','弃牌']);
     assert.deepEqual([p.hp,p.hand.length],[2,2]);
   }
+});
+
+test('乐不思蜀跳过出牌阶段，笑颜仍免疫闪电，不补血补牌也不扣回寻医回复',()=>{
+  const {g,p,q}=table('忠');
+  p.hp=1;
+  g.treatment={owner:q,target:p,pending:[p]};
+  g.pile.push({...card('闪'),suit:'♥'});
+  p.delays.push(card('围城'),card('落雷'));
+  run(g,g.turn(p),req=>{
+    assert.notEqual(req.type,'play');
+    return bot(g,req);
+  });
+  assert.ok(g.skipPlay);
+  assert.deepEqual([p.hp,p.hand.length,g.pile.length],[2,2,26]);
+});
+
+test('兵粮寸断不影响笑颜，额外出牌阶段再次补满，两次均按回合开始前的体力结算',()=>{
+  const {g,p,q}=table('忠');
+  p.hp=1;
+  g.treatment={owner:q,target:p,pending:[p]};
+  g.pile.push({...card('闪'),suit:'♥'});
+  p.delays.push(card('断粮'));
+  g.offerExtraPlay=function*(){ return true; };
+  const phases=[];
+  run(g,g.turn(p),req=>{
+    if (req.type==='play') {
+      phases.push([p.hp,p.hand.length]);
+      g.discard.push(p.hand.pop());
+      return null;
+    }
+    return bot(g,req);
+  });
+  assert.ok(g.skipDraw);
+  assert.deepEqual(phases,[[5,5],[5,5]]);
+  assert.deepEqual([p.hp,p.hand.length],[1,1]);
 });
 
 test('笑颜仅在自己回合免疫伤害，体力流失照常结算，低于原体力时不会补回',()=>{

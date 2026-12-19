@@ -58,7 +58,7 @@ const ZhuLu = (() => {
     开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
-    笑颜: '锁定技，你的回合开始时，你回复所有体力，并将手牌摸至体力上限。在你的回合内，你免疫所有伤害。出牌阶段结束时，将体力流失至与回合开始前相同。',
+    笑颜: '锁定技，你的出牌阶段开始时，你回复所有体力，并将手牌摸至体力上限。在你的回合内，你免疫所有伤害。出牌阶段结束时，将体力流失至与回合开始前相同。',
     信念: '当你受到大于1的伤害时，若你没有手牌，则此伤害-1，然后你可以弃X张牌令伤害-X。',
     夺刀: '出牌阶段，你可以选择一名装备了武器牌的角色进行拼点。若你赢，你获得其装备区的武器牌。若你没赢，你本回合失去此技能，且若你的装备区有武器牌，其获得该武器牌。',
     秋水: '锁定技，你装备区中装备的武器牌均视为【秋水】。',
@@ -175,7 +175,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'蒙奇·D·路飞【五档】', alias:'草帽小子', portrait:'assets/generals/luffy_gear5.jpg',
-    pack:'人人果实', faction:'贼', baseHp:4, initialHp:3, gender:'男',
+    pack:'人人果实', faction:'贼', baseHp:5, initialHp:4, gender:'男',
     tags:['草帽一伙','人类','能力者'], ability:'打', rarity:'史诗',
     skills:['自由','笑颜','信念','解放'], keywords:['五档路飞','路飞五档','五挡','Luffy'],
     // The captain skill shares its displayed name with Tiger's limited skill.
@@ -3314,6 +3314,7 @@ const ZhuLu = (() => {
         this.tributePartners.clear();
         this.openDoor=null;
         this.ghostSuppressed=null;
+        this.smileHp=null;
         for (const t of this.players) t.inspired = 0;
       }
     }
@@ -3343,15 +3344,11 @@ const ZhuLu = (() => {
         yield this.event('轮到'+p.name+'，因仍为背面朝上，翻回正面并跳过该回合',p,null,{kind:'status',label:'翻回',flip:true});
         return;
       }
+      if (p.skills.includes('笑颜')) this.smileHp=p.hp;
       yield* this.changeForm(p);
       this.record(`轮到 ${p.name} 行动。`);
       if (p.skills.includes('屠心')) return yield* this.heartSlaughter(p);
       yield* this.moveRoom(p);
-      if (p.skills.includes('笑颜')) {
-        this.smileHp=p.hp;
-        if (p.hp<p.max) yield* this.heal(p,p,p.name+' 发动【笑颜】，回复至体力上限',null,{kind:'recover'},p.max-p.hp);
-        if (p.hand.length<p.max) yield* this.drawCards(p,p.max-p.hand.length);
-      }
       yield* this.offerMedicine(p);
       if (!p.alive || this.winner) return;
       yield* this.beforeJudgment(p);
@@ -3371,7 +3368,6 @@ const ZhuLu = (() => {
       this.phase = '出牌';
       if (this.skipPlay) {
         if (yield* this.offerExtraPlay(p)) extra++;
-        yield* this.settleSmile(p);
       } else yield* this.playPhase(p,extra);
       for (let i=1; i<=extra && p.alive && !this.winner; i++) {
         this.extraPlay=true;
@@ -3413,6 +3409,11 @@ const ZhuLu = (() => {
       this.sent=this.stored=false;
       this.phaseUsed.clear();
       yield* this.offerSilence(p);
+      if (p.skills.includes('笑颜')) {
+        if (p.hp<p.max) yield* this.heal(p,p,p.name+' 发动【笑颜】，回复至体力上限',null,{kind:'recover'},p.max-p.hp);
+        if (p.hand.length<p.max) yield* this.drawCards(p,p.max-p.hand.length,'笑颜');
+      }
+      if (!p.alive || this.winner) return;
       if (p.spirits && !p.skills.includes('幽灵')) {
         p.spirits--;
         const c=yield* this.judge(p,'消极');
@@ -3452,7 +3453,6 @@ const ZhuLu = (() => {
 
     *settleSmile(p) {
       const hp=this.smileHp;
-      this.smileHp=null;
       if (hp!==null && p.hp>hp) yield* this.loseHp(p,p.hp-hp,'笑颜');
     }
 
