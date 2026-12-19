@@ -20,9 +20,17 @@ function run(stream,answer=()=>null) {
 }
 const accept=r=>r.title==='门门'?r.options[0]:null;
 
+test('布鲁诺基础体力和上限均为四，船长加一点',()=>{
+  for (const role of '主忠反内') {
+    const p=new Game({general:'布鲁诺',role,random:()=>.32}).players[0];
+    const hp=role==='主'?5:4;
+    assert.deepEqual([p.hp,p.max],[hp,hp]);
+  }
+});
+
 test('布鲁诺入局，主动门门只弃手牌，取消不消耗，手牌越距仍须满足目标和防具限制',()=>{
   const g=table(),[p,,t]=g.players;
-  assert.deepEqual([p.pack,p.faction,p.baseHp,p.gender,p.ability,p.skills],['异世之旅','政',3,'男','特',['门门','酒保']]);
+  assert.deepEqual([p.pack,p.faction,p.baseHp,p.gender,p.ability,p.skills],['异世之旅','政',4,'男','特',['门门','酒保']]);
   const cost=card('闪'),slash=card(),steal=card('夺粮'),delay=card('断粮'),stored=card();
   p.gear=[card('木牛流马')];p.cargo=[stored];
   assert.deepEqual(g.skillTargets(p,'门门'),[]);
@@ -52,16 +60,16 @@ test('其他角色回合的门门取消不计次，防住虚拟杀后额外阶�
   g.active=a;
   p.hand=[card(),card()];
   run(g.attackTargets(b,[p],'攻',1,card()),r=>r.options[0]==='发动'?'发动':null);
-  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[3,false,2]);
+  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-1,false,2]);
   run(g.attackTargets(b,[p],'攻',1,card(),true),accept);
-  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[3,true,1]);
+  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-1,true,1]);
   g.extraPlay=true;
   run(g.playPhase(a));
   run(g.attackTargets(a,[p],'攻',1,card()),accept);
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,p.max-2);
   g.active=b;g.resetTurn();
   run(g.attackTargets(b,[p],'攻',1,card()),accept);
-  assert.deepEqual([p.hp,p.hand.length],[2,0]);
+  assert.deepEqual([p.hp,p.hand.length],[p.max-2,0]);
 });
 
 test('门门对群体、铁索及多目标杀只保护自己，未跳过其他目标',()=>{
@@ -70,7 +78,7 @@ test('门门对群体、铁索及多目标杀只保护自己，未跳过其他�
     g.active=a;p.hand=[card('酒')];
     const c=card(name);a.hand=[c];
     run(g.play(a,c,name==='伏兵'?[]:[p,b]),accept);
-    assert.deepEqual([p.hp,p.linked,p.hand.length],[4,false,0]);
+    assert.deepEqual([p.hp,p.linked,p.hand.length],[p.max,false,0]);
     assert.ok(name==='连营'?b.linked:b.hp===3);
     assert.equal(g.discard.filter(x=>x===c).length,1);
   }
@@ -82,7 +90,7 @@ test('门门能拒绝延时锦囊和普通锦囊，自身回合、技能伤害�
     g.active=a;p.hand=[card('闪'),card('药')];
     const c=card(name);a.hand=[c];
     run(g.play(a,c,[p]),accept);
-    assert.deepEqual([p.hp,p.hand.length,p.delays.length,a.hand.length],[4,1,0,0]);
+    assert.deepEqual([p.hp,p.hand.length,p.delays.length,a.hand.length],[p.max,1,0,0]);
     assert.ok(g.discard.includes(c));
   }
   const g=table(),[p,a]=g.players;
@@ -90,10 +98,10 @@ test('门门能拒绝延时锦囊和普通锦囊，自身回合、技能伤害�
   run(g.attackTargets(a,[p],'攻',1,card()),accept);
   g.active=a;
   run(g.damage(p,a,1,'火'),accept);
-  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[2,false,1]);
+  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-2,false,1]);
   p.hand=[];p.cargo=[card('酒')];
   run(g.attackTargets(a,[p],'攻',1,card()),accept);
-  assert.equal(p.hp,1);
+  assert.equal(p.hp,p.max-3);
 });
 
 test('酒保保留原牌用法和实体牌，酒次数共用，酒杀只加一次',()=>{
@@ -139,7 +147,7 @@ test('酒保转化黑桃毒，公开使用失去体力，寂静暗用不扣',()=
     const poison=card('毒');p.hand=[poison];
     if(silent)g.silence={owner:p,group:[p]};
     run(g.play(p,poison,[],'酒保'));
-    assert.equal(p.hp,silent?4:3);
+    assert.equal(p.hp,silent?p.max:p.max-1);
     assert.ok(g.hasWine(p));
     assert.ok(g.discard.includes(poison));
   }
@@ -170,7 +178,7 @@ test('借刀杀人只在持刀人实际出杀时询问布鲁诺，能弃手牌�
   });
   assert.equal(reasons.length,1);
   assert.match(reasons[0],/火杀/);
-  assert.equal(p.hp,4);
+  assert.equal(p.hp,p.max);
   assert.equal(p.hand.length,0);
   assert.ok(g.discard.includes(slash));
 });
@@ -181,7 +189,7 @@ test('门门防守弃牌取消后正常出闪，仍能在同回合防下一张�
   const dodge=card('闪','♥');
   p.hand=[card('酒'),dodge];
   run(g.strike(t,p,'攻',1,card()),r=>r.type==='reply'?dodge:r.options[0]==='发动'?'发动':null);
-  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[4,1,false]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,1,false]);
   run(g.single(t,p,'单挑'),accept);
-  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[4,0,true]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,0,true]);
 });

@@ -191,7 +191,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'布鲁诺', alias:'蠢牛', portrait:'assets/generals/blueno.jpg',
-    pack:'异世之旅', faction:'政', baseHp:3, gender:'男',
+    pack:'异世之旅', faction:'政', baseHp:4, gender:'男',
     tags:['CP','七水之都','司法岛','人类','能力者'], ability:'特', rarity:'稀有', skills:['门门','酒保']
   });
   const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
