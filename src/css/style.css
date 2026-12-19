@@ -1550,7 +1550,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .seat-row button {
   text-align:left; min-height:42px; padding:2px 4px; color:#62391e; font-weight:600; border-radius:4px;
 }
-.seat-row button:hover { background:#90612410; }
+.seat-row button:disabled { color:var(--faded); cursor:default; }
+.seat-row button:enabled:hover { background:#90612410; }
 .seat-row button span { overflow-wrap:anywhere; line-height:1.25; }
 .seat-row :is(i,img) {
   flex:none; width:30px; height:38px; border-radius:4px; object-fit:cover; border:1px solid #936e40;
@@ -1560,6 +1561,14 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .seat-row i+span { font-weight:400; }
 .seat-row svg { flex:none; margin-left:auto; width:14px; }
+.player-pick {
+  grid-column:1/-1; display:grid; grid-template-columns:1fr minmax(0,55%);
+  align-items:center; gap:0 10px; margin-bottom:10px; padding:5px 12px 8px;
+  border:1px solid #39756655; border-radius:6px; background:#22675310;
+}
+.player-pick strong { justify-content:start; color:#174a40; font:700 16px var(--serif); }
+.player-pick button { color:#174a40; background:#fff9e783; padding:3px 7px; border:1px solid #ad8b5c7d; }
+.player-pick small { grid-column:1/-1; margin:3px 0 0; font-size:12px; color:var(--faded); }
 .seat-list>small { display:block; margin:8px 0 0; line-height:1.55; }
 @media (max-height:630px), (max-width:660px) and (orientation:portrait) {
   .mode-picker { padding:6px 10px 0; }

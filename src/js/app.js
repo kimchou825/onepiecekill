@@ -838,7 +838,7 @@
   }
   function close() {
     const edit = panel.querySelector('[data-back-seats]');
-    if (edit) return showSetup(true,Number(edit.dataset.backSeats));
+    if (edit) return showSetup(true,edit.dataset.backSeats);
     hideTip();
     panel.close();
     if (required) {
@@ -957,18 +957,28 @@
   }
   const {packs} = HeroHistory;
   // Keep the same four cards and identity until a match actually starts.
-  let draft, lineup, human;
+  let draft, lineup, human, playerGeneral;
   const seatLabel = i=>'一二三四五六七八'[i]+'号位';
   const emptyLineup = ()=>identities.map((_,i)=>({role:i?'随机':'主',general:'随机'}));
 
-  const randomSeat = ()=>Math.floor(Math.random()*lineup.length);
+  // A personal pick follows the player to a free seat. Explicit seat picks stay put.
+  const freeSeats = ()=>lineup.flatMap((s,i)=>s.general==='随机' ? [i] : []);
+  const seatGeneral = i=>i===human && lineup[i].general==='随机' ? playerGeneral : lineup[i].general;
+
+  function customOptions() {
+    if (human!==null && lineup[human].general!=='随机') return {lineup,human};
+    const choices = playerGeneral==='随机' ? lineup.map((_,i)=>i) : freeSeats();
+    const seat = human ?? choices[Math.floor(Math.random()*choices.length)];
+    if (playerGeneral==='随机') return {lineup,human:seat};
+    const seats = lineup.map((s,i)=>i===seat ? {...s,general:playerGeneral} : s);
+    return {lineup:seats,human:seat};
+  }
 
   function showNew(hero) {
     draft ??= ZhuLu.regularDraft();
     lineup = emptyLineup();
-    // A library pick needs a concrete seat to show the chosen hero in the lineup.
-    human = hero ? randomSeat() : null;
-    if (hero) lineup[human].general = hero;
+    human = null;
+    playerGeneral = hero || '随机';
     showSetup(!!hero);
   }
 
@@ -1001,15 +1011,30 @@
     }
     panel.querySelector('[data-start]').onclick = ()=>{
       const options = custom
-        ? {lineup,human:human ?? randomSeat()}
+        ? customOptions()
         : {role:draft.role,general:draft.general};
       draft = null;
       start(options);
     };
   }
 
+  function pickButton(key,general,label,disabled=false) {
+    const hero = generals.find(h=>h.name===general);
+    return `<button data-edit-seat="${key}" aria-label="${label}，${general}" ${disabled?'disabled':''}>
+      ${hero?.portrait ? `<img src="${hero.portrait}" alt="">` : '<i>?</i>'}
+      <span>${hero?.name || '随机选将'}</span>${disabled?'':icon('chevron')}
+    </button>`;
+  }
+
   function showSeats() {
     const list = panel.querySelector('.seat-list');
+    const free = freeSeats();
+    const reserved = human===null && playerGeneral!=='随机';
+    const last = reserved && free.length===1 ? free[0] : null;
+    const controlled = human ?? last;
+    const hint = !free.length ? '八席已选满，清空一席武将后可单独选将。'
+      : !reserved ? '可先选武将，开局再抽座位。'
+      : last!==null ? `仅剩${seatLabel(last)}，已为你保留。` : `开局从未选将的 ${free.length} 个座位中随机入座。`;
     const seatOptions = lineup.map(({role},i)=>
       `<option value="${i}" ${i===human?'selected':''}>${seatLabel(i)} · ${roles[role]?.name || '随机'}</option>`).join('');
     const remaining = identities.slice();
@@ -1020,42 +1045,47 @@
       </select></label>
       <button id="reset-seats">重置阵容</button>
       </div>
+      ${human===null ? `<div class="seat-row player-pick">
+        <strong>我的武将</strong>${pickButton('player',playerGeneral,'我的武将',!free.length)}
+        <small>${hint}</small>
+      </div>` : ''}
       <div class="seat-grid seat-labels"><span>座位</span><span>身份</span><span>武将 · 点击选将</span></div>
-      ${lineup.map(({role,general},i)=>{
-        const hero = generals.find(h=>h.name===general);
+      ${lineup.map(({role},i)=>{
         const options = ['随机','忠','反','内'].map(r=>
           `<option value="${r}" ${r===role?'selected':r!=='随机' && !remaining.includes(r)?'disabled':''}>${roles[r]?.name || '随机'}</option>`).join('');
-        return `<div class="seat-grid seat-row ${i===human?'my-seat':''}">
-          <span>${seatLabel(i)}${human===null?'':`<small>${i===human?'我':'人机'}</small>`}</span>
+        return `<div class="seat-grid seat-row ${i===controlled?'my-seat':''}">
+          <span>${seatLabel(i)}${controlled===null?'':`<small>${i===controlled?'我':'人机'}</small>`}</span>
           ${i ? `<select data-seat-role="${i}" aria-label="${seatLabel(i)}身份">${options}</select>`
               : `<strong>${badge('主')}船长</strong>`}
-          <button data-edit-seat="${i}" aria-label="${seatLabel(i)}选将，${general}">
-            ${hero?.portrait ? `<img src="${hero.portrait}" alt="">` : '<i>?</i>'}
-            <span>${hero?.name || '随机选将'}</span>${icon('chevron')}
-          </button>
+          ${pickButton(i,i===last ? playerGeneral : seatGeneral(i),seatLabel(i)+'选将',i===last)}
         </div>`;
       }).join('')}
-      <small>一号位固定为船长。${human===null?'开局时从八席中等概率抽取你的座位。':''}未指定的身份和武将随机分配，武将不重复。</small>`;
+      <small>一号位固定为船长。${human===null && !reserved?'开局时从八席中等概率抽取你的座位。':''}未指定的身份和武将随机分配，武将不重复。</small>`;
     $('human-seat').onchange = e=>{
       human = e.target.value==='random' ? null : Number(e.target.value);
       showSeats();
       $('human-seat').focus({preventScroll:true});
-      list.querySelector('.my-seat')?.scrollIntoView({block:'nearest'});
+      list.querySelector(human===null ? '.player-pick' : '.my-seat')?.scrollIntoView({block:'nearest'});
     };
-    $('reset-seats').onclick = ()=>{ lineup = emptyLineup(); human = null; showSeats(); };
+    $('reset-seats').onclick = ()=>{ lineup = emptyLineup(); human = null; playerGeneral = '随机'; showSeats(); };
     for (const select of list.querySelectorAll('[data-seat-role]')) select.onchange = ()=>{
       const i = Number(select.dataset.seatRole);
       lineup[i].role = select.value;
       showSeats();
       list.querySelector(`[data-seat-role="${i}"]`).focus({preventScroll:true});
     };
-    for (const button of list.querySelectorAll('[data-edit-seat]')) button.onclick = ()=>editSeat(Number(button.dataset.editSeat));
+    for (const button of list.querySelectorAll('[data-edit-seat]')) button.onclick = ()=>editSeat(button.dataset.editSeat);
   }
 
-  function editSeat(i) {
-    const {general,role} = lineup[i];
-    const taken = new Set(lineup.filter((_,j)=>j!==i).map(s=>s.general));
-    modal(seatLabel(i)+' · '+(human===null?'选将':i===human?'我的武将':'人机选将'),`<div class="setup">
+  function editSeat(key) {
+    const personal = key==='player';
+    const i = personal ? null : Number(key);
+    const general = personal ? playerGeneral : seatGeneral(i);
+    const role = personal ? '随机' : lineup[i].role;
+    const taken = new Set(lineup.flatMap((_,j)=>j===i ? [] : [seatGeneral(j)]));
+    if (!personal && human===null) taken.add(playerGeneral);
+    const title = personal ? '我的武将 · 随机座位' : seatLabel(i)+' · '+(human===null?'选将':i===human?'我的武将':'人机选将');
+    modal(title,`<div class="setup">
       <div class="roster">
         <div class="pack-bar"><b>${roles[role]?.name || '随机身份'}</b><button data-hero="随机">随机选将</button></div>
         ${packs.map(pack => {
@@ -1069,13 +1099,17 @@
       </div>
       <div id="brief"></div>
     </div>
-    <div class="launch"><button data-back-seats="${i}">返回阵容</button>
+    <div class="launch"><button data-back-seats="${key}">返回阵容</button>
       <button class="primary" data-confirm-seat>确认选将</button></div>`);
     setupPicker(general,role);
     panel.querySelector('[data-back-seats]').onclick = close;
     panel.querySelector('[data-confirm-seat]').onclick = ()=>{
-      lineup[i].general = selectedHero;
-      showSetup(true,i);
+      if (personal) playerGeneral = selectedHero;
+      else {
+        lineup[i].general = selectedHero;
+        if (i===human || selectedHero===playerGeneral || !freeSeats().length) playerGeneral = '随机';
+      }
+      showSetup(true,key);
     };
   }
 
