@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,bot,deck,playable,range,limit,slot}=require('../src/js/game');
+const {Game,bot,deck,playable,range,limit}=require('../src/js/game');
 
 function card(name) {
   const found=deck.find(c=>c.name===name);
@@ -76,45 +76,130 @@ test('坚城能出杀、响应闪，存牌不计手牌，使用后范围立即�
   assert.equal(g.isHidden(dodge,q),false);
 });
 
-test('同类装备并存，原范围取最长武器，公开的坚城武器仍不能借刀或夺刀',()=>{
-  const [g,p,q,r,s]=setup();
-  place(g,p,card('青釭剑'));
-  g.resetTurn();
-  place(g,p,card('诸葛连弩'));
-  assert.equal(range(p),4);
+test('坚城只允许非装备手牌，装备不能通过选牌或人机决策入城',()=>{
+  const [g,p]=setup();
+  const blade=card('诸葛连弩'),dodge=card('闪');
+  p.hand=[blade];
+  assert.deepEqual(g.skillTargets(p,'坚城'),[]);
+  assert.throws(()=>g.activate(p,'坚城',p).next(),/技能或目标无效/);
+  assert.equal(bot(g,{type:'play',p}).card,blade);
+  p.hand.push(dodge);
+  run(g,g.activate(p,'坚城',p),req=>{
+    assert.deepEqual(req.options,[dodge]);
+    return blade;
+  });
+  assert.equal(p.fortified,false);
+  run(g,g.activate(p,'坚城',p));
+  assert.deepEqual(p.fortress,[dodge]);
+  assert.deepEqual(p.hand,[blade]);
+  assert.equal(limit(p),1);
+});
+
+test('头目同栏不替换，可超过五件，武器效果并存，坦克在最长武器上加成',()=>{
+  const [g,p,q,r]=setup();
+  const items=['诸葛连弩','青釭剑','古锭刀','麒麟弓','藤甲','绝影'].map(card);
+  for (const c of items) {
+    p.hand.push(c);
+    run(g,g.play(p,c,[]));
+  }
+  assert.deepEqual(p.gear,items);
+  assert.equal(range(p),5);
   assert.equal(limit(p),Infinity);
-  assert.equal(slot(p,'武器'),undefined);
-  assert.ok(g.visibleEffect(p,'诸葛连弩',q));
-  assert.ok(!g.plan(q,card('借势')).targets.includes(p));
+  place(g,p,card('闪'));
+  assert.equal(range(p),6);
+  r.gear=[card('藤甲')];
+  const attack=card('攻');
+  p.hand=[attack];
+  assert.ok(g.plan(p,attack).targets.includes(r));
+  run(g,g.play(p,attack,[r]));
+  assert.equal(r.hp,2);
+  const old=card('倚天剑'),newer=card('丈八蛇矛');
+  run(g,g.equip(q,old));
+  run(g,g.equip(q,newer));
+  assert.deepEqual(q.gear,[newer]);
+  assert.ok(g.discard.includes(old));
+  const clear=card('七星宝刀');
+  run(g,g.equip(p,clear));
+  assert.deepEqual(p.gear,[clear]);
+  assert.equal(p.fortress.length,1);
+});
+
+for (const skill of ['借刀杀人','夺刀']) {
+  test(skill+'由发动者指定一把明置武器，首件暗装不遮蔽其他武器',()=>{
+    const [g,p,q,r]=setup();
+    const hidden=card('青釭剑'),first=card('古锭刀'),second=card('麒麟弓');
+    p.gear=[hidden,first,second];
+    g.concealed.set(hidden,[p]);
+    g.active=q;
+    let stream;
+    if (skill==='夺刀') {
+      q.skills=['夺刀','秋水'];
+      q.hand=[{...card('闪'),rank:'K'}];
+      p.hand=[{...card('闪'),rank:'A'}];
+      assert.ok(g.skillTargets(q,'夺刀').includes(p));
+      stream=g.activate(q,'夺刀',p);
+    } else {
+      const trick=card('借势');
+      q.hand=[trick];
+      assert.ok(g.plan(q,trick).victims.get(p).includes(r));
+      stream=g.play(q,trick,[p,r]);
+    }
+    let asked=0;
+    run(g,stream,req=>{
+      if (!req.options.includes(second)) return req.options[0];
+      assert.equal(req.title,skill);
+      assert.equal(req.p,q);
+      assert.deepEqual(req.options,[first,second]);
+      asked++;
+      return second;
+    });
+    assert.equal(asked,1);
+    assert.deepEqual(p.gear,[hidden,first]);
+    assert.deepEqual(q.hand,[second]);
+    assert.equal(range(p),2);
+    assert.ok(g.isHidden(hidden,q));
+  });
+}
+
+test('头目暗置武器对静组内可见，仍不能作为明置武器取得',()=>{
+  const [g,p,q]=setup();
+  const hidden=card('青釭剑'),shown=card('古锭刀');
+  p.gear=[hidden];
+  g.concealed.set(hidden,[p,q]);
   g.active=q;
   q.skills=['夺刀'];
   q.hand=[card('闪')];
   p.hand=[card('攻')];
+  assert.ok(g.visibleEffect(p,'青釭剑',q));
   assert.ok(!g.skillTargets(q,'夺刀').includes(p));
-  g.active=p;
-  p.gear=[card('古锭刀')];
-  r.gear=[card('藤甲')];
-  assert.ok(g.plan(p,p.hand[0]).targets.includes(r));
-  run(g,g.play(p,p.hand[0],[r]));
-  assert.equal(r.hp,2);
-  p.gear=[card('麒麟弓')];
-  assert.equal(range(p),7);
-  assert.equal(g.distance(p,s),3);
+  assert.ok(!g.plan(q,card('借势')).targets.includes(p));
+  p.gear.push(shown);
+  assert.deepEqual(g.claimableWeapons(p,q),[shown]);
 });
 
-test('坚城明置防具阻止选人，结算时与明装防具同时生效，船只距离叠加',()=>{
+test('头目收到折戟时保留原武器和攻击范围',()=>{
+  const [g,p,q]=setup();
+  const long=card('麒麟弓'),gift=card('折戟');
+  p.gear=[long];
+  q.hand=[gift];
+  g.active=q;
+  run(g,g.send(q,gift,p,'赠予'));
+  assert.deepEqual(p.gear,[long,gift]);
+  assert.equal(range(p),5);
+});
+
+test('头目多件防具同时生效，船只距离叠加',()=>{
   const [g,p,q,r]=setup();
-  place(g,p,card('藤甲'));
-  p.gear=[card('白银狮子')];
+  run(g,g.equip(p,card('白银狮子')));
+  run(g,g.equip(p,card('藤甲')));
   const slash=card('攻');
   q.hand=[slash];
   assert.ok(!g.plan(q,slash).targets.includes(p));
   assert.equal(g.equipmentName(p,'藤甲',q),'藤甲');
   run(g,g.damage(p,q,2,'火'));
   assert.equal(p.hp,3);
-  p.gear=[card('绝影')];
-  g.resetTurn();
-  place(g,p,card('的卢'));
+  run(g,g.equip(p,card('绝影')));
+  run(g,g.equip(p,card('的卢')));
   assert.equal(g.distance(r,p),4);
   r.skills=['穿梭'];
   assert.equal(g.distance(r,p),1);
@@ -216,18 +301,25 @@ test('濒死优先用坚城里的桃自救，随后按存活体力检查上限',
   assert.ok(g.discard.includes(peach));
 });
 
-test('城中的木牛流马可存牌但不能转移，超限弃置后清空木牛存牌',()=>{
+test('信鸽与木牛流马同栏生效，坚城缩容不影响装备和存牌',()=>{
   const [g,p]=setup();
-  const ox=card('木牛流马'),dodge=card('闪');
-  place(g,p,ox);
+  const ox=card('木牛流马'),pigeon=card('信鸽'),dodge=card('闪');
+  run(g,g.equip(p,ox));
+  run(g,g.equip(p,pigeon));
   p.hand.push(dodge);
   assert.ok(g.modes(p,dodge).includes('木牛流马'));
-  run(g,g.store(p,dodge),()=>assert.fail('不能询问转移'));
-  assert.deepEqual(p.cargo,[dodge]);
-  g.resetTurn();
+  assert.ok(g.modes(p,dodge).includes('信鸽'));
+  run(g,g.store(p,dodge),()=>null);
   place(g,p,card('酒'));
-  run(g,g.loseHp(p,2,'测试'),()=>[ox]);
-  assert.equal(p.cargo.length,0);
+  g.resetTurn();
+  const attack=card('攻');
+  place(g,p,attack);
+  run(g,g.loseHp(p,2,'测试'),()=>[attack]);
+  assert.deepEqual(p.gear,[ox,pigeon]);
+  assert.deepEqual(p.cargo,[dodge]);
+  assert.equal(p.fortress.length,1);
+  run(g,g.drop(p,[ox]));
+  assert.deepEqual(p.gear,[pigeon]);
   assert.ok(g.discard.includes(ox) && g.discard.includes(dodge));
 });
 
@@ -248,11 +340,11 @@ test('坦克不影响信念，伤害被完全防止后也恢复锁定技',()=>{
 test('双藤甲累计增加火伤，双八卦阵按需依次判定，青釭剑无视全部防具',()=>{
   const [g,p,q]=setup();
   p.gear=[card('藤甲')];
-  place(g,p,card('藤甲'));
+  run(g,g.equip(p,card('藤甲')));
   run(g,g.damage(p,q,1,'火'));
   assert.equal(p.hp,1);
   p.gear=[card('八卦阵')];
-  p.fortress=[card('八卦阵')];
+  run(g,g.equip(p,card('八卦阵')));
   g.pile=[card('闪'),{...card('闪'),suit:'♥'},{...card('闪'),suit:'♠'}];
   assert.equal(run(g,g.reply(p,'闪','响应',q)),true);
   assert.equal(g.pile.length,1);
@@ -262,7 +354,7 @@ test('双藤甲累计增加火伤，双八卦阵按需依次判定，青釭剑�
 
 test('静组内看得见坚城，组外看不到牌面与回放，放毒不流失体力',()=>{
   const [g,viewer,p,owner]=setup();
-  p.skills=['坚城'];
+  p.skills=['坚城','头目'];
   g.active=p;
   g.silence={owner,group:[owner,p]};
   const poison=card('毒');
@@ -273,7 +365,7 @@ test('静组内看得见坚城，组外看不到牌面与回放，放毒不流�
   assert.ok(!g.log.some(e=>e.text.includes('毒') || e.cardId===poison.id));
   g.resetTurn();
   const armor=card('藤甲');
-  place(g,p,armor);
+  run(g,g.equip(p,armor));
   g.silence=null;
   assert.ok(g.plan(viewer,card('攻')).targets.includes(p));
   assert.equal(g.equipmentName(p,'藤甲',viewer),'暗置装备');
@@ -287,15 +379,15 @@ test('静组内看得见坚城，组外看不到牌面与回放，放毒不流�
 test('公开放置清除旧暗置记录，放毒扣血后立即重新检查容量',()=>{
   const [g,p,q]=setup();
   p.hp=3;
-  const armor=card('藤甲'),poison=card('毒');
-  g.concealed.set(armor,[p]);
-  place(g,p,armor);
-  assert.ok(!g.isHidden(armor,q));
+  const dodge=card('闪'),poison=card('毒');
+  g.concealed.set(dodge,[p]);
+  place(g,p,dodge);
+  assert.ok(!g.isHidden(dodge,q));
   g.resetTurn();
   p.hand=[poison];
   assert.notEqual(bot(g,{type:'play',p})?.skill,'坚城');
   run(g,g.activate(p,'坚城',p),req=>req.type==='pick' ? poison : [poison]);
   assert.equal(p.hp,2);
-  assert.deepEqual(p.fortress,[armor]);
+  assert.deepEqual(p.fortress,[dodge]);
   assert.ok(g.discard.includes(poison));
 });

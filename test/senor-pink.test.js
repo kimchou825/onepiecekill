@@ -44,7 +44,7 @@ test('游泳只放宽用牌距离，不改实际距离、攻击范围和杀的�
 test('游泳认可暗装，保留防具效果，不计坚城牌、判定牌和木牛存牌',()=>{
   const [g,p,,,far]=table();
   const armor=card('藤甲');
-  far.fortress=[card('青釭剑')];
+  far.fortress=[card('闪')];
   far.delays=[card('围城')];
   far.cargo=[card('闪')];
   assert.equal(g.swimReach(p,far),false);

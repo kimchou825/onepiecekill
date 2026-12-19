@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedGear, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
@@ -258,8 +258,10 @@
   function gearStrip(p) {
     if (!p.gear.length) return '';
     return '<span class="gear-strip" aria-hidden="true">'+equipmentSlots.map(key=>{
-      const c = game.visibleGear(p,key);
-      return `<i${c ? ' class="filled"' : ''}>${c ? slotMarks[key] : '·'}</i>`;
+      const count = game.visibleGears(p,key).length;
+      if (!count) return '<i>·</i>';
+      const mark = count===1 ? slotMarks[key] : slotMarks[key].replace('1','')+count;
+      return `<i class="filled${count>1 ? ' stacked' : ''}">${mark}</i>`;
     }).join('')+'</span>';
   }
   function gearSummary(p) {
@@ -268,20 +270,22 @@
   }
   function gearPanel(p) {
     const hidden = p.gear.filter(c=>game.isHidden(c)).length;
-    const cells = equipmentSlots.map(key=>{
-      const c = game.visibleGear(p,key);
+    const cells = equipmentSlots.flatMap(key=>{
+      const visible = game.visibleGears(p,key);
+      return visible.length ? visible.map(c=>[key,c]) : [[key,null]];
+    }).map(([key,c])=>{
       const label = `<span>${slotLabel(key)}</span>`;
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
       const name = gearName(p,c);
       const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.timeCost ? '时间 · ' : c.writing ? '文书 · ' : '')+cardName(name);
       const effect = name==='秋水' ? autumnBlade.text : cards[c.name].text;
-      return `<button data-inspect="${c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : ''}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
+      return `<button data-slot="${key}" data-inspect="${c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : ''}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
         ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
       </button>`;
     }).join('');
     return `<section class="gear-panel">
-      <header>装备区 · ${p.gear.length}/${equipmentSlots.length}${hidden ? '　暗置 '+hidden+' 件' : ''}
-      <small>${p.gear.length>hidden ? '点装备查看牌效' : '每栏限一件'}</small></header>
+      <header>装备区 · ${p.gear.length}${unlimitedGear(p) ? ' 件 · 不限' : '/'+equipmentSlots.length}${hidden ? '　暗置 '+hidden+' 件' : ''}
+      <small>${p.gear.length>hidden ? '点装备查看牌效' : unlimitedGear(p) ? '同栏可叠加' : '每栏限一件'}</small></header>
       <div class="gear-slots">${cells}</div>
     </section>`;
   }
@@ -289,6 +293,7 @@
     const key = cards[c.name].slot;
     if (gearName(p,c)==='秋水') return '装备后视为【秋水】 · 攻击距离 '+autumnBlade.range;
     if (c.name==='七星宝刀') return '武器 · 将清空其余装备和判定区';
+    if (unlimitedGear(p)) return slotLabel(key)+' · 追加装备';
     const old = game.visibleGear(p,key);
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
@@ -644,7 +649,7 @@
       return ['服毒',cost+' · '+(targets.length ? '桃 → '+targets[0].name : '选择【桃】的目标')];
     }
     if (!mode && me.hand.includes(c)) {
-      if (c.name==='信鸽' && !slot(me,'宝具') && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
+      if (c.name==='信鸽' && (unlimitedGear(me) || !slot(me,'宝具')) && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
       const pigeon = game.visibleEffect(me,'信鸽',me);
       if (c.name==='毒') {
         const options = [];
@@ -692,7 +697,7 @@
     }
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
-    if (mode === '木牛流马') return [mode,me.fortress.some(c=>c.name==='木牛流马') ? '暗存手牌，坚城中的宝具不可转移' : '确认暗存这张手牌，随后可转移宝具和存牌'];
+    if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
@@ -1422,7 +1427,7 @@
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
-            ${p.cargo.length && !game.isHidden([...p.gear,...p.fortress].find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
+            ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
             ${distance}
           </dl>
@@ -1505,7 +1510,7 @@
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <p>多目标锦囊逐人结算【无懈可击】。「本次放弃」只跳过当前询问。「跳过其他人」只跳过这张锦囊对其他角色的无懈和反无懈询问，不消耗手牌。轮到你自己时照常询问。</p>
       <h3>装备区</h3>
-      <p>每人最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
+      <p>通常最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。【头目】允许同栏装备多件，武器攻击范围取最大值。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
       <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
       <p>选中【杀】时，能抵挡此牌的可见防具会标出「×」，该角色不可选。看不见的防具不影响选人，结算时仍生效。【仁王盾】挡黑色杀，【藤甲】挡普通杀和刺杀。【青釭剑】忽略防具。装备【朱雀羽扇】时，可先点「转火杀」再选目标。</p>
       <h3>混合牌库</h3>

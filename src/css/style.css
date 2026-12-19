@@ -1882,6 +1882,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   color:#d5c7a4b8; text-shadow:none;
 }
 .gear-strip i { font-style:normal; text-align:center; }
+.gear-strip i.stacked { display:grid; place-items:center; font-size:min(8cqw,12px); letter-spacing:-.06em; }
 .gear-strip i+i { border-left:1px solid #e3c18759; }
 .gear-strip .filled { background:#644025bc; color:#fff2cb; }
 .gear-strip i:nth-child(3),.gear-strip i:nth-child(4) {
@@ -1911,8 +1912,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .gear-slots > div { background:#ad8c5520; border-color:#b7966d85; color:#88755a; }
 .gear-slots span { font-size:clamp(10px,3.45cqw,13px); line-height:1.9; background:#7a613d19; }
 .gear-slots button span { color:#fff2cf; background:#674022; }
-.gear-slots button:is(:nth-child(3),:nth-child(4)) span { background:#235c58; }
-.gear-slots button:last-child span { background:#614268; }
+.gear-slots button[data-slot$="船"] span { background:#235c58; }
+.gear-slots button[data-slot="宝具"] span { background:#614268; }
 .gear-slots strong {
   display:grid; place-items:center; flex:1; min-height:2.8em;
   padding:4px 2px 0; overflow-wrap:anywhere; text-wrap:balance;

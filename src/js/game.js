@@ -36,7 +36,8 @@ const ZhuLu = (() => {
     永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复原武将牌。恢复体力至3并摸3张牌。然后你获得技能【屠心】。',
     心脏:'领袖技，出牌阶段每回合限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
     屠心:'锁定技，你的回合开始时，所有拥有“屠”标记的角色失去X点体力，然后你死亡（X为其屠标记的数量）。',
-    坚城:'出牌阶段每回合限一次，你可以将一张手牌正面朝上置于武将牌上，你可以将这些牌如手牌般使用或打出，若其中含有装备牌，则视为你拥有此装备效果。（武将牌上的牌上限为体力值的一半，向上取整）。',
+    坚城:'出牌阶段每回合限一次，你可以将一张手牌中的非装备牌正面朝上置于武将牌上，你可以将这些牌如手牌般使用或打出。（武将牌上的牌上限为体力值的一半，向上取整）。',
+    头目:'锁定技，你的装备区没有装备数量限制。',
     坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的玩家造成伤害时，令其所有锁定技无效。（X为你武将牌上牌的数量，Y为你原本的攻击距离）',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你武将牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的武将牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的武将牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
@@ -218,7 +219,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'卡彭·贝基', alias:'匪帮', portrait:'assets/generals/bege.jpg',
     pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
-    tags:['火焰坦克海贼团','BIG MOM海贼团','人类','超新星','能力者'], ability:'射', rarity:'史诗', skills:['坚城','坦克','匪帮']
+    tags:['火焰坦克海贼团','BIG MOM海贼团','人类','超新星','能力者'], ability:'射', rarity:'史诗', skills:['坚城','头目','坦克','匪帮']
   });
   generals.push({
     name:'特拉法尔加·罗', alias:'死亡外科医生', portrait:'assets/generals/law.jpg',
@@ -266,13 +267,13 @@ const ZhuLu = (() => {
   const armor = p => slot(p,'防具')?.name;
   const blocksSlash = (protection,element,suit) =>
     (protection === '藤甲' && element === '普通') || (protection === '仁王盾' && black(suit));
-  // slot() always describes a physical equipment zone. Effects can also come from 坚城.
-  const effects = p => p.fortress.length ? p.gear.concat(p.fortress.filter(c=>cards[c.name].slot)) : p.gear;
-  const has = (p,name) => effects(p).some(c => gearName(p,c)===name);
-  const shipCount = (p,key) => effects(p).filter(c=>cards[c.name].slot===key).length;
+  const canFortify = c => !cards[c.name].slot;
+  const unlimitedGear = p => p.skills.includes('头目');
+  const has = (p,name) => p.gear.some(c => gearName(p,c)===name);
+  const shipCount = (p,key) => p.gear.filter(c=>cards[c.name].slot===key).length;
   function baseRange(p) {
     let longest;
-    for (const c of effects(p)) {
+    for (const c of p.gear) {
       if (cards[c.name].slot!=='武器') continue;
       const reach=gearName(p,c)==='秋水' ? autumnBlade.range : cards[c.name].range;
       longest=Math.max(longest ?? 0,reach);
@@ -669,9 +670,10 @@ const ZhuLu = (() => {
       return Math.ceil(Math.max(0,p.hp)/2)+this.tankCrew(p);
     }
     *fortify(p) {
-      const reason=this.quietPlay ? '寂静 · 暗置一张手牌，仅有“静”的角色可见。' :
-        '选择一张手牌正面朝上置于武将牌上。公开放入【毒】会失去体力。';
-      const card=yield* this.choose(p,'坚城',reason,p.hand.slice(),fortressChoice(this,p),true);
+      const reason=this.quietPlay ? '寂静 · 暗置一张非装备手牌，仅有“静”的角色可见。' :
+        '选择一张非装备手牌正面朝上置于武将牌上。公开放入【毒】会失去体力。';
+      const pool=p.hand.filter(canFortify);
+      const card=yield* this.choose(p,'坚城',reason,pool,fortressChoice(this,p,pool),true);
       if (!card) return;
       p.fortified=true;
       p.fortress.push(remove(p.hand,card));
@@ -698,7 +700,6 @@ const ZhuLu = (() => {
       }
       this.discard.push(...removed);
       yield this.event(p.name+' 弃置了【坚城】中超出上限的 '+excess+' 张牌',p,null,null,removed);
-      for (const c of removed) if (cards[c.name].slot) yield* this.lostGear(p,c);
     }
     skillTargets(p,skill) {
       if (this.phase !== '出牌' || this.active !== p || (this.skipPlay && !this.extraPlay) || !p.alive ||
@@ -707,7 +708,7 @@ const ZhuLu = (() => {
         if (p!==this.lord || this.heartUsed || !this.heartCosts(p).length) return [];
         return this.skillRecipients(p).filter(t=>t!==p && t.hp<t.max && t.tags.includes('心脏海贼团'));
       }
-      if (skill==='坚城') return !p.fortified && p.hand.length && p.fortress.length<this.fortressLimit(p) ? [p] : [];
+      if (skill==='坚城') return !p.fortified && p.hand.some(canFortify) && p.fortress.length<this.fortressLimit(p) ? [p] : [];
       if (skill==='门门') return p.hand.length ? [p] : [];
       if (skill==='消极' || skill==='炸弹') {
         if (!p.spirits || this.phaseUsed.has(skill) || (skill==='消极' && !p.hand.length)) return [];
@@ -721,7 +722,7 @@ const ZhuLu = (() => {
       }
       if (skill === '夺刀') {
         if (this.disarmLost || !p.hand.length) return [];
-        return this.skillRecipients(p).filter(t=>t!==p && t.hand.length && this.visibleGear(t,'武器',p));
+        return this.skillRecipients(p).filter(t=>t!==p && t.hand.length && this.claimableWeapons(t,p).length);
       }
       if (skill === '寻医') return this.skillRecipients(p).filter(t => t.hp === 1);
       if (skill === '藏孤') return this.skillRecipients(p).filter(t => t !== p && (t.hp === 1 || !t.hand.length));
@@ -842,7 +843,7 @@ const ZhuLu = (() => {
       const silent=this.quietPlay, visible=!this.quietFor();
       if (!p.alive || !t.alive || this.winner) return;
       const from=won ? t : p, to=won ? p : t;
-      const blade=slot(from,'武器');
+      const blade=won ? (yield* this.chooseWeapon(p,from,'夺刀')) : slot(from,'武器');
       if (!blade) return;
       if (won && !silent && !this.concealed.has(blade)) this.signal(p,t,loss(this,p,t,blade)<0);
       remove(from.gear,blade);
@@ -1364,20 +1365,33 @@ const ZhuLu = (() => {
       return !!audience && !audience.includes(viewer);
     }
     // Targeting uses the actor's view. Equipment effects use the actual slot.
+    visibleGears(p,key,viewer = this.players[0]) {
+      return p.gear.filter(c=>cards[c.name].slot===key && !this.isHidden(c,viewer));
+    }
     visibleGear(p,key,viewer = this.players[0]) {
-      const card = slot(p,key);
-      return card && !this.isHidden(card,viewer) ? card : null;
+      return this.visibleGears(p,key,viewer)[0] || null;
+    }
+    claimableWeapons(from,viewer) {
+      const weapons=this.visibleGears(from,'武器',viewer);
+      // 头目的暗装即使对同组可见，也不属于可取得的明置武器。
+      return unlimitedGear(from) ? weapons.filter(c=>!this.concealed.has(c)) : weapons;
+    }
+    *chooseWeapon(p,from,title) {
+      const options=this.claimableWeapons(from,p);
+      if (options.length<2) return options[0];
+      return yield* this.choose(p,title,'选择要获得的一张武器牌。',options,preferredWeapon(this,p,from,options));
     }
     visibleEffect(p,name,viewer = this.players[0]) {
-      return effects(p).some(c=>gearName(p,c)===name && !this.isHidden(c,viewer));
+      return p.gear.some(c=>gearName(p,c)===name && !this.isHidden(c,viewer));
     }
     slashBlocker(p,q,element,suit,visibleOnly=false) {
       if (has(p,'青釭剑')) return null;
-      return effects(q).find(c=>(!visibleOnly || !this.isHidden(c,p)) && blocksSlash(c.name,element,suit));
+      return q.gear.find(c=>(!visibleOnly || !this.isHidden(c,p)) && blocksSlash(c.name,element,suit));
     }
     equipmentName(p,name,viewer = this.players[0]) {
-      const gear = effects(p).find(c => c.name === name);
-      return this.isHidden(gear,viewer) ? '暗置装备' : gearName(p,gear) || name;
+      const gear = p.gear.find(c => c.name===name && !this.isHidden(c,viewer));
+      if (gear) return gearName(p,gear);
+      return p.gear.some(c=>c.name===name) ? '暗置装备' : name;
     }
     quietFor(viewer = this.players[0]) {
       return this.quietPlay && !this.hasSilence(viewer);
@@ -1718,7 +1732,7 @@ const ZhuLu = (() => {
       if (name === '借势') {
         const victims = new Map();
         for (const holder of this.living) {
-          if (holder === p || !this.visibleGear(holder,'武器',p) || !this.canTarget(p,holder,name,stored)) continue;
+          if (holder === p || !this.claimableWeapons(holder,p).length || !this.canTarget(p,holder,name,stored)) continue;
           const inRange = this.inReach(holder,p);
           if (inRange.length) victims.set(holder,inRange);
         }
@@ -1876,7 +1890,7 @@ const ZhuLu = (() => {
     *escort(target) {
       for (const guard of this.order(target)) {
         if (target.resting || guard === target || !guard.skills.includes('护航')) continue;
-        if (!effects(target).some(c => isShip(c) && !this.isHidden(c,guard))) continue;
+        if (!target.gear.some(c => isShip(c) && !this.isHidden(c,guard))) continue;
         const dodge = yield* this.reply(guard,'闪',`护航 · 可替${target.name}打出【闪】`,target,{escort:true});
         if (!dodge) continue;
         this.signal(guard,target,true);
@@ -1895,7 +1909,7 @@ const ZhuLu = (() => {
     *reply(p, need, reason, other, context = {}) {
       if (this.quietFor(p)) reason = reason.replace(/「[^」]+」/g,'暗牌');
       if (need === '闪' && !context.escort && !context.ignore) {
-        const diagrams=effects(p).filter(c=>c.name==='八卦阵');
+        const diagrams=p.gear.filter(c=>c.name==='八卦阵');
         for (const [i,diagram] of diagrams.entries()) {
           if (!p.alive || this.winner) return false;
           const prompt=diagrams.length>1 ? '是否发动第 '+(i+1)+' 张八卦阵判定？' : '是否先尝试判定？';
@@ -2552,7 +2566,7 @@ const ZhuLu = (() => {
       if (n>0 && p.skills.includes('硬汉')) n+=p.toughCount;
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
-      if (!options.ignore && element==='火') n+=effects(p).filter(c=>c.name==='藤甲').length;
+      if (!options.ignore && element==='火') n+=p.gear.filter(c=>c.name==='藤甲').length;
       const fur = p.skills.includes('毛皮');
       const monster=p.rumble==='怪物' && !p.tankMuted;
       if (fur || monster) {
@@ -2673,7 +2687,7 @@ const ZhuLu = (() => {
 
     *store(p,card) {
       if (!this.modes(p,card).includes('木牛流马')) throw new Error('不能存牌');
-      const treasure = effects(p).find(c=>c.name==='木牛流马');
+      const treasure = p.gear.find(c=>c.name==='木牛流马');
       const label = this.equipmentName(p,treasure.name);
       this.stored = true;
       p.cargo.push(remove(p.hand,card));
@@ -2743,7 +2757,7 @@ const ZhuLu = (() => {
       if (this.quietPlay) this.conceal(card);
       const key = cards[card.name].slot;
       if (!equipmentSlots.includes(key)) throw new Error('无效的装备栏');
-      const old = slot(p,key);
+      const old = unlimitedGear(p) ? null : slot(p,key);
       if (old) {
         yield* this.drop(p,[old]);
         // Publicly discarded cargo can kill the wearer before replacement.
@@ -3057,7 +3071,9 @@ const ZhuLu = (() => {
           const hit = !unanswerable && (yield* this.reply(q,'攻','攻击'+victim.name+'，或把武器交给'+p.name,victim,{forced:true,borrowed:true}));
           if (hit) yield* this.attackTargets(q,[victim],this.playName(q,hit),this.attackPower(q),hit);
           else if (q.alive && weapon(q)) {
-            const c = remove(q.gear,slot(q,'武器'));
+            const c = yield* this.chooseWeapon(p,q,'借势');
+            if (!c) break;
+            remove(q.gear,c);
             if (c.writing) {
               yield this.event(q.name+' 的虚拟武器被移除',q);
               break;
@@ -3579,14 +3595,25 @@ const ZhuLu = (() => {
       const exposed = viewer===t && !g.quietPlay && !g.hasSilence(t);
       return 5+2*t.cargo.length+(exposed ? 10*t.cargo.filter(x=>x.name==='毒').length : 0);
     }
+    return equipmentValue(g,viewer,t,c);
+  }
+
+  function equipmentValue(g,viewer,t,c) {
+    // 折戟不替换头目的其他武器，保留较长的攻击范围。
+    if (c.name==='折戟' && unlimitedGear(t) && g.visibleGears(t,'武器',viewer).some(w=>cards[w.name].range>0)) return 0;
     return gearPower(t,c);
+  }
+
+  function preferredWeapon(g,viewer,t,options=g.claimableWeapons(t,viewer)) {
+    const sign=threat(g,viewer,t)<0 ? -1 : 1;
+    return options.slice().sort((a,b)=>sign*(loss(g,viewer,t,b)-loss(g,viewer,t,a)))[0];
   }
 
   function equipGain(g,viewer,t,c) {
     const clears=gearName(t,c)==='七星宝刀';
-    let gain=gearPower(t,c);
+    let gain=equipmentValue(g,viewer,t,c);
     for (const old of t.gear) {
-      if (clears || (!g.isHidden(old,viewer) && cards[old.name].slot===cards[c.name].slot))
+      if (clears || (!unlimitedGear(t) && !g.isHidden(old,viewer) && cards[old.name].slot===cards[c.name].slot))
         gain-=loss(g,viewer,t,old);
     }
     if (clears) for (const delay of t.delays) gain-=loss(g,viewer,t,delay);
@@ -3836,10 +3863,9 @@ const ZhuLu = (() => {
     let exposed=0;
     for (const t of g.living) {
       if (t===p || !g.canTarget(p,t)) continue;
-      const shield=g.equipmentName(t,armor(t),p);
-      if (shield==='藤甲') continue;
+      if (g.visibleEffect(t,'藤甲',p)) continue;
       if (threat(g,p,t)<0) return false;
-      if (t.hand.length<=2 && t.hp>=2 && shield!=='白银狮子') exposed++;
+      if (t.hand.length<=2 && t.hp>=2 && !g.visibleEffect(t,'白银狮子',p)) exposed++;
     }
     // Once transformed, even a single remaining enemy may be worth hitting.
     return p.rumble==='怪物' || exposed>=2;
@@ -3856,10 +3882,10 @@ const ZhuLu = (() => {
     const t=play.targets[0];
     // Both the form's distance bonus and Jump disappear on transformation.
     if (def.attack && !g.mirrorReach(p,t) && g.distance(p,t,[])>range(p)) return false;
-    const shield=def.attack && has(p,'青釭剑') ? null : g.equipmentName(t,armor(t),p);
-    if (shield==='白银狮子') return false;
+    const shields=def.attack && has(p,'青釭剑') ? [] : g.visibleGears(t,'防具',p);
+    if (shields.some(c=>c.name==='白银狮子')) return false;
     const base=1+p.inspired+Number(!!def.attack && g.hasWine(p))+
-      Number(def.attack==='火' && shield==='藤甲' || name==='单挑' && shield==='引蜂衣');
+      shields.filter(c=>def.attack==='火' && c.name==='藤甲' || name==='单挑' && c.name==='引蜂衣').length;
     const finish=t.hp===base+1 && t.hand.length<=2;
     if (finish && (t===g.lord || !t.hand.length)) return true;
     if (p.hp<=2 || fresh<2 || t.hp<=base) return false;
@@ -4030,15 +4056,14 @@ const ZhuLu = (() => {
   }
 
   function fortressValue(g,p,c) {
-    if (cards[c.name].slot) return gearPower(p,c)+(has(p,c.name) && !isShip(c) && !p.fortress.includes(c) ? -5 : 1);
     if (c.name==='毒') return -1;
     return value(g,p,c);
   }
-  function fortressChoice(g,p) {
+  function fortressChoice(g,p,pool=p.hand.filter(canFortify)) {
     // Only stow poison when silence prevents the public hand-loss penalty.
-    const priority=c=>c.name==='毒' ? (g.quietPlay ? 6 : 0) : cards[c.name].slot ? fortressValue(g,p,c) :
+    const priority=c=>c.name==='毒' ? (g.quietPlay ? 6 : 0) :
       ['闪','驳令','药','酒'].includes(c.name) ? 3 : 1;
-    return p.hand.filter(c=>priority(c)>0).sort((a,b)=>priority(b)-priority(a))[0] || null;
+    return pool.filter(c=>priority(c)>0).sort((a,b)=>priority(b)-priority(a))[0] || null;
   }
 
   function bot(g, request) {
@@ -4048,7 +4073,7 @@ const ZhuLu = (() => {
     if (type === 'reply') {
       const friendly = threat(g,p,other) < 0;
       if ((request.escort || request.need === '药') && !friendly) return null;
-      if (request.borrowed && (friendly || loss(g,p,p,slot(p,'武器'))<0)) return null;
+      if (request.borrowed && (friendly || g.claimableWeapons(p,p).every(c=>loss(g,p,p,c)<0))) return null;
       if (request.need === '驳令') {
         if (!request.trick) return null;
         if (options[0].writing && p.writtenNames.has('驳令') && (p.hp<=2 || !safeToRepeat(g,p))) return null;
@@ -4133,7 +4158,7 @@ const ZhuLu = (() => {
         if (!targets.length) continue;
         const stake=duelCard(g,p);
         if (stake.name==='毒' || point(stake)<(weapon(p) ? 10 : 7) || value(g,p,stake)>7) continue;
-        const score=t=>loss(g,p,t,slot(t,'武器'))*(threat(g,p,t)<0 ? -1 : 1);
+        const score=t=>loss(g,p,t,preferredWeapon(g,p,t))*(threat(g,p,t)<0 ? -1 : 1);
         const target=targets.filter(t=>score(t)>0).sort((a,b)=>score(b)-score(a))[0];
         if (target) return {skill,target};
         continue;
@@ -4172,7 +4197,7 @@ const ZhuLu = (() => {
     const available = playable(p);
     const rescue = g.ransomDue && available.find(c=>g.canSelfRescue(p,c));
     for (const card of available) {
-      if (card === rescue || (p.fortress.includes(card) && cards[card.name].slot)) continue;
+      if (card === rescue) continue;
       if (g.canDose(p,card) && p.hp>g.doseCost(p)+p.poisonMarks+2) {
         const allies = g.plan(p,card).targets.filter(t=>threat(g,p,t)<0);
         const heal = allies.filter(t=>t.hp<t.max || t.linked || t.faceDown).sort((a,b)=>a.hp-b.hp)[0];
@@ -4241,7 +4266,7 @@ const ZhuLu = (() => {
       const aid = plan.healing && candidates.length && candidates[0].hp < p.hp;
       const targets = !plan.victims && (plan.min || aid) ? candidates.slice(0,plan.max) : [];
       if (plan.victims) {
-        const weaponLoss=t=>loss(g,p,t,slot(t,'武器'));
+        const weaponLoss=t=>loss(g,p,t,preferredWeapon(g,p,t));
         for (const holder of candidates.sort((a,b)=>weaponLoss(b)-weaponLoss(a))) {
           if (weaponLoss(holder)<=0) continue;
           const victim = plan.victims.get(holder).filter(enemies).sort((a,b)=>priority(b)-priority(a))[0];
@@ -4306,7 +4331,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedGear, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;
