@@ -203,7 +203,7 @@ test('翻面、到回合翻回与提前复原都有动画提示，仅解除连�
   assert.ok(resolve(g.takeRumble(q,cost)).events.some(r=>r.cue?.flip));
   assert.ok(q.faceDown);
   const {events}=resolve(g.turn(q));
-  assert.ok(events.some(r=>r.cue?.flip && r.text.includes('跳过本回合')));
+  assert.ok(events.some(r=>r.cue?.flip && r.text.includes('翻回正面并跳过该回合')));
   assert.ok(!q.faceDown);
   g.turnOver(q);
   assert.ok(resolve(g.restore(q)).events[0].cue.flip);

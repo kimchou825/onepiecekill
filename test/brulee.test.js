@@ -58,13 +58,50 @@ test('流失体力、防止伤害不碎镜，实际伤害与传导分别碎镜�
   q.skills=['毛皮'];
   resolve(g.damage(q,p));
   assert.ok(g.hasMirror(q));
+  assert.equal(b.hand.length,0);
   q.skills=[];
   q.linked=r.linked=b.linked=true;
   resolve(g.damage(q,p,1,'火'));
   assert.ok(!g.hasMirror(q) && !g.hasMirror(r) && g.hasMirror(b));
+  assert.equal(b.hand.length,2,'传导到三人，只有另外两人碎镜');
   assert.ok(g.log.some(e=>e.text.includes('失去「镜」')));
   resolve(g.heal(q));
   assert.ok(!g.hasMirror(q));
+});
+
+test('镜世只在其他角色首次实际受伤时各摸一张，多点、重复受伤和布蕾自身受伤不额外摸牌',()=>{
+  const g=table(),[b,p]=g.players;
+  resolve(g.damage(b,p,2));
+  resolve(g.damage(b,p));
+  assert.ok(b.mirror && g.hasMirror(b));
+  assert.equal(b.hand.length,0);
+  for (const t of g.players.slice(1)) {
+    resolve(g.damage(t,b,2));
+    resolve(g.damage(t,b));
+    assert.equal(b.hand.length,t.id);
+  }
+  assert.equal(g.log.filter(e=>e.text.includes('因【镜世】 摸')).length,7);
+});
+
+test('镜世先结算濒死救援，之后摸牌照常触发摸到毒和回合外开国',()=>{
+  const g=table(),[b,p,q,r]=g.players;
+  const poison=card('毒');
+  g.pile.push(poison);
+  b.hand=[card('药')];
+  q.hp=1;
+  r.skills=['开国'];
+  const prompts=resolve(g.damage(q,p),req=>{
+    if (req.type==='event') return;
+    if (req.type==='reply') {
+      assert.equal(b.hand.length,1);
+      assert.equal(g.pile.at(-1),poison);
+      return req.options[0];
+    }
+    assert.equal(q.hp,1);
+    return null;
+  });
+  assert.deepEqual(prompts.map(r=>r.title || r.need),['药','摸到毒','开国']);
+  assert.deepEqual(b.hand,[poison]);
 });
 
 test('布蕾阵亡后其余角色保留镜世距离效果，反射停止',()=>{
@@ -74,6 +111,7 @@ test('布蕾阵亡后其余角色保留镜世距离效果，反射停止',()=>{
   assert.ok(g.plan(p,card('攻')).targets.includes(r));
   resolve(g.damage(p,q));
   assert.ok(!g.plan(p,card('攻')).targets.includes(r));
+  assert.equal(b.hand.length,0);
   p.hand=[card('连营')];
   assert.equal(prompts(resolve(g.play(p,p.hand[0],[q,r]))).length,0);
   assert.ok(q.linked && r.linked);
@@ -204,7 +242,7 @@ test('共处追加目标后才判断手牌目标数，反射不会撤回已结�
     assert.equal(p.hp,3);
     assert.equal(p.hand.length,2);
     assert.equal(prompts(asks).length,Number(!marked));
-    assert.equal(b.hand.length,marked?2:0);
+    assert.equal(b.hand.length,marked?3:0); // 遇害令有镜的乙姬碎镜，布蕾额外摸一张。
   }
 });
 

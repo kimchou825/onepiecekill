@@ -309,6 +309,26 @@ test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次�
   }
 });
 
+test('怪物翻面不打断当前出牌阶段，下一回合翻回跳过，再下一回合正常出牌',()=>{
+  const g=setup(),[p,q]=g.players;
+  const cost=card('7'),slash=card('9','攻');
+  p.hand=[cost,slash];
+  p.rumbleCount=2;
+  run(g.turn(p),r=>{
+    if (r.title==='蓝波') return cost;
+    if (r.type!=='play') return;
+    if (!p.faceDown) return {skill:'蓝波',target:p};
+    if (p.hand.includes(slash)) return {card:slash,targets:[q]};
+  });
+  assert.equal(q.hp,2);
+  assert.ok(p.faceDown);
+  run(g.turn(p),r=>assert.notEqual(r.type,'play'));
+  assert.ok(!p.faceDown);
+  let played=false;
+  run(g.turn(p),r=>{if (r.type==='play') played=true;});
+  assert.ok(played);
+});
+
 test('怪物翻面被提前复原时仍按时解除临时效果且正常行动',()=>{
   const g=setup(),p=g.lord;
   const cost=card('Q');p.hand=[cost];p.rumbleCount=2;

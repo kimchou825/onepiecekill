@@ -28,7 +28,7 @@ const ZhuLu = (() => {
   const skills = {
     书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你可以弃置对方一张牌并将其背置于武将牌上，称为“书”。当你受到火焰伤害时，你弃置武将牌的一张“书”，然后全场翻面状态下的角色可以复原其武将牌。',
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于武将牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
-    镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记。你永远视为拥有“镜”标记。',
+    镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。你永远视为拥有“镜”标记。',
     反射: '当场上没有“镜”标记的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以令该牌或该技能对拥有“镜”标记的角色无效。',
     烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色，令其回复一点体力，你与其各摸一张牌。若该角色含“赤鞘九侠”特征，则改为令其回复2点体力，你与其各摸两张牌。',
     开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量）',
@@ -835,7 +835,7 @@ const ZhuLu = (() => {
         p.skills=p.skills.filter(name=>name!=='蓝波' && name!=='船医');
         p.max++;
         const flip = !(yield* this.protectCrew(p,'翻面')) && this.turnOver(p);
-        yield this.event(p.name+' 触发【怪物】，体力上限 +1'+(flip?'，翻面':''),p,null,{kind:'status',label:result,flip});
+        yield this.event(p.name+' 触发【怪物】，体力上限 +1'+(flip?'，翻面，本回合继续':''),p,null,{kind:'status',label:result,flip});
         if (p.hand.length < p.max) yield* this.drawCards(p,p.max-p.hand.length);
       } else {
         p.skills.push(result);
@@ -1188,9 +1188,9 @@ const ZhuLu = (() => {
       }
     }
 
-    *drawCards(p,n) {
+    *drawCards(p,n,skill) {
       const count = this.draw(p,n);
-      yield this.event(`${p.name} 摸了 ${count} 张牌`,p,null,{ kind:'draw', count });
+      yield this.event(`${p.name}${skill?' 因【'+skill+'】':''} 摸了 ${count} 张牌`,p,null,{ kind:'draw', count });
       if (count) {
         yield* this.offerPoison(p,p.hand.slice(-count));
         yield* this.offerOpening(p);
@@ -2017,6 +2017,10 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element + '属性'}伤害${shattered?'，失去「镜」':''}`,p,null,
         { kind:'loss', amount:n });
       if (p.hp <= 0) yield* this.dying(p,source);
+      if (shattered && !this.winner) {
+        const owner=this.living.find(t=>t.skills.includes('镜世'));
+        if (owner) yield* this.drawCards(owner,1,'镜世');
+      }
       if (n>0 && p.alive && !this.winner && element==='火' && p.skills.includes('书室')) yield* this.burnBooks(p);
       if (options.slash && source !== p && source.alive && !this.winner && source.skills.includes('橘园')) {
         yield* this.orchard(source,n);
@@ -2694,7 +2698,7 @@ const ZhuLu = (() => {
       }
       if (p.faceDown) {
         p.faceDown=false;
-        yield this.event(p.name+' 翻回正面，跳过本回合',p,null,{kind:'status',label:'翻回',flip:true});
+        yield this.event('轮到'+p.name+'，因仍为背面朝上，翻回正面并跳过该回合',p,null,{kind:'status',label:'翻回',flip:true});
         return;
       }
       yield* this.changeForm(p);
