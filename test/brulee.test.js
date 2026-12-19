@@ -33,7 +33,8 @@ const prompts=items=>items.filter(r=>r.title==='反射');
 
 test('布蕾开局全员有镜，双方用牌无视距离，座次、技能范围与防具仍有效',()=>{
   const g=table(),[b,p,,,,q]=g.players;
-  assert.deepEqual([b.name,b.alias,b.pack,b.faction,b.ability,b.hp],['夏洛特·布蕾','镜子人','异世之旅','贼','特',5]);
+  assert.deepEqual([b.name,b.alias,b.pack,b.faction,b.ability,b.hp],['夏洛特·布蕾','镜子人','异世之旅','贼','特',4]);
+  assert.equal(table('反').players[0].max,3);
   assert.ok(g.players.every(t=>g.hasMirror(t)));
   q.hand=[card()];
   p.skills=['寂静'];
@@ -92,7 +93,7 @@ test('镜镜只在布蕾实际受伤后给伤害来源镜，无来源、流失�
   resolve(g.loseHp(b,1,'测试'));
   p.hand=[card('箭雨')];
   assert.equal(prompts(resolve(g.play(p,p.hand[0],[]))).length,1);
-  assert.equal(b.hp,3);
+  assert.equal(b.hp,2);
   assert.ok(!g.hasMirror(p));
   assert.ok(!g.log.some(e=>e.text.includes('【镜镜】')));
   b.linked=q.linked=true;
@@ -157,7 +158,7 @@ test('反射只询问一次，群体手牌仅对有镜者无效，不询问他�
   assert.equal(requests.length,1);
   assert.equal(requests[0].p,b);
   assert.equal(requests[0].title,'反射');
-  assert.deepEqual([b.hp,q.hp,r.hp],[5,4,3]);
+  assert.deepEqual([b.hp,q.hp,r.hp],[4,4,3]);
   assert.equal(b.hand.length,1);
   assert.equal(g.discard[0].name,'箭雨');
 });
@@ -203,7 +204,7 @@ test('方天画戟多目标杀被反射仍消耗杀次数，未被保护的目�
   assert.ok(validTargets(g.plan(p,p.hand[0]),[b,q]));
   const asks=resolve(g.play(p,p.hand[0],[b,q]));
   assert.deepEqual(asks.map(r=>r.title),['反射']);
-  assert.deepEqual([b.hp,q.hp,g.attacks],[5,3,1]);
+  assert.deepEqual([b.hp,q.hp,g.attacks],[4,3,1]);
 });
 
 test('寂静只数主动指定的旁人，自动获得静的自己不计数',()=>{
@@ -225,7 +226,7 @@ test('群体技能反射不退还代价，重量只让无镜邻居流失体力',
   p.hand=[card(),card()];
   const asks=resolve(g.useFormSkill(p,'重量'),r=>r.type==='multi'?r.options.slice():r.options?.[0]);
   assert.equal(prompts(asks).length,1);
-  assert.deepEqual([b.hp,q.hp,p.hand.length,g.discard.length],[5,3,0,2]);
+  assert.deepEqual([b.hp,q.hp,p.hand.length,g.discard.length],[4,3,0,2]);
   assert.ok(g.phaseUsed.has('重量'));
 });
 
@@ -254,7 +255,7 @@ test('人机愿意保护自己免受群攻，且不会向静组外的布蕾泄�
   p.mirror=false;
   p.hand=[card('伏兵')];
   assert.equal(prompts(resolve(g.play(p,p.hand[0],[]),req=>bot(g,req))).length,1);
-  assert.equal(b.hp,5);
+  assert.equal(b.hp,4);
   g.silence={owner:p,group:[p,q,r]};
   p.hand=[card('连营')];
   const [ask]=prompts(resolve(g.play(p,p.hand[0],[q,r])));

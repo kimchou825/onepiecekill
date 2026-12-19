@@ -30,13 +30,13 @@ const ZhuLu = (() => {
     时间:'出牌阶段限一次，你可以将一张手牌作为本回合你使用过的上一张手牌使用或打出。',
     托志:'锁定技，你死亡时，可以选择一名角色，其进入休整状态，其结束休整状态时，增加一点体力上限并回复一点体力，然后将手牌摸至体力上限。',
     游泳:'锁定技，你使用牌对装备区有装备的角色无距离限制。',
-    硬汉:'锁定技，本局游戏每有一名女性角色阵亡时，你加一点体力上限，然后本局游戏受到的伤害+1，你造成的伤害+1。',
+    硬汉:'锁定技，本局游戏每有一名女性角色阵亡时，你加一点体力上限并回复一点体力，然后本局游戏受到的伤害+1，你造成的伤害+1。',
     手术:'游戏开始时，你拥有一个“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌没有距离和次数限制。当你对其造成伤害后，其防止此伤害并获得对应伤害数量的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一个“屠”标记。',
     屠宰:'锁定技，每当有角色失去体力时，你摸一张牌。',
     永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复原武将牌。恢复体力至3并摸3张牌。然后你获得技能【屠心】。',
     心脏:'领袖技，出牌阶段每回合限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
     屠心:'锁定技，你的回合开始时，所有拥有“屠”标记的角色失去X点体力，然后你死亡（X为其屠标记的数量）。',
-    坚城:'出牌阶段每回合限一次，你可以将一张手牌置于武将牌上，你可以将这些牌如手牌般使用或打出，若其中含有装备牌，则视为你拥有此装备效果。（武将牌上的牌上限为体力值的一半，向上取整）',
+    坚城:'出牌阶段每回合限一次，你可以将一张手牌正面朝上置于武将牌上，你可以将这些牌如手牌般使用或打出，若其中含有装备牌，则视为你拥有此装备效果。（武将牌上的牌上限为体力值的一半，向上取整）。',
     坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的玩家造成伤害时，令其所有锁定技无效。（X为你武将牌上牌的数量，Y为你原本的攻击距离）',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你武将牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的武将牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的武将牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）\n※休整状态：在你的下个回合开始前，你不能使用或打出手牌，你不会成为其他角色使用的手牌或技能的目标。',
@@ -187,7 +187,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'夏洛特·布蕾', alias:'镜子人', portrait:'assets/generals/brulee.jpg',
-    pack:'异世之旅', faction:'贼', baseHp:4, gender:'女',
+    pack:'异世之旅', faction:'贼', baseHp:3, gender:'女',
     tags:['BIG MOM海贼团','人类','能力者'], ability:'特', rarity:'稀有', skills:['镜世','反射','镜镜']
   });
   generals.push({
@@ -233,7 +233,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'光月时', alias:'时夫人', portrait:'assets/generals/toki.jpg',
-    pack:'异世之旅', faction:'民', baseHp:3, gender:'女',
+    pack:'异世之旅', faction:'民', baseHp:4, gender:'女',
     tags:['和之国','光月家','人类','能力者'], ability:'知', rarity:'史诗', skills:['穿越','时间','托志']
   });
   const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
@@ -669,12 +669,18 @@ const ZhuLu = (() => {
       return Math.ceil(Math.max(0,p.hp)/2)+this.tankCrew(p);
     }
     *fortify(p) {
-      const card=yield* this.choose(p,'坚城','选择一张手牌背面置于武将牌上，只有你可查看。',p.hand.slice(),fortressChoice(this,p),true);
+      const reason=this.quietPlay ? '寂静 · 暗置一张手牌，仅有“静”的角色可见。' :
+        '选择一张手牌正面朝上置于武将牌上。公开放入【毒】会失去体力。';
+      const card=yield* this.choose(p,'坚城',reason,p.hand.slice(),fortressChoice(this,p),true);
       if (!card) return;
       p.fortified=true;
       p.fortress.push(remove(p.hand,card));
-      this.concealed.set(card,[p]);
-      yield this.event(p.name+' 将一张手牌背面置于【坚城】',p,null,{kind:'status',label:'坚城'});
+      // Forget earlier concealment. The current play phase determines the audience.
+      this.concealed.delete(card);
+      const hidden=this.quietPlay;
+      const action=hidden ? '暗置' : '公开放置';
+      yield this.event(p.name+' 在【坚城】中'+action+'「'+cardLabel(card)+'」',p,card,{kind:'status',label:'坚城'});
+      if (card.name==='毒' && !hidden) yield* this.poison(p,1);
       yield* this.offerFreedom(p);
     }
     *trimFortress(p) {
@@ -2269,9 +2275,10 @@ const ZhuLu = (() => {
       if (p.gender==='女') {
         for (const t of this.living) {
           if (!t.skills.includes('硬汉')) continue;
-          t.toughCount++;
           t.max++;
-          yield this.event(t.name+' 发动【硬汉】，体力上限增至 '+t.max+'，造成和受到的伤害各 +'+t.toughCount,
+          yield* this.heal(t,t,t.name+' 发动【硬汉】，体力上限增至 '+t.max+'，回复 1 点体力');
+          t.toughCount++;
+          yield this.event(t.name+' 本局造成和受到的伤害各 +'+t.toughCount,
             t,null,{kind:'status',label:'硬汉 +'+t.toughCount});
         }
       }
@@ -4022,8 +4029,8 @@ const ZhuLu = (() => {
     return value(g,p,c);
   }
   function fortressChoice(g,p) {
-    // Preserve useful equipment and responses, or safely hide a poison.
-    const priority=c=>c.name==='毒' ? 6 : cards[c.name].slot ? fortressValue(g,p,c) :
+    // Only stow poison when silence prevents the public hand-loss penalty.
+    const priority=c=>c.name==='毒' ? (g.quietPlay ? 6 : 0) : cards[c.name].slot ? fortressValue(g,p,c) :
       ['闪','驳令','药','酒'].includes(c.name) ? 3 : 1;
     return p.hand.filter(c=>priority(c)>0).sort((a,b)=>priority(b)-priority(a))[0] || null;
   }

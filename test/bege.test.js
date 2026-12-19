@@ -40,11 +40,11 @@ test('坚城只在自己的出牌阶段发动，取消不消耗，同回合额�
   g.phase='出牌';
   run(g,g.activate(p,'坚城',p),()=>null);
   place(g,p,poison);
-  assert.equal(p.hp,4);
+  assert.equal(p.hp,3);
   assert.equal(p.hand.length,1);
   assert.equal(g.isHidden(poison,p),false);
-  assert.equal(g.isHidden(poison,q),true);
-  assert.ok(!g.log.at(-1).text.includes('毒'));
+  assert.equal(g.isHidden(poison,q),false);
+  assert.ok(g.log.some(e=>e.cardId===poison.id && e.text.includes('毒')));
   assert.deepEqual(g.modes(p,poison),[]);
   g.extraPlay=true;
   g.phaseUsed.clear();
@@ -76,7 +76,7 @@ test('坚城能出杀、响应闪，存牌不计手牌，使用后范围立即�
   assert.equal(g.isHidden(dodge,q),false);
 });
 
-test('同类装备并存，原范围取最长武器，暗置的武器不能借刀或夺刀',()=>{
+test('同类装备并存，原范围取最长武器，公开的坚城武器仍不能借刀或夺刀',()=>{
   const [g,p,q,r,s]=setup();
   place(g,p,card('青釭剑'));
   g.resetTurn();
@@ -84,6 +84,7 @@ test('同类装备并存，原范围取最长武器，暗置的武器不能借�
   assert.equal(range(p),4);
   assert.equal(limit(p),Infinity);
   assert.equal(slot(p,'武器'),undefined);
+  assert.ok(g.visibleEffect(p,'诸葛连弩',q));
   assert.ok(!g.plan(q,card('借势')).targets.includes(p));
   g.active=q;
   q.skills=['夺刀'];
@@ -101,16 +102,14 @@ test('同类装备并存，原范围取最长武器，暗置的武器不能借�
   assert.equal(g.distance(p,s),3);
 });
 
-test('暗置防具不会阻止选人，结算时与明装防具同时生效，船只距离叠加',()=>{
+test('坚城明置防具阻止选人，结算时与明装防具同时生效，船只距离叠加',()=>{
   const [g,p,q,r]=setup();
   place(g,p,card('藤甲'));
   p.gear=[card('白银狮子')];
   const slash=card('攻');
   q.hand=[slash];
-  assert.ok(g.plan(q,slash).targets.includes(p));
-  run(g,g.play(q,slash,[p]));
-  assert.equal(p.hp,4);
-  assert.equal(g.equipmentName(p,'藤甲',q),'暗置装备');
+  assert.ok(!g.plan(q,slash).targets.includes(p));
+  assert.equal(g.equipmentName(p,'藤甲',q),'藤甲');
   run(g,g.damage(p,q,2,'火'));
   assert.equal(p.hp,3);
   p.gear=[card('绝影')];
@@ -128,7 +127,8 @@ test('受伤和流失体力后由贝基选择弃掉超限牌，弃置毒不再�
     place(g,p,poison);
     g.resetTurn();
     place(g,p,dodge);
-    run(g,loss==='damage' ? g.damage(p,q,2) : g.loseHp(p,2,'测试'),req=>{
+    assert.equal(p.hp,3);
+    run(g,loss==='damage' ? g.damage(p,q,1) : g.loseHp(p,1,'测试'),req=>{
       assert.equal(req.type,'multi');
       assert.equal(req.count,1);
       return [poison];
@@ -258,4 +258,44 @@ test('双藤甲累计增加火伤，双八卦阵按需依次判定，青釭剑�
   assert.equal(g.pile.length,1);
   assert.equal(run(g,g.reply(p,'闪','响应',q,{ignore:true})),false);
   assert.equal(g.pile.length,1);
+});
+
+test('静组内看得见坚城，组外看不到牌面与回放，放毒不流失体力',()=>{
+  const [g,viewer,p,owner]=setup();
+  p.skills=['坚城'];
+  g.active=p;
+  g.silence={owner,group:[owner,p]};
+  const poison=card('毒');
+  place(g,p,poison);
+  assert.equal(p.hp,4);
+  assert.ok(!g.isHidden(poison,owner) && !g.isHidden(poison,p));
+  assert.ok(g.isHidden(poison,viewer));
+  assert.ok(!g.log.some(e=>e.text.includes('毒') || e.cardId===poison.id));
+  g.resetTurn();
+  const armor=card('藤甲');
+  place(g,p,armor);
+  g.silence=null;
+  assert.ok(g.plan(viewer,card('攻')).targets.includes(p));
+  assert.equal(g.equipmentName(p,'藤甲',viewer),'暗置装备');
+  const slash=card('攻');
+  viewer.hand=[slash];
+  g.active=viewer;
+  run(g,g.play(viewer,slash,[p]));
+  assert.equal(p.hp,4);
+});
+
+test('公开放置清除旧暗置记录，放毒扣血后立即重新检查容量',()=>{
+  const [g,p,q]=setup();
+  p.hp=3;
+  const armor=card('藤甲'),poison=card('毒');
+  g.concealed.set(armor,[p]);
+  place(g,p,armor);
+  assert.ok(!g.isHidden(armor,q));
+  g.resetTurn();
+  p.hand=[poison];
+  assert.notEqual(bot(g,{type:'play',p})?.skill,'坚城');
+  run(g,g.activate(p,'坚城',p),req=>req.type==='pick' ? poison : [poison]);
+  assert.equal(p.hp,2);
+  assert.deepEqual(p.fortress,[armor]);
+  assert.ok(g.discard.includes(poison));
 });

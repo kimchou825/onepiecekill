@@ -72,7 +72,7 @@ test('借刀杀人按持刀者的游泳判断距离，不绕过藏孤和寂静',
   assert.ok(!g.plan(p,card('断粮')).targets.includes(far));
 });
 
-test('硬汉每名女性正式阵亡时各触发一次，只增加上限，不影响体力流失',()=>{
+test('硬汉每名女性正式阵亡时各触发一次，增加上限并回复，不影响体力流失',()=>{
   const [g,p,q,r,s,t]=table();
   q.gender=r.gender='女';
   run(g,g.die(s,null));
@@ -80,14 +80,15 @@ test('硬汉每名女性正式阵亡时各触发一次，只增加上限，不�
   run(g,g.die(q,null));
   run(g,g.die(q,null));
   assert.equal(p.toughCount,1);
+  assert.deepEqual([p.hp,p.max],[6,6]);
   run(g,g.die(r,null));
-  assert.deepEqual([p.hp,p.max,p.toughCount],[5,7,2]);
+  assert.deepEqual([p.hp,p.max,p.toughCount],[7,7,2]);
   run(g,g.damage(t,p,1));
   assert.equal(t.hp,1);
   run(g,g.damage(p,t,1));
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,4);
   run(g,g.loseHp(p,1,'毒'));
-  assert.equal(p.hp,1);
+  assert.equal(p.hp,3);
   assert.equal(table()[1].toughCount,0);
 });
 
@@ -116,7 +117,7 @@ test('硬汉自伤时两端独立加成，连环传导不重复计算来源加�
   run(g,g.damage(r,p,1,'火'));
   assert.equal(r.hp,2);
   assert.equal(s.hp,2);
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,3);
   p.hp=p.max;
   run(g,g.damage(p,p,1));
   assert.equal(p.hp,3);
@@ -128,12 +129,25 @@ test('硬汉受伤加成受白银狮子和坦克约束，结算后层数保留',
   run(g,g.die(q,null));
   p.gear=[card('白银狮子')];
   run(g,g.damage(p,null,1,'雷'));
-  assert.equal(p.hp,4);
+  assert.equal(p.hp,5);
   p.gear=[];
   far.skills=['坦克'];
   run(g,g.damage(p,far,1));
-  assert.equal(p.hp,3);
+  assert.equal(p.hp,4);
   assert.equal(p.toughCount,1);
   run(g,g.damage(p,null,1));
-  assert.equal(p.hp,1);
+  assert.equal(p.hp,2);
+});
+
+test('硬汉残血时每次只回一点，上限和回复完成后再叠加伤害',()=>{
+  const [g,p,q]=table();
+  p.hp=1;
+  q.gender='女';
+  const death=g.die(q,null);
+  let step=death.next();
+  while (!step.done && step.value.cue?.kind!=='recover') step=death.next();
+  assert.ok(!step.done);
+  assert.deepEqual([p.hp,p.max,p.toughCount],[2,6,0]);
+  run(g,death);
+  assert.equal(p.toughCount,1);
 });

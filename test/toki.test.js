@@ -24,7 +24,7 @@ function run(stream,answer=()=>null) {
 test('光月时进入异世之旅，穿越从底连续摸牌，判定和他人摸牌仍取顶',()=>{
   const [g,p,q]=table();
   assert.deepEqual([p.pack,p.alias,p.faction,p.hp,p.gender,p.ability,p.tags,p.skills],
-    ['异世之旅','时夫人','民',3,'女','知',['和之国','光月家','人类','能力者'],['穿越','时间','托志']]);
+    ['异世之旅','时夫人','民',4,'女','知',['和之国','光月家','人类','能力者'],['穿越','时间','托志']]);
   const a=card('闪'),b=card('攻'),c=card('酒'),d=card('药');
   g.pile=[a,b,c,d];
   run(g.drawCards(p,2));
@@ -55,7 +55,7 @@ test('穿越移出公开弃置的毒仍流失体力，打出的闪正常进弃�
   const toxin=card('毒'),dodge=card('闪');
   p.hand=[toxin,dodge];
   run(g.drop(p,[toxin]));
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,3);
   run(g.reply(p,'闪','测试',q),()=>dodge);
   assert.deepEqual(g.removed,[toxin]);
   assert.deepEqual(g.discard,[dodge]);
@@ -162,7 +162,7 @@ test('时间暗用毒不失去体力，原牌仍按寂静暗置，公开使用�
     const cost=card('毒');
     p.lastHandName='整军'; p.hand=[cost];
     run(g.activate(p,'时间',p),()=>cost);
-    assert.equal(p.hp,silent ? 3 : 2);
+    assert.equal(p.hp,silent ? 4 : 3);
     assert.equal(g.isHidden(cost,outside),silent);
     assert.ok(g.discard.includes(cost));
   }
