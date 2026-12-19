@@ -567,7 +567,7 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
       assert.equal(new Set(p.gear.map(c=>cards[c.name].slot)).size,p.gear.length);
       assert.ok(p.gear.length<=5);
     }
-    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear.filter(c=>!c.writing),...p.delays.filter(c=>!c.writing),...p.cargo,...p.cooking,...p.books,...p.souls])];
+    const all = [...g.pile, ...g.discard, ...g.players.flatMap(p=>[...p.hand,...p.gear.filter(c=>!c.writing),...p.delays.filter(c=>!c.writing),...p.cargo,...p.cooking,...p.books,...p.souls,...p.fortress])];
     assert.equal(all.length,size);
     assert.equal(new Set(all.map(c => c.id)).size,size);
   }
@@ -941,6 +941,7 @@ test('寂静确认时会拒绝已阵亡目标和超过当前体力值的选择',
 test('寂静逐人核对攻击距离，不能越过范围外的角色拼接连续组，确认时重新校验',()=>{
   const g=expansion(), [p,q,r,s]=g.players;
   p.gear=[card('青釭剑')];
+  r.skills=[]; // 本例只测试船只距离，排除随机抽到的【穿梭】。
   r.gear=[card('绝影')];
   s.gear=[card('驽马')];
   assert.deepEqual([g.distance(p,q),g.distance(p,r),g.distance(p,s)],[1,3,1]);

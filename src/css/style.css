@@ -1016,6 +1016,9 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .stored .ornament::before { content:'木牛'; }
 .stored .ornament::after { display:none; }
+.fortress .face { border-color:#a46b34; }
+.fortress .ornament { background:#73401d; }
+.fortress .ornament::before { content:'坚城'; }
 .as-peach .kind,.as-dodge .kind { color:#913b26; font-weight:700; letter-spacing:0; }
 .as-dodge .kind { color:#1c5260; }
 .face:has(.illustration) .rank {

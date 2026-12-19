@@ -321,7 +321,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+    const effects = [p.tankMuted && '锁定技失效', p.fortress.length && '城'+p.fortress.length, p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -550,7 +550,8 @@
   }
   function handCard(c) {
     const chosen = selected.includes(c);
-    const stored = me.cargo.includes(c);
+    const fort=me.fortress.includes(c);
+    const stored = fort || me.cargo.includes(c);
     const conversion = bartendReply(c) ? '视为酒' :
       step.type==='play' && myTurn() && !me.drank && game.canBartend(me,c) ? '酒保' :
       game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
@@ -561,8 +562,8 @@
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
-    return `<button class="card${convertedClass}${stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
+    return `<button class="card${convertedClass}${fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
+      data-card="${c.id}" aria-label="${fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
   }
   function seatPrompt() {
     const {title,reason,promptCard} = seatRequest;
@@ -618,7 +619,7 @@
     }
     if (!selected.length && step.remaining) return [label,`本阶段结束后还有 ${step.remaining} 个额外出牌阶段`];
     if (!selected.length) {
-      const pigeon = me.hand.length && slot(me,'宝具')?.name==='信鸽' && !game.sent;
+      const pigeon = me.hand.length && game.visibleEffect(me,'信鸽',me) && !game.sent;
       return [label,pigeon ? '选手牌后点「信鸽」可暗送一张' : '请选择要使用的手牌'];
     }
     const choice = plan();
@@ -638,7 +639,7 @@
     }
     if (!mode && me.hand.includes(c)) {
       if (c.name==='信鸽' && !slot(me,'宝具') && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
-      const pigeon = slot(me,'宝具')?.name==='信鸽';
+      const pigeon = game.visibleEffect(me,'信鸽',me);
       if (c.name==='毒') {
         const options = [];
         if (c.gift) options.push(game.quietPlay ? '赠予不失去体力' : '赠予会失去体力');
@@ -658,7 +659,7 @@
     const selectedGear = cards[selected[0].name].slot;
     if (mode==='赠予' && targets.length && selectedGear) {
       const t = targets[0];
-      const blocked = game.visibleGear(t,'防御船')?.name==='战象';
+      const blocked = game.visibleEffect(t,'战象');
       return ['赠予',t.name+' · '+(blocked ? '战象会弃置赠牌' : equipHint(t,selected[0]))];
     }
     if (!mode && selectedGear) return [cardName(selected[0].name),equipHint(me,selected[0])];
@@ -682,7 +683,7 @@
     }
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
-    if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
+    if (mode === '木牛流马') return [mode,me.fortress.some(c=>c.name==='木牛流马') ? '暗存手牌，坚城中的宝具不可转移' : '确认暗存这张手牌，随后可转移宝具和存牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
@@ -737,12 +738,13 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name =>
-      phaseSkills.includes(name) || ['门门','夺刀','爆笑','书室','文书'].includes(name) || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
+      phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书'].includes(name) || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
       const reply = name==='文书' && step.type==='reply' && step.options.some(c=>c.writing);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
+        name==='坚城' ? (me.fortified ? '已用' : me.fortress.length+'/'+game.fortressLimit(me)) :
         name==='门门' ? (game.openDoor===me ? '已开启' : me.doorUsed ? '已用' : '弃手牌') :
         name==='书室' ? (game.phaseUsed.has(name) ? '已用' : '拼点') :
         name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
@@ -854,6 +856,9 @@
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
+      ${name==='坦克' && h===me ? `<small>攻击范围 ${range(h)} · 原范围 ${range(h)-h.fortress.length}</small>` : ''}
+      ${name==='匪帮' && h===game?.lord ? '<small>'+(game.tankCrew(h) ? '火焰伤害 · 坚城上限 +'+game.tankCrew(h) : '场上没有其他同团角色')+'</small>' : ''}
       ${name==='文书' && h.writingUsed ? '<small>本回合已转化</small>' : ''}
       ${name==='文书' && h===game?.active && game.phaseUsed.has(name) ? '<small>本阶段已放书</small>' : ''}
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
@@ -1086,7 +1091,7 @@
     }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='门门') return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='门门' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
     if (name === '赎女' || name === '爆笑') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -1115,7 +1120,7 @@
     return `<div class="choice-head"><p>${skillInline(tableText(reason))}</p><small>${hint}</small></div>`;
   }
   function showMulti() {
-    const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : ''));
+    const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : me.fortress.includes(c) ? '坚城' : ''));
     modal(step.title,`${cardHeading(step.reason)}
       <div class="share-cards">${choices.join('')}</div>
       <div class="share-actions">${step.optional ? '<button data-decline>取消</button>' : ''}<button data-confirm></button></div>`,true);
@@ -1388,13 +1393,15 @@
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
-            ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
+            ${p.cargo.length && !game.isHidden([...p.gear,...p.fortress].find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
             ${distance}
           </dl>
         </div>
       </div>
       ${indicators ? '<p class="current-marks"><b>当前标记</b>　'+indicators+'</p>' : ''}
+      ${p.fortress.length ? `<h3>坚城 · ${p.fortress.length} / ${game.fortressLimit(p)}</h3>
+        <div class="review-discards" aria-label="坚城存牌">${p.fortress.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
       ${p.souls.length ? `<h3>魂 × ${p.souls.length}</h3>
         <div class="review-discards" aria-label="魂标记">${p.souls.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
       ${p.books.length ? `<h3>书 × ${p.books.length} · 按放入顺序消耗</h3>
@@ -1585,7 +1592,7 @@
     const label = gear ? ' · '+slotLabel(gear) : '';
     const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
-    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}${wineHint}<span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}${wineHint}<span>${info}${el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);
@@ -2085,9 +2092,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'卡彭·贝基', alias:'匪帮', portrait:'assets/generals/bege.jpg',
-      faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'射',
-      tags:['火焰坦克海贼团','BIG MOM海贼团','人类','超新星','能力者']},
     {name:'特拉法尔加·罗', alias:'死亡外科医生', portrait:'assets/generals/law.jpg',
       faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
       tags:['心脏海贼团','超新星','人类','能力者']},
