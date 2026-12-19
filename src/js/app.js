@@ -3,6 +3,12 @@
 (() => {
   const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedGear, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
+  const portraitVersions = JSON.parse($('portrait-versions').textContent);
+  function portraitSrc({portrait}) {
+    if (portrait.startsWith('data:')) return portrait;
+    const version = portraitVersions[portrait.split('/').pop()];
+    return version ? portrait+'?v='+version : portrait;
+  }
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
   const counts = (n, r) => `<span>${badge(r)}<b>${n}</b></span>`;
@@ -373,7 +379,7 @@
     const order = '一二三四五六七八'[seatNumber(p)-1];
     return `<span class="general ${faction[p.faction]}${p.portrait ? ' has-portrait' : ''}">
       <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
-        ${p.portrait ? `<img alt="" draggable="false" src="${p.portrait}">` : icon('cloud-border')}
+        ${p.portrait ? `<img alt="" draggable="false" src="${portraitSrc(p)}">` : icon('cloud-border')}
       </span>
       ${!detail && p.alive && (p.faceDown || (step.focus===p && step.cue?.flip)) ?
         `<span class="turn-back${p.faceDown?' down':''}" aria-hidden="true">${icon('crest')}<span>翻面</span></span>` : ''}
@@ -908,7 +914,7 @@
   }
   function portraitButton(h) {
     return h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
-        <img class="hero-art" src="${h.portrait}" alt="${h.name}插画">
+        <img class="hero-art" src="${portraitSrc(h)}" alt="${h.name}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : '';
   }
   function heroGender(gender) {
@@ -948,7 +954,7 @@
       ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
       : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
     return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" ${attrs}>
-      ${h.portrait ? `<img src="${h.portrait}" alt="" draggable="false" loading="lazy">` : ''}
+      ${h.portrait ? `<img src="${portraitSrc(h)}" alt="" draggable="false" loading="lazy">` : ''}
       ${h.preview && !h.portrait ? `<small class="missing-art">${icon('crest')}立绘暂无</small>` : ''}
       <i>${h.faction}</i>${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${chars.length}">${title}</span>
@@ -1021,7 +1027,7 @@
   function pickButton(key,general,label,disabled=false) {
     const hero = generals.find(h=>h.name===general);
     return `<button data-edit-seat="${key}" aria-label="${label}，${general}" ${disabled?'disabled':''}>
-      ${hero?.portrait ? `<img src="${hero.portrait}" alt="">` : '<i>?</i>'}
+      ${hero?.portrait ? `<img src="${portraitSrc(hero)}" alt="">` : '<i>?</i>'}
       <span>${hero?.name || '随机选将'}</span>${disabled?'':icon('chevron')}
     </button>`;
   }
@@ -2052,7 +2058,7 @@
     function tile(name) {
       const h = generals.find(hero=>hero.name===name);
       return `<button data-hero="${name}" aria-label="${name}" title="${name}" aria-haspopup="dialog">
-        <img src="${h.portrait}" alt="">
+        <img src="${portraitSrc(h)}" alt="">
       </button>`;
     }
     function render(role) {
@@ -2533,7 +2539,7 @@
       $('leaders').innerHTML = ranking.length ? ranking.map(({hero:h,games,wins,...entry},i)=>
         `<button class="rank-row" data-hero="${h.name}">
         <span class="place">${i+1}</span>
-        <span class="rank-hero">${h.portrait?`<img src="${h.portrait}" alt="" loading="lazy">`:''}<span>${h.name}<small>${games} 场 · ${wins} 胜</small></span></span>
+        <span class="rank-hero">${h.portrait?`<img src="${portraitSrc(h)}" alt="" loading="lazy">`:''}<span>${h.name}<small>${games} 场 · ${wins} 胜</small></span></span>
         <span class="stat-count">${games}</span><span class="stat-count">${wins}</span>
         <span class="rate">${percent({games,wins})}<i style="--rate:${100*wins/games}%"></i></span>
         <span>${mean(entry,'score')}</span><span>${mean(entry,'kills')}</span>

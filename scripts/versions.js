@@ -6,15 +6,22 @@ const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname,'..');
 const localAsset = /((?:href|src)=")((?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"/g;
 
+function fileVersion(file) {
+  return createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex').slice(0,12);
+}
+
 function versionAssets(html) {
+  const portraits = {};
+  for (const name of fs.readdirSync(path.join(root,'assets/generals')).sort()) {
+    if (/^[a-z0-9_-]+\.(jpe?g|png|webp)$/i.test(name)) portraits[name] = fileVersion('assets/generals/'+name);
+  }
+  html = html.replace(/(id="portrait-versions">)[^<]*/, (_, prefix) => prefix + JSON.stringify(portraits));
   // Only the rules and deck determine comparability across UI releases.
   const rules = createHash('sha256');
   for (const file of ['src/js/game.js','src/js/deck.js']) rules.update(fs.readFileSync(path.join(root,file)));
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rules.digest('hex').slice(0,12)}"`);
   return html.replace(localAsset, (_, prefix, file) => {
-    const bytes = fs.readFileSync(path.join(root,file));
-    const version = createHash('sha256').update(bytes).digest('hex').slice(0,12);
-    return prefix + file + '?v=' + version + '"';
+    return prefix + file + '?v=' + fileVersion(file) + '"';
   });
 }
 

@@ -14,6 +14,15 @@ test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
 });
 
+test('同名立绘替换后按图片内容更新缓存，不改变对局规则版本', () => {
+  const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const versions = JSON.parse(html.match(/id="portrait-versions">([^<]+)/)[1]);
+  const portrait = fs.readFileSync(path.join(__dirname,'../assets/generals/sengoku.jpg'));
+  const hash = require('node:crypto').createHash('sha256').update(portrait).digest('hex').slice(0,12);
+  assert.equal(versions['sengoku.jpg'],hash);
+  assert.equal(versionAssets(html.replace(hash,'old-portrait')),html);
+});
+
 test('离线打包从首页和样式文件所在目录加载脚本、图片和字体', t => {
   const cwd = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'offline-'));
   t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
