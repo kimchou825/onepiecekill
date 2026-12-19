@@ -2010,10 +2010,8 @@
     const list = $('tier-list');
     function tile(name) {
       const h = generals.find(hero=>hero.name===name);
-      const split = name.lastIndexOf('·')+1;
       return `<button data-hero="${name}" aria-label="${name}" title="${name}" aria-haspopup="dialog">
         <img src="${h.portrait}" alt="">
-        <span><span class="tier-prefix">${name.slice(0,split)}</span>${name.slice(split)}</span>
       </button>`;
     }
     function render(role) {
