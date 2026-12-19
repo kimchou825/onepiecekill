@@ -321,7 +321,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+    const effects = [p.resting && '休整', p.souls.length && '魂'+p.souls.length, game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -556,7 +556,7 @@
       game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
       step.type==='play' && game.canDose(me,c) ? '服毒' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
-    const hint = game.negative===me && !stored ? (c.name==='连营' ? '重铸' : '禁用') : buddhaHint(c);
+    const hint = (me.resting || game.negative===me) && !stored ? (c.name==='连营' ? '重铸' : '禁用') : buddhaHint(c);
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
@@ -606,6 +606,7 @@
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = game.extraPlay ? '额外出牌' : '出牌阶段';
+    if (!selected.length && me.resting) return ['休整','下回合开始前不能使用或打出手牌'];
     if (!selected.length && game.negative===me) return ['消极','此阶段不能使用或打出手牌'];
     if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时弃置所有手牌并失去 1 点体力'];
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
@@ -1394,6 +1395,8 @@
         </div>
       </div>
       ${indicators ? '<p class="current-marks"><b>当前标记</b>　'+indicators+'</p>' : ''}
+      ${p.souls.length ? `<h3>魂 × ${p.souls.length}</h3>
+        <div class="review-discards" aria-label="魂标记">${p.souls.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
       ${p.books.length ? `<h3>书 × ${p.books.length} · 按放入顺序消耗</h3>
         <div class="review-discards" aria-label="书标记">${p.books.map(c=>reviewCard(game.isHidden(c) ? null : c.id)).join('')}</div>` : ''}
       ${p.writtenNames.size ? `<h3>文书记录</h3><p>${[...p.writtenNames].map(name=>p.hiddenWriting?.has(name) ? '暗牌' : cardName(name)).join('、')}</p>` : ''}
@@ -1574,7 +1577,8 @@
           : skillInline(cardEffect(c.name));
     const wineHint=inHand && game.canBartend(me,c) ? '<span>酒保 · 可将此牌当【酒】使用或打出。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
-    const restriction = hint==='大佛' ? '<span>大佛 · 使用此牌时可选无法被响应或摸一张牌。</span>' :
+    const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :
+      hint==='大佛' ? '<span>大佛 · 使用此牌时可选无法被响应或摸一张牌。</span>' :
       hint==='禁用' ? '<span>大佛 · 本回合不能使用或打出此手牌，可以弃置。</span>' : '';
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;
@@ -2081,9 +2085,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'布鲁克', alias:'鼻歌', portrait:'assets/generals/brook.jpg',
-      faction:'贼', baseHp:4, initialHp:3, gender:'男', rarity:'史诗', ability:'特',
-      tags:['草帽一伙','人类','能力者']},
     {name:'卡彭·贝基', alias:'匪帮', portrait:'assets/generals/bege.jpg',
       faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'射',
       tags:['火焰坦克海贼团','BIG MOM海贼团','人类','超新星','能力者']},
