@@ -175,11 +175,11 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'蒙奇·D·路飞【五档】', alias:'草帽小子', portrait:'assets/generals/luffy_gear5.jpg',
-    pack:'人人果实', faction:'贼', baseHp:5, initialHp:4, gender:'男',
+    pack:'人人果实', faction:'贼', baseHp:5, initialHp:3, gender:'男',
     tags:['草帽一伙','人类','能力者'], ability:'打', rarity:'史诗',
     skills:['自由','笑颜','信念','解放'], keywords:['五档路飞','路飞五档','五挡','Luffy'],
     // The captain skill shares its displayed name with Tiger's limited skill.
-    leaderSkills:{解放:'领袖技，当有含“草帽一伙”特征的角色被翻面、横置或成为【乐不思蜀】和【兵粮寸断】的目标时，你可以弃一张牌，取消之。'}
+    leaderSkills:{解放:'领袖技，当其他含“草帽一伙”特征的角色被翻面，横置或成为【乐不思蜀】和【兵粮寸断】的目标时，你可以弃一张牌，取消之。'}
   });
   generals.push({
     name:'幻·光月御田', alias:'千熬百煮', portrait:'assets/generals/oden.jpg', highPortrait:true,
@@ -1067,16 +1067,15 @@ const ZhuLu = (() => {
 
     *protectCrew(target,effect) {
       const leader=this.lord;
-      if (target.resting || !leader.alive || !leader.leaderSkills?.解放 || !leader.skills.includes('解放') ||
+      if (target===leader || target.resting || !leader.alive || !leader.leaderSkills?.解放 || !leader.skills.includes('解放') ||
           !target.alive || !target.tags.includes('草帽一伙') || this.winner) return false;
       const pool=[...leader.hand,...leader.gear];
       if (!pool.length) return false;
       const cost=cheap(this,leader,pool);
       const help=threat(this,leader,target)<0 && value(this,leader,cost)<(effect==='横置' ? 5 : 9);
-      const who=target===leader ? '你' : target.name;
       const describe=viewer=>cards[effect]?.kind==='延时'
         ? '成为'+(this.quietFor(viewer) ? '暗置延时锦囊' : '【'+cardName(effect)+'】')+'的目标' : effect;
-      if (!(yield* this.confirm(leader,'解放',who+'即将'+describe(leader)+'。是否弃置一张手牌或装备牌，取消此效果？',help))) return false;
+      if (!(yield* this.confirm(leader,'解放',target.name+'即将'+describe(leader)+'。是否弃置一张手牌或装备牌，取消此效果？',help))) return false;
       const pick=yield* this.choose(leader,'解放','弃置一张手牌或装备牌。',pool,cost);
       yield* this.drop(leader,[pick],{message:leader.name+' 发动【解放】，取消'+target.name+describe()});
       return true;

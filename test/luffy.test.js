@@ -30,11 +30,11 @@ function run(g,stream,answer=req=>bot(g,req)) {
   return step.value;
 }
 
-test('五档路飞普通身份开局4/5，船长5/6，笑颜补至上限后恢复到初始体力',()=>{
+test('五档路飞普通身份开局3/5，船长4/6，笑颜补至上限后恢复到初始体力',()=>{
   for (const role of ['主','忠','反','内']) {
     const {g,p}=table(role);
     const max=role==='主' ? 6 : 5;
-    assert.deepEqual([p.hp,p.max],[max-1,max]);
+    assert.deepEqual([p.hp,p.max],[max-2,max]);
     let played=false;
     run(g,g.turn(p),req=>{
       if (req.type==='play') {
@@ -45,7 +45,7 @@ test('五档路飞普通身份开局4/5，船长5/6，笑颜补至上限后恢�
       return bot(g,req);
     });
     assert.ok(played);
-    assert.deepEqual([p.hp,p.max],[max-1,max]);
+    assert.deepEqual([p.hp,p.max],[max-2,max]);
   }
 });
 
@@ -253,21 +253,45 @@ test('自由的虚拟铁索不能重铸，借刀杀人依次指定持刀者和�
   assert.equal(g.discard.length,0);
 });
 
-test('船长解放可取消自己或同伴的乐、兵粮和横置，解除连环不触发',()=>{
+test('船长解放不能取消自己的延时锦囊、横置或书室翻面，即使有牌可弃',()=>{
+  const {g,p,q}=table();
+  g.active=q;
+  p.hand=[card('闪'),card('闪')];
+  const accept=req=>{
+    assert.notEqual(req.title,'解放');
+    return req.options?.[0];
+  };
+  for (const name of ['围城','断粮']) {
+    q.hand=[card(name)];
+    run(g,g.play(q,q.hand[0],[p]),accept);
+  }
+  assert.deepEqual(p.delays.map(c=>c.name),['围城','断粮']);
+  run(g,g.mass(q,'连营',[p]),accept);
+  assert.ok(p.linked);
+  q.hand=[{...card('闪'),rank:'K'},card('闪')];
+  run(g,g.study(q,p),accept);
+  assert.ok(p.faceDown);
+  assert.equal(p.hand.length,1);
+});
+
+test('船长解放可取消其他草帽一伙的乐、兵粮和横置，解除连环不触发',()=>{
   const {g,p,q,r}=table();
   g.active=q;
   r.tags=['草帽一伙'];
   p.hand=Array.from({length:3},()=>card('闪'));
   const accept=req=>req.options?.[0];
-  for (const [target,name] of [[p,'围城'],[r,'断粮']]) {
+  for (const name of ['围城','断粮']) {
     q.hand=[card(name)];
-    run(g,g.play(q,q.hand[0],[target]),accept);
-    assert.equal(target.delays.length,0);
+    run(g,g.play(q,q.hand[0],[r]),accept);
+    assert.equal(r.delays.length,0);
     assert.equal(g.discard.at(-1).name,name);
   }
   r.linked=true;
   run(g,g.mass(q,'连营',[r,p]),accept);
-  assert.ok(!r.linked && !p.linked);
+  assert.ok(!r.linked && p.linked);
+  assert.equal(p.hand.length,1);
+  run(g,g.mass(q,'连营',[r]),accept);
+  assert.ok(!r.linked);
   assert.ok(p.freedomUsed);
   assert.equal(p.hand.length,1);
   assert.equal(p.used.has('解放'),false);
@@ -290,7 +314,8 @@ test('非船长、非草帽一伙以及没有可弃牌时均不能发动解放',
   p.hand=[card('闪')];
   assert.equal(g.protectCrew(p,'横置').next().value,false);
   const captain=table();
-  assert.equal(captain.g.protectCrew(captain.p,'翻面').next().value,false);
+  captain.r.tags=['草帽一伙'];
+  assert.equal(captain.g.protectCrew(captain.r,'翻面').next().value,false);
   captain.p.hand=[card('闪')];
   assert.equal(captain.g.protectCrew(captain.q,'横置').next().value,false);
 });
