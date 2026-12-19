@@ -331,3 +331,24 @@ test('五档路飞统一使用【五档】，原有战绩与新战绩合并且�
   assert.deepEqual(data.get(current).反,{games:2,wins:2,samples:2,score:6,kills:2});
   assert.equal(records[0].seats[0][0],old);
 });
+
+test('平局在本机和 GitHub 合并后均计入场次，不计胜场或得分，保留击杀',async()=>{
+  const a=storage(),b=storage(),phone=journal(()=>a,'v1'),pc=journal(()=>b,'v1');
+  const game=match('平局'),remote=cloud();
+  game.mode='custom';
+  game.players[0].kills=2;
+  assert.equal(phone.save(game),true);
+  await remote.run(phone);
+  await remote.run(pc);
+  for (const device of [phone,pc]) {
+    const {records}=device.read();
+    assert.equal(records.length,1);
+    const all=totals(records);
+    for (const {name,role,kills} of game.players) {
+      const result={games:1,wins:0,samples:1,score:0,kills};
+      assert.deepEqual(all.get(name).all,result);
+      assert.deepEqual(all.get(name)[role],result);
+    }
+  }
+  assert.deepEqual(remote.file().customWinRates[generals[0].name].主,{games:1,wins:0,rate:'0.0%'});
+});

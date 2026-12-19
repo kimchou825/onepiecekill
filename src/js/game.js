@@ -307,6 +307,7 @@ const ZhuLu = (() => {
       }
       this.attacks = 0;
       this.wineTargets = new Set();
+      this.recastCards = new Set();
       this.sent = false;
       this.stored = false;
       this.buddhaSeals = [];
@@ -626,7 +627,7 @@ const ZhuLu = (() => {
       const actions=[];
       if (limit) actions.push('放置手牌');
       if (options.length) actions.push('移去两张书');
-      const best=preferredWriting(p,options);
+      const best=preferredWriting(this,p,options);
       const action=actions.length>1 ? yield* this.choose(p,'文书','已有 '+p.books.length+' 张“书”。',actions,
         best ? actions[1] : actions[0],true) : actions[0];
       if (action==='放置手牌') {
@@ -1058,7 +1059,10 @@ const ZhuLu = (() => {
       let count = 0;
       while (count < n) {
         const c = this.top();
-        if (!c) break;
+        if (!c) {
+          if (!this.winner) this.winner='平局';
+          break;
+        }
         p.hand.push(c);
         count++;
       }
@@ -1156,7 +1160,9 @@ const ZhuLu = (() => {
         if (target!==p) targets=[target];
       } else if (plan.min) {
         const reason=plan.max>1 ? '选择一至两名角色，不能重铸' : '选择一名角色';
-        targets=yield* this.chooseMany(p,title,reason,plan.targets,plan.max,plan.targets.slice(0,plan.min),true,plan.min);
+        const target=card.writing && writingTarget(this,p,card,plan.targets);
+        const suggested=target ? [target] : plan.targets.slice(0,plan.min);
+        targets=yield* this.chooseMany(p,title,reason,plan.targets,plan.max,suggested,true,plan.min);
         if (!targets.length) return;
       }
       if (!validTargets(plan,targets)) throw new Error('虚拟牌目标无效');
@@ -1190,6 +1196,7 @@ const ZhuLu = (() => {
     *drawCards(p,n,skill) {
       const count = this.draw(p,n);
       yield this.event(`${p.name}${skill?' 因【'+skill+'】':''} 摸了 ${count} 张牌`,p,null,{ kind:'draw', count });
+      if (count<n) return;
       if (count) {
         yield* this.offerPoison(p,p.hand.slice(-count));
         yield* this.offerOpening(p);
@@ -2634,6 +2641,7 @@ const ZhuLu = (() => {
         p.drank = true;
         for (const t of resolved) if (t.alive && !exempt.includes(t)) this.wineTargets.add(t);
       } else if (recast) {
+        this.recastCards.add(card);
         this.discard.push(card);
         this.record(p.name+(this.quietFor() ? ' 重铸暗牌。' : ' 重铸铁索连环。'));
         yield* this.drawCards(p,1);
@@ -2799,6 +2807,10 @@ const ZhuLu = (() => {
       for (const p of this.players) {
         const victims = this.players.filter(t=>t.killedBy===p.id);
         p.kills = victims.length;
+        if (this.winner==='平局') {
+          p.score=0;
+          continue;
+        }
         const kills = roles => victims.filter(t=>roles.includes(t.role)).length;
         const won = this.winner.includes(p.role);
         switch (p.role) {
@@ -2822,7 +2834,7 @@ const ZhuLu = (() => {
       }
     }
 
-    *run() {
+    *playMatch() {
       this.phase='开局';
       const mirror = this.living.find(p=>p.skills.includes('镜世'));
       if (mirror) {
@@ -2845,6 +2857,26 @@ const ZhuLu = (() => {
           if (this.winner) break;
         }
         if (!this.winner) this.round++;
+      }
+    }
+
+    *run() {
+      // A failed draw can interrupt a nested skill. Close the entire chain
+      // before it can request another choice, discard a card or change the outcome.
+      const match=this.playMatch();
+      try {
+        let answer;
+        while (true) {
+          const step=match.next(answer);
+          if (step.done) break;
+          if (this.winner==='平局') {
+            this.record('摸牌时牌堆和弃牌堆均为空，本局平局。');
+            break;
+          }
+          answer=yield step.value;
+        }
+      } finally {
+        match.return();
       }
       this.phase = '结算';
       this.settleScores();
@@ -3068,12 +3100,59 @@ const ZhuLu = (() => {
   }
 
   function booksToPlace(g,p) {
+    // Reserve up to two activations. Extra books are still legal for players.
+    const count=Math.min(g.bookLimit(p),4-p.books.length);
+    if (count<=0) return [];
     const cost=c=>c.name==='毒' ? -1 : value(g,p,c);
-    return p.hand.filter(c=>cost(c)<6).sort((a,b)=>cost(a)-cost(b)).slice(0,g.bookLimit(p));
+    const keep=new Set(['整军','驳令','夺粮','拆营','围城','断粮']);
+    const pool=p.hand.filter(c=>!keep.has(c.name) && cost(c)<6).sort((a,b)=>cost(a)-cost(b));
+    // Once we can respond, play our attacks instead of storing them.
+    if (p.books.length>=2) return pool.filter(c=>!attack(c) && cost(c)<3).slice(0,count);
+    return pool.slice(0,Math.min(count,2-p.books.length));
   }
-  function preferredWriting(p,options) {
-    const priorities=[...(p.hp<p.max ? ['药'] : []),'整军',...(!armor(p) ? ['八卦阵','仁王盾'] : [])];
-    return priorities.map(name=>options.find(c=>c.name===name && !p.writtenNames.has(name))).find(Boolean);
+  function writingTarget(g,p,c,targets) {
+    if (c.name==='拆营' || c.name==='夺粮') return removalTarget(g,p,targets)?.target;
+    if (c.name==='解毒') return targets.includes(p) ? p : null;
+    const delay=c.name==='围城' || c.name==='断粮';
+    const priority=t=>threat(g,p,t)-t.hp*.45-t.hand.length*.1;
+    return targets.filter(t=>threat(g,p,t)>0 && !(delay && t.faceDown))
+      .sort((a,b)=>priority(b)-priority(a))[0];
+  }
+  function safeToRepeat(g,p) {
+    // The fire precedes the virtual card and may wake every flipped enemy.
+    return p.hp>cookingDamage(p) && !g.living.some(t=>t!==p &&
+      (t.faceDown && threat(g,p,t)>0 || p.linked && t.linked && threat(g,p,t)<0));
+  }
+  function preferredWriting(g,p,options) {
+    if (!options.length) return null;
+    const priorities={药:13,解毒:12,整军:10,夺粮:7,拆营:5,围城:6,断粮:4,索贡:4,单挑:5,
+      刺攻:6,炎攻:5,雷攻:5,攻:5,八卦阵:5,仁王盾:4};
+    let best=null,high=0;
+    for (const c of options) {
+      let score=priorities[c.name];
+      if (!score || (c.name==='药' && (p.hp===p.max || g.plan(p,c).min))) continue;
+      if (cards[c.name].slot && armor(p)) continue;
+      if (cards[c.name].target || attack(c)) {
+        const t=writingTarget(g,p,c,g.plan(p,c).targets);
+        if (!t) continue;
+        if (c.name==='单挑' && t.hand.length && !p.hand.some(attack)) continue;
+        if (attack(c) || c.name==='单挑') {
+          if (t.hp===1) score+=6;
+          if (!t.hand.length && c.name==='单挑') score+=2;
+          if (c.name==='炎攻' && g.visibleGear(t,'防具',p)?.name==='藤甲') score+=4;
+          if (t.linked && ['炎攻','雷攻'].includes(c.name) &&
+              g.living.some(q=>q.linked && threat(g,p,q)<0)) continue;
+        }
+      }
+      if (p.writtenNames.has(c.name)) {
+        if (!safeToRepeat(g,p) || ['药','解毒'].includes(c.name)) continue;
+        // Only risk a repeat for a finishing blow or surplus books at high HP.
+        if (score<11 && (p.books.length<4 || p.hp<3)) continue;
+        score-=6;
+      }
+      if (score>high) { high=score; best=c; }
+    }
+    return best;
   }
   function duelCard(g,p) {
     const score=c=>point(c) - value(g,p,c)*0.35 -
@@ -3254,7 +3333,7 @@ const ZhuLu = (() => {
       if (request.borrowed && (friendly || loss(g,p,p,slot(p,'武器'))<0)) return null;
       if (request.need === '驳令') {
         if (!request.trick) return null;
-        if (options[0].writing && p.writtenNames.has('驳令') && p.hp<=2) return null;
+        if (options[0].writing && p.writtenNames.has('驳令') && (p.hp<=2 || !safeToRepeat(g,p))) return null;
         if (request.trick==='分粮') return harvestCounter(g,p,other,friendly,request.cancelled,options[0]);
         const impact=['拆营','夺粮','互市'].includes(request.trick) ?
           [...other.gear,...other.delays].map(c=>loss(g,p,other,c)) : [];
@@ -3271,7 +3350,7 @@ const ZhuLu = (() => {
         return options.slice().sort((a,b)=>cost(a)-cost(b))[0];
       }
       return options.find(c=>!c.writing && c.name==='酒') || options.find(c=>!c.writing) ||
-        options.find(c=>!p.writtenNames.has(c.name)) || (p.hp>1 ? options[0] : null);
+        options.find(c=>!p.writtenNames.has(c.name)) || (safeToRepeat(g,p) ? options[0] : null);
     }
     if (type === 'discard') {
       return p.hand.slice().sort(byCost(g,p)).slice(0,request.count);
@@ -3296,14 +3375,14 @@ const ZhuLu = (() => {
       if (skill==='书室') {
         const targets=g.skillTargets(p,skill).filter(t=>!t.faceDown && !t.skills.includes('佛陀') && threat(g,p,t)>0);
         const stake=targets.length && duelCard(g,p);
-        if (stake && stake.name!=='毒' && value(g,p,stake)<8) {
+        if (stake && stake.name!=='毒' && value(g,p,stake)<8 && (p.books.length<4 || point(stake)>=10)) {
           const target=targets.sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
           return {skill,target};
         }
         continue;
       }
       if (skill==='文书') {
-        if (preferredWriting(p,g.writingCards(p)) || booksToPlace(g,p).length) return {skill,target:p};
+        if (preferredWriting(g,p,g.writingCards(p)) || booksToPlace(g,p).length) return {skill,target:p};
         continue;
       }
       if (skill==='夺刀') {
@@ -3391,9 +3470,11 @@ const ZhuLu = (() => {
       if (plan.reason) continue;
       const name = g.playName(p,card,mode);
       const def = cards[name];
+      // Recasting an isolated chain redraws itself, as can a short reshuffle.
+      const canRecast=name==='连营' && !plan.min && !g.recastCards.has(card) && (g.pile.length || g.discard.length);
       // 烹刑 resolves even before a healing card takes effect. Recast instead if possible.
       if (p.cooking.length && (name==='藤甲' || cookingRisk(g,p,card)>=p.hp)) {
-        if (name==='连营' && !plan.min && high<6) {
+        if (canRecast && high<6) {
           best={card,targets:[]};
           high=6;
         }
@@ -3442,6 +3523,7 @@ const ZhuLu = (() => {
         if (!plan.min && available.some(c => attack(c) && attack(c) !== '普通')) {
           targets.push(...candidates.filter(t => !t.linked).slice(0,2));
         }
+        if (!targets.length && !canRecast) continue;
         score = 6;
       } else if (name === '单挑') {
         score = p.hp > 1 || available.some(c=>cards[g.playName(p,c)].attack) || !targets[0].hand.length ? 3 : 0;

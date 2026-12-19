@@ -168,7 +168,8 @@ test('五谷丰登耗尽牌堆后，人机能主动使用桃攻击并遵守出�
 test('空手进入出牌阶段或只有闪时，均等待玩家结束回合',()=>{
   for (const hand of [[],[card('闪')]]) {
     const g=setup(), p=g.players[0];
-    g.pile=[];
+    p.delays.push(card('断粮'));
+    g.pile.push(card('闪'));
     p.hand=hand;
     let prompts=0;
     exhaust(g.turn(p),req=>{
@@ -185,7 +186,8 @@ test('空手进入出牌阶段或只有闪时，均等待玩家结束回合',()=
 
 test('用完最后一张牌仍有出牌操作，电脑可自行结束空手回合',()=>{
   const g=setup(), [p,q]=g.players;
-  g.pile=[];
+  p.delays.push(card('断粮'));
+  g.pile.push(card('闪'));
   const last=card('诸葛连弩');
   p.hand=[last];
   const counts=[];
@@ -212,7 +214,7 @@ test('摸牌提示只含实际张数，重铸和首回合摸牌沿用相同事�
   const g = setup();
   const [p,q] = g.players;
   g.pile = [card('闪')];
-  const drawn = g.drawCards(q,2).next().value;
+  const drawn = g.drawCards(q,1).next().value;
   assert.equal(drawn.focus,q);
   assert.deepEqual(drawn.cue,{kind:'draw',count:1});
   assert.equal(drawn.card,null);
@@ -1588,7 +1590,8 @@ test('木牛存牌可在空手时使用，不能重铸、赠予或当作方天�
   assert.ok(g.plan(p,hit,'赠予').reason);
   assert.equal(g.plan(p,chain).min,1);
   p.hand=[];
-  g.pile=[];
+  p.delays.push(card('断粮'));
+  g.pile.push(card('闪'));
   const stream=g.turn(p);
   let tick=stream.next();
   while(!tick.done && tick.value.type!=='play') tick=stream.next(null);
@@ -2040,6 +2043,7 @@ test('自陨两点体力时自伤一点并使用一张火杀，满体力者只�
 
 test('自陨目标阵亡停止追加火杀，发动者因火焰伤害阵亡则中止后续结算',()=>{
   const g=escortGame(), [p,q]=g.players;
+  g.pile=[card('攻'),card('攻'),card('攻')]; // 击败反贼的摸牌奖励
   q.hp=1;
   let attacks=0;
   exhaust(g.activate(p,'自陨',q),req=>{
@@ -4279,8 +4283,8 @@ test('弃牌阶段回放按选择顺序记录牌面、花色点数，保留同�
   const g=setup(), p=g.lord;
   const [a,b]=deck.filter(c=>c.name==='攻' && !c.gift);
   const chosen=[b,deck[0],a];
-  p.hand=[...chosen,...deck.filter(c=>c.name==='闪').slice(0,p.hp)];
-  g.pile=[];
+  p.hand=[...chosen,...deck.filter(c=>c.name==='闪').slice(0,p.hp-2)];
+  g.pile=[card('闪'),card('闪')];
   exhaust(g.turn(p),req=>req.type==='discard' ? chosen : null);
   const records=g.log.filter(e=>e.discardIds);
   assert.equal(records.length,1);
@@ -4521,4 +4525,63 @@ test('藏孤按出牌人区分群体锦囊，罗西南迪仍须遵守寂静与�
   owner.hand=[card('攻')];
   exhaust(g.play(owner,owner.hand[0],[t]));
   assert.equal(t.hp,1);
+});
+
+test('需要摸牌且两堆都空才平局，计入实际击杀，所有身份都是零分',()=>{
+  for (const left of [0,1]) {
+    const g=setup(),p=g.lord;
+    const victim=g.players.find(t=>t.role==='反');
+    victim.alive=false;
+    victim.killedBy=p.id;
+    g.pile=left ? [card('毒')] : [];
+    assert.equal(exhaust(g.run(),req=>assert.equal(req.type,'event')),'平局');
+    assert.equal(p.hand.length,left);
+    assert.equal(g.phase,'结算');
+    assert.equal(p.kills,1);
+    assert.ok(g.players.every(t=>t.score===0));
+    assert.ok(g.log.some(e=>e.text.includes('牌堆和弃牌堆均为空')));
+  }
+});
+
+test('牌堆不足先洗弃牌，刚好摸完不平局，判定取不到牌也不判平',()=>{
+  const g=setup(),p=g.lord;
+  g.pile=[card('攻')];
+  g.discard=[card('药')];
+  exhaust(g.drawCards(p,2));
+  assert.equal(g.winner,null);
+  assert.equal(g.peachesChanged,true);
+  assert.equal(g.playName(p,p.hand[1]),'攻');
+  assert.equal(g.judgmentCard(),null);
+  exhaust(g.drawCards(p,0));
+  assert.equal(g.winner,null);
+  exhaust(g.drawCards(p,1));
+  assert.equal(g.winner,'平局');
+});
+
+test('出牌中途无中生有摸不够时立即结算，不执行后续出牌或弃牌',()=>{
+  const g=setup(),p=g.lord;
+  g.pile=[card('闪'),card('整军'),card('闪')];
+  let actions=0;
+  const result=exhaust(g.run(),req=>{
+    if (req.type==='event') return;
+    assert.equal(req.type,'play');
+    assert.equal(++actions,1);
+    return {card:p.hand.find(c=>c.name==='整军'),targets:[]};
+  });
+  assert.equal(result,'平局');
+  assert.equal(actions,1);
+  assert.equal(p.hand.length,2);
+});
+
+test('人机不反复重铸同一张铁索，玩家仍可重铸，下一回合重置',()=>{
+  const g=setup(),p=g.lord,chain=card('连营');
+  p.hand=[chain]; g.pile=[];
+  assert.equal(bot(g,{type:'play',p}),null);
+  exhaust(g.play(p,chain,[]));
+  assert.equal(p.hand[0],chain);
+  assert.equal(g.winner,null);
+  g.pile.push(card('闪'));
+  assert.equal(bot(g,{type:'play',p}),null);
+  g.resetTurn();
+  assert.deepEqual(bot(g,{type:'play',p}),{card:chain,targets:[]});
 });

@@ -4,13 +4,14 @@
 // independently without a read/modify/write race on a shared leaderboard.
 const MatchStats = (() => {
   const prefix = 'zhulu:match:1:';
+  const outcomes = ['主忠','反','内','平局'];
   const roles = [...'主忠反内'];
 
   // Merge the former parenthesized spelling without rewriting synced match records.
   const currentName = name => name==='蒙奇·D·路飞（五档）' ? '蒙奇·D·路飞【五档】' : name;
 
   function completed(game) {
-    return ['主忠','反','内'].includes(game?.winner) && game.phase==='结算';
+    return outcomes.includes(game?.winner) && game.phase==='结算';
   }
   // Old matches only recorded names and roles. Never infer zeroes for them.
   function seatsFor(game) {
@@ -29,8 +30,8 @@ const MatchStats = (() => {
   // Only call on validated rows. Zero scores and kills are real data.
   const scored = record => record.seats[0].length===4;
   function valid(record) {
-    return Number.isFinite(record?.time) && ['主忠','反','内'].includes(record.winner) &&
-      validSeats(record.seats);
+    return Number.isFinite(record?.time) && outcomes.includes(record.winner) &&
+      validSeats(record.seats) && (record.winner!=='平局' || record.seats.every(s=>s[2]===0));
   }
 
   function journal(getStorage,version) {

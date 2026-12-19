@@ -1078,9 +1078,11 @@
       <div class="decision"><button data-decline>放弃</button><button ${action}>发动</button></div>`,true);
   }
   function showResult() {
+    const draw = game.winner==='平局';
     const won = game.winner.includes(me.role);
     const team = {主忠:'船长与忠臣',反:'反贼',内:'内奸'}[game.winner];
-    modal(won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${team}获胜</p>
+    const result = draw ? '摸牌时牌堆和弃牌堆均为空，全员 0 分，保留击杀数。' : team+'获胜';
+    modal(draw ? '平局' : won ? '胜利' : '失败',`<p>第 ${game.round} 轮 · ${result}</p>
       <div class="results">${game.players.map(p=>`<div>${badge(p.role)}<span>${tableText(p.name)}${p===me?'（我）':''}<small>${p.alive?'存活':'阵亡'}</small></span><strong>${p.score} 分<small>击杀 ${p.kills}</small></strong></div>`).join('')}</div>
       ${matchSaved?'':'<p class="report-saved">本局战绩无法保存在本机，刷新后将丢失。</p>'}
       <div class="result-links"><button data-home>返回首页</button><button data-replay>对局回放</button><button data-report>对局数据</button></div>
@@ -2383,7 +2385,8 @@
         <p>忠臣胜利得 5 分，每名存活忠臣再加 1 分。船长和忠臣每击杀一名反贼或内奸加 1 分。</p>
         <p>反贼胜利时每人得 3 × 存活反贼数。击杀船长加 2 分，每击杀一名忠臣或内奸加 1 分。</p>
         <p>内奸胜利得 16 分，与船长单挑落败得 8 分，反贼获胜且自己存活得 1 分。每击杀一名忠臣或反贼加 1 分。</p>
-        <p>其余情况基础分为 0。击杀加分与胜负无关。击杀数包括误杀其他角色，自身死亡和无来源死亡不计击杀。</p>
+        <p>平局计入场次，所有人均不计胜，得 0 分，保留实际击杀数。</p>
+        <p>其余情况基础分为 0。分出胜负时，落败方也有击杀加分。击杀数包括误杀其他角色，自身死亡和无来源死亡不计击杀。</p>
       </details>
       <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
       ${shared?'<p class="report-note">最近对局按接收时间选取，含托管对局。数据由客户端提交，供平衡调整参考。</p>':

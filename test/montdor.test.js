@@ -238,3 +238,37 @@ test('书室只能对静组内角色拼点，暗置文书的牌名不泄露给�
   assert.ok(!g.isHidden(c,t));
   assert.ok(g.log.every(e=>!e.text.includes('藤甲')));
 });
+
+test('人机可以用文书收掉空手残血敌人，跳过距离更近的友方',()=>{
+  const g=table(2),[p,ally,t]=g.players;
+  ally.support=3;
+  ally.hp=t.hp=1;
+  t.support=-4;
+  const action=bot(g,{type:'play',p});
+  assert.equal(action.skill,'文书');
+  run(g.activate(p,action.skill,p),r=>bot(g,r));
+  assert.ok(p.writtenNames.has('单挑'));
+  assert.equal(t.alive,false);
+  assert.equal(ally.hp,1);
+});
+
+test('文书人机有四张书时停止囤书，玩家仍可放三张',()=>{
+  const g=table(4),p=g.lord;
+  p.hand=[card('攻'),card('攻'),card('攻')];
+  p.writingUsed=true;
+  assert.equal(g.bookLimit(p),3);
+  assert.equal(bot(g,{type:'play',p}).card,p.hand[0]);
+});
+
+test('文书人机避免重复牌名导致致命火伤或唤醒翻面的敌人',()=>{
+  for (const danger of ['藤甲','翻面','连环']) {
+    const g=table(4),[p,t,ally]=g.players;
+    t.hp=1;
+    p.writtenNames=new Set(Object.keys(cards));
+    if (danger==='藤甲') { p.hp=2; p.gear=[card('藤甲')]; }
+    if (danger==='翻面') t.faceDown=true;
+    if (danger==='连环') { p.linked=ally.linked=true; ally.support=3; }
+    assert.equal(bot(g,{type:'play',p}),null);
+    assert.equal(bot(g,{type:'reply',need:'闪',p,other:t,options:g.writingCards(p,'闪')}),null);
+  }
+});
