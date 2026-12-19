@@ -321,7 +321,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+    const effects = [game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -544,10 +544,16 @@
     if (game.active===me) return '大佛';
     return !game.buddhaSeals.some(s=>s.hidden) && game.blockedHand(me,c) ? '禁用' : '';
   }
+  function bartendReply(c) {
+    return step.type==='reply' && step.p===me && step.options.includes(c) &&
+      game.bartendReply(me,c,step.need,step.other);
+  }
   function handCard(c) {
     const chosen = selected.includes(c);
     const stored = me.cargo.includes(c);
-    const conversion = game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
+    const conversion = bartendReply(c) ? '视为酒' :
+      step.type==='play' && myTurn() && !me.drank && game.canBartend(me,c) ? '酒保' :
+      game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
       step.type==='play' && game.canDose(me,c) ? '服毒' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
     const hint = game.negative===me && !stored ? (c.name==='连营' ? '重铸' : '禁用') : buddhaHint(c);
@@ -593,7 +599,7 @@
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
-      const need = [...new Set(step.options.map(c => game.asDodge(me,c) ? '闪' : game.combatPeach(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
+      const need = [...new Set(step.options.map(c => bartendReply(c) ? '酒保·酒' : game.asDodge(me,c) ? '闪' : game.combatPeach(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
       return ['请响应',step.reason + ' · ' + need + (step.options.some(c=>c.writing) ? '（可点文书）' : '')];
     }
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
@@ -616,6 +622,11 @@
     }
     const choice = plan();
     const c = selected[0];
+    if (mode==='酒保') {
+      const target=targets[0] || me;
+      const cost=c.name==='毒' && !game.quietPlay ? '公开移出毒，将失去体力 · ' : '';
+      return ['酒保',cost+(target===me ? '自己' : target.name)+'本回合下一张【杀】伤害 +1'];
+    }
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
         game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
     if (choice.recastOnly) return ['铁索连环','消极 · 此阶段仅可重铸'];
@@ -725,12 +736,13 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     $('skills').innerHTML = me.alive ? me.skills.filter(name =>
-      phaseSkills.includes(name) || ['夺刀','爆笑','书室','文书'].includes(name) || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
+      phaseSkills.includes(name) || ['门门','夺刀','爆笑','书室','文书'].includes(name) || (name!=='解放' && skills[name].startsWith('限定技'))).map(name => {
       const reply = name==='文书' && step.type==='reply' && step.options.some(c=>c.writing);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
+        name==='门门' ? (game.openDoor===me ? '已开启' : me.doorUsed ? '已用' : '弃手牌') :
         name==='书室' ? (game.phaseUsed.has(name) ? '已用' : '拼点') :
         name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
@@ -766,7 +778,8 @@
     if (!mode && myTurn() && step.type==='play' && selected.length && game.canDose(me,selected[0])) {
       $('accept').textContent = '服毒';
     }
-    if (mode==='信鸽') $('accept').textContent = '确认暗送';
+    if (mode==='酒保' || (selected.length && bartendReply(selected[0]))) $('accept').textContent = step.need==='酒' ? '当酒打出' : '当酒使用';
+    else if (mode==='信鸽') $('accept').textContent = '确认暗送';
     else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
     else if (!mode && myTurn() && step.type==='play' && selected.length && cards[selected[0].name].slot) {
@@ -1072,7 +1085,7 @@
     }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书') return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='门门') return playSoundAndAdvance({skill:name,target:me});
     if (name === '赎女' || name === '爆笑') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -1401,6 +1414,7 @@
       ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`
       : `<p>${roles[p.role].goal}</p>`}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
+      ${game.openDoor===p ? '<p>门门 · 本回合使用手牌无距离限制。</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
@@ -1558,6 +1572,7 @@
         : dose
           ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
           : skillInline(cardEffect(c.name));
+    const wineHint=inHand && game.canBartend(me,c) ? '<span>酒保 · 可将此牌当【酒】使用或打出。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
     const restriction = hint==='大佛' ? '<span>大佛 · 使用此牌时可选无法被响应或摸一张牌。</span>' :
       hint==='禁用' ? '<span>大佛 · 本回合不能使用或打出此手牌，可以弃置。</span>' : '';
@@ -1566,7 +1581,7 @@
     const label = gear ? ' · '+slotLabel(gear) : '';
     const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
-    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}<span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}${wineHint}<span>${info}${el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function showSkillTip() {
     const el = gameBoard.querySelector(hoverTarget);
@@ -2066,9 +2081,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'布鲁诺', alias:'蠢牛', portrait:'assets/generals/blueno.jpg',
-      faction:'政', baseHp:3, gender:'男', rarity:'稀有', ability:'特',
-      tags:['CP','七水之都','司法岛','人类','能力者']},
     {name:'布鲁克', alias:'鼻歌', portrait:'assets/generals/brook.jpg',
       faction:'贼', baseHp:4, initialHp:3, gender:'男', rarity:'史诗', ability:'特',
       tags:['草帽一伙','人类','能力者']},
