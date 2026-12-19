@@ -37,12 +37,12 @@ const ZhuLu = (() => {
     心脏:'领袖技，出牌阶段每回合限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
     屠心:'锁定技，你的回合开始时，所有拥有“屠”标记的角色失去X点体力，然后你死亡（X为其屠标记的数量）。',
     坚城:'出牌阶段每回合限一次，你可以将一张手牌中的非装备牌正面朝上置于武将牌上，你可以将这些牌如手牌般使用或打出。（武将牌上的牌上限为体力值的一半，向上取整）。',
-    头目:'锁定技，你的装备区没有装备数量限制。',
-    坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的玩家造成伤害时，令其所有锁定技无效。（X为你武将牌上牌的数量，Y为你原本的攻击距离）',
+    头目:'锁定技，你的武器区没有装备数量限制，你武器牌的攻击范围-1。',
+    坦克:'锁定技，当你对距离大于X的玩家造成伤害时，令其所有锁定技无效。（X为你原本的攻击距离）。',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你武将牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的武将牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的武将牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
     乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不记录使用次数的【杀】；\n♠，视为使用一张【酒】。',
-    门门:'出牌阶段，你可以弃置一张手牌，然后此回合你使用手牌没有距离限制。其他角色的回合限一次，当你成为其他角色使用牌的目标时，你可以弃置一张手牌，令此牌对你无效。',
+    门门:'出牌阶段，你可以弃置一张手牌，然后此回合你使用手牌没有距离限制。其他角色的回合限一次，当你成为其他角色使用非基本牌的目标时，你可以弃置一张手牌，令此牌对你无效。',
     酒保:'你可以将一张♠手牌视为【酒】使用或打出。',
     幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得对应数量的“灵”标记。',
     消极:'出牌阶段限一次，你可以弃置一张手牌并将一个“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为黑色，则其在出牌阶段不能使用或打出手牌。',
@@ -268,19 +268,22 @@ const ZhuLu = (() => {
   const blocksSlash = (protection,element,suit) =>
     (protection === '藤甲' && element === '普通') || (protection === '仁王盾' && black(suit));
   const canFortify = c => !cards[c.name].slot;
-  const unlimitedGear = p => p.skills.includes('头目');
+  const unlimitedWeapons = p => p.skills.includes('头目');
   const has = (p,name) => p.gear.some(c => gearName(p,c)===name);
   const shipCount = (p,key) => p.gear.filter(c=>cards[c.name].slot===key).length;
-  function baseRange(p) {
+  function weaponRange(p,c) {
+    const reach=gearName(p,c)==='秋水' ? autumnBlade.range : cards[c.name].range;
+    return unlimitedWeapons(p) ? Math.max(0,reach-1) : reach;
+  }
+  function range(p) {
     let longest;
     for (const c of p.gear) {
       if (cards[c.name].slot!=='武器') continue;
-      const reach=gearName(p,c)==='秋水' ? autumnBlade.range : cards[c.name].range;
-      longest=Math.max(longest ?? 0,reach);
+      longest=Math.max(longest ?? 0,weaponRange(p,c));
     }
+    // Only an empty weapon slot grants the default range. A lone crossbow can be 0.
     return longest ?? 1;
   }
-  const range = p => baseRange(p)+(p.skills.includes('坦克') ? p.fortress.length : 0);
   const limit = p => has(p,'诸葛连弩') ? Infinity : 1;
   const cardName = key => cards[key]?.label || key;
   const cardLabel = c => c.suit + c.rank + ' ' + cardName(c.name) + (c.gift ? ' · 赠' : '');
@@ -774,12 +777,12 @@ const ZhuLu = (() => {
     }
     // A target can cancel only its own effect, even on an unanswerable card.
     *avoidCard(p,source,name) {
-      if (p===source || p===this.active || !p.alive || !p.skills.includes('门门') ||
+      if (cards[name].kind==='基本' || p===source || p===this.active || !p.alive || !p.skills.includes('门门') ||
           p.doorUsed || !p.hand.length || this.winner || !this.ownTurn(this.active)) return false;
       const hidden=this.quietFor(p);
       const label=hidden ? '暗牌' : '【'+cardName(name)+'】';
       const cost=doorCost(this,p,p.hand);
-      const beneficial=['分粮','休整','药','酒','整军','解毒','易装'].includes(name) ||
+      const beneficial=['分粮','休整','整军','解毒','易装'].includes(name) ||
         (name==='连营' && p.linked);
       const saveLast=!hidden && name==='连营' && !p.linked && p.hand.length===1;
       const recommend=!saveLast && (hidden ? threat(this,p,source)>0 : !beneficial) &&
@@ -1374,7 +1377,7 @@ const ZhuLu = (() => {
     claimableWeapons(from,viewer) {
       const weapons=this.visibleGears(from,'武器',viewer);
       // 头目的暗装即使对同组可见，也不属于可取得的明置武器。
-      return unlimitedGear(from) ? weapons.filter(c=>!this.concealed.has(c)) : weapons;
+      return unlimitedWeapons(from) ? weapons.filter(c=>!this.concealed.has(c)) : weapons;
     }
     *chooseWeapon(p,from,title) {
       const options=this.claimableWeapons(from,p);
@@ -2506,7 +2509,7 @@ const ZhuLu = (() => {
       if (source && this.tankCrew(source)) element='火';
       // Each link is a new damage event. Restore the previous target before spreading.
       const distant=n>0 && source?.alive && source!==p && source.skills.includes('坦克') &&
-        this.distance(source,p)>baseRange(source);
+        this.distance(source,p)>range(source);
       const prior=p.skills;
       const remaining=distant ? prior.filter(name=>!skills[name]?.startsWith('锁定技')) : prior;
       const muted=remaining.length!==prior.length;
@@ -2757,7 +2760,7 @@ const ZhuLu = (() => {
       if (this.quietPlay) this.conceal(card);
       const key = cards[card.name].slot;
       if (!equipmentSlots.includes(key)) throw new Error('无效的装备栏');
-      const old = unlimitedGear(p) ? null : slot(p,key);
+      const old = key==='武器' && unlimitedWeapons(p) ? null : slot(p,key);
       if (old) {
         yield* this.drop(p,[old]);
         // Publicly discarded cargo can kill the wearer before replacement.
@@ -3599,8 +3602,11 @@ const ZhuLu = (() => {
   }
 
   function equipmentValue(g,viewer,t,c) {
-    // 折戟不替换头目的其他武器，保留较长的攻击范围。
-    if (c.name==='折戟' && unlimitedGear(t) && g.visibleGears(t,'武器',viewer).some(w=>cards[w.name].range>0)) return 0;
+    if (unlimitedWeapons(t) && cards[c.name].slot==='武器' && weaponRange(t,c)===0) {
+      const supported=g.visibleGears(t,'武器',viewer).some(w=>weaponRange(t,w)>0);
+      if (supported && c.name==='折戟') return 0;
+      if (!supported && c.name==='诸葛连弩') return -2;
+    }
     return gearPower(t,c);
   }
 
@@ -3612,8 +3618,10 @@ const ZhuLu = (() => {
   function equipGain(g,viewer,t,c) {
     const clears=gearName(t,c)==='七星宝刀';
     let gain=equipmentValue(g,viewer,t,c);
+    const key=cards[c.name].slot;
+    const append=key==='武器' && unlimitedWeapons(t);
     for (const old of t.gear) {
-      if (clears || (!unlimitedGear(t) && !g.isHidden(old,viewer) && cards[old.name].slot===cards[c.name].slot))
+      if (clears || (!append && !g.isHidden(old,viewer) && cards[old.name].slot===key))
         gain-=loss(g,viewer,t,old);
     }
     if (clears) for (const delay of t.delays) gain-=loss(g,viewer,t,delay);
@@ -4331,7 +4339,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedGear, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;

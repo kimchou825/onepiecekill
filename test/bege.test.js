@@ -56,16 +56,17 @@ test('坚城只在自己的出牌阶段发动，取消不消耗，同回合额�
   assert.deepEqual(g.skillTargets(p,'坚城'),[]);
 });
 
-test('坚城能出杀、响应闪，存牌不计手牌，使用后范围立即回落',()=>{
+test('坚城能出杀、响应闪，存牌不计手牌也不增加攻击范围',()=>{
   const [g,p,q,r]=setup();
   const attack=card('攻'),dodge=card('闪');
   place(g,p,attack);
-  assert.ok(g.plan(p,attack).targets.includes(r));
+  assert.equal(range(p),1);
+  assert.ok(!g.plan(p,attack).targets.includes(r));
   assert.ok(!g.plan(q,card('拆营')).targets.includes(p));
   assert.ok(!g.plan(q,card('夺粮')).targets.includes(p));
   assert.deepEqual(playable(p),[attack]);
-  run(g,g.play(p,attack,[r]));
-  assert.equal(r.hp,3);
+  run(g,g.play(p,attack,[q]));
+  assert.equal(q.hp,3);
   assert.equal(range(p),1);
   assert.equal(g.isHidden(attack,q),false);
   g.resetTurn();
@@ -78,7 +79,7 @@ test('坚城能出杀、响应闪，存牌不计手牌，使用后范围立即�
 
 test('坚城只允许非装备手牌，装备不能通过选牌或人机决策入城',()=>{
   const [g,p]=setup();
-  const blade=card('诸葛连弩'),dodge=card('闪');
+  const blade=card('麒麟弓'),dodge=card('闪');
   p.hand=[blade];
   assert.deepEqual(g.skillTargets(p,'坚城'),[]);
   assert.throws(()=>g.activate(p,'坚城',p).next(),/技能或目标无效/);
@@ -95,7 +96,48 @@ test('坚城只允许非装备手牌，装备不能通过选牌或人机决策�
   assert.equal(limit(p),1);
 });
 
-test('头目同栏不替换，可超过五件，武器效果并存，坦克在最长武器上加成',()=>{
+test('头目空手范围一，连弩单装为零，与其他武器并存时仍可连杀',()=>{
+  const [g,p,q,r]=setup();
+  const crossbow=card('诸葛连弩'),bow=card('麒麟弓'),slash=card('攻');
+  assert.equal(range(p),1);
+  p.hand=[crossbow,bow];
+  assert.equal(bot(g,{type:'play',p}).card,bow);
+  p.hand=[slash];
+  run(g,g.equip(p,crossbow));
+  assert.equal(range(p),0);
+  assert.ok(!g.inAttackRange(p,q));
+  assert.ok(!g.plan(p,slash).targets.includes(q));
+  run(g,g.equip(p,bow));
+  assert.equal(range(p),4);
+  g.attacks=1;
+  assert.ok(g.plan(p,slash).targets.includes(r));
+  run(g,g.drop(p,[bow]));
+  assert.equal(range(p),0);
+  run(g,g.drop(p,[crossbow]));
+  assert.equal(range(p),1);
+  run(g,g.equip(p,card('折戟')));
+  assert.equal(range(p),0);
+  run(g,g.equip(q,crossbow));
+  assert.equal(range(q),1);
+});
+
+test('坦克以头目修正后的最长范围为界，距离相等不触发，存牌不影响判定',()=>{
+  const [g,p,,,,far]=setup();
+  far.skills=['毛皮'];
+  p.gear=[card('诸葛连弩'),card('麒麟弓')];
+  p.fortress=[card('闪'),card('药')];
+  assert.equal(range(p),4);
+  assert.equal(g.distance(p,far),4);
+  run(g,g.damage(far,p,1));
+  assert.equal(far.hp,4);
+  far.gear=[card('绝影')];
+  assert.equal(g.distance(p,far),5);
+  run(g,g.damage(far,p,1));
+  assert.equal(far.hp,3);
+  assert.deepEqual(far.skills,['毛皮']);
+});
+
+test('头目仅武器可叠加，武器效果并存，最长武器范围减一',()=>{
   const [g,p,q,r]=setup();
   const items=['诸葛连弩','青釭剑','古锭刀','麒麟弓','藤甲','绝影'].map(card);
   for (const c of items) {
@@ -103,10 +145,10 @@ test('头目同栏不替换，可超过五件，武器效果并存，坦克在�
     run(g,g.play(p,c,[]));
   }
   assert.deepEqual(p.gear,items);
-  assert.equal(range(p),5);
+  assert.equal(range(p),4);
   assert.equal(limit(p),Infinity);
   place(g,p,card('闪'));
-  assert.equal(range(p),6);
+  assert.equal(range(p),4);
   r.gear=[card('藤甲')];
   const attack=card('攻');
   p.hand=[attack];
@@ -156,7 +198,7 @@ for (const skill of ['借刀杀人','夺刀']) {
     assert.equal(asked,1);
     assert.deepEqual(p.gear,[hidden,first]);
     assert.deepEqual(q.hand,[second]);
-    assert.equal(range(p),2);
+    assert.equal(range(p),1);
     assert.ok(g.isHidden(hidden,q));
   });
 }
@@ -185,24 +227,25 @@ test('头目收到折戟时保留原武器和攻击范围',()=>{
   g.active=q;
   run(g,g.send(q,gift,p,'赠予'));
   assert.deepEqual(p.gear,[long,gift]);
-  assert.equal(range(p),5);
+  assert.equal(range(p),4);
 });
 
-test('头目多件防具同时生效，船只距离叠加',()=>{
+test('头目同栏防具和船只替换，进攻船和防御船仍可各装一件',()=>{
   const [g,p,q,r]=setup();
-  run(g,g.equip(p,card('白银狮子')));
-  run(g,g.equip(p,card('藤甲')));
-  const slash=card('攻');
-  q.hand=[slash];
-  assert.ok(!g.plan(q,slash).targets.includes(p));
-  assert.equal(g.equipmentName(p,'藤甲',q),'藤甲');
+  const lion=card('白银狮子'),vine=card('藤甲');
+  p.hp=3;
+  run(g,g.equip(p,lion));
+  run(g,g.equip(p,vine));
+  assert.equal(p.hp,4);
+  assert.ok(g.discard.includes(lion));
+  assert.ok(!g.plan(q,card('攻')).targets.includes(p));
   run(g,g.damage(p,q,2,'火'));
-  assert.equal(p.hp,3);
-  run(g,g.equip(p,card('绝影')));
-  run(g,g.equip(p,card('的卢')));
-  assert.equal(g.distance(r,p),4);
-  r.skills=['穿梭'];
-  assert.equal(g.distance(r,p),1);
+  assert.equal(p.hp,1);
+  const defence=card('的卢'),offence=card('大宛');
+  for(const c of [card('绝影'),defence,card('赤兔'),offence]) run(g,g.equip(p,c));
+  assert.deepEqual(p.gear,[vine,defence,offence]);
+  assert.equal(g.distance(r,p),3);
+  assert.equal(g.distance(p,r),1);
 });
 
 test('受伤和流失体力后由贝基选择弃掉超限牌，弃置毒不再失血',()=>{
@@ -241,7 +284,7 @@ test('坦克仅压制原范围外的本次伤害，保留防具、非锁定技�
   r.gear=[card('白银狮子')];
   run(g,g.damage(r,p,3));
   assert.equal(r.hp,2);
-  p.gear=[card('青釭剑')];
+  p.gear=[card('贯石斧')];
   run(g,g.damage(r,p,1));
   assert.equal(r.hp,2);
   assert.equal(r.tankMuted,false);
@@ -301,25 +344,17 @@ test('濒死优先用坚城里的桃自救，随后按存活体力检查上限',
   assert.ok(g.discard.includes(peach));
 });
 
-test('信鸽与木牛流马同栏生效，坚城缩容不影响装备和存牌',()=>{
+test('信鸽替换木牛流马时弃置存牌，坚城不受影响',()=>{
   const [g,p]=setup();
-  const ox=card('木牛流马'),pigeon=card('信鸽'),dodge=card('闪');
+  const ox=card('木牛流马'),pigeon=card('信鸽'),dodge=card('闪'),wine=card('酒');
   run(g,g.equip(p,ox));
-  run(g,g.equip(p,pigeon));
   p.hand.push(dodge);
-  assert.ok(g.modes(p,dodge).includes('木牛流马'));
-  assert.ok(g.modes(p,dodge).includes('信鸽'));
   run(g,g.store(p,dodge),()=>null);
-  place(g,p,card('酒'));
-  g.resetTurn();
-  const attack=card('攻');
-  place(g,p,attack);
-  run(g,g.loseHp(p,2,'测试'),()=>[attack]);
-  assert.deepEqual(p.gear,[ox,pigeon]);
-  assert.deepEqual(p.cargo,[dodge]);
-  assert.equal(p.fortress.length,1);
-  run(g,g.drop(p,[ox]));
+  place(g,p,wine);
+  run(g,g.equip(p,pigeon));
   assert.deepEqual(p.gear,[pigeon]);
+  assert.deepEqual(p.fortress,[wine]);
+  assert.deepEqual(p.cargo,[]);
   assert.ok(g.discard.includes(ox) && g.discard.includes(dodge));
 });
 
@@ -337,19 +372,22 @@ test('坦克不影响信念，伤害被完全防止后也恢复锁定技',()=>{
   assert.deepEqual(r.skills,['毛皮','信念']);
 });
 
-test('双藤甲累计增加火伤，双八卦阵按需依次判定，青釭剑无视全部防具',()=>{
+test('同名防具只保留后一件，藤甲不叠加，八卦阵只判一次',()=>{
   const [g,p,q]=setup();
-  p.gear=[card('藤甲')];
-  run(g,g.equip(p,card('藤甲')));
-  run(g,g.damage(p,q,1,'火'));
-  assert.equal(p.hp,1);
-  p.gear=[card('八卦阵')];
-  run(g,g.equip(p,card('八卦阵')));
+  for (const name of ['藤甲','八卦阵']) {
+    const [first,second]=deck.filter(c=>c.name===name);
+    run(g,g.equip(p,first));
+    run(g,g.equip(p,second));
+    assert.deepEqual(p.gear,[second]);
+    assert.ok(g.discard.includes(first));
+    if (name==='藤甲') {
+      run(g,g.damage(p,q,1,'火'));
+      assert.equal(p.hp,2);
+    }
+  }
   g.pile=[card('闪'),{...card('闪'),suit:'♥'},{...card('闪'),suit:'♠'}];
-  assert.equal(run(g,g.reply(p,'闪','响应',q)),true);
-  assert.equal(g.pile.length,1);
-  assert.equal(run(g,g.reply(p,'闪','响应',q,{ignore:true})),false);
-  assert.equal(g.pile.length,1);
+  assert.equal(run(g,g.reply(p,'闪','响应',q)),false);
+  assert.equal(g.pile.length,2);
 });
 
 test('静组内看得见坚城，组外看不到牌面与回放，放毒不流失体力',()=>{

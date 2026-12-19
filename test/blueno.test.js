@@ -55,25 +55,41 @@ test('布鲁诺入局，主动门门只弃手牌，取消不消耗，手牌越�
   assert.ok(!g.plan(p,slash).targets.includes(t));
 });
 
-test('其他角色回合的门门取消不计次，防住虚拟杀后额外阶段不重置，换回合可再用',()=>{
+test('门门不响应任何基本牌，实体杀、虚拟杀和多目标杀都不能挡',()=>{
+  for (const name of ['攻','炎攻','雷攻','刺攻','药','酒','毒','闪']) {
+    const g=table(),[p,a,b]=g.players;
+    g.active=a;
+    p.hand=[card('酒')];
+    const never=()=>assert.fail('基本牌不应询问门门');
+    assert.equal(run(g.avoidCard(p,a,name),never),false);
+    if (['攻','炎攻','雷攻','刺攻'].includes(name)) {
+      run(g.attackTargets(a,[p,b],name,1,card(name)),never);
+      run(g.attackTargets(b,[p],name,1,null,true),never);
+      assert.deepEqual([p.hp,b.hp],[p.max-2,3]);
+    }
+    assert.deepEqual([p.doorUsed,p.hand.length],[false,1]);
+  }
+});
+
+test('其他角色回合的门门取消不计次，挡锦囊后额外阶段不重置，换回合可再用',()=>{
   const g=table(),[p,a,b]=g.players;
   g.active=a;
-  p.hand=[card(),card()];
-  run(g.attackTargets(b,[p],'攻',1,card()),r=>r.options[0]==='发动'?'发动':null);
+  p.hand=[card('酒'),card('酒')];
+  run(g.single(b,p,'单挑'),r=>r.options[0]==='发动'?'发动':null);
   assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-1,false,2]);
-  run(g.attackTargets(b,[p],'攻',1,card(),true),accept);
+  run(g.single(b,p,'单挑'),accept);
   assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-1,true,1]);
   g.extraPlay=true;
   run(g.playPhase(a));
-  run(g.attackTargets(a,[p],'攻',1,card()),accept);
+  run(g.single(a,p,'单挑'),accept);
   assert.equal(p.hp,p.max-2);
   g.active=b;g.resetTurn();
-  run(g.attackTargets(b,[p],'攻',1,card()),accept);
+  run(g.single(b,p,'单挑'),accept);
   assert.deepEqual([p.hp,p.hand.length],[p.max-2,0]);
 });
 
-test('门门对群体、铁索及多目标杀只保护自己，未跳过其他目标',()=>{
-  for(const name of ['伏兵','连营','攻']) {
+test('门门对群体锦囊和铁索只保护自己，未跳过其他目标',()=>{
+  for(const name of ['伏兵','连营']) {
     const g=table(),[p,a,b]=g.players;
     g.active=a;p.hand=[card('酒')];
     const c=card(name);a.hand=[c];
@@ -165,7 +181,7 @@ test('人机保留能越距的牌，并能以另一张黑桃发动酒保',()=>{
   assert.equal(bot(g,{type:'play',p}).mode,'酒保');
 });
 
-test('借刀杀人只在持刀人实际出杀时询问布鲁诺，能弃手牌规避这次杀',()=>{
+test('借刀杀人的受击者不能用门门防火杀，之后仍能挡决斗',()=>{
   const g=table(),[p,holder,user]=g.players;
   g.active=user;
   const borrow=card('借势'),slash=card('炎攻');
@@ -176,19 +192,19 @@ test('借刀杀人只在持刀人实际出杀时询问布鲁诺，能弃手牌�
     if (r.title==='门门' && r.options[0]==='发动') reasons.push(r.reason);
     return accept(r);
   });
-  assert.equal(reasons.length,1);
-  assert.match(reasons[0],/火杀/);
-  assert.equal(p.hp,p.max);
-  assert.equal(p.hand.length,0);
+  assert.deepEqual(reasons,[]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max-1,1,false]);
   assert.ok(g.discard.includes(slash));
+  run(g.single(user,p,'单挑'),accept);
+  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max-1,0,true]);
 });
 
-test('门门防守弃牌取消后正常出闪，仍能在同回合防下一张牌',()=>{
+test('布鲁诺正常出闪，仍能在同回合防下一张锦囊',()=>{
   const g=table(),[p,t]=g.players;
   g.active=t;
   const dodge=card('闪','♥');
   p.hand=[card('酒'),dodge];
-  run(g.strike(t,p,'攻',1,card()),r=>r.type==='reply'?dodge:r.options[0]==='发动'?'发动':null);
+  run(g.strike(t,p,'攻',1,card()),r=>{assert.equal(r.type,'reply');return dodge;});
   assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,1,false]);
   run(g.single(t,p,'单挑'),accept);
   assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,0,true]);

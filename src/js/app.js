@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedGear, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   function portraitSrc({portrait}) {
@@ -284,22 +284,27 @@
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
       const name = gearName(p,c);
       const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.timeCost ? '时间 · ' : c.writing ? '文书 · ' : '')+cardName(name);
-      const effect = name==='秋水' ? autumnBlade.text : cards[c.name].text;
+      const effect = name==='秋水' ? autumnBlade.text : equipmentText(p,c);
       return `<button data-slot="${key}" data-inspect="${c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : ''}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
         ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
       </button>`;
     }).join('');
     return `<section class="gear-panel">
-      <header>装备区 · ${p.gear.length}${unlimitedGear(p) ? ' 件 · 不限' : '/'+equipmentSlots.length}${hidden ? '　暗置 '+hidden+' 件' : ''}
-      <small>${p.gear.length>hidden ? '点装备查看牌效' : unlimitedGear(p) ? '同栏可叠加' : '每栏限一件'}</small></header>
+      <header>装备区 · ${p.gear.length}${unlimitedWeapons(p) ? ' 件 · 武器不限' : '/'+equipmentSlots.length}${hidden ? '　暗置 '+hidden+' 件' : ''}
+      <small>${p.gear.length>hidden ? '点装备查看牌效' : unlimitedWeapons(p) ? '仅武器可叠加' : '每栏限一件'}</small></header>
       <div class="gear-slots">${cells}</div>
     </section>`;
+  }
+  function equipmentText(p,c) {
+    const text=cards[c.name].text;
+    if (!p || cards[c.name].slot!=='武器' || !unlimitedWeapons(p)) return text;
+    return text.replace(/^攻击范围 [0-9]+/, '攻击范围 '+weaponRange(p,c)+'（头目修正后）');
   }
   function equipHint(p,c) {
     const key = cards[c.name].slot;
     if (gearName(p,c)==='秋水') return '装备后视为【秋水】 · 攻击距离 '+autumnBlade.range;
     if (c.name==='七星宝刀') return '武器 · 将清空其余装备和判定区';
-    if (unlimitedGear(p)) return slotLabel(key)+' · 追加装备';
+    if (key==='武器' && unlimitedWeapons(p)) return '追加武器 · 此武器范围 '+weaponRange(p,c);
     const old = game.visibleGear(p,key);
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
@@ -669,7 +674,7 @@
       return ['服毒',cost+' · '+(targets.length ? '桃 → '+targets[0].name : '选择【桃】的目标')];
     }
     if (!mode && me.hand.includes(c)) {
-      if (c.name==='信鸽' && (unlimitedGear(me) || !slot(me,'宝具')) && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
+      if (c.name==='信鸽' && !slot(me,'宝具') && !choice.reason) return ['信鸽','点「装备」留给自己，点「赠予」送给别人'];
       const pigeon = game.visibleEffect(me,'信鸽',me);
       if (c.name==='毒') {
         const options = [];
@@ -895,7 +900,7 @@
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
       ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
       ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
-      ${name==='坦克' && h===me ? `<small>攻击范围 ${range(h)} · 原范围 ${range(h)-h.fortress.length}</small>` : ''}
+      ${name==='坦克' && h.id!==undefined ? `<small>X = ${range(h)} · 当前攻击范围</small>` : ''}
       ${name==='匪帮' && h===game?.lord ? '<small>'+(game.tankCrew(h) ? '火焰伤害 · 坚城上限 +'+game.tankCrew(h) : '场上没有其他同团角色')+'</small>' : ''}
       ${name==='文书' && h.writingUsed ? '<small>本回合已转化</small>' : ''}
       ${name==='文书' && h===game?.active && game.phaseUsed.has(name) ? '<small>本阶段已放书</small>' : ''}
@@ -1564,7 +1569,7 @@
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <p>多目标锦囊逐人结算【无懈可击】。「本次放弃」只跳过当前询问。「跳过其他人」只跳过这张锦囊对其他角色的无懈和反无懈询问，不消耗手牌。轮到你自己时照常询问。</p>
       <h3>装备区</h3>
-      <p>通常最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。【头目】允许同栏装备多件，武器攻击范围取最大值。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
+      <p>通常最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。【头目】仅允许武器叠加，各武器攻击范围减 1 后取最大值。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
       <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
       <p>选中【杀】时，能抵挡此牌的可见防具会标出「×」，该角色不可选。看不见的防具不影响选人，结算时仍生效。【仁王盾】挡黑色杀，【藤甲】挡普通杀和刺杀。【青釭剑】忽略防具。装备【朱雀羽扇】时，可先点「转火杀」再选目标。</p>
       <h3>混合牌库</h3>
@@ -1669,7 +1674,7 @@
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
         : dose
           ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
-          : skillInline(cardEffect(c.name));
+          : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name));
     const wineHint=inHand && game.canBartend(me,c) ? '<span>酒保 · 可将此牌当【酒】使用或打出。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
     const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :
