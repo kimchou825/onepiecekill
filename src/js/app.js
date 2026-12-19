@@ -321,7 +321,8 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+    const effects = [p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.books.length && '书'+p.books.length, game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && p.alive && !detail) {
@@ -387,7 +388,7 @@
 
   function seat(p) {
     const active = !game.winner && game.active === p && p.alive;
-    const measuring = ['寂静','供金'].includes(seatRequest?.title) && p.alive && p!==me;
+    const measuring = ['寂静','供金','炸弹'].includes(seatRequest?.title) && p.alive && p!==me;
     const distance = measuring ? game.distance(me,p) : null;
     const fixed = measuring && game.claimFixesDistance(me,p);
     const outside = measuring && !game.inAttackRange(me,p);
@@ -549,7 +550,7 @@
     const conversion = game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
       step.type==='play' && game.canDose(me,c) ? '服毒' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
-    const hint = buddhaHint(c);
+    const hint = game.negative===me && !stored ? (c.name==='连营' ? '重铸' : '禁用') : buddhaHint(c);
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
@@ -564,6 +565,8 @@
     const half = Math.floor(me.hand.length/2);
     const hints = {
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
+      消极:'选择其他角色，弃一张手牌并交给其一枚灵',
+      炸弹:'失去 1 点体力和 1 枚灵，本回合幽灵失效，造成 1 点火焰伤害',
       供金:'选择攻击范围内一名有牌的其他角色',
       书室:'选择有手牌的其他角色拼点',
       夺刀:'选择有手牌且武器对你可见的其他角色拼点',
@@ -597,6 +600,7 @@
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = game.extraPlay ? '额外出牌' : '出牌阶段';
+    if (!selected.length && game.negative===me) return ['消极','此阶段不能使用或打出手牌'];
     if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时弃置所有手牌并失去 1 点体力'];
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
@@ -614,6 +618,7 @@
     const c = selected[0];
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
         game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
+    if (choice.recastOnly) return ['铁索连环','消极 · 此阶段仅可重铸'];
     if (!mode && game.canDose(me,c)) {
       const loss = game.doseCost(me);
       const cost = loss ? '自己先失去 '+loss+' 体力' : '暗用不扣体力';
@@ -724,6 +729,7 @@
       const reply = name==='文书' && step.type==='reply' && step.options.some(c=>c.writing);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
+        name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
         name==='书室' ? (game.phaseUsed.has(name) ? '已用' : '拼点') :
         name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
@@ -1066,7 +1072,7 @@
     }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if (phaseSkills.includes(name) || name==='文书') return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书') return playSoundAndAdvance({skill:name,target:me});
     if (name === '赎女' || name === '爆笑') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -1386,6 +1392,8 @@
       ${gearPanel(p)}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
+      ${game.negative===p ? '<p>消极 · 此出牌阶段不能使用或打出手牌。</p>' : ''}
+      ${game.ghostSuppressed===p ? '<p>炸弹 · 本回合【幽灵】失效。</p>' : ''}
       ${partners.length ? '<p>供金 · 本回合不能与'+partners.join('、')+'互相用牌、赠予或通过【信鸽】送牌。</p>' : ''}
       ${game.protected(p) ? '<p>藏孤 · 只有该角色本人和'+game.guard.owner.name+'使用的牌能以该角色为目标。</p>' : ''}
       ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
@@ -2058,9 +2066,6 @@
 
   // Preview packs belong only to the library, outside the playable and statistics rosters.
   const otherworldHeroes = [
-    {name:'佩罗娜', alias:'幽灵公主', portrait:'assets/generals/perona.jpg',
-      faction:'贼', baseHp:3, gender:'女', rarity:'史诗', ability:'特',
-      tags:['恐怖三桅帆船','莫利亚海贼团','人类','能力者']},
     {name:'布鲁诺', alias:'蠢牛', portrait:'assets/generals/blueno.jpg',
       faction:'政', baseHp:3, gender:'男', rarity:'稀有', ability:'特',
       tags:['CP','七水之都','司法岛','人类','能力者']},

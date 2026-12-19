@@ -20,12 +20,15 @@ const ZhuLu = (() => {
   const rumbleByRank = new Map(Object.entries(rumbleRanks).flatMap(([name,ranks])=>
     ranks.split('/').map(rank=>[rank,name])));
   const rumbleSkill = card => rumbleByRank.get(String(card.rank)==='1' ? 'A' : String(card.rank));
-  const phaseSkills = ['蓝波','重量','鹿角'];
+  const phaseSkills = ['蓝波','重量','鹿角','消极','炸弹'];
   const autumnBlade = {
     range:3,
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得对应数量的“灵”标记。',
+    消极:'出牌阶段限一次，你可以弃置一张手牌并将一个“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为♣，则其在出牌阶段不能使用或打出手牌。',
+    炸弹:'出牌阶段限一次，你可以失去一点体力并弃置一枚“灵”标记，令本回合“幽灵”失效，然后对一名攻击范围内的角色造成一点火焰伤害。',
     供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌；其他角色的出牌阶段开始时，若你在其攻击范围内，你可以选择交给其一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你可以弃置对方一张牌并将其背置于武将牌上，称为“书”。当你受到火焰伤害时，你弃置武将牌的一张“书”，全场翻面状态下的角色可以复原其武将牌。',
@@ -179,6 +182,11 @@ const ZhuLu = (() => {
     pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
     tags:['黄金城','FILM','人类','能力者'], ability:'特', rarity:'普通', skills:['供金','穿梭']
   });
+  generals.push({
+    name:'佩罗娜', alias:'幽灵公主', portrait:'assets/generals/perona.jpg',
+    pack:'异世之旅', faction:'贼', baseHp:3, gender:'女',
+    tags:['恐怖三桅帆船','莫利亚海贼团','人类','能力者'], ability:'特', rarity:'史诗', skills:['幽灵','消极','炸弹']
+  });
   const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
   const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人','动物']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
@@ -272,7 +280,7 @@ const ZhuLu = (() => {
       this.mode = lineup ? 'custom' : 'regular';
       const {seats,names} = lineup ? customLineup(lineup,human,random) : randomLineup(role,general,random);
       this.players = seats.map((role, id) => ({
-        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), timeMarks:0, poisonMarks:0, hiddenMarks:0,
+        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), spirits:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
         hp: (names[id].initialHp ?? names[id].baseHp) + Number(role === '主'),
         max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], cooking: [], books: [], writtenNames: new Set(), linked: false, faceDown:false, alive: true,
@@ -316,6 +324,8 @@ const ZhuLu = (() => {
       this.wineTargets = new Set();
       this.recastCards = new Set();
       this.tributePartners = new Set();
+      this.ghostSuppressed=null;
+      this.negative=null;
       this.sent = false;
       this.stored = false;
       this.buddhaSeals = [];
@@ -426,7 +436,7 @@ const ZhuLu = (() => {
       return this.buddhaSeals.some(seal=>!seal.exempt.includes(p) && (seal.suit===this.suit(p,c) || seal.rank===c.rank));
     }
     blockedHand(p,c) {
-      return this.active!==p && p.hand.includes(c) && this.matchesBuddha(p,c);
+      return p.hand.includes(c) && (this.negative===p || (this.active!==p && this.matchesBuddha(p,c)));
     }
     marshalBlocks(p) {
       return this.active===this.lord && this.lord.alive && this.lord.skills.includes('元帅') && p.faction==='贼';
@@ -498,6 +508,10 @@ const ZhuLu = (() => {
     skillTargets(p,skill) {
       if (this.phase !== '出牌' || this.active !== p || (this.skipPlay && !this.extraPlay) || !p.alive ||
           !p.skills.includes(skill) || p.used.has(skill)) return [];
+      if (skill==='消极' || skill==='炸弹') {
+        if (!p.spirits || this.phaseUsed.has(skill) || (skill==='消极' && !p.hand.length)) return [];
+        return this.living.filter(t=>t!==p && (skill==='消极' || this.inAttackRange(p,t)));
+      }
       if (skill === '文书') return this.bookLimit(p) || this.canWrite(p) ? [p] : [];
       if (skill === '书室') {
         if (this.phaseUsed.has(skill) || !p.hand.length) return [];
@@ -521,6 +535,7 @@ const ZhuLu = (() => {
     }
     *activate(p,skill,target) {
       if (!this.skillTargets(p,skill).includes(target)) throw new Error('技能或目标无效');
+      if (skill==='消极' || skill==='炸弹') return yield* this.spendSpirit(p,skill,target);
       if (phaseSkills.includes(skill)) return yield* this.useFormSkill(p,skill);
       if (skill === '爆笑') return yield* this.laugh(p);
       if (skill === '夺刀') return yield* this.disarm(p,target);
@@ -535,6 +550,27 @@ const ZhuLu = (() => {
       } else this.guard = {owner:p,target};
       yield this.event(`${p.name} 对${target.name}发动「${skill}」`,target,null,{kind:'status',label:skill});
     }
+    *spendSpirit(p,skill,target) {
+      if (skill==='消极') {
+        const cost=yield* this.choose(p,skill,'弃置一张手牌，将一枚“灵”交给'+target.name+'。',p.hand.slice(),cheap(this,p,p.hand),true);
+        if (!cost) return;
+        this.phaseUsed.add(skill);
+        yield* this.drop(p,[cost],{message:p.name+' 发动【消极】弃置一张手牌'});
+        if (!p.alive || !target.alive || this.winner) return;
+        p.spirits--;
+        target.spirits++;
+        yield this.event(p.name+' 将一枚“灵”交给'+target.name,target,null,{kind:'status',label:'灵 +1'});
+        return;
+      }
+      this.phaseUsed.add(skill);
+      yield* this.loseHp(p,1,skill);
+      if (!p.alive || this.winner) return;
+      p.spirits--;
+      this.ghostSuppressed=p;
+      yield this.event(p.name+' 对'+target.name+'发动【炸弹】，本回合【幽灵】失效',target,null,{kind:'status',label:'炸弹'});
+      if (target.alive) yield* this.damage(target,p,1,'火');
+    }
+
     *compare(p,t,skill) {
       const players=[p,t], picks=[];
       // Both players commit before either hand changes or a face is revealed.
@@ -1263,17 +1299,17 @@ const ZhuLu = (() => {
 
     modes(p,c) {
       const modes = [];
-      if (this.fanMode(p,c) && this.attacks < limit(p)) modes.push('朱雀羽扇');
+      if (!this.blockedHand(p,c) && this.fanMode(p,c) && this.attacks < limit(p)) modes.push('朱雀羽扇');
       if (p.cargo.includes(c)) return modes;
       if (c.gift) modes.push('赠予');
       if (has(p,'信鸽') && !this.sent) modes.push('信鸽');
       if (has(p,'木牛流马') && !this.stored && p.hand.includes(c)) modes.push('木牛流马');
-      if (weapon(p) === '丈八蛇矛' && p.hand.length >= 2 && this.attacks < limit(p)) modes.push('丈八蛇矛');
+      if (!this.blockedHand(p,c) && weapon(p) === '丈八蛇矛' && p.hand.length >= 2 && this.attacks < limit(p)) modes.push('丈八蛇矛');
       return modes;
     }
 
     canDose(p,c) {
-      return this.phase==='出牌' && this.active===p && p.alive && c.name==='毒' && p.skills.includes('服毒');
+      return this.phase==='出牌' && this.active===p && p.alive && c.name==='毒' && p.skills.includes('服毒') && !this.blockedHand(p,c);
     }
     poisonCost(p) { return armor(p)==='引蜂衣' ? 2 : 1; }
     doseCost(p) { return this.quietPlay ? 0 : this.poisonCost(p); }
@@ -1312,7 +1348,10 @@ const ZhuLu = (() => {
         const targets = this.living.filter(t => t !== p && this.canTarget(p,t));
         return targets.length ? { min:1, max:1, targets } : no('没有可交牌的目标');
       }
-      if (this.blockedHand(p,card)) return no('大佛 · 不能使用或打出这张手牌');
+      if (this.blockedHand(p,card)) {
+        if (this.negative===p && card.name==='连营' && !mode) return {min:0,max:0,targets:[],recastOnly:true};
+        return no((this.negative===p?'消极':'大佛')+' · 不能使用或打出这张手牌');
+      }
       if (!mode && this.asDodge(p,card)) return no('自陨 · 这张手牌视为闪，只能在响应时打出');
       const name = this.playName(p,card,mode);
       const def = cards[name];
@@ -2025,12 +2064,33 @@ const ZhuLu = (() => {
       return n;
     }
 
+    *ghost(owner,amount) {
+      const c=yield* this.judge(owner,'幽灵');
+      if (!c) return false;
+      if (!['♥','♦'].includes(this.suit(owner,c))) {
+        yield this.event(owner.name+' 的【幽灵】令本次伤害无效',owner,null,{kind:'status',label:'无效'});
+        return true;
+      }
+      owner.spirits+=amount;
+      yield this.event(owner.name+' 因【幽灵】获得 '+amount+' 枚“灵”',owner,null,{kind:'status',label:'灵 +'+amount});
+      return false;
+    }
+
+    *iceSword(p,q,n) {
+      const w='寒冰剑';
+      if (p.alive && (q.gear.length || q.hand.length) &&
+          (yield* this.confirm(p,w,'防止这次伤害，改为依次弃置对方两张手牌或装备？',
+            n === 1 && q.hp > 1 && !q.linked && removals(this,p,q,q.gear,q.hand.length)[1]?.score>0))) {
+        yield this.event(`${p.name} 发动${this.equipmentName(p,w)}，防止了对${q.name}的伤害`,q);
+        yield* this.take(p,q,w);
+        if (!this.winner) yield* this.take(p,q,w);
+        return true;
+      }
+      return false;
+    }
+
     *damage(p, source, n = 1, element = '普通', options = {}) {
       if (!p.alive || this.winner) return;
-      if (p.skills.includes('笑颜') && this.ownTurn(p)) {
-        yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
-        return false;
-      }
       const original=!options.transferred && !options.spreading;
       const bonus = n>0 && !options.transferred ? source?.inspired || 0 : 0;
       // Transferred and propagated damage already include the source's modifiers.
@@ -2038,6 +2098,14 @@ const ZhuLu = (() => {
       const power = n>0 && source && original ?
         Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物') : 0;
       n += bonus + poison + power;
+      // 造成伤害时❷ precedes the recipient's modifiers, including 藤甲 and 白银狮子.
+      if (n>0 && source?.alive && source.skills.includes('幽灵') && this.ghostSuppressed!==source &&
+          (yield* this.ghost(source,n))) return false;
+      if (options.ice && original && (yield* this.iceSword(source,p,n))) return false;
+      if (p.skills.includes('笑颜') && this.ownTurn(p)) {
+        yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
+        return false;
+      }
       const protection = options.ignore ? null : armor(p);
       if (protection === '引蜂衣' && options.trick) n++;
       if (protection === '藤甲' && element === '火') n++;
@@ -2049,6 +2117,9 @@ const ZhuLu = (() => {
           return false;
         }
       }
+      // 受到伤害时❸: general skills precede equipment at the same timing.
+      if (n>0 && p!==source && p.skills.includes('幽灵') && this.ghostSuppressed!==p &&
+          (yield* this.ghost(p,n))) return false;
       if (protection === '白银狮子') n = Math.min(n,1);
       if (n>1 && p.skills.includes('信念')) {
         n=yield* this.belief(p,n);
@@ -2397,16 +2468,8 @@ const ZhuLu = (() => {
         }
         return;
       }
-      if (w === '寒冰剑' && p.alive && (q.gear.length || q.hand.length) &&
-          (yield* this.confirm(p,w,'防止这次伤害，改为依次弃置对方两张手牌或装备？',
-            n === 1 && q.hp > 1 && !q.linked && removals(this,p,q,q.gear,q.hand.length)[1]?.score>0))) {
-        yield this.event(`${p.name} 发动${this.equipmentName(p,w)}，防止了对${q.name}的伤害`,q);
-        yield* this.take(p,q,w);
-        if (!this.winner) yield* this.take(p,q,w);
-        return;
-      }
       if (w === '古锭刀' && !q.hand.length) n++;
-      const dealt = yield* this.damage(q,p,n,element,{ignore,bow:w==='麒麟弓',slash:true,soleCard:soleTarget && name});
+      const dealt = yield* this.damage(q,p,n,element,{ignore,ice:w==='寒冰剑',bow:w==='麒麟弓',slash:true,soleCard:soleTarget && name});
       if (!dealt) return;
       if (w === '倚天剑' && p.alive && p.hp < p.max && !this.winner) {
         const cost = yield* this.choose(p,w,'可弃一张手牌回复 1 点体力。',p.hand,cheap(this,p,p.hand),true);
@@ -2640,7 +2703,8 @@ const ZhuLu = (() => {
       const converted = wine && this.wineAsPeach(p);
       const name = converted ? '药' : this.playName(p,card,mode);
       const def = cards[name];
-      if (this.blockedHand(p,card) || (name==='药' && this.marshalBlocks(p))) throw new Error('不能使用此牌');
+      const recast = name==='连营' && !q;
+      if ((this.blockedHand(p,card) && !(recast && this.negative===p)) || (name==='药' && this.marshalBlocks(p))) throw new Error('不能使用此牌');
       if (spear) {
         card = yield* this.spear(p,card,null,this.spearPartners(p,card,q));
         if (!card || !p.alive || this.winner) return;
@@ -2648,14 +2712,13 @@ const ZhuLu = (() => {
       const uses = q ? `对${targets.map(t => t.name).join('、')}` : '';
       const label = converted ? '酒（视为桃）' : !virtual && this.combatPeach(p,card)
         ? `桃（视为${cardName(name)}）` : cardName(name);
-      const announce = name === '借势' ? `${p.name} 使用「借刀杀人」，令${q.name}对${targets[1].name}使用【杀】` :
+      const announce = recast ? p.name+' 重铸「'+label+'」' : name === '借势' ? `${p.name} 使用「借刀杀人」，令${q.name}对${targets[1].name}使用【杀】` :
         `${p.name} ${uses}使用「${label}」`;
       // Borrowed Sword's victim is the target of the subsequent attack, not the trick.
       const recipients = def.replyWith || ['分粮','休整'].includes(name) ? this.massTargets(p,name) :
         name==='借势' ? [q] : !q && ['药','酒','整军','易装'].includes(name) ? [p] : targets;
       yield this.event((card.freedom || card.writing ? card.pack+' · ' : '')+announce,q || p,spear ? null : card,
         def.attack ? attackCue(p,targets,name) : useCue(p,recipients));
-      const recast = name==='连营' && !q;
       if (!virtual && !recast) yield* this.triggerCooking(p,card);
       if (fromHand && !p.hand.length) yield* this.offerFreedom(p);
       if (this.winner || !p.alive || (q && !q.alive && targets.length===1) || (name==='借势' && targets.some(t=>!t.alive))) {
@@ -2701,7 +2764,6 @@ const ZhuLu = (() => {
       } else if (recast) {
         this.recastCards.add(card);
         this.discard.push(card);
-        this.record(p.name+(this.quietFor() ? ' 重铸暗牌。' : ' 重铸铁索连环。'));
         yield* this.drawCards(p,1);
         return;
       } else if (['连营','休整','分粮'].includes(name) || def.replyWith) {
@@ -2750,6 +2812,7 @@ const ZhuLu = (() => {
         this.buddhaSeals = [];
         this.wineTargets.clear();
         this.tributePartners.clear();
+        this.ghostSuppressed=null;
         for (const t of this.players) t.inspired = 0;
       }
     }
@@ -2821,11 +2884,27 @@ const ZhuLu = (() => {
     }
 
     *playPhase(p,remaining=0) {
+      try {
+        yield* this.resolvePlayPhase(p,remaining);
+      } finally {
+        this.negative=null;
+      }
+    }
+
+    *resolvePlayPhase(p,remaining) {
       // Phase limits refresh, while 酒 and 爆笑 remain limited for the whole turn.
       this.attacks=0;
       this.sent=this.stored=false;
       this.phaseUsed.clear();
       yield* this.offerSilence(p);
+      if (p.spirits && !p.skills.includes('幽灵')) {
+        p.spirits--;
+        const c=yield* this.judge(p,'消极');
+        if (c && this.suit(p,c)==='♣') {
+          this.negative=p;
+          yield this.event(p.name+' 因【消极】本阶段不能使用或打出手牌',p,null,{kind:'status',label:'消极'});
+        } else yield this.event(p.name+' 移去一枚“灵”，【消极】未生效',p);
+      }
       yield* this.offerBuddha(p);
       if (p.skills.includes('人兽') && p.hand.length) {
         const cost=yield* this.choose(p,'人兽','出牌阶段开始，弃置一张手牌。',p.hand.slice(),cheap(this,p,p.hand));
@@ -3383,6 +3462,32 @@ const ZhuLu = (() => {
     return candidates.at(-1);
   }
 
+  function spiritMove(g,p) {
+    const enemies=t=>threat(g,p,t)>0;
+    // Spend HP for a finishing blow, a vulnerable target or reliable follow-up.
+    const followup=p.hand.some(c=>attack(c) && g.plan(p,c).targets.some(enemies));
+    const friendlyChain=g.living.some(t=>t.linked && !enemies(t));
+    let target,high=0;
+    if (p.hp>1) for (const t of g.skillTargets(p,'炸弹')) {
+      if (!enemies(t) || (t.linked && friendlyChain) || t.skills.includes('毛皮') || t.rumble==='怪物') continue;
+      const fire=g.visibleGear(t,'防具',p)?.name==='藤甲' ? 2 : 1;
+      const finish=t.hp<=fire;
+      if (!finish && (p.hp<=2 || !(followup || fire>1 || t.linked))) continue;
+      const score=threat(g,p,t)+fire+(finish?8:0);
+      if (score>high) { target=t; high=score; }
+    }
+    if (target) return {skill:'炸弹',target};
+    const cost=cheap(g,p,p.hand);
+    if (!cost || value(g,p,cost)>=4 || ['整军','拆营','夺粮','围城'].includes(cost.name) ||
+        (attack(cost) && g.plan(p,cost).targets.some(enemies))) return null;
+    for (const t of g.skillTargets(p,'消极')) {
+      if (!enemies(t) || t.skills.includes('失感')) continue;
+      const score=threat(g,p,t)+t.hand.length*.5-t.spirits*2;
+      if (score>high) { target=t; high=score; }
+    }
+    return target ? {skill:'消极',target} : null;
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
@@ -3417,7 +3522,12 @@ const ZhuLu = (() => {
     }
     if (type === 'take') return takeCards(g,request);
     if (type !== 'play') return null;
+    if (p.spirits && p.skills.includes('幽灵')) {
+      const move=spiritMove(g,p);
+      if (move) return move;
+    }
     for (const skill of p.skills) {
+      if (skill==='消极' || skill==='炸弹') continue;
       if (phaseSkills.includes(skill)) {
         if (!g.skillTargets(p,skill).length) continue;
         if (skill==='蓝波') {
