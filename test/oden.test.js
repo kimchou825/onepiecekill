@@ -33,7 +33,7 @@ function run(stream,respond=()=>null) {
 test('御田不再在出牌结束时放烹，已有的烹跨回合保留',()=>{
   const {g,p}=table();
   assert.deepEqual([p.pack,p.faction,p.alias,p.gender,p.ability,p.baseHp,p.hp],['幻','幻','千熬百煮','男','斩',4,5]);
-  assert.deepEqual(p.tags,['和之国','人类']);
+  assert.deepEqual(p.tags,['和之国','光月家','人类']);
   p.hand=[card()];
   run(g.playPhase(p),req=>{assert.notEqual(req.title,'烹刑');return null;});
   assert.equal(p.hand.length,1);
@@ -281,6 +281,17 @@ test('愚君可混选装备和手牌，按点选顺序摸到，置底后比较�
   run(g.damage(q,r),req=>req.type==='multi' ? [b,c,a] : '发动');
   assert.deepEqual([p.hp,q.hp,p.hand.length,p.gear.length],[4,4,0,0]);
   assert.deepEqual([g.top(),g.top(),g.top()],[b,c,a]);
+});
+
+test('御田属于光月家，担任船长时可以在自己流失体力后发动愚君',()=>{
+  for (const role of ['主','忠']) {
+    const {g,p}=table(role);
+    p.hand=[card()];
+    run(g.loseHp(p,1,'测试'),req=>{
+      if (req.title==='愚君') return req.type==='multi' ? req.options : '发动';
+    });
+    assert.deepEqual([p.hp,p.hand.length],role==='主' ? [p.max,0] : [p.max-1,1]);
+  }
 });
 
 test('愚君救治先处理濒死，救活后再摸一弃二，阵亡不再询问',()=>{

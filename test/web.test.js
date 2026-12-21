@@ -133,7 +133,9 @@ test('同日按武将总体评价排序，筛选保留整条记录',()=>{
   assert.equal(cooking.name,'【烹刑】');
   assert.equal(oden.items[0].comparison.after.replaceAll('**',''),cooking.before.replaceAll('**',''));
   const latest=select('幻·光月御田','削弱').find(c=>c.date==='2026-12-21');
-  const [fire,opening]=latest.items.map(i=>i.comparison);
+  const [tags,fire,opening]=latest.items.map(i=>i.comparison);
+  assert.equal(tags.name,'人物标签');
+  assert.equal(tags.after,'和之国 / **光月家** / 人类');
   assert.equal(fire.before.replaceAll('**',''),cooking.after.replaceAll('**',''));
   assert.equal(opening.before.replaceAll('**',''),oden.items[1].comparison.after.replaceAll('**',''));
   assert.equal(fire.after.replaceAll('**',''),require('../src/js/game').skills.烹刑);

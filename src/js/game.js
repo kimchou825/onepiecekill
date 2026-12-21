@@ -206,7 +206,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'幻·光月御田', alias:'千熬百煮', portrait:'assets/generals/oden.jpg', highPortrait:true,
     pack:'幻', faction:'幻', baseHp:4, gender:'男',
-    tags:['和之国','人类'], ability:'斩', rarity:'史诗', skills:['烹刑','开国','愚君']
+    tags:['和之国','光月家','人类'], ability:'斩', rarity:'史诗', skills:['烹刑','开国','愚君']
   });
   generals.push({
     name:'夏洛特·布蕾', alias:'镜子人', portrait:'assets/generals/brulee.jpg',
