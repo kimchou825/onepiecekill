@@ -2380,7 +2380,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .result-links button { flex:1; padding:7px 0; border:1px solid #947340; border-radius:4px; background:#fdf2d977; color:#593615; }
 @media (max-width:680px) {
   #archive .hero-picker { grid-template-columns:repeat(auto-fill,minmax(max(30%,107px),1fr)); }
-  #archive .pack-preview .hero-picker:has(> :nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #archive .hero-picker:has(> :nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .rank-head,.rank-row { grid-template-columns:8% 1fr 17% 15% 15%; font-size:clamp(11px,3.2vw,13px); }
   .stat-count { display:none; }
   .rank-hero small { display:block; font:11px/1.5 sans-serif; color:#bac8bb; }

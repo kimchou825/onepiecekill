@@ -277,10 +277,10 @@ const ZhuLu = (() => {
     skills:['羽槛','黑枪','黒槛']
   });
   generals.push({
-    name:'蒙奇·D·路飞', alias:'草帽小子', portrait:'assets/generals/luffy.jpg',
+    name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg',
     pack:'兄弟团圆', faction:'贼', baseHp:4, gender:'男',
-    tags:['草帽一伙','人类','能力者'], ability:'打', rarity:'稀有',
-    skills:['橡胶','乱打','草帽']
+    tags:['白胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
+    skills:['火拳','义愤','求援']
   });
   generals.push({
     name:'萨博', alias:'炎帝', portrait:'assets/generals/sabo.jpg',
@@ -289,10 +289,10 @@ const ZhuLu = (() => {
     skills:['龙爪','夺果'], derived:['火拳']
   });
   generals.push({
-    name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg',
+    name:'蒙奇·D·路飞', alias:'草帽小子', portrait:'assets/generals/luffy.jpg',
     pack:'兄弟团圆', faction:'贼', baseHp:4, gender:'男',
-    tags:['白胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
-    skills:['火拳','义愤','求援']
+    tags:['草帽一伙','人类','能力者'], ability:'打', rarity:'稀有',
+    skills:['橡胶','乱打','草帽']
   });
   generals.push({
     name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', portrait:'assets/generals/teach.jpg',

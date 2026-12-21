@@ -28,6 +28,15 @@ function run(stream,pick=()=>null) {
   return step.value;
 }
 
+test('兄弟团圆三连立绘从左到右为艾斯、萨博、路飞',()=>{
+  const heroes=generals.filter(h=>h.pack==='兄弟团圆');
+  assert.deepEqual(heroes.map(h=>[h.name,h.portrait]),[
+    ['波特卡斯·D·艾斯','assets/generals/ace.jpg'],
+    ['萨博','assets/generals/sabo.jpg'],
+    ['蒙奇·D·路飞','assets/generals/luffy.jpg']
+  ]);
+});
+
 test('兄弟团圆路飞和五档路飞分别选将，普通身份四血，船长五血',()=>{
   const [,p]=table('忠');
   assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.ability,p.rarity,p.hp,p.max],
