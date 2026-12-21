@@ -202,7 +202,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'夏洛特·蒙多尔', alias:'文书官', portrait:'assets/generals/montdor.jpg',
-    pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
+    pack:'异世之旅', faction:'贼', baseHp:3, gender:'男',
     tags:['BIG MOM海贼团','人类','能力者'], ability:'特', rarity:'史诗', skills:['书室','文书']
   });
   generals.push({

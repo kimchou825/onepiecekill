@@ -30,10 +30,17 @@ function write(g,name,targets=[]) {
     return card;
   });
 }
+test('蒙多尔普通身份起始三血，船长四血',()=>{
+  for (const role of ['主','忠','反','内']) {
+    const {players:[p]}=new Game({general:'夏洛特·蒙多尔',role,random:()=>.32});
+    const hp=role==='主' ? 4 : 3;
+    assert.deepEqual([p.hp,p.max],[hp,hp]);
+  }
+});
 test('蒙多尔进入异世之旅，书室限一次，赢了可以翻面、放弃或被佛陀阻止',()=>{
   for (const rule of ['发动','放弃','佛陀']) {
     const g=table(),[p,t]=g.players;
-    assert.deepEqual([p.alias,p.pack,p.baseHp,p.faction,p.skills],['文书官','异世之旅',4,'贼',['书室','文书']]);
+    assert.deepEqual([p.alias,p.pack,p.baseHp,p.faction,p.skills],['文书官','异世之旅',3,'贼',['书室','文书']]);
     p.hand=[card('闪','K'),card()];
     t.hand=[card('攻','Q'),card()];
     if (rule==='佛陀') t.skills=['佛陀'];
@@ -79,14 +86,14 @@ test('书室公开拼毒只扣一次，明书和文书的暗书可一起移去',
   p.hand=[poison,hidden];
   t.hand=[theirs];
   run(g.activate(p,'书室',t),r=>r.options[0]);
-  assert.equal(p.hp,4);
+  assert.equal(p.hp,p.max-1);
   assert.deepEqual(p.books,[poison]);
   run(g.activate(p,'文书',p),()=>[hidden]);
   assert.deepEqual(p.books,[poison,hidden]);
   assert.ok(g.players.every(viewer=>!g.isHidden(poison,viewer) && g.isHidden(hidden,viewer)));
   assert.ok(g.canWrite(p));
   write(g,'整军');
-  assert.equal(p.hp,4);
+  assert.equal(p.hp,p.max-1);
   assert.deepEqual(p.books,[]);
   assert.deepEqual(g.discard,[theirs,poison,hidden]);
   assert.ok(g.discard.every(c=>!g.isHidden(c)));
@@ -115,11 +122,11 @@ test('文书每阶段只能放一次，至多三张，暗放毒不扣血，移�
   });
   assert.equal(g.bookLimit(p),0);
   assert.ok(p.books.every(c=>g.players.every(t=>g.isHidden(c,t))));
-  assert.equal(p.hp,5);
+  assert.equal(p.hp,p.max);
   assert.ok(!g.log.some(e=>e.text.includes('毒')));
   assert.equal(g.canWrite(p),true);
   write(g,'整军');
-  assert.equal(p.hp,5);
+  assert.equal(p.hp,p.max);
   assert.deepEqual(g.discard,[poison,other]);
   assert.ok(g.discard.every(c=>!g.isHidden(c)));
   assert.ok(g.log.some(e=>e.text.includes('毒')));
@@ -140,10 +147,10 @@ test('书室一次火伤只弃一本，没有书时翻面角色仍可各自选�
   assert.deepEqual([a.faceDown,a.linked,b.faceDown,c.linked],[false,false,true,true]);
   run(g.damage(p,null,1,'普通'),()=>assert.fail());
   assert.equal(p.books.length,1);
+  p.hp=p.max;
   run(g.damage(p,null,1,'火'),()=>null);
   assert.equal(p.books.length,0);
   assert.equal(b.faceDown,true);
-  p.hp=4;
   a.faceDown=true;
   const asked=[];
   run(g.damage(p,null,1,'火'),r=>{
@@ -160,19 +167,19 @@ test('文书重复先受火伤，即使用完最后两本书也能复原，再�
   for (const remain of [0,1]) {
     const g=table(4+remain),[p,t]=g.players;
     write(g,'整军');
-    assert.equal(p.hp,5);
+    assert.equal(p.hp,p.max);
     g.resetTurn();
     t.faceDown=true;
     run(g.activate(p,'文书',p),r=>{
       if (r.title==='书室') {
-        assert.equal(p.hp,4);
+        assert.equal(p.hp,p.max-1);
         assert.equal(p.hand.length,2);
         return '发动';
       }
       return r.options.find(c=>c.name==='整军') || '移去两张书';
     });
     assert.equal(t.faceDown,false);
-    assert.deepEqual([p.hp,p.books.length,p.hand.length],[4,0,4]);
+    assert.deepEqual([p.hp,p.books.length,p.hand.length],[p.max-1,0,4]);
     assert.deepEqual([...p.writtenNames],['整军']);
   }
 });
@@ -220,7 +227,7 @@ test('文书装备和延时锦囊在场有效，移出后不进入手牌、牌�
   write(g,'藤甲');
   assert.equal(p.gear[0].name,'藤甲');
   run(g.strike(t,p,'攻',1,card('攻')));
-  assert.equal(p.hp,5);
+  assert.equal(p.hp,p.max);
   run(g.take(t,p,'夺粮'),r=>r.visible[0]);
   assert.equal(p.gear.length+t.hand.length,0);
   g.resetTurn();
@@ -243,7 +250,7 @@ test('文书人机可将毒背置并优先使用未记录的牌',()=>{
     run(g.activate(p,action.skill,action.target),r=>bot(g,r));
   }
   assert.ok(p.writtenNames.has('整军'));
-  assert.equal(p.hp,5);
+  assert.equal(p.hp,p.max);
 });
 
 test('文书重复牌名失去最后一点体力，先插入濒死，未救活不再结算虚拟牌',()=>{
