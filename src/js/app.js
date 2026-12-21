@@ -2214,6 +2214,10 @@
 
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
+    {name:'幻',heroes:[
+      {name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
+        tags:['黑胡子海贼团','人类','能力者']}
+    ]},
     {name:'兄弟团圆',after:'囚徒困境',heroes:[
       {name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
         tags:['白胡子海贼团','人类','能力者']},
