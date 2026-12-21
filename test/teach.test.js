@@ -32,10 +32,10 @@ function stab(req) {
 }
 const noStab=req=>assert.notEqual(req.title,'背刺');
 
-test('蒂奇在幻包开放，贼势力三血特属性，暗水自动生效',()=>{
+test('蒂奇在幻包开放，幻势力三血特属性，暗水自动生效',()=>{
   const [,p]=setup();
   assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.hp,p.max,p.rarity,p.ability],
-    [name,'幻','黑胡子','贼',3,3,'史诗','特']);
+    [name,'幻','黑胡子','幻',3,3,'史诗','特']);
   assert.deepEqual(p.tags,['黑胡子海贼团','人类','能力者']);
   assert.deepEqual(p.skills,['暗水','不眠','背刺']);
   assert.equal(p.portrait,'assets/generals/teach.jpg');

@@ -296,7 +296,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', portrait:'assets/generals/teach.jpg',
-    pack:'幻', faction:'贼', baseHp:3, gender:'男',
+    pack:'幻', faction:'幻', baseHp:3, gender:'男',
     tags:['黑胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['暗水','不眠','背刺']
   });
