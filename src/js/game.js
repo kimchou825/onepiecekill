@@ -291,7 +291,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'蒙奇·D·路飞', alias:'草帽小子', portrait:'assets/generals/luffy.jpg',
     pack:'兄弟团圆', faction:'贼', baseHp:4, gender:'男',
-    tags:['草帽一伙','人类','能力者'], ability:'打', rarity:'稀有',
+    tags:['草帽一伙','超新星','人类','能力者'], ability:'打', rarity:'稀有',
     skills:['橡胶','乱打','草帽']
   });
   generals.push({

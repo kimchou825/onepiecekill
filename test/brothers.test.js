@@ -41,7 +41,7 @@ test('兄弟团圆路飞和五档路飞分别选将，普通身份四血，船�
   const [,p]=table('忠');
   assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.ability,p.rarity,p.hp,p.max],
     [name,'兄弟团圆','草帽小子','贼','打','稀有',4,4]);
-  assert.deepEqual(p.tags,['草帽一伙','人类','能力者']);
+  assert.deepEqual(p.tags,['草帽一伙','超新星','人类','能力者']);
   assert.deepEqual(p.skills,['橡胶','乱打','草帽']);
   const gear5=generals.find(h=>h.name===name+'【五档】');
   assert.ok(gear5.skills.includes('笑颜'));

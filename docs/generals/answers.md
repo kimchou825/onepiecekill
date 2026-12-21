@@ -23,7 +23,7 @@
 
 ## 蒙奇·D·路飞【顶上战争】
 
-草帽小子 · 男 · 史诗 · 人类 / 草帽一伙 / 能力者 · [查看插画](../../assets/generals/marineford_luffy.jpg)
+草帽小子 · 男 · 史诗 · 草帽一伙 / 超新星 / 人类 / 能力者 · [查看插画](../../assets/generals/marineford_luffy.jpg)
 
 <a id="newgate"></a>
 

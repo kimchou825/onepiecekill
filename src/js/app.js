@@ -2247,7 +2247,7 @@
       {name:'艾斯【少年】', portrait:'assets/generals/young_ace.jpg', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['人类','哥亚王国']},
       {name:'蒙奇·D·路飞【顶上战争】', portrait:'assets/generals/marineford_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
-        tags:['人类','草帽一伙','能力者']},
+        tags:['草帽一伙','超新星','人类','能力者']},
       {name:'爱德华·纽盖特', portrait:'assets/generals/newgate.jpg', alias:'白胡子', faction:'贼', baseHp:6, gender:'男', rarity:'史诗', ability:'斩',
         tags:['人类','白胡子海贼团','能力者']},
       {name:'斯库亚德', portrait:'assets/generals/squard.jpg', alias:'大涡蜘蛛', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'斩',
