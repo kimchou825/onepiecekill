@@ -64,7 +64,7 @@ const ZhuLu = (() => {
     镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。你永远视为拥有“镜”标记。',
     反射: '当场上没有“镜”标记的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以令该牌或该技能对拥有“镜”标记的角色无效。',
     镜镜: '锁定技，没有“镜”标记的角色对你造成伤害后，获得一枚“镜”标记。',
-    烹刑: '若你的武将牌上有“烹”标记时，当你使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力，若该角色含“赤鞘九侠”特征，则你摸一张牌。',
+    烹刑: '若你的武将牌上有“烹”标记时，当你使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力，然后你摸一张牌，若该角色含“赤鞘九侠”特征，则改为你摸两张牌。',
     开国: '锁定技，除你以外，若你的“烹”标记未达到上限，每轮每名角色在回合外首次获得手牌时，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量，上限为你的剩余体力值）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
@@ -2465,16 +2465,19 @@ const ZhuLu = (() => {
         const help=Number(scabbard(t))+Number(recovery)*2+Number(t.hp===1)*2+Number(inspire)*2;
         return help-threat(this,p,t);
       };
-      const best=others.filter(t=>threat(this,p,t)<0 && (t.hp<t.max || scabbard(t)))
-        .sort((a,b)=>score(b)-score(a))[0];
-      const t=yield* this.choose(p,'烹刑','可选一名其他角色回复 1 点体力。若其含“赤鞘九侠”特征，你摸 1 张牌。',others,best ?? null,true);
+      // A full-health target still grants the draw without healing an opponent.
+      const best=others.filter(t=>t.hp<t.max && threat(this,p,t)<0)
+        .sort((a,b)=>score(b)-score(a))[0]
+        ?? others.find(t=>t.hp===t.max && scabbard(t))
+        ?? others.find(t=>t.hp===t.max);
+      const t=yield* this.choose(p,'烹刑','可选一名其他角色回复 1 点体力，然后你摸 1 张牌。若其含“赤鞘九侠”特征，改为你摸 2 张牌。',others,best ?? null,true);
       if (!t) return;
-      const draw=scabbard(t);
+      const count=scabbard(t) ? 2 : 1;
       if (t.hp<t.max) {
         this.signal(p,t,true);
         yield* this.heal(t,p,t.name+' 因【烹刑】回复 1 点体力');
       }
-      if (draw && p.alive && !this.winner) yield* this.drawCards(p,1,'烹刑');
+      if (p.alive && !this.winner) yield* this.drawCards(p,count,'烹刑');
     }
 
     *offerOpening(t) {

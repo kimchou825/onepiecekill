@@ -47,7 +47,7 @@ test('御田不再在出牌结束时放烹，已有的烹跨回合保留',()=>{
   assert.equal(g.discard.length,0);
 });
 
-test('烹刑按花色触发，先受火伤再弃烹，目标回复一点，只有选赤鞘九侠时御田摸一张',()=>{
+test('烹刑按花色触发，先受火伤再弃烹，目标回复一点，御田随后摸一张或两张',()=>{
   for (const scabbard of [false,true]) {
     const {g,p,r}=table();
     p.gear=[card('藤甲')];
@@ -59,13 +59,14 @@ test('烹刑按花色触发，先受火伤再弃烹，目标回复一点，只�
     p.hand=[c];
     run(g.play(p,c,[]),req=>{
       if (req.cue?.kind==='loss') assert.equal(p.cooking.at(-1),mark);
+      if (req.cue?.kind==='draw') assert.equal(r.hp,2);
       if (req.title==='烹刑') {
         assert.ok(!p.cooking.length && g.discard.includes(mark));
         assert.ok(!req.options.includes(p));
         return r;
       }
     });
-    assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[3,Number(scabbard),2,0]);
+    assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[3,scabbard?2:1,2,0]);
     assert.equal(g.discard.filter(x=>x===mark).length,1);
   }
 });
@@ -343,7 +344,7 @@ test('同花色、同点数的烹各结算一次，同时匹配花色和点数�
   p.cooking.push(rank,second,both,other);
   r.hp=s.hp=1;
   p.hand=[card('酒')];
-  const recipients=[r,s];
+  const recipients=[r,s,null];
   let hits=0;
   run(g.play(p,p.hand[0],[]),req=>{
     if (req.title!=='烹刑') return;
@@ -352,7 +353,7 @@ test('同花色、同点数的烹各结算一次，同时匹配花色和点数�
     return recipients[hits++];
   });
   assert.equal(hits,3);
-  assert.deepEqual([p.hand.length,r.hp,r.hand.length,s.hp,s.hand.length],[0,2,0,2,0]);
+  assert.deepEqual([p.hand.length,r.hp,r.hand.length,s.hp,s.hand.length],[2,2,0,2,0]);
   assert.deepEqual(p.cooking,[other]);
   for (const mark of [rank,second,both]) assert.equal(g.discard.filter(c=>c===mark).length,1);
 });
@@ -396,11 +397,28 @@ test('烹刑每张烹独立决定是否选人，放弃第一张后仍能救助�
     return r;
   });
   assert.equal(asks,2);
-  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-2,0,2,0]);
+  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-2,1,2,0]);
   assert.deepEqual(g.discard,marks.slice().reverse());
 });
 
-test('满血的赤鞘九侠仍可选，只有御田摸一张，回合外也不会触发自身开国',()=>{
+test('烹刑无人需要治疗时人机可选满体力角色摸牌，优先赤鞘九侠',()=>{
+  for (const scabbard of [false,true]) {
+    const {g,p,r}=table();
+    if (scabbard) r.tags=['赤鞘九侠'];
+    p.cooking=[card()];
+    run(g.triggerCooking(p,card()),req=>{
+      if (req.title!=='烹刑') return;
+      const choice=bot(g,req);
+      if (scabbard) assert.equal(choice,r);
+      assert.equal(choice.hp,choice.max);
+      return choice;
+    });
+    assert.equal(p.hand.length,scabbard?2:1);
+    assert.equal(r.hand.length,0);
+  }
+});
+
+test('满血的赤鞘九侠仍可选，只有御田摸两张，回合外也不会触发自身开国',()=>{
   const {g,p,q,r}=table();
   g.active=q;
   p.cooking=[card()];
@@ -412,7 +430,7 @@ test('满血的赤鞘九侠仍可选，只有御田摸一张，回合外也不�
       return r;
     }
   });
-  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-1,1,r.max,0]);
+  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-1,2,r.max,0]);
   assert.equal(p.openingRound,undefined);
   assert.equal(r.openingRound,undefined);
   assert.equal(p.cooking.length,0);
@@ -441,15 +459,18 @@ test('烹刑奖励摸毒转交触发开国，新放的同花色烹不追溯结�
   r.tags=['赤鞘九侠'];
   const old=card(),fresh=card('攻'),gift=card('闪','♦'),poison=card('毒','♣');
   p.cooking=[old];
-  g.pile.push(fresh,gift,poison);
+  const extra=card('闪','♥','A');
+  g.pile.push(fresh,gift,extra,poison);
   run(g.triggerCooking(p,card()),req=>{
     if (req.title==='烹刑') return r;
     if (req.title==='摸到毒') return s;
+    if (req.title==='开国') return gift;
   });
   assert.equal(p.hp,p.max-1);
   assert.deepEqual(p.cooking,[fresh]);
   assert.deepEqual(g.discard,[old]);
   assert.deepEqual(s.hand,[poison,gift]);
+  assert.deepEqual(p.hand,[extra]);
   assert.equal(g.pendingCooking.size,0);
 });
 
@@ -465,7 +486,7 @@ test('开国在烹达到上限时停发，消耗后可对本轮尚未在回合�
   run(g.drawCards(q,1));
   assert.equal(q.hand.length,2);
   run(g.drawCards(s,1));
-  assert.deepEqual([s.hand.length,p.hand.length,p.cooking.length],[2,1,2]);
+  assert.deepEqual([s.hand.length,p.hand.length,p.cooking.length],[2,2,2]);
 });
 
 test('烹刑致死时所有烹一并弃置，不能触发后续回复和摸牌',()=>{
