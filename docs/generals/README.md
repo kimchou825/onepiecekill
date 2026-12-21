@@ -24,6 +24,7 @@
 - [人人果实](human-human.md) · 武将资料、技能与结算问答
 - [囚徒困境](prisoners-dilemma.md) · 武将资料、技能与结算问答
 - [兄弟团圆](brothers-reunion.md) · 扩展包即将推出，已公开艾斯、萨博、路飞的三连立绘
+- [答案回答](answers.md) · 六名武将即将推出，立绘暂无
 
 ## 牌的范围
 

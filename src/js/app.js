@@ -971,7 +971,9 @@
   }
   function heroChoice(h,{library=false,role}={}) {
     const chars = [...h.name];
-    const title = library ? h.name.replaceAll('·','·<wbr>') :
+    const lines = library && chars.length>11 ? h.name.split(/(?=【)/) : [h.name];
+    const titleWidth = Math.max(...lines.map(line=>[...line].length));
+    const title = library ? lines.join('<br>').replaceAll('·','·<wbr>') :
       chars.length > 5 ? nameRows(chars,chars.length>10 ? 6 : 5).join('<br>') : h.name;
     const rank = role && HeroHistory.tierFor(h.name,role);
     const hint = role ? `${roleNames[role]}参考梯度 ${rank}` : '';
@@ -983,7 +985,7 @@
       ${h.portrait ? `<img src="${portraitSrc(h)}" alt="" draggable="false" loading="lazy">` : ''}
       ${h.preview && !h.portrait ? `<small class="missing-art">${icon('crest')}立绘暂无</small>` : ''}
       <i>${h.faction}</i>${h.preview ? '<strong>即将推出</strong>' : ''}
-      <span style="--chars:${chars.length}">${title}</span>
+      <span style="--chars:${titleWidth}">${title}</span>
       ${rank ? `<strong class="draft-tier" data-tier="${rank}" title="${hint}">${rank}</strong>` : ''}
       ${showFrame && !library ? icon('check') : ''}</button>`;
   }
@@ -2225,6 +2227,20 @@
         tags:['革命军','人类','能力者']},
       {name:'蒙奇·D·路飞', alias:'草帽小子', portrait:'assets/generals/luffy.jpg', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['草帽一伙','人类','能力者']}
+    ]},
+    {name:'答案回答',after:'囚徒困境',heroes:[
+      {name:'艾斯【少年】', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
+        tags:['人类','哥亚王国']},
+      {name:'蒙奇·D·路飞【顶上战争】', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
+        tags:['人类','草帽一伙','能力者']},
+      {name:'爱德华·纽盖特', alias:'白胡子', faction:'贼', baseHp:6, gender:'男', rarity:'史诗', ability:'斩',
+        tags:['人类','白胡子海贼团','能力者']},
+      {name:'斯库亚德', alias:'大涡蜘蛛', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'斩',
+        tags:['人类','白胡子海贼团']},
+      {name:'蒙奇·D·卡普', alias:'铁拳', faction:'军', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
+        tags:['人类','海军']},
+      {name:'卡利·达旦', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',
+        tags:['人类','哥亚王国']}
     ]}
   ];
   const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{
