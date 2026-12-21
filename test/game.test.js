@@ -1191,6 +1191,8 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃和�
       assert.equal(g.pile.at(-1),top[i]);
       first=turn.next(null).value;
     }
+    // The recipient may be 雷藏 and can decline a red card entering the discard pile.
+    if (first.title==='卷卷') first=turn.next(null).value;
     assert.equal(first.card,top[i]);
     assert.equal(g.phase,'准备');
     assert.equal(g.beforeJudgment(t).next().done,true);

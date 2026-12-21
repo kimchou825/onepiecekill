@@ -1,0 +1,287 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,generals}=require('../src/js/game');
+const card=(name,suit='♥',rank='7')=>({name,suit,rank});
+function table(fist=false) {
+  const g=new Game({general:'萨博',role:'忠',random:()=>.42});
+  for (const p of g.players) {
+    p.hand=[];
+    if (!p.id) continue;
+    p.skills=[];
+    p.max=p.hp=5;
+  }
+  const p=g.players[0];
+  g.phase='出牌';
+  g.active=p;
+  if (fist) p.skills=p.skills.concat('火拳');
+  return [g,...g.players];
+}
+function run(it,answer=()=>null) {
+  let step=it.next(), count=0;
+  while (!step.done) {
+    assert.ok(++count<600,'未结束的插入结算');
+    step=it.next(step.value.type==='event'?null:answer(step.value));
+  }
+  return step.value;
+}
+function pick(s,option,who,index=0) {
+  if (s.type==='take') return {handIndex:index};
+  if (s.type==='multi' && s.options[0].hand) return [who];
+  if (s.title!=='夺果') return null;
+  if (s.options[0]==='发动') return '发动';
+  if (s.options[0].hand) return who;
+  return s.options.find(x=>x.startsWith(option));
+}
+
+test('萨博在兄弟团圆开放，火拳是整局获得的衍生技',()=>{
+  const [,p]=table();
+  assert.deepEqual([p.pack,p.name,p.alias,p.faction,p.hp,p.rarity,p.ability],['兄弟团圆','萨博','炎帝','革',3,'史诗','特']);
+  assert.deepEqual(p.tags,['革命军','人类','能力者']);
+  assert.deepEqual(p.skills,['龙爪','夺果']);
+  assert.deepEqual(p.derived,['火拳']);
+  assert.equal(new Game({general:'萨博',role:'主'}).players[0].hp,4);
+});
+
+test('龙爪在实际伤害后弃防具，白银狮子先回血，对方的补牌可立即触发夺果',()=>{
+  const [g,p,t]=table();
+  const hit=card('攻'),armor=card('白银狮子'),weapon=card('青釭剑');
+  p.hand=[hit];t.gear=[armor,weapon];g.pile=[card('酒')];
+  let count=0;
+  run(g.play(p,hit,[t]),s=>{
+    if (s.title==='龙爪') {
+      assert.equal(t.hp,4);
+      return '发动';
+    }
+    if (s.type==='take') {
+      count++;
+      assert.equal(t.hp,5);
+      assert.deepEqual(s.visible,[weapon]);
+      assert.equal(s.handCount,1);
+    }
+    return pick(s,'①');
+  });
+  assert.equal(count,1);
+  assert.deepEqual(t.gear,[weapon]);
+  assert.equal(t.hand.length,0);
+  assert.ok(g.discard.includes(armor));
+  assert.ok(p.drank && p.skills.includes('火拳'));
+  assert.equal(g.attacks,1);
+  g.resetTurn();
+  assert.ok(p.skills.includes('火拳'));
+  assert.ok(!generals.find(h=>h.name==='萨博').skills.includes('火拳'));
+});
+
+test('杀被闪避、非杀伤害和不可见的暗装均不弹出龙爪',()=>{
+  const [g,p,t]=table();
+  t.gear=[card('藤甲')];
+  t.hand=[card('闪')];
+  p.hand=[card('炎攻')];
+  const answer=s=>{
+    assert.notEqual(s.title,'龙爪');
+    if(s.need==='闪') return t.hand[0];
+  };
+  run(g.play(p,p.hand[0],[t]),answer);
+  assert.equal(t.hp,5);
+  run(g.damage(t,p),answer);
+  g.concealed.set(t.gear[0],[t]);
+  run(g.damage(t,p,1,'普通',{slash:true}),answer);
+  assert.equal(t.gear.length,1);
+});
+
+test('夺果按获牌者分别限次，放弃不消耗，额外出牌阶段不重置，自己摸牌不触发',()=>{
+  const [g,p,a,b]=table();
+  g.pile=Array.from({length:10},()=>card('青釭剑'));
+  let count=0;
+  const answer=s=>{
+    if(s.options?.[0]==='发动' && s.title==='夺果') count++;
+    return pick(s,'①');
+  };
+  run(g.drawCards(p,1),answer);
+  g.phase='摸牌';
+  run(g.drawCards(a,1),answer);
+  g.phase='出牌';
+  run(g.drawCards(a,1),()=>null);
+  assert.equal(count,0);
+  run(g.drawCards(a,1),answer);
+  g.extraPlay=true;
+  run(g.drawCards(a,1),answer);
+  run(g.drawCards(b,1),answer);
+  assert.equal(count,2);
+  assert.deepEqual([...g.fruitTargets],[a,b]);
+  assert.equal(p.skills.filter(x=>x==='火拳').length,1);
+  g.resetTurn();
+  run(g.drawCards(a,1),answer);
+  assert.equal(count,3);
+});
+
+test('夺果①按手牌位置选，远距离使用首张杀，结算完才获得火拳',()=>{
+  const [g,p,t,,,far]=table();
+  const old=card('闪'),hit=card('攻');
+  t.hand=[old,hit];t.delays=[card('围城')];g.pile=[card('药')];
+  run(g.drawCards(t,1),s=>{
+    if (s.type==='take') {
+      assert.equal(s.handCount,3);
+      assert.deepEqual(s.visible,[]);
+    }
+    if (s.type==='multi') assert.ok(s.options.includes(far));
+    if (s.title==='夺果') assert.ok(s.options.every(o=>!o.startsWith('③')));
+    return pick(s,'①',far,1);
+  });
+  assert.deepEqual(t.hand,[old,card('药')]);
+  assert.equal(far.hp,4);
+  assert.equal(g.attacks,1);
+  assert.ok(p.skills.includes('火拳'));
+  assert.ok(g.log.some(x=>x.text.includes('受到 1 点伤害')));
+  assert.equal(g.discard.filter(c=>c===hit).length,1);
+});
+
+test('夺果②可以附带零张或任意张手牌杀，只能给第三人，且第三人获牌也可触发',()=>{
+  for (const n of [0,2]) {
+    const [g,p,t,r]=table();
+    const extras=[card('攻'),card('雷攻')],gift=card('闪'),keep=card('酒');
+    p.hand=[...extras,keep];g.pile=[gift];
+    let triggers=0;
+    run(g.drawCards(t,1),s=>{
+      if (s.title==='夺果' && s.options[0]==='发动' && ++triggers===2) return null;
+      if (s.type==='multi') {
+        assert.deepEqual(s.options,extras);
+        assert.equal(s.min,0);
+        return extras.slice(0,n);
+      }
+      if (s.options?.[0]?.hand) assert.ok(!s.options.includes(p) && !s.options.includes(t));
+      return pick(s,'②',r);
+    });
+    assert.deepEqual(r.hand,[gift,...extras.slice(0,n)]);
+    assert.ok(!p.skills.includes('火拳'));
+    assert.equal(triggers,2);
+    assert.deepEqual([...g.fruitTargets],[t]);
+  }
+});
+
+test('夺果③绕过次数但保留距离和防具限制，拿原生火杀选③仍按转化处理',()=>{
+  const [g,p,t,,,far]=table(true);
+  g.attacks=1;
+  t.gear=[card('白银狮子')];
+  const hit=card('炎攻');
+  g.pile=[hit];
+  run(g.drawCards(t,1),s=>{
+    if (s.promptCard) assert.ok(!s.options.some(o=>o.startsWith('①')));
+    if (s.type==='multi') assert.ok(!s.options.includes(far));
+    return pick(s,'③',t);
+  });
+  assert.equal(t.hp,4);
+  assert.equal(g.attacks,1);
+  assert.ok(g.discard.includes(hit));
+  assert.equal(g.plan(p,card('攻')).targets.length,0);
+});
+
+test('夺果③使用非杀时不占普通杀次数，原牌进弃牌堆，毒公开使用照常扣血',()=>{
+  const [g,p,t]=table(true);
+  const poison=card('毒');
+  p.hand=[poison];
+  run(g.giveCard(p,t,poison,'供金'),s=>pick(s,'③',t));
+  assert.equal(p.hp,2);
+  assert.equal(t.hp,4);
+  assert.equal(g.attacks,0);
+  assert.ok(g.plan(p,card('攻')).targets.includes(t));
+  assert.ok(g.discard.includes(poison));
+});
+
+test('火拳仅将普通杀转为火杀，雷杀和刺杀不变，只有原生火杀突破距离',()=>{
+  const [g,p,t,,,far]=table(true);
+  for (const [name,expected] of [['攻','炎攻'],['炎攻','炎攻'],['刺攻','刺攻'],['雷攻','雷攻']]) {
+    const c=card(name);
+    assert.equal(g.playName(p,c),expected);
+    assert.equal(g.plan(p,c).targets.includes(far),name==='炎攻');
+  }
+  t.gear=[card('藤甲')]; t.linked=true;far.linked=true;
+  p.hand=[card('攻')];
+  run(g.play(p,p.hand[0],[t]));
+  assert.equal(t.hp,3);
+  assert.equal(far.hp,3);
+});
+
+test('原生火杀无视防具并加伤，酒加成只算一次，仍消耗出杀次数',()=>{
+  for(const armor of ['八卦阵','仁王盾','藤甲','白银狮子']) {
+    const [g,p,,,,t]=table(true);
+    const c=card('炎攻','♠');
+    p.hand=[c];t.gear=[card(armor)];
+    g.wineTargets.add(p);
+    assert.ok(g.plan(p,c).targets.includes(t));
+    run(g.play(p,c,[t]),s=>{
+      assert.notEqual(s.title,'八卦阵');
+      return null;
+    });
+    assert.equal(t.hp,2,armor);
+    assert.equal(g.attacks,1);
+    assert.ok(g.plan(p,c).reason);
+  }
+});
+
+test('缇娜在场时夺果①能把铁索当杀无距离使用，选项③遵守仁王盾',()=>{
+  const [g,p,t,h,,far]=table(true);
+  h.skills=['羽槛'];
+  t.gear=[card('仁王盾')];
+  g.pile=[card('连营','♠')];
+  run(g.drawCards(t,1),s=>{
+    if (s.type==='multi') {
+      assert.ok(s.options.includes(far));
+      assert.ok(!s.options.includes(t));
+    }
+    return pick(s,'①',far);
+  });
+  assert.equal(far.hp,4);
+  assert.equal(g.attacks,1);
+});
+
+test('夺果①使用五谷丰登时再次发动①，内外层只获得一次火拳',()=>{
+  const [g,p,t]=table();
+  const harvest=card('分粮');
+  g.pile=[...g.players.map(()=>card('青釭剑')),harvest];
+  run(g.drawCards(t,1),s=>{
+    if (s.title==='五谷丰登') return s.options[0];
+    if (s.title==='夺果' && s.options[0]==='发动' && g.fruitTargets.size>=2) return null;
+    return pick(s,'①');
+  });
+  assert.equal(g.harvest,null);
+  assert.equal(p.skills.filter(skill=>skill==='火拳').length,1);
+  assert.equal(g.log.filter(e=>e.text.includes('获得【火拳】')).length,1);
+  assert.ok(g.discard.includes(harvest));
+  assert.equal(g.fruitTargets.size,2);
+});
+
+test('跳过出牌阶段时不触发夺果，消极生效时只可交牌',()=>{
+  const [g,p,t,r]=table(true);
+  g.skipPlay=true;
+  g.pile=[card('连营'),card('闪')];
+  run(g.drawCards(t,1),s=>assert.notEqual(s.title,'夺果'));
+  g.extraPlay=true;
+  g.negative=p;
+  run(g.drawCards(t,1),s=>{
+    if (s.title==='夺果' && s.options[0]==='发动' && g.fruitTargets.size) return null;
+    if (s.promptCard) assert.deepEqual(s.options.map(x=>x[0]),['②']);
+    return pick(s,'②',r,1);
+  });
+  assert.equal(r.hand[0].name,'连营');
+  assert.equal(g.attacks,0);
+});
+
+test('夺果拿装备可以直接使用，不移走判定牌和虚拟装备',()=>{
+  const [g,p,t]=table();
+  const gear=card('白银狮子'),virtual={...card('青釭剑'),writing:true};
+  t.gear=[gear,virtual]; t.delays=[card('断粮')];t.hp=3;
+  g.pile=[card('闪')];
+  run(g.drawCards(t,1),s=>{
+    if (s.type==='take') {
+      assert.deepEqual(s.visible,[gear]);
+      return gear;
+    }
+    return pick(s,'①');
+  });
+  assert.deepEqual(p.gear,[gear]);
+  assert.equal(t.hp,4);
+  assert.deepEqual(t.gear,[virtual]);
+  assert.equal(t.delays.length,1);
+  assert.ok(p.skills.includes('火拳'));
+});

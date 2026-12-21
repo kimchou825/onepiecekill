@@ -587,6 +587,8 @@
     const stored = fort || me.cargo.includes(c);
     const cage=game.cageName(me,c);
     const conversion = bartendReply(c) ? '视为酒' :
+      game.nativeFire(me,c) ? '火拳+1' :
+      me.skills.includes('火拳') && c.name==='攻' ? '火杀' :
       cage==='连营' ? '铁索' : cage==='攻' ? '杀/闪' :
       step.type==='play' && myTurn() && !me.drank && game.canBartend(me,c) ? '酒保' :
       game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
@@ -715,6 +717,11 @@
     }
     if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛' || mode==='垂击')) {
       return [mode || cardName(c.name),'Room · 无距离和次数限制，伤害改为获得「屠」'];
+    }
+    if ((!mode || mode==='丈八蛇矛') && me.skills.includes('火拳') && game.playName(me,c,mode)==='炎攻') {
+      const native=!mode && game.nativeFire(me,c);
+      const effect=native ? '无视防具 · 伤害 +1 · 无距离限制' : '选择高亮角色'+(mode ? '，再选一张手牌' : '');
+      return [native ? '火拳 · 火杀' : '火拳 · 视为火杀',targets.length ? '目标 · '+targets.map(t=>t.name).join('、') : effect];
     }
     if (!mode && game.slashOrDodge(me,c)) {
       const hint = targets.length ? '目标 · '+targets.map(t=>t.name).join('、') :
@@ -889,7 +896,11 @@
       token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name,hero) {
-    const paragraphs = (hero?.leaderSkills?.[name] || skills[name]).split('\n').map(line=>`<p>${skillInline(line)}</p>`).join('');
+    let text=hero?.leaderSkills?.[name] || skills[name];
+    if (name==='夺果' && hero?.skills.includes('火拳')) {
+      text=text.replace('，然后你获得技能“火拳”，并修改“夺果”，增加选项③','').replace('※③','③');
+    }
+    const paragraphs = text.split('\n').map(line=>`<p>${skillInline(line)}</p>`).join('');
     if (name==='秋水') return paragraphs+
       `<p><strong class="skill-card">【秋水】</strong>武器牌 · 攻击距离 ${autumnBlade.range}</p><p>${skillInline(autumnBlade.text)}</p>`;
     const options = skillOptions[name];
@@ -914,13 +925,16 @@
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
+      ${name==='夺果' && h===game?.active && game.fruitTargets.size ? '<small>本回合已对'+[...game.fruitTargets].map(t=>tableText(t.name)).join('、')+'发动</small>' : ''}
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name,h)}</section>`).join('');
     if (!h.derived || compact) return seals+state+current;
-    if (h.derived.includes('屠心')) {
-      if (h.skills.includes('屠心')) return current;
-      return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · 永生</summary>
-        <section class="skill-copy"><b>屠心</b>${skillText('屠心',h)}</section></details>`;
+    if (h.derived.length===1) {
+      const [skill]=h.derived;
+      if (h.skills.includes(skill)) return current;
+      const origin=skill==='火拳' ? '夺果' : '永生';
+      return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>
+        <section class="skill-copy"><b>${skill}</b>${skillText(skill,h)}</section></details>`;
     }
     const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>
       <small>${rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : '变形'}</small>${skillText(name)}</section>`).join('');
@@ -1314,7 +1328,7 @@
   }
   function renderHarvest() {
     const view = $('harvest'), pool = game.harvest;
-    view.hidden = !pool?.size;
+    view.hidden = !pool?.size || !!seatRequest;
     if (view.hidden) {
       view.replaceChildren();
       return;
@@ -1405,7 +1419,8 @@
       return;
     }
     const layout = ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
-    modal(step.title,'<p>'+skillInline(tableText(step.reason))+'</p><div class="choices'+layout+'">'+
+    const preview=step.title==='夺果' && step.promptCard ? '<div class="review-discards">'+reviewCard(step.promptCard.id)+'</div>' : '';
+    modal(step.title,preview+'<p>'+skillInline(tableText(step.reason))+'</p><div class="choices'+layout+'">'+
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(tableText(label))}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
   }
@@ -2223,9 +2238,7 @@
     ]},
     {name:'兄弟团圆',heroes:[
       {name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['白胡子海贼团','人类','能力者']},
-      {name:'萨博', alias:'炎帝', portrait:'assets/generals/sabo.jpg', faction:'革', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['革命军','人类','能力者']}
+        tags:['白胡子海贼团','人类','能力者']}
     ]},
     {name:'答案回答',after:'兄弟团圆',heroes:[
       {name:'艾斯【少年】', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
