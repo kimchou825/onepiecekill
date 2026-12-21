@@ -43,7 +43,7 @@ test('萨博在兄弟团圆开放，火拳是整局获得的衍生技',()=>{
   assert.equal(new Game({general:'萨博',role:'主'}).players[0].hp,5);
 });
 
-test('龙爪只能弃手牌，装备保留，对方的补牌可立即触发夺果',()=>{
+test('龙爪选择一件装备弃置，保留手牌，对方的补牌可立即触发夺果',()=>{
   const [g,p,t]=table();
   const hit=card('攻'),armor=card('白银狮子'),weapon=card('青釭剑');
   const cost=card('攻');
@@ -55,21 +55,22 @@ test('龙爪只能弃手牌，装备保留，对方的补牌可立即触发夺�
       return '发动';
     }
     if (s.type==='take' && s.name==='龙爪') {
-      assert.deepEqual(s.visible,[]);
-      return {handIndex:0};
+      assert.deepEqual(s.visible,[armor,weapon]);
+      assert.equal(s.handCount,0);
+      return weapon;
     }
     if (s.type==='take') {
       count++;
       assert.equal(t.hp,4);
-      assert.deepEqual(s.visible,[armor,weapon]);
-      assert.equal(s.handCount,1);
+      assert.deepEqual(s.visible,[armor]);
+      assert.equal(s.handCount,2);
     }
-    return pick(s,'①');
+    return pick(s,'①',undefined,1);
   });
   assert.equal(count,1);
-  assert.deepEqual(t.gear,[armor,weapon]);
-  assert.equal(t.hand.length,0);
-  assert.ok(g.discard.includes(cost));
+  assert.deepEqual(t.gear,[armor]);
+  assert.deepEqual(t.hand,[cost]);
+  assert.ok(g.discard.includes(weapon));
   assert.ok(p.drank && p.skills.includes('火拳'));
   assert.equal(g.attacks,1);
   g.resetTurn();
@@ -94,7 +95,7 @@ test('杀被闪避、非杀伤害和对方无装备均不弹出龙爪',()=>{
   assert.equal(t.hand.length,1);
 });
 
-test('龙爪对仅有一艘暗船的角色也能发动，按位置弃手牌，不得弃判定牌',()=>{
+test('龙爪可选暗装，不得弃手牌或判定牌',()=>{
   const [g,p,t]=table();
   const ship=card('赤兔'),left=card('药'),right=card('酒'),draw=card('闪'),delay=card('断粮');
   t.gear=[ship]; g.concealed.set(ship,[t]);
@@ -107,36 +108,48 @@ test('龙爪对仅有一艘暗船的角色也能发动，按位置弃手牌，�
     }
     if (s.type==='take') {
       assert.equal(s.action,'弃置');
-      assert.equal(s.handCount,2);
-      assert.deepEqual(s.visible,[]);
+      assert.equal(s.handCount,0);
+      assert.deepEqual(s.visible,[ship]);
       assert.ok(g.isHidden(ship,p));
-      return {handIndex:1};
+      return ship;
     }
     if (s.title==='夺果') fruit=true;
     return null;
   });
-  assert.ok(fruit && g.discard.includes(right));
-  assert.deepEqual(t.hand,[left,draw]);
-  assert.deepEqual(t.gear,[ship]);
+  assert.ok(fruit && g.discard.includes(ship));
+  assert.deepEqual(t.hand,[left,right,draw]);
+  assert.deepEqual(t.gear,[]);
   assert.deepEqual(t.delays,[delay]);
 });
 
-test('龙爪目标无手牌时不能发动，有手牌可放弃，不弃不摸',()=>{
+test('龙爪可对空手角色发动，放弃时不弃不摸',()=>{
   for (const empty of [true,false]) {
     const [g,p,t]=table();
     const weapon=card('青釭剑'),draw=card('攻'),hand=card('酒');
     t.gear=[weapon]; g.pile=[draw]; t.hand=empty ? [] : [hand];
     let asked=false;
     run(g.damage(t,p,1,'普通',{slash:true}),s=>{
-      assert.equal(s.title,'龙爪');
-      asked=true;
+      if (s.title==='龙爪') {
+        asked=true;
+        return empty ? '发动' : null;
+      }
+      if (s.type==='take') return weapon;
       return null;
     });
-    assert.equal(asked,!empty);
-    assert.deepEqual(t.gear,[weapon]);
-    assert.deepEqual(t.hand,empty ? [] : [hand]);
-    assert.deepEqual(g.pile,[draw]);
+    assert.ok(asked);
+    assert.deepEqual(t.gear,empty ? [] : [weapon]);
+    assert.deepEqual(t.hand,empty ? [draw] : [hand]);
+    assert.deepEqual(g.pile,empty ? [] : [draw]);
   }
+});
+
+test('龙爪拒绝用手牌位置绕过装备区限制',()=>{
+  const [g,p,t]=table();
+  t.gear=[card('青釭剑')];
+  t.hand=[card('酒')];
+  assert.throws(()=>run(g.take(p,t,'龙爪'),()=>({handIndex:0})),/手牌位置无效/);
+  assert.equal(t.hand.length,1);
+  assert.equal(t.gear.length,1);
 });
 
 test('夺果按获牌者分别限次，放弃不消耗，额外出牌阶段不重置，自己摸牌不触发',()=>{

@@ -125,14 +125,14 @@ test('同日按武将总体评价排序，筛选保留整条记录',()=>{
     if (prev?.date===entry.date) assert.ok(types.indexOf(prev.type)<=types.indexOf(entry.type));
   }
   for (const type of types) assert.deepEqual(select(null,type),all.filter(c=>c.type===type));
-  const oden=select('幻·光月御田','削弱').find(c=>c.date==='2026-12-18');
+  const oden=select('光月御田','削弱').find(c=>c.date==='2026-12-18');
   assert.ok(oden,'【烹刑】局部加强后，御田当日的总体评价仍为削弱');
   assert.deepEqual(oden.items.map(i=>i.comparison.name),['【烹刑】','【开国】']);
-  const next=select('幻·光月御田','削弱').find(c=>c.date==='2026-12-19');
+  const next=select('光月御田','削弱').find(c=>c.date==='2026-12-19');
   const cooking=next.items[0].comparison;
   assert.equal(cooking.name,'【烹刑】');
   assert.equal(oden.items[0].comparison.after.replaceAll('**',''),cooking.before.replaceAll('**',''));
-  const latest=select('幻·光月御田','削弱').find(c=>c.date==='2026-12-21');
+  const latest=select('光月御田','削弱').find(c=>c.date==='2026-12-21');
   const [tags,fire,opening]=latest.items.map(i=>i.comparison);
   assert.equal(tags.name,'人物标签');
   assert.equal(tags.after,'和之国 / **光月家** / 人类');

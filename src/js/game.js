@@ -31,7 +31,7 @@ const ZhuLu = (() => {
     背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张【杀】，若此【杀】命中，你可以获得其区域内的一张牌。',
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
-    龙爪:'当你使用【杀】造成伤害后，若对方装备区里有装备，则你可以弃置其一张手牌，然后令其摸一张牌。',
+    龙爪:'当你使用【杀】造成伤害后，若对方装备区里有装备，则你可以弃置其装备区里的一张牌，然后令其摸一张牌。',
     夺果:'每回合每名角色限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
     火拳:'锁定技，你的普通【杀】视为【火杀】，你使用非转化的【火杀】时无视对方防具且伤害+1，此【火杀】没有距离限制。',
     橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃置一张牌，获得此【杀】。',
@@ -204,7 +204,7 @@ const ZhuLu = (() => {
     leaderSkills:{解放:'领袖技，当其他含“草帽一伙”特征的角色被翻面，横置或成为【乐不思蜀】和【兵粮寸断】的目标时，你可以弃一张牌，取消之。'}
   });
   generals.push({
-    name:'幻·光月御田', alias:'千熬百煮', portrait:'assets/generals/oden.jpg', highPortrait:true,
+    name:'光月御田', alias:'千熬百煮', portrait:'assets/generals/oden.jpg', highPortrait:true,
     pack:'幻', faction:'幻', baseHp:4, gender:'男',
     tags:['和之国','光月家','人类'], ability:'斩', rarity:'史诗', skills:['烹刑','开国','愚君']
   });
@@ -295,7 +295,7 @@ const ZhuLu = (() => {
     skills:['橡胶','乱打','草帽']
   });
   generals.push({
-    name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', portrait:'assets/generals/teach.jpg',
+    name:'马歇尔·D·蒂奇', alias:'黑胡子', portrait:'assets/generals/teach.jpg',
     pack:'幻', faction:'幻', baseHp:3, gender:'男',
     tags:['黑胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['暗水','不眠','背刺']
@@ -3292,7 +3292,7 @@ const ZhuLu = (() => {
 
     *chooseTargetCards(p, target, name, visible, action, optional = false, count = 1) {
       // Resolve every position against the same hand, before moving any cards.
-      const handCount = target.hand.length;
+      const handCount = name==='龙爪' ? 0 : target.hand.length;
       if (!target.alive || (!handCount && !visible.length)) return [];
       const answer = yield { type:'take', p, target, name, action, visible, handCount, optional, count };
       if (optional && answer === false) return [];
@@ -3311,7 +3311,7 @@ const ZhuLu = (() => {
     *take(p, target, name, optional = false) {
       const visible = name==='背刺' ? [...target.gear,...target.delays].filter(c=>!c.writing) :
         name==='夺果' ? target.gear.filter(c=>!c.writing) :
-        name==='龙爪' ? [] : name==='寒冰剑' ? target.gear.slice() : [...target.gear, ...target.delays];
+        name==='龙爪' || name==='寒冰剑' ? target.gear.slice() : [...target.gear, ...target.delays];
       const gain = !['拆营','寒冰剑','藏子','龙爪'].includes(name);
       const chosen = yield* this.chooseTargetCards(p,target,name,visible,gain ? '获得' : '弃置',optional,name==='互市' ? 2 : 1);
       if (!chosen.length) return false;
@@ -3902,12 +3902,13 @@ const ZhuLu = (() => {
     }
 
     *dragonClaw(p,target) {
-      if (!target.gear.length || !target.hand.length) return;
+      if (!target.gear.length) return;
       const canTake=this.active===p && this.phase==='出牌' && !this.fruitTargets.has(target);
-      const worth=canTake && threat(this,p,target)>0;
-      if (!(yield* this.confirm(p,'龙爪','弃置'+target.name+'的一张手牌，然后令其摸一张牌？',worth))) return;
+      const [best]=removals(this,p,target,target.gear,0);
+      const worth=best.score>0 && (canTake || threat(this,p,target)<0 || best.score>2);
+      if (!(yield* this.confirm(p,'龙爪','弃置'+target.name+'装备区里的一张牌，然后令其摸一张牌？',worth))) return;
       yield this.event(p.name+' 对'+target.name+'发动【龙爪】',target);
-      yield* this.take(p,target,'龙爪');
+      if (!(yield* this.take(p,target,'龙爪'))) return;
       if (target.alive && !this.winner) yield* this.drawCards(target,1,'龙爪');
     }
 

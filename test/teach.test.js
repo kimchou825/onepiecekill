@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,skills}=require('../src/js/game');
-const name='幻·马歇尔·D·蒂奇';
+const name='马歇尔·D·蒂奇';
 const card=(name='攻',suit='♥')=>({name,suit,rank:'8'});
 
 function setup() {

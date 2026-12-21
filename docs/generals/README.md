@@ -8,7 +8,7 @@
 
 | 已开放的扩展包 | 可选武将 |
 | --- | --- |
-| [幻](phantom.md) | [幻·光月御田](phantom.md#oden)、[幻·马歇尔·D·蒂奇](phantom.md#teach) |
+| [幻](phantom.md) | [光月御田](phantom.md#oden)、[马歇尔·D·蒂奇](phantom.md#teach) |
 | [燃烧生命](burning-life.md) | [唐吉诃德·罗西南迪](burning-life.md#rosinante)、[文斯莫克·索拉](burning-life.md#sora)、[佩德洛](burning-life.md#pedro)、[波特卡斯·D·露玖](burning-life.md#rouge)、[贝尔梅尔](burning-life.md#bellemere)、[希鲁鲁克](burning-life.md#hiriluk)、[乙姬](burning-life.md#otohime)、[蒙布朗·诺兰度](burning-life.md#noland)、[费舍尔·泰格](burning-life.md#tiger)、[霜月康家](burning-life.md#yasuie) |
 | [异世之旅](otherworld-journey.md) | [夏洛特·布蕾](otherworld-journey.md#brulee)、[夏洛特·蒙多尔](otherworld-journey.md#mont-dor)、[田中先生](otherworld-journey.md#tanaka)、[佩罗娜](otherworld-journey.md#perona)、[布鲁诺](otherworld-journey.md#blueno)、[布鲁克](otherworld-journey.md#brook)、[卡彭·贝基](otherworld-journey.md#bege)、[特拉法尔加·罗](otherworld-journey.md#law)、[赛尼奥尔·皮克](otherworld-journey.md#senor-pink)、[光月时](otherworld-journey.md#toki) |
 | [人人果实](human-human.md) | [托尼·托尼·乔巴](human-human.md#chopper)、[战国](human-human.md#sengoku)、[牛鬼丸](human-human.md#gyukimaru)、[蒙奇·D·路飞【五档】](human-human.md#luffy-gear5) |

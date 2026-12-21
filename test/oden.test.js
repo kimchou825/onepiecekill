@@ -6,7 +6,7 @@ const {Game,bot}=require('../src/js/game');
 
 const card=(name='闪',suit='♠',rank='7')=>({name,suit,rank});
 function table(role='主') {
-  const g=new Game({general:'幻·光月御田',role,random:()=>0.32});
+  const g=new Game({general:'光月御田',role,random:()=>0.32});
   const [p,q,r,s]=g.players;
   for (const t of g.players) {
     t.hand=[];

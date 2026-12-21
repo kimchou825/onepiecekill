@@ -7,8 +7,13 @@ const MatchStats = (() => {
   const outcomes = ['主忠','反','内','平局'];
   const roles = [...'主忠反内'];
 
-  // Merge the former parenthesized spelling without rewriting synced match records.
-  const currentName = name => name==='蒙奇·D·路飞（五档）' ? '蒙奇·D·路飞【五档】' : name;
+  // Merge former names without rewriting synced match records.
+  const renamed = new Map([
+    ['蒙奇·D·路飞（五档）','蒙奇·D·路飞【五档】'],
+    ['幻·光月御田','光月御田'],
+    ['幻·马歇尔·D·蒂奇','马歇尔·D·蒂奇']
+  ]);
+  const currentName = name => renamed.get(name) ?? name;
 
   function completed(game) {
     return outcomes.includes(game?.winner) && game.phase==='结算';
