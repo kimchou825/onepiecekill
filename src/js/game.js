@@ -26,9 +26,9 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
-    义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
+    义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
-    龙爪:'当你使用【杀】造成伤害后，若对方装备区里有防具，则你可以弃置此防具，然后令其摸一张牌。',
+    龙爪:'当你使用【杀】造成伤害后，若对方装备区里有装备，则你可以弃置其一张牌，然后令其摸一张牌。',
     夺果:'每回合每名角色限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
     火拳:'锁定技，你的普通【杀】视为【火杀】，你使用非转化的【火杀】时无视对方防具且伤害+1，此【火杀】没有距离限制。',
     橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃一张牌，令此【杀】无效，然后你获得此【杀】。',
@@ -55,7 +55,7 @@ const ZhuLu = (() => {
     幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得对应数量的“灵”标记。',
     消极:'出牌阶段限一次，你可以弃置一张手牌并将一个“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为黑色，则其在出牌阶段不能使用或打出手牌。',
     炸弹:'出牌阶段限一次，你可以弃置一枚“灵”标记，令本回合“幽灵”失效，然后对一名攻击范围内的角色造成一点火焰伤害。',
-    供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌；其他角色的出牌阶段开始时，若你在其攻击范围内，你可以选择交给其一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
+    供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
     黑枪:'锁定技，你【杀】造成的伤害视为属性伤害。',
@@ -109,7 +109,7 @@ const ZhuLu = (() => {
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
-    自陨: '限定技，出牌阶段，你可以对自己造成X点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，若其体力值不等于体力上限，则回复的体力+1。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
+    自陨: '限定技，出牌阶段，你可以对自己造成X点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
@@ -280,13 +280,13 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'萨博', alias:'炎帝', portrait:'assets/generals/sabo.jpg',
-    pack:'兄弟团圆', faction:'革', baseHp:3, gender:'男',
+    pack:'兄弟团圆', faction:'革', baseHp:4, gender:'男',
     tags:['革命军','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['龙爪','夺果'], derived:['火拳']
   });
   generals.push({
     name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg',
-    pack:'兄弟团圆', faction:'贼', baseHp:3, gender:'男',
+    pack:'兄弟团圆', faction:'贼', baseHp:4, gender:'男',
     tags:['白胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['火拳','义愤','求援']
   });
@@ -1105,12 +1105,11 @@ const ZhuLu = (() => {
       if (!p.alive || this.winner) return;
       const others = this.skillRecipients(p).filter(t=>t!==p);
       const best = others.filter(t=>threat(this,p,t)<0).sort((a,b)=>a.hp-b.hp)[0] || null;
-      const recipient = yield* this.choose(p,'自陨','可令一名其他角色增加 1 点体力上限，并回复 1 点体力（原本受伤则回复 2 点）。',others,best,true);
+      const recipient = yield* this.choose(p,'自陨','可令一名其他角色增加 1 点体力上限，并回复 1 点体力。',others,best,true);
       if (recipient) {
-        const amount = recipient.hp < recipient.max ? 2 : 1;
         recipient.max++;
-        yield* this.heal(recipient,p,`${recipient.name} 因自陨增加 1 点体力上限，回复 ${amount} 点体力`,
-          null,{kind:'recover',label:'+'+amount},amount);
+        yield* this.heal(recipient,p,`${recipient.name} 因自陨增加 1 点体力上限，回复 1 点体力`,
+          null,{kind:'recover',label:'+1'});
       }
       p.dodgeConversion = true;
       p.max = p.hp = 1;
@@ -1312,17 +1311,13 @@ const ZhuLu = (() => {
     }
 
     *offerTribute(active) {
-      const owner=this.living.find(t=>t.skills.includes('供金'));
-      if (!owner || active.resting) return;
-      let giver=owner;
-      if (owner===active) {
-        const options=this.skillRecipients(active).filter(t=>t!==active && this.inAttackRange(active,t) && this.transferable(t).length);
-        if (!options.length) return;
-        const priority=t=>threat(this,active,t)-t.hand.length*.2;
-        const best=options.slice().sort((a,b)=>priority(a)-priority(b))[0];
-        giver=yield* this.choose(active,'供金','选择攻击范围内的一名其他角色。若其交给你一张牌，本回合双方不能互相用牌。',options,best,true);
-        if (!giver) return;
-      } else if (!this.inAttackRange(active,owner)) return;
+      if (!active.skills.includes('供金') || active.resting || !active.alive) return;
+      const options=this.skillRecipients(active).filter(t=>t!==active && this.inAttackRange(active,t) && this.transferable(t).length);
+      if (!options.length) return;
+      const priority=t=>threat(this,active,t)-t.hand.length*.2;
+      const preferred=options.slice().sort((a,b)=>priority(a)-priority(b))[0];
+      const giver=yield* this.choose(active,'供金','选择攻击范围内的一名其他角色。若其交给你一张牌，本回合双方不能互相用牌。',options,preferred,true);
+      if (!giver) return;
       const pool=this.transferable(giver);
       if (!pool.length) return;
       const best=pool.slice().sort(byTransfer(this,giver,active))[0];
@@ -1331,10 +1326,9 @@ const ZhuLu = (() => {
       const danger=giver.hp<=2 || (active.hand.length>=3 && !giver.hand.some(c=>c.name==='闪'));
       const pay=friendly ? cost<4 : cost<=0 || (danger && cost<5);
       const reason='可交给'+active.name+'一张手牌或装备牌。本回合双方不能互相用牌、赠予或通过【信鸽】送牌。';
-      if (owner===giver && !(yield* this.confirm(owner,'供金',reason,pay))) return;
       const card=yield* this.choose(giver,'供金',reason,pool,pay ? best : null,true);
       if (!card) {
-        if (active===owner) yield this.event(giver.name+' 拒绝了【供金】',giver);
+        yield this.event(giver.name+' 拒绝了【供金】',giver);
         return;
       }
       // The restriction applies even to card uses triggered by this transfer.
@@ -2311,9 +2305,9 @@ const ZhuLu = (() => {
       return false;
     }
 
-    *indignantSlash(p,target) {
+    *indignantSlash(p,target,ignoreDistance=false) {
       if (!p.alive || !target.alive || this.winner) return;
-      if (!this.canTarget(p,target,'炎攻') || !(this.inAttackRange(p,target) || this.unlimitedReach(p,target))) {
+      if (!this.canTarget(p,target,'炎攻') || (!ignoreDistance && !this.inAttackRange(p,target) && !this.unlimitedReach(p,target))) {
         yield this.event(p.name+' 因【义愤】无法对'+target.name+'使用【火杀】',p);
         return;
       }
@@ -2326,7 +2320,7 @@ const ZhuLu = (() => {
       const ace=this.players.find(t=>t.alive && t.skills.includes('义愤'));
       if (!ace || ace===source || !ace.hand.length) return;
       const who=ace===victim ? '你' : victim.name;
-      const reachable=this.canTarget(ace,source,'炎攻') && (this.inAttackRange(ace,source) || this.unlimitedReach(ace,source));
+      const reachable=this.canTarget(ace,source,'炎攻');
       const best=duelCard(this,ace);
       const risk=ace.delays.some(c=>c.name==='围城') || ace.hp<=1;
       const worth=reachable && threat(this,ace,source)>0 && point(best)>=(risk?10:8) &&
@@ -2336,7 +2330,7 @@ const ZhuLu = (() => {
       if (!(yield* this.confirm(ace,'义愤',reason,worth))) return;
       const won=yield* this.compare(ace,source,'义愤');
       if (this.winner || !source.alive) return;
-      if (won) return yield* this.indignantSlash(ace,source);
+      if (won) return yield* this.indignantSlash(ace,source,true);
       yield* this.drawCards(source,1,'义愤');
       if (!source.alive || !ace.alive || this.winner) return;
       if (ace.delays.some(c=>c.name==='围城')) return yield* this.indignantSlash(source,ace);
@@ -3241,8 +3235,8 @@ const ZhuLu = (() => {
 
     *take(p, target, name, optional = false) {
       const visible = name==='夺果' ? target.gear.filter(c=>!c.writing) :
-        name==='寒冰剑' ? target.gear.slice() : [...target.gear, ...target.delays];
-      const gain = !['拆营','寒冰剑','藏子'].includes(name);
+        ['寒冰剑','龙爪'].includes(name) ? target.gear.slice() : [...target.gear, ...target.delays];
+      const gain = !['拆营','寒冰剑','藏子','龙爪'].includes(name);
       const chosen = yield* this.chooseTargetCards(p,target,name,visible,gain ? '获得' : '弃置',optional,name==='互市' ? 2 : 1);
       if (!chosen.length) return false;
       // Public intent depends on what was actually removed, never on a hidden face.
@@ -3810,14 +3804,13 @@ const ZhuLu = (() => {
     }
 
     *dragonClaw(p,target) {
-      const armor=this.visibleGear(target,'防具',p);
-      if (!armor) return;
+      if (!target.gear.length) return;
       const canTake=this.active===p && this.phase==='出牌' && !this.fruitTargets.has(target);
-      const benefit=loss(this,p,target,armor) - (canTake ? 0 : 2);
-      const worth=threat(this,p,target)>0 ? benefit>0 : benefit<0;
-      if (!(yield* this.confirm(p,'龙爪','弃置'+target.name+'的【'+cardName(armor.name)+'】，然后令其摸一张牌？',worth))) return;
+      const best=removals(this,p,target,target.gear,target.hand.length)[0];
+      const worth=best.score+(threat(this,p,target)<0 ? 2 : canTake ? 0 : -2)>0;
+      if (!(yield* this.confirm(p,'龙爪','弃置'+target.name+'的一张手牌或装备牌，然后令其摸一张牌？',worth))) return;
       yield this.event(p.name+' 对'+target.name+'发动【龙爪】',target);
-      yield* this.drop(target,[armor],{by:p});
+      yield* this.take(p,target,'龙爪');
       if (target.alive && !this.winner) yield* this.drawCards(target,1,'龙爪');
     }
 

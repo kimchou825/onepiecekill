@@ -31,13 +31,13 @@ function compare(s) {
 }
 const aid=(s,t)=>s.title==='求援' ? (s.options[0]?.hand ? t : '发动') : null;
 
-test('兄弟团圆艾斯三血，初始火拳与萨博共用，原生火杀无距离、无视防具并加伤',()=>{
+test('兄弟团圆艾斯四血，初始火拳与萨博共用，原生火杀无距离、无视防具并加伤',()=>{
   const [g,a,,,,far]=table();
-  assert.deepEqual([a.pack,a.alias,a.faction,a.hp,a.ability,a.rarity],['兄弟团圆','火拳','贼',3,'特','史诗']);
+  assert.deepEqual([a.pack,a.alias,a.faction,a.hp,a.ability,a.rarity],['兄弟团圆','火拳','贼',4,'特','史诗']);
   assert.deepEqual(a.tags,['白胡子海贼团','人类','能力者']);
   assert.deepEqual(a.skills,['火拳','义愤','求援']);
   assert.ok(generals.find(h=>h.name==='萨博').derived.includes('火拳'));
-  assert.equal(new Game({general,role:'主'}).players[0].hp,4);
+  assert.equal(new Game({general,role:'主'}).players[0].hp,5);
   const c=card('炎攻'); a.hand=[c];
   far.gear=[card('白银狮子')];
   assert.ok(g.plan(a,c).targets.includes(far));
@@ -105,7 +105,7 @@ test('判定区已有乐，义愤没赢时来源摸牌后反击，既不再放�
   const draw=card('攻');
   g.pile=[draw];a.delays=[card('围城')];a.hand=[card('攻','2')];s.hand=[card('攻','K')];
   run(g.damage(t,s),compare);
-  assert.deepEqual([a.hp,t.hp,g.attacks],[2,3,0]);
+  assert.deepEqual([a.hp,t.hp,g.attacks],[3,3,0]);
   assert.deepEqual(s.hand,[draw]);
   assert.equal(a.delays.length,1);
 });
@@ -128,7 +128,7 @@ test('求援交出全部手牌并先摸一张，收牌者可用刚收到的闪�
     }
   });
   assert.deepEqual(t.hand,[poison]);
-  assert.deepEqual([a.hp,t.hp],[3,4]);
+  assert.deepEqual([a.hp,t.hp],[4,4]);
   assert.ok(!a.delays.length && g.discard.includes(delay));
 });
 test('求援造成伤害后可失去体力移动原乐，或保留乐，每回合仅一次',()=>{
@@ -143,7 +143,7 @@ test('求援造成伤害后可失去体力移动原乐，或保留乐，每回�
       }
       return aid(q,t);
     });
-    assert.equal(a.hp,pay?2:3);
+    assert.equal(a.hp,pay?3:4);
     assert.equal((pay?s:a).delays[0],delay);
     assert.ok(a.appealUsed);
     if (!pay) run(g.attackTargets(s,[a],'攻',1,card('攻')),q=>assert.notEqual(q.title,'求援'));
@@ -191,7 +191,7 @@ test('求援可转移决斗、火攻和趁火打劫，无懈抵消后弃置乐',
       }
       return aid(q,t);
     });
-    assert.deepEqual([a.hp,t.hp],[3,4]);
+    assert.deepEqual([a.hp,t.hp],[4,4]);
     assert.ok(g.discard.includes(delay));
   }
 });
@@ -204,22 +204,23 @@ test('艾斯受伤也可拼点，义愤的虚拟火杀正常响应且不穿透�
   run(g.damage(a,s),q=>{
     if(q.title==='八卦阵') {
       asked=true;
-      assert.equal(a.hp,3);
+      assert.equal(a.hp,4);
       return '发动';
     }
     return compare(q);
   });
   assert.ok(asked);
-  assert.deepEqual([s.hp,a.hp],[4,2]);
+  assert.deepEqual([s.hp,a.hp],[4,3]);
 });
 
-test('义愤的双方虚拟火杀都检查攻击范围，没赢仍摸牌',()=>{
+test('义愤只有艾斯拼赢后的火杀不限距离，远处来源拼赢只摸牌不能反击',()=>{
   for (const win of [true,false]) {
     const [g,a,t,,,s]=table();
+    assert.ok(!g.inAttackRange(a,s) && !g.inAttackRange(s,a));
     a.hand=[card('攻',win?'K':'2')];s.hand=[card('攻','5')];
     a.delays=[card('围城')];g.pile=[card('酒')];
     run(g.damage(t,s),compare);
-    assert.deepEqual([s.hp,a.hp,t.hp,s.hand.length],[4,3,3,win?0:1]);
+    assert.deepEqual([s.hp,a.hp,t.hp,s.hand.length],[win?3:4,4,3,win?0:1]);
   }
 });
 
@@ -243,7 +244,7 @@ test('空手求援直接转移并摸牌，接手者不触发获牌事件，仍�
     assert.ok(a.appealUsed);
     assert.deepEqual(gains.map(p=>p.id),[a.id]);
     assert.deepEqual(a.hand,[draw]);
-    assert.deepEqual([a.hp,t.hp],[dodge?3:2,dodge?4:3]);
+    assert.deepEqual([a.hp,t.hp],[dodge?4:3,dodge?4:3]);
     assert.ok(!a.delays.length && (dodge ? g.discard.includes(delay) : s.delays.includes(delay)));
   }
 });
@@ -255,7 +256,7 @@ test('没有乐或没有第三人时不能求援',()=>{
     a.hand=[card('闪')];
     if(missing==='人') g.players.slice(2).forEach(t=>t.alive=false);
     run(g.attackTargets(s,[a],'攻',1,card('攻')),q=>assert.notEqual(q.title,'求援'));
-    assert.equal(a.hp,2);
+    assert.equal(a.hp,3);
   }
 });
 
@@ -269,7 +270,7 @@ test('求援后即使有插入的其他伤害，原牌被防止仍按未造成�
     if (q.title==='藏子') return '发动';
     return aid(q,t);
   });
-  assert.deepEqual([a.hp,s.hp,t.hp,t.timeMarks],[3,3,4,1]);
+  assert.deepEqual([a.hp,s.hp,t.hp,t.timeMarks],[4,3,4,1]);
   assert.ok(g.discard.includes(delay));
 });
 
@@ -285,5 +286,5 @@ test('只有一个目标的群体锦囊能求援，收牌者以刚获得的闪�
     return aid(q,t);
   });
   assert.ok(a.appealUsed && g.discard.includes(delay));
-  assert.deepEqual([a.hp,t.hp],[3,4]);
+  assert.deepEqual([a.hp,t.hp],[4,4]);
 });

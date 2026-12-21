@@ -106,26 +106,27 @@ test('供金成功后双方不能互相用牌、赠予、信鸽送牌，群体�
   assert.equal(q.hp,q.max-1);
 });
 
-test('其他角色出牌阶段按其攻击范围检查，田中可交装备，失去白银狮子正常回血',()=>{
-  const g=table(),[p,,t]=g.players;
+test('其他角色出牌阶段即使能攻击田中，也不能发动供金',()=>{
+  const g=table(),[p,t]=g.players;
   g.active=t;
   const lion=card('白银狮子');
-  p.hp--; p.gear=[lion]; p.cargo=[card('毒')]; p.delays=[card('围城')];
-  t.gear=[card('赤兔')];
+  p.hp--; p.gear=[lion]; p.hand=[card('攻')];
+  assert.ok(g.inAttackRange(t,p));
   run(g.playPhase(t),req=>assert.equal(req.type,'play'));
-  t.gear.push(card('倚天剑'));
-  run(g.playPhase(t),req=>{
-    if (req.type==='play') return null;
-    assert.equal(req.p,p);
-    if (req.options[0]==='发动') return '发动';
-    assert.deepEqual(req.options,[lion]);
-    return lion;
-  });
-  assert.equal(t.hand[0],lion);
-  assert.equal(p.hp,p.max);
-  assert.equal(p.gear.length,0);
-  assert.equal(g.canTarget(t,p),false);
-  assert.equal(g.canTarget(p,t),false);
+  assert.equal(t.hand.length,0);
+  assert.deepEqual(p.gear,[lion]);
+  assert.equal(p.hand.length,1);
+  assert.ok(g.canTarget(t,p) && g.canTarget(p,t));
+});
+
+test('田中自己发动供金，对方可交出白银狮子并正常回血',()=>{
+  const g=table(),[p,t]=g.players;
+  const lion=card('白银狮子');
+  t.hp--; t.gear=[lion]; t.cargo=[card('毒')]; t.delays=[card('围城')];
+  agree(g,t);
+  assert.deepEqual(p.hand,[lion]);
+  assert.equal(t.hp,t.max);
+  assert.equal(t.gear.length,0);
 });
 
 test('供金在转交最后一张手牌时已生效，可触发自由，虚拟装备不可交出',()=>{

@@ -36,11 +36,11 @@ function pick(s,option,who,index=0) {
 
 test('萨博在兄弟团圆开放，火拳是整局获得的衍生技',()=>{
   const [,p]=table();
-  assert.deepEqual([p.pack,p.name,p.alias,p.faction,p.hp,p.rarity,p.ability],['兄弟团圆','萨博','炎帝','革',3,'史诗','特']);
+  assert.deepEqual([p.pack,p.name,p.alias,p.faction,p.hp,p.rarity,p.ability],['兄弟团圆','萨博','炎帝','革',4,'史诗','特']);
   assert.deepEqual(p.tags,['革命军','人类','能力者']);
   assert.deepEqual(p.skills,['龙爪','夺果']);
   assert.deepEqual(p.derived,['火拳']);
-  assert.equal(new Game({general:'萨博',role:'主'}).players[0].hp,4);
+  assert.equal(new Game({general:'萨博',role:'主'}).players[0].hp,5);
 });
 
 test('龙爪在实际伤害后弃防具，白银狮子先回血，对方的补牌可立即触发夺果',()=>{
@@ -52,6 +52,10 @@ test('龙爪在实际伤害后弃防具，白银狮子先回血，对方的补�
     if (s.title==='龙爪') {
       assert.equal(t.hp,4);
       return '发动';
+    }
+    if (s.type==='take' && s.name==='龙爪') {
+      assert.deepEqual(s.visible,[armor,weapon]);
+      return armor;
     }
     if (s.type==='take') {
       count++;
@@ -72,7 +76,7 @@ test('龙爪在实际伤害后弃防具，白银狮子先回血，对方的补�
   assert.ok(!generals.find(h=>h.name==='萨博').skills.includes('火拳'));
 });
 
-test('杀被闪避、非杀伤害和不可见的暗装均不弹出龙爪',()=>{
+test('杀被闪避、非杀伤害和对方无装备均不弹出龙爪',()=>{
   const [g,p,t]=table();
   t.gear=[card('藤甲')];
   t.hand=[card('闪')];
@@ -84,9 +88,51 @@ test('杀被闪避、非杀伤害和不可见的暗装均不弹出龙爪',()=>{
   run(g.play(p,p.hand[0],[t]),answer);
   assert.equal(t.hp,5);
   run(g.damage(t,p),answer);
-  g.concealed.set(t.gear[0],[t]);
+  t.gear=[]; t.hand=[card('酒')]; t.delays=[card('围城')];
   run(g.damage(t,p,1,'普通',{slash:true}),answer);
-  assert.equal(t.gear.length,1);
+  assert.equal(t.hand.length,1);
+});
+
+test('龙爪对仅有一艘暗船的角色也能发动，按位置弃手牌，不得弃判定牌',()=>{
+  const [g,p,t]=table();
+  const ship=card('赤兔'),left=card('药'),right=card('酒'),draw=card('闪'),delay=card('断粮');
+  t.gear=[ship]; g.concealed.set(ship,[t]);
+  t.hand=[left,right]; t.delays=[delay]; g.pile=[draw];
+  let fruit=false;
+  run(g.damage(t,p,1,'普通',{slash:true}),s=>{
+    if (s.title==='龙爪') {
+      assert.ok(!s.reason.includes('赤兔'));
+      return '发动';
+    }
+    if (s.type==='take') {
+      assert.equal(s.action,'弃置');
+      assert.equal(s.handCount,2);
+      assert.deepEqual(s.visible,[ship]);
+      assert.ok(g.isHidden(ship,p));
+      return {handIndex:1};
+    }
+    if (s.title==='夺果') fruit=true;
+    return null;
+  });
+  assert.ok(fruit && g.discard.includes(right));
+  assert.deepEqual(t.hand,[left,draw]);
+  assert.deepEqual(t.gear,[ship]);
+  assert.deepEqual(t.delays,[delay]);
+});
+
+test('龙爪可弃置武器，放弃发动则不弃不摸',()=>{
+  for (const activate of [true,false]) {
+    const [g,p,t]=table();
+    const weapon=card('青釭剑'),draw=card('攻');
+    t.gear=[weapon]; g.pile=[draw];
+    run(g.damage(t,p,1,'普通',{slash:true}),s=>{
+      if (s.title==='龙爪' && activate) return '发动';
+      if (s.type==='take') return weapon;
+      return null;
+    });
+    assert.equal(g.discard.includes(weapon),activate);
+    assert.deepEqual(t.hand,activate?[draw]:[]);
+  }
 });
 
 test('夺果按获牌者分别限次，放弃不消耗，额外出牌阶段不重置，自己摸牌不触发',()=>{
@@ -181,7 +227,7 @@ test('夺果③使用非杀时不占普通杀次数，原牌进弃牌堆，毒�
   const poison=card('毒');
   p.hand=[poison];
   run(g.giveCard(p,t,poison,'供金'),s=>pick(s,'③',t));
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,3);
   assert.equal(t.hp,4);
   assert.equal(g.attacks,0);
   assert.ok(g.plan(p,card('攻')).targets.includes(t));

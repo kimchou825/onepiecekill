@@ -187,6 +187,11 @@ test('12 月 19 日体力上限对照使用可绘制的勾玉数，技能调整�
   assert.deepEqual(luffy.items[0].comparison,{name:'初始体力',before:'4/4',after:'3/4'});
   for (const [hero,skill] of [['唐吉诃德·罗西南迪','寻医'],['佩德洛','自陨']]) {
     const entry=day.find(c=>c.hero===hero).items.find(i=>i.comparison?.name==='【'+skill+'】');
-    assert.equal(entry.comparison.after.replaceAll('**',''),skills[skill]);
+    const updated=entry.comparison.after.replaceAll('**','');
+    if (skill==='自陨') {
+      const next=select(hero).find(c=>c.date==='2026-12-21').items[0].comparison;
+      assert.equal(updated,next.before.replaceAll('**',''));
+      assert.equal(next.after.replaceAll('**',''),skills[skill]);
+    } else assert.equal(updated,skills[skill]);
   }
 });

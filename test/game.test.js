@@ -1980,7 +1980,7 @@ test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃�
   assert.equal(exhaust(g.reply(q,'闪','测试',r),reply),false);
 });
 
-test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻击不占次数，受伤者回二',()=>{
+test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻击不占次数，受伤者也只回复一点',()=>{
   const g=escortGame(), [p,ally,,,q]=g.players;
   p.hp=4;ally.hp=2;g.attacks=1;
   q.hand.push(card('闪'));
@@ -2000,7 +2000,7 @@ test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻�
   assert.deepEqual(attacks,['炎攻','炎攻','炎攻']);
   assert.equal(g.attacks,1);
   assert.equal(q.hp,2);
-  assert.deepEqual([ally.hp,ally.max],[4,5]);
+  assert.deepEqual([ally.hp,ally.max],[3,5]);
   assert.deepEqual([p.hp,p.max],[1,1]);
   assert.equal(p.tags.includes('侠客'),false);
   assert.throws(()=>g.activate(p,'自陨',ally).next(),/无效/);
@@ -2104,7 +2104,7 @@ test('静和藏限制自陨的目标，船长自陨后不再改变距离',()=>{
   assert.deepEqual(p.skills,['护航','自陨']);
 });
 
-test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复两点只触发一次鼓舞',()=>{
+test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复一点触发一次鼓舞',()=>{
   const g=escortGame('忠'),[p,q,r,s]=g.players;
   p.hp=3;p.linked=r.linked=true;
   q.hp=q.max=6;
@@ -2118,7 +2118,7 @@ test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复两�
   assert.equal(asked,1);
   assert.equal(q.hp,3);
   assert.deepEqual([r.hp,r.linked,p.linked],[2,false,false]);
-  assert.deepEqual([s.hp,s.max],[4,5]);
+  assert.deepEqual([s.hp,s.max],[3,5]);
   assert.equal(g.hasWine(p),false);
 });
 
