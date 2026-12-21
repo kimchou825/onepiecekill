@@ -35,9 +35,9 @@ test('佩罗娜入局，幽灵按一次伤害判一次，双方判定都先于�
   p.gear=[card('♣','白银狮子')]; t.gear=[card('♣','白银狮子')];
   g.pile=[card('♦'),card('♥')];
   run(g.damage(t,p,2));
-  assert.deepEqual([p.spirits,t.hp,g.pile.length],[2,3,1]);
+  assert.deepEqual([p.spirits,t.hp,g.pile.length],[1,3,1]);
   run(g.damage(p,t,2));
-  assert.deepEqual([p.spirits,p.hp,g.pile.length],[4,3,0]);
+  assert.deepEqual([p.spirits,p.hp,g.pile.length],[2,3,0]);
 });
 
 test('幽灵判黑取消伤害，不传导、不碎镜，失去体力不判定',()=>{
@@ -51,16 +51,16 @@ test('幽灵判黑取消伤害，不传导、不碎镜，失去体力不判定',
   assert.deepEqual([p.hp,p.spirits,g.pile.length],[3,0,1]);
 });
 
-test('造成伤害时已计古锭刀，未计目标藤甲。受到火伤时先计自身藤甲',()=>{
+test('古锭刀和藤甲增加伤害，幽灵判红仍只给一枚灵',()=>{
   const g=table(),[p,t]=g.players;
   p.gear=[card('♠','古锭刀'),card('♠','藤甲')];
   t.gear=[card('♠','藤甲')];
   g.pile=[card(),card()];
   run(g.strike(p,t,'炎攻',1,card('♥','炎攻')));
   assert.equal(t.hp,1);
-  assert.equal(p.spirits,2);
+  assert.equal(p.spirits,1);
   run(g.damage(p,t,1,'火'));
-  assert.deepEqual([p.hp,p.spirits],[2,4]);
+  assert.deepEqual([p.hp,p.spirits],[2,2]);
 });
 
 test('正常响应成功无判定，幽灵黑判先于寒冰剑、藏子和感化',()=>{
@@ -75,21 +75,20 @@ test('正常响应成功无判定，幽灵黑判先于寒冰剑、藏子和感�
   assert.deepEqual([g.pile.length,t.hp,t.hand.length,p.spirits],[0,4,1,0]);
 });
 
-test('消极只弃手牌，取消不耗次数，每个出牌阶段限一次，灵可累积',()=>{
+test('消极空手可用，有手牌也不弃，每个出牌阶段限一次，灵可累积',()=>{
   const g=table(),[p,,,,t]=g.players;
+  const hand=card();
   p.spirits=3;
-  p.gear=[card('♣','赤兔')]; p.cargo=[card()];
-  assert.deepEqual(g.skillTargets(p,'消极'),[]);
-  p.hand=[card(),card()];
-  run(g.activate(p,'消极',t),r=>{assert.deepEqual(r.options,p.hand);return null});
-  assert.equal(p.spirits,3);
   for (let i=0;i<2;i++) {
     const phase=begin(g,p);
-    run(g.activate(p,'消极',t),r=>r.options[0]);
+    if (i) p.hand=[hand];
+    assert.ok(g.skillTargets(p,'消极').includes(t));
+    assert.ok(!g.skillTargets(p,'消极').includes(p));
+    run(g.activate(p,'消极',t),()=>assert.fail('不应要求弃牌'));
     assert.deepEqual(g.skillTargets(p,'消极'),[]);
     phase.return();
   }
-  assert.deepEqual([p.spirits,t.spirits,p.hand.length,p.gear.length,p.cargo.length],[1,2,0,1,1]);
+  assert.deepEqual([p.spirits,t.spirits,p.hand],[1,2,[hand]]);
 });
 
 test('每次实际出牌阶段只消耗一灵，跳过保留，额外阶段重判，失感按有效花色',()=>{
@@ -158,15 +157,21 @@ test('消极♣限制手牌使用、响应与救援，仍可赠予、信鸽、�
 
 test('炸弹仅限攻击范围，只消耗一枚灵，幽灵对双方伤害失效至回合结束',()=>{
   const g=table(),[p,t,u]=g.players;
-  g.pile=[card('♠')];p.spirits=2;p.hand=[card()];
+  g.pile=[card('♠'),card('♦')];p.spirits=2;p.hand=[card()];
   p.mirror=u.mirror=true;
-  assert.ok(!g.skillTargets(p,'炸弹').includes(u));
+  assert.deepEqual(g.skillTargets(p,'炸弹'),[p]);
   assert.ok(g.skillTargets(p,'消极').includes(u));
-  run(g.activate(p,'炸弹',t));
+  run(g.activate(p,'炸弹',p),r=>{
+    assert.equal(r.title,'炸弹');
+    assert.ok(r.optional && r.options.includes(t) && !r.options.includes(u));
+    assert.equal(g.pile.length,1);
+    assert.equal(g.ghostSuppressed,p);
+    return t;
+  });
   assert.deepEqual([p.hp,p.spirits,t.hp,g.pile.length],[4,1,3,1]);
   assert.deepEqual(g.skillTargets(p,'炸弹'),[]);
   const phase=begin(g,p);
-  assert.ok(g.skillTargets(p,'炸弹').includes(t));
+  assert.deepEqual(g.skillTargets(p,'炸弹'),[p]);
   run(g.damage(t,p));run(g.damage(p,t));
   assert.deepEqual([p.hp,t.hp,g.pile.length],[3,2,1]);
   phase.return();
@@ -183,7 +188,8 @@ test('一血发动炸弹不进入濒死，不消耗桃，火焰伤害仍触发�
   const peach=card('♥','药');
   p.hand=[peach];
   t.gear=[card('♠','藤甲')];
-  run(g.activate(p,'炸弹',t),()=>assert.fail('不应请求救援'));
+  g.pile=[card()];
+  run(g.activate(p,'炸弹',p),r=>{assert.equal(r.title,'炸弹');return t;});
   assert.deepEqual([p.alive,p.hp,p.spirits,t.hp],[true,1,0,2]);
   assert.deepEqual(p.hand,[peach]);
 });
@@ -191,9 +197,32 @@ test('一血发动炸弹不进入濒死，不消耗桃，火焰伤害仍触发�
 test('人机一血也会用炸弹，消极避开失感',()=>{
   const g=table(),[p,t,u]=g.players;
   p.hp=1;p.spirits=1;t.support=-5;
-  assert.deepEqual(bot(g,{type:'play',p}),{skill:'炸弹',target:t});
-  g.phaseUsed.add('炸弹');
+  assert.deepEqual(bot(g,{type:'play',p}),{skill:'炸弹',target:p});
+  g.pile=[card()];
+  run(g.activate(p,'炸弹',p),r=>bot(g,r));
+  assert.equal(t.hp,3);
+  p.spirits=1;
   t.skills=['失感'];u.support=-3;
-  p.hand=[card('♠','折戟')];
   assert.deepEqual(bot(g,{type:'play',p}),{skill:'消极',target:u});
+});
+
+test('炸弹判黑、判红后放弃或无合法目标都消耗灵并关闭幽灵',()=>{
+  for (const mode of ['黑','放弃','无目标']) {
+    const g=table(),[p,t]=g.players;
+    p.spirits=2;
+    g.pile=[card('♠'),card(mode==='黑'?'♣':'♥')];
+    if (mode==='无目标') p.gear=[card('♠','折戟')];
+    let asked=false;
+    run(g.activate(p,'炸弹',p),r=>{
+      assert.equal(r.title,'炸弹');
+      asked=true;
+      return null;
+    });
+    assert.equal(asked,mode==='放弃');
+    assert.deepEqual([p.spirits,t.hp,g.pile.length],[1,4,1]);
+    assert.equal(g.ghostSuppressed,p);
+    assert.deepEqual(g.skillTargets(p,'炸弹'),[]);
+    run(g.damage(p,t));
+    assert.deepEqual([p.hp,g.pile.length],[3,1]);
+  }
 });

@@ -215,7 +215,7 @@ test('乱打可连续消耗手里的杀追击同一人，命中后停止，第�
   for (const c of attacks) assert.equal(g.discard.filter(t=>t===c).length,1);
 });
 
-test('乱打首张未命中不能直接扣血，追击也被防止才可失去体力造成普通伤害',()=>{
+test('乱打在第一次或追击落空后无手牌杀均可失去体力造成普通伤害',()=>{
   for (const chase of [true,false]) {
     const [g,p,q]=table();
     q.skills=['橡胶'];
@@ -223,12 +223,15 @@ test('乱打首张未命中不能直接扣血，追击也被防止才可失去�
     p.hand=chase?[card('雷攻'),card('雷攻')]:[card('雷攻')];
     let asks=0;
     run(g.play(p,p.hand[0],[q]),req=>{
-      if (req.title==='乱打') asks++;
+      if (req.title==='乱打') {
+        asks++;
+        assert.deepEqual(req.options,p.hand.length ? ['再使用一张【杀】'] : ['失去 1 点体力，造成 1 点伤害']);
+      }
       return req.options[0];
     });
-    assert.equal(asks,chase?2:0);
-    assert.equal(q.hp,q.max-Number(chase));
-    assert.equal(p.hp,p.max-Number(chase));
+    assert.equal(asks,chase?2:1);
+    assert.equal(q.hp,q.max-1);
+    assert.equal(p.hp,p.max-1);
     assert.equal(g.attacks,1);
   }
 });
@@ -266,10 +269,10 @@ test('草帽先结算失去体力造成的濒死，再完成原救援，拒绝�
   assert.ok(p.alive && q.alive);
 });
 
-test('乱打可放弃继续追击，失去体力时先求救再造成伤害',()=>{
+test('乱打追击后无杀，失去体力时先求救再造成伤害',()=>{
   const [g,p,q]=table();
   p.hp=1;
-  p.hand=[card(),card(),card(),card('药')];
+  p.hand=[card(),card(),card('药')];
   q.hand=[card('闪'),card('闪')];
   let saved=false;
   run(g.play(p,p.hand[0],[q]),req=>{
@@ -283,7 +286,7 @@ test('乱打可放弃继续追击，失去体力时先求救再造成伤害',()=
   assert.ok(saved && p.alive);
   assert.equal(p.hp,1);
   assert.equal(q.hp,q.max-1);
-  assert.deepEqual(p.hand,[card()]);
+  assert.deepEqual(p.hand,[]);
 });
 
 test('雷杀仍能指定路飞，人机优先选择能造成伤害的杀',()=>{
@@ -294,4 +297,41 @@ test('雷杀仍能指定路飞，人机优先选择能造成伤害的杀',()=>{
   for (const t of g.players.slice(2)) t.alive=false;
   assert.ok(g.plan(q,q.hand[0]).targets.includes(p));
   assert.equal(bot(g,{type:'play',p:q}).card.name,'攻');
+});
+
+test('乱打可以同时弃手牌与装备，木牛中的杀可用于追击但不算手牌',()=>{
+  for (const pay of [true,false]) {
+    const [g,p,q]=table();
+    const dodge=card('闪'),weapon=card('青釭剑'),ox=card('木牛流马'),stored=card('攻');
+    p.hand=[card(),dodge];p.gear=[weapon,ox];p.cargo=[stored];q.hand=[card('闪')];
+    run(g.play(p,p.hand[0],[q]),req=>{
+      if (req.need==='闪') return req.options[0];
+      assert.equal(req.title,'乱打');
+      if (req.type==='multi') {
+        assert.equal(req.count,2);
+        assert.deepEqual(req.options,[dodge,weapon,ox]);
+        return pay ? [weapon,dodge] : null;
+      }
+      assert.equal(req.options.length,3);
+      return req.options.find(o=>o.startsWith('弃置'));
+    });
+    assert.equal(p.hp,p.max);
+    assert.equal(q.hp,q.max-Number(pay));
+    assert.equal(g.discard.includes(weapon),pay);
+    assert.equal(g.discard.includes(dodge),pay);
+    assert.deepEqual(p.cargo,[stored]);
+  }
+});
+
+test('乱打按手牌有效牌名判断，羽槛下有铁索只能追击或放弃',()=>{
+  const [g,p,q,t]=table();
+  t.skills=['羽槛'];
+  p.hand=[card(),card('连营'),card('闪')]; q.hand=[card('闪')];
+  run(g.play(p,p.hand[0],[q]),req=>{
+    if (req.need==='闪') return req.options[0];
+    assert.deepEqual(req.options,['再使用一张【杀】']);
+    return null;
+  });
+  assert.equal(q.hp,q.max);
+  assert.equal(p.hand.length,2);
 });

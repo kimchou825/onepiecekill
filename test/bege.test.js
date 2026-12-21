@@ -60,11 +60,13 @@ test('坚城能出杀、响应闪，存牌不计手牌也不增加攻击范围',
   const [g,p,q,r]=setup();
   const attack=card('攻'),dodge=card('闪');
   place(g,p,attack);
-  assert.equal(range(p),1);
+  assert.equal(range(p),0);
+  assert.ok(!g.plan(p,attack).targets.includes(q));
   assert.ok(!g.plan(p,attack).targets.includes(r));
   assert.ok(!g.plan(q,card('拆营')).targets.includes(p));
   assert.ok(!g.plan(q,card('夺粮')).targets.includes(p));
   assert.deepEqual(playable(p),[attack]);
+  run(g,g.equip(p,card('倚天剑')));
   run(g,g.play(p,attack,[q]));
   assert.equal(q.hp,3);
   assert.equal(range(p),1);
@@ -96,10 +98,10 @@ test('坚城只允许非装备手牌，装备不能通过选牌或人机决策�
   assert.equal(limit(p),1);
 });
 
-test('头目空手范围一，连弩单装为零，与其他武器并存时仍可连杀',()=>{
+test('头目空手范围零，连弩单装为零，与其他武器并存时仍可连杀',()=>{
   const [g,p,q,r]=setup();
   const crossbow=card('诸葛连弩'),bow=card('麒麟弓'),slash=card('攻');
-  assert.equal(range(p),1);
+  assert.equal(range(p),0);
   p.hand=[crossbow,bow];
   assert.equal(bot(g,{type:'play',p}).card,bow);
   p.hand=[slash];
@@ -114,7 +116,7 @@ test('头目空手范围一，连弩单装为零，与其他武器并存时仍�
   run(g,g.drop(p,[bow]));
   assert.equal(range(p),0);
   run(g,g.drop(p,[crossbow]));
-  assert.equal(range(p),1);
+  assert.equal(range(p),0);
   run(g,g.equip(p,card('折戟')));
   assert.equal(range(p),0);
   run(g,g.equip(q,crossbow));
@@ -274,6 +276,7 @@ test('受伤和流失体力后由贝基选择弃掉超限牌，弃置毒不再�
 test('坦克仅压制原范围外的本次伤害，保留防具、非锁定技能，连环按各自距离结算',()=>{
   const [g,p,q,r]=setup();
   p.fortress=[card('药')];
+  p.gear=[card('倚天剑')];
   q.skills=['毛皮'];
   r.skills=['毛皮','信念'];
   q.linked=r.linked=true;
@@ -392,6 +395,7 @@ test('同名防具只保留后一件，藤甲不叠加，八卦阵只判一次',
 
 test('静组内看得见坚城，组外看不到牌面与回放，放毒不流失体力',()=>{
   const [g,viewer,p,owner]=setup();
+  viewer.skills=[];
   p.skills=['坚城','头目'];
   g.active=p;
   g.silence={owner,group:[owner,p]};
@@ -428,4 +432,20 @@ test('公开放置清除旧暗置记录，放毒扣血后立即重新检查容�
   assert.equal(p.hp,2);
   assert.deepEqual(p.fortress,[dodge]);
   assert.ok(g.discard.includes(poison));
+});
+
+test('头目空手不能杀邻座，坦克按范围零压制邻座锁定技',()=>{
+  const [g,p,q]=setup();
+  const slash=card('攻');
+  p.hand=[slash];
+  q.skills=['毛皮'];
+  assert.equal(g.distance(p,q),1);
+  assert.ok(!g.plan(p,slash).targets.includes(q));
+  run(g,g.damage(q,p,1));
+  assert.equal(q.hp,3);
+  assert.deepEqual(q.skills,['毛皮']);
+  p.gear=[card('倚天剑')];
+  assert.equal(range(p),1);
+  run(g,g.damage(q,p,1));
+  assert.equal(q.hp,3);
 });
