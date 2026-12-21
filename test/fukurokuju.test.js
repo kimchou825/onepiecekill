@@ -25,8 +25,8 @@ test('福禄寿进入囚徒困境，船长体力上限加一',()=>{
   for (const role of ['主','忠','反','内']) {
     const [,p]=setup(role);
     assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
-      ['御庭番众队长','囚徒困境','贼',3,'男','打','稀有']);
-    assert.equal(p.hp,role==='主'?4:3);
+      ['御庭番众队长','囚徒困境','贼',4,'男','打','稀有']);
+    assert.deepEqual([p.hp,p.max],role==='主' ? [5,5] : [4,4]);
     assert.deepEqual(p.tags,['凯多海贼团','御庭番众','大蛇','和之国','人类']);
     assert.deepEqual(p.skills,['垂击','禁锢','假投','御庭']);
   }
@@ -55,7 +55,7 @@ test('禁锢两张牌各自保留花色点数，离场后恢复原牌，牌堆�
   p.hand=[cost];
   g.pile.push(top);
   run(g.damage(q,p,1,'普通',{slash:true}),req=>req.options[0]);
-  assert.equal(p.hp,3);
+  assert.equal(p.hp,4);
   assert.deepEqual(p.hand,[]);
   assert.deepEqual([q,p].map(t=>t.delays.map(c=>[c.name,c.suit,c.rank])),
     [[['围城','♣','Q']],[['围城','♠','2']]]);
@@ -74,7 +74,7 @@ test('假投摸牌并交牌，更新当前势力和完整特征，不改变身�
   q.faction='军'; q.tags=['海军','人类']; q.gender='女';
   g.active=q;
   run(g.damage(p,q),req=>req.options.includes(armor)?armor:req.options[0]);
-  assert.deepEqual([p.hp,p.hand.length,p.gear.length],[2,1,0]);
+  assert.deepEqual([p.hp,p.hand.length,p.gear.length],[3,1,0]);
   assert.deepEqual(q.hand,[armor]);
   assert.deepEqual([p.faction,p.tags,p.role,p.gender,p.skills],['军',['海军','人类'],'忠','男',original.skills]);
   assert.notEqual(p.tags,q.tags);
@@ -164,7 +164,7 @@ test('无来源闪电命中后假投可摸牌，清空势力和特征，仍可�
     assert.equal(req.title,'假投');
     return req.options[0];
   });
-  assert.deepEqual([p.hp,p.hand.length,p.faction,p.tags,p.role],[1,1,'',[],'主']);
+  assert.deepEqual([p.hp,p.hand.length,p.faction,p.tags,p.role],[2,1,'',[],'主']);
   p.hp=3;
   run(g.loseHp(p,1,'测试'),()=>assert.fail('流失不触发假投'));
   run(g.damage(p,q),req=>req.options[0]);

@@ -253,7 +253,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
-    pack:'囚徒困境', faction:'贼', baseHp:3, gender:'男',
+    pack:'囚徒困境', faction:'贼', baseHp:4, gender:'男',
     tags:['凯多海贼团','御庭番众','大蛇','和之国','人类'], ability:'打', rarity:'稀有',
     skills:['垂击','禁锢','假投','御庭']
   });
