@@ -262,7 +262,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'雷藏', alias:'雾之雷藏', portrait:'assets/generals/raizo.jpg',
     pack:'囚徒困境', faction:'民', baseHp:3, gender:'男',
-    tags:['和之国','佐乌','人类','赤鞘九侠'], ability:'特', rarity:'史诗', skills:['卷卷','缚身','忍术']
+    tags:['和之国','佐乌','人类','赤鞘九侠','能力者'], ability:'特', rarity:'史诗', skills:['卷卷','缚身','忍术']
   });
   generals.push({
     name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
