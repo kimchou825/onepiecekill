@@ -1,6 +1,6 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [武将图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.0 正式版](https://github.com/kimchou825/onepiecekill/releases/tag/v2.0) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [武将图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
@@ -48,7 +48,8 @@
 
 ## 离线游玩
 
-- **当前版本**　[下载主分支 ZIP](https://github.com/kimchou825/onepiecekill/archive/refs/heads/main.zip)，完整解压后用浏览器打开根目录的 `index.html`。保留同目录下的 `src` 和 `assets` 文件夹。
+- **正式版 v2.0**　从 [v2.0 发布页](https://github.com/kimchou825/onepiecekill/releases/tag/v2.0) 下载离线包，解压后用浏览器打开 `onepiecekill-v2.0.html`。本版有 32 名可选武将，比首发版增加 17 名。
+- **最新源码**　[下载主分支 ZIP](https://github.com/kimchou825/onepiecekill/archive/refs/heads/main.zip)，完整解压后用浏览器打开根目录的 `index.html`。保留同目录下的 `src` 和 `assets` 文件夹。
 - **首发版 v1.0**　从 [v1.0 发布页](https://github.com/kimchou825/onepiecekill/releases/tag/v1.0) 点「下载 v1.0 离线包」，解压后打开 `onepiecekill-v1.0.html`。首发版包含 15 名可选武将。
 
 ## 本地开发
