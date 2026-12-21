@@ -223,11 +223,36 @@ test('义愤的双方虚拟火杀都检查攻击范围，没赢仍摸牌',()=>{
   }
 });
 
-test('没有乐、没有手牌或没有第三人时不能求援',()=>{
-  for(const missing of ['乐','牌','人']) {
+test('空手求援直接转移并摸牌，接手者不触发获牌事件，仍按原牌伤害处理乐',()=>{
+  for (const dodge of [true,false]) {
+    const [g,a,s,t]=table();
+    const delay=card('围城'),draw=card('药'),gains=[];
+    a.delays=[delay];
+    g.pile=[draw];
+    if (dodge) t.hand=[card('闪')];
+    const gain=g.afterHandGain.bind(g);
+    g.afterHandGain=function*(p) { gains.push(p); yield* gain(p); };
+    run(g.attackTargets(s,[a],'攻',1,card('攻')),q=>{
+      if (q.need==='闪') {
+        assert.equal(q.p,t);
+        assert.deepEqual(a.hand,[draw]);
+        return t.hand[0];
+      }
+      return aid(q,t);
+    });
+    assert.ok(a.appealUsed);
+    assert.deepEqual(gains.map(p=>p.id),[a.id]);
+    assert.deepEqual(a.hand,[draw]);
+    assert.deepEqual([a.hp,t.hp],[dodge?3:2,dodge?4:3]);
+    assert.ok(!a.delays.length && (dodge ? g.discard.includes(delay) : s.delays.includes(delay)));
+  }
+});
+
+test('没有乐或没有第三人时不能求援',()=>{
+  for(const missing of ['乐','人']) {
     const [g,a,s]=table();
     if(missing!=='乐') a.delays=[card('围城')];
-    if(missing!=='牌') a.hand=[card('闪')];
+    a.hand=[card('闪')];
     if(missing==='人') g.players.slice(2).forEach(t=>t.alive=false);
     run(g.attackTargets(s,[a],'攻',1,card('攻')),q=>assert.notEqual(q.title,'求援'));
     assert.equal(a.hp,2);

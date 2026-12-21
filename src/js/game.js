@@ -2361,28 +2361,34 @@ const ZhuLu = (() => {
     }
 
     *offerAppeal(ace,source,name) {
-      if (!ace?.alive || !ace.skills.includes('求援') || ace.appealUsed || ace===source ||
-          !ace.hand.length || this.winner) return null;
+      if (!ace?.alive || !ace.skills.includes('求援') || ace.appealUsed || ace===source || this.winner) return null;
       const delay=ace.delays.find(c=>c.name==='围城');
       if (!delay) return null;
       const options=this.skillRecipients(ace).filter(t=>t!==ace && t!==source);
       if (!options.length) return null;
       const hidden=this.quietFor(ace);
       const label=hidden ? '暗牌' : '【'+cardName(name)+'】';
-      const reason=source.name+'对你使用了'+label+'。交出全部 '+ace.hand.length+' 张手牌，将牌的效果转移给收牌者，然后摸一张牌。';
+      const empty=!ace.hand.length;
+      const reason=source.name+'对你使用了'+label+'。'+(empty
+        ? '将牌的效果转移给另一名角色，然后摸一张牌。'
+        : '交出全部 '+ace.hand.length+' 张手牌，将牌的效果转移给收牌者，然后摸一张牌。');
       const canAnswer=!hidden && (cards[name].attack || cards[name].replyWith==='闪') && ace.hand.some(c=>c.name==='闪');
       const allies=options.filter(t=>threat(this,ace,t)<0);
-      const best=allies.sort((a,b)=>b.hp-a.hp)[0] ||
+      const best=(!empty && allies.sort((a,b)=>b.hp-a.hp)[0]) ||
         options.slice().sort((a,b)=>threat(this,ace,b)-threat(this,ace,a))[0];
-      const worth=ace.hp<=1 || ace.hand.length===1 || (allies.length && (canAnswer || best.hp>2));
+      const worth=ace.hp<=1 || (empty ? threat(this,ace,best)>=0 : ace.hand.length===1 || (allies.length && (canAnswer || best.hp>2)));
       const target=yield* this.choose(ace,'求援',reason,options,worth ? best : null,true);
       if (!target) return null;
       // Give the entire hand as one event. A nested gain can itself lead to another attack.
       ace.appealUsed=true;
-      const hand=ace.hand.splice(0);
-      target.hand.push(...hand);
-      yield this.event(ace.name+' 发动【求援】，将 '+hand.length+' 张手牌交给'+target.name+'，并将牌的效果转移给该角色',target,null,moveCue(ace,target,hand.length));
-      yield* this.afterHandGain(target);
+      if (empty) {
+        yield this.event(ace.name+' 发动【求援】，将牌的效果转移给'+target.name,target);
+      } else {
+        const hand=ace.hand.splice(0);
+        target.hand.push(...hand);
+        yield this.event(ace.name+' 发动【求援】，将 '+hand.length+' 张手牌交给'+target.name+'，并将牌的效果转移给该角色',target,null,moveCue(ace,target,hand.length));
+        yield* this.afterHandGain(target);
+      }
       if (ace.alive && !this.winner) yield* this.drawCards(ace,1,'求援');
       return {ace,source,delay,target};
     }
