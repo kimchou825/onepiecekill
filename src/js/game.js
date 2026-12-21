@@ -34,8 +34,8 @@ const ZhuLu = (() => {
     龙爪:'当你使用【杀】造成伤害后，若对方装备区里有装备，则你可以弃置其一张手牌，然后令其摸一张牌。',
     夺果:'每回合每名角色限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
     火拳:'锁定技，你的普通【杀】视为【火杀】，你使用非转化的【火杀】时无视对方防具且伤害+1，此【火杀】没有距离限制。',
-    橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃一张牌，令此【杀】无效，然后你获得此【杀】。',
-    乱打:'当你使用的【杀】未造成伤害时，你可以立即对相同的玩家再使用一张【杀】，若此时你手牌中没有【杀】，你可以失去一点体力或弃置两张牌，然后对该玩家造成一点伤害。',
+    橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃置一张牌，获得此【杀】。',
+    乱打:'当你使用的普通【杀】被【闪】抵消后，你可以立即对该角色再使用一张普通【杀】。若此时你的手牌中没有普通【杀】，你可以失去一点体力或弃置两张牌，然后对该角色造成一点伤害。',
     草帽:'领袖技，每回合每项限一次，当场上存在含有“草帽一伙”标签的角色处于濒死状态时，你可以失去一点体力，令其回复一点体力。若你处于濒死状态时，其他含有“草帽一伙”标签的角色可以失去一点体力，令你回复一点体力。',
     穿越:'锁定技，你的摸牌改为从牌堆底进行，你弃置的牌不会进入弃牌区。',
     时间:'出牌阶段限一次，你可以将一张手牌作为本回合你使用过的上一张手牌使用或打出。',
@@ -3398,9 +3398,10 @@ const ZhuLu = (() => {
       if (!q.alive || this.winner) return;
       if (dodged) {
         if (has(p,'青龙偃月刀') && p.alive) {
-          yield* this.forcedStrike(p,q,'可再攻击一次'+q.name);
+          // A weapon follow-up resolves its own dodge. Never reopen the original chain.
+          if ((yield* this.forcedStrike(p,q,'可再攻击一次'+q.name))!==null) return;
         }
-        return;
+        return 'dodged';
       }
       // A hit precedes damage prevention. Dodges and armor nullification returned above.
       if (card?.backstab) {
@@ -3445,50 +3446,41 @@ const ZhuLu = (() => {
 
     *offerRubber(p,source,name,card,use) {
       if (!p.alive || !p.skills.includes('橡胶') || source.ability!=='打' ||
-          this.rubberSources.has(source) || this.winner) return false;
-      // The first use counts even if there is no card to discard or the skill is declined.
+          this.rubberSources.has(source) || this.winner) return;
+      // A virtual first Slash also consumes the timing, but cannot be collected.
       this.rubberSources.add(source);
       const pool=[...p.hand,...p.gear];
-      if (!pool.length) return false;
-      const actual=use.material && attack(use.material);
+      if (!pool.length || !use.material || !attack(use.material)) return;
       const cost=cheap(this,p,pool);
-      const hidden=this.isHidden(card,p) || this.quietFor(p);
-      const harmless=!hidden && (name==='雷攻' || this.slashBlocker(source,p,cards[name].attack,this.suit(source,card)));
-      const recommend=(!harmless || (actual && value(this,p,cost)<3)) &&
-        (!this.handPoison(p,cost) || this.hasSilence(p) || this.quietPlay);
-      const label=hidden ? '暗牌' : '【'+cardName(name)+'】';
-      if (!(yield* this.confirm(p,'橡胶',source.name+'对你使用了'+label+'。是否弃一张牌令其对你无效？仅能获得实体【杀】。',recommend))) return false;
+      const recommend=value(this,p,cost)<3 && !this.handPoison(p,cost);
+      const label=this.isHidden(card,p) || this.quietFor(p) ? '暗牌' : '【'+cardName(name)+'】';
+      if (!(yield* this.confirm(p,'橡胶',source.name+'对你使用了'+label+'。是否弃置一张牌获得此牌？此【杀】仍正常结算。',recommend))) return;
       const payment=yield* this.choose(p,'橡胶','弃置一张手牌或装备牌。',pool,cost,true);
-      if (!payment) return false;
-      yield* this.drop(p,[payment],{message:p.name+' 发动【橡胶】，此牌对其无效'});
-      if (actual && p.alive && !this.winner) {
-        p.hand.push(use.material);
-        use.material=null;
-        yield this.event(p.name+' 因【橡胶】获得'+label,p,null,moveCue(null,p));
-        yield* this.afterHandGain(p);
-      }
-      return true;
+      if (!payment) return;
+      yield* this.drop(p,[payment],{message:p.name+' 发动【橡胶】，弃置一张牌'});
+      if (!p.alive || this.winner) return;
+      p.hand.push(use.material);
+      use.material=null;
+      yield this.event(p.name+' 因【橡胶】获得'+label,p,null,moveCue(null,p));
+      yield* this.afterHandGain(p);
     }
 
     canFlurry(p,q,c) {
-      const element=cards[this.playName(p,c)].attack;
-      if (!element || this.asDodge(p,c) || this.blockedHand(p,c) ||
-          !this.canTarget(p,q,'攻',storedCard(p,c))) return false;
-      const suit=this.suit(p,c);
-      return !this.slashBlocker(p,q,element,suit,true) ||
-        (!!this.fanMode(p,c) && !this.slashBlocker(p,q,'火',suit,true));
+      return this.playName(p,c)==='攻' && !this.blockedHand(p,c) &&
+        this.canTarget(p,q,'攻',storedCard(p,c)) &&
+        !this.slashBlocker(p,q,'普通',this.suit(p,c),true);
     }
 
     *flurry(p,q) {
       while (p.alive && q.alive && !this.winner) {
-        const chase='再使用一张【杀】', lose='失去 1 点体力，造成 1 点伤害', discard='弃置 2 张牌，造成 1 点伤害';
+        const chase='再使用一张普通【杀】', lose='失去 1 点体力，造成 1 点伤害', discard='弃置 2 张牌，造成 1 点伤害';
         const options=[];
         if (playable(p).some(c=>this.canFlurry(p,q,c)) ||
             (has(p,'丈八蛇矛') && this.canTarget(p,q,'攻') &&
              p.hand.some(c=>!this.blockedHand(p,c) && this.spearPartners(p,c,q).length))) options.push(chase);
         // Only the effective names in hand matter here, even if the Slash has no legal target.
         const pool=[...p.hand,...p.gear];
-        if (!q.resting && !p.hand.some(c=>cards[this.playName(p,c)].attack)) {
+        if (!q.resting && !p.hand.some(c=>this.playName(p,c)==='攻')) {
           options.push(lose);
           if (pool.length>=2) options.push(discard);
         }
@@ -3498,7 +3490,7 @@ const ZhuLu = (() => {
         const suggested=threat(this,p,q)<=0 ? null : options.includes(chase) ? chase :
           safePair && (p.hp<=2 || value(this,p,pair[1])<=3) ? discard :
           p.hp>1 && options.includes(lose) ? lose : null;
-        const action=yield* this.choose(p,'乱打','对'+q.name+'使用的【杀】未造成伤害。',options,suggested,true);
+        const action=yield* this.choose(p,'乱打','对'+q.name+'使用的普通【杀】被【闪】抵消。',options,suggested,true);
         if (!action) return;
         if (action!==chase) {
           if (action===lose) yield* this.loseHp(p,1,'乱打');
@@ -3513,8 +3505,8 @@ const ZhuLu = (() => {
           }
           return;
         }
-        const dealt=yield* this.forcedStrike(p,q,'【乱打】继续对'+q.name+'使用【杀】',{flurry:true});
-        if (dealt!==false) return;
+        const again=yield* this.forcedStrike(p,q,'【乱打】继续对'+q.name+'使用普通【杀】',{flurry:true});
+        if (!again) return;
       }
     }
 
@@ -3523,13 +3515,10 @@ const ZhuLu = (() => {
       const context={forced:true,resolveSlash:true,...options};
       const c=yield* this.reply(p,'攻',reason,q,context);
       if (!c) return null;
-      let name=context.slashName || this.playName(p,c);
-      if (context.flurry) {
-        this.record(p.name+' 发动【乱打】，追击'+q.name);
-        // A visible 藤甲 may leave only the fan conversion legal.
-        if (this.fanMode(p,c) && this.slashBlocker(p,q,'普通',this.suit(p,c),true)) name='炎攻';
-      }
-      return yield* this.attackTargets(p,[q],name,this.attackPower(p),c,context.unanswerable,[],context.stored,context);
+      const name=context.slashName || this.playName(p,c);
+      if (context.flurry) this.record(p.name+' 发动【乱打】，追击'+q.name);
+      const hit=yield* this.attackTargets(p,[q],name,this.attackPower(p),c,context.unanswerable,[],context.stored,context);
+      return context.flurry ? context.canContinue : hit;
     }
 
     *attackTargets(p,targets,name,n,card,unanswerable=false,exempt=[],stored=false,use={}) {
@@ -3539,7 +3528,7 @@ const ZhuLu = (() => {
         n++;
         if (!this.quietFor()) this.record(p.name+' 因【火拳】无视防具，伤害 +1');
       }
-      if (name === '攻' && has(p,'朱雀羽扇') &&
+      if (!use.flurry && name === '攻' && has(p,'朱雀羽扇') &&
           (yield* this.confirm(p,'朱雀羽扇','将本次普通杀转为火杀？'))) name = '炎攻';
       // Target designation precedes 求援, defensive skills and all responses, even on a miss.
       if (p.skills.includes('暗水')) {
@@ -3556,30 +3545,36 @@ const ZhuLu = (() => {
       let hit=false;
       // Confirm every target before the first hit. A physical Slash can only move once.
       for (const q of targets) {
-        if (!exempt.includes(q) && ((yield* this.offerRubber(q,p,name,card,use)) ||
-            (yield* this.avoidCard(q,p,name)))) exempt.push(q);
+        if (exempt.includes(q)) continue;
+        yield* this.offerRubber(q,p,name,card,use);
+        if (q.alive && !this.winner && (yield* this.avoidCard(q,p,name))) exempt.push(q);
       }
       const boosted=!this.winner && targets.some(q=>!exempt.includes(q)) &&
         weapon(p)==='秋水' && (yield* this.boostSlash(p,targets,n));
-      const missed=[];
+      const dodged=[];
+      let missed=false;
       for (const q of this.order(p)) {
         if (this.winner || (boosted && !p.alive)) break;
         if (!targets.includes(q) || (!appeal && !this.canTarget(p,q,name,stored))) continue;
         if (!exempt.includes(q)) {
           this.signal(p,q,false);
-          if (yield* this.strike(p,q,name,n+Number(boosted),card,targets.length===1,unanswerable,boosted ? 2 : 1,true,enhanced)) {
+          const result=yield* this.strike(p,q,name,n+Number(boosted),card,targets.length===1,unanswerable,boosted ? 2 : 1,true,enhanced);
+          if (result===true) {
             hit=true;
             continue;
           }
+          if (name==='攻' && result==='dodged') dodged.push(q);
         }
-        missed.push(q);
+        missed=true;
       }
       if (appeal) yield* this.finishAppeal(appeal,hit);
       if (use.material) yield* this.discardCards([use.material]);
-      if (p.skills.includes('乱打') && !use.flurry) {
-        for (const q of missed) yield* this.flurry(p,q);
+      if (p.skills.includes('乱打')) {
+        // An appeal redirects the Slash. Never resume a chain against its former target.
+        if (use.flurry && !appeal) use.canContinue=dodged.length>0;
+        else for (const q of dodged) yield* this.flurry(p,q);
       }
-      return !missed.length;
+      return !missed;
     }
 
     *mass(p,name,targets,eligible = this.massTargets(p,name,targets),unanswerable=false,exempt=[]) {
