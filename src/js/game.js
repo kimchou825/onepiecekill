@@ -51,6 +51,7 @@ const ZhuLu = (() => {
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
     黑枪:'锁定技，你【杀】造成的伤害视为属性伤害。',
+    黒槛:'锁定技，你使用【铁索连环】后，摸一张牌。',
     垂击:'每回合限一次，你可以将任意两张手牌当【杀】使用，此【杀】没有距离限制。',
     禁锢:'当你使用【杀】造成伤害后，你可以将一张手牌当【乐不思蜀】对该角色使用，若如此做，你将牌堆最上方一张牌置于自己的判定区，视为对自己使用一张【乐不思蜀】。',
     假投:'当你受到伤害后，你可以摸一张牌，然后交给伤害来源一张牌，若如此做，你变更势力与特征与其相同，你对与你势力与特征完全相同的角色造成的伤害+1。',
@@ -261,7 +262,7 @@ const ZhuLu = (() => {
     name:'缇娜', alias:'黑槛', portrait:'assets/generals/hina.jpg',
     pack:'囚徒困境', faction:'军', baseHp:4, gender:'女',
     tags:['海军','人类','能力者'], ability:'特', rarity:'稀有',
-    skills:['羽槛','黑枪']
+    skills:['羽槛','黑枪','黒槛']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
@@ -3373,7 +3374,9 @@ const ZhuLu = (() => {
       if (!virtual && !recast) yield* this.triggerCooking(p,card);
       if ((bartend || card.timeCost || (card.delayCost && fromHand)) && (card.timeCost || material).name==='毒' && !this.concealed.has(card)) yield* this.poison(p,1);
       if (fromHand && !p.hand.length) yield* this.offerFreedom(p);
-      if (this.winner || !p.alive || (q && !q.alive && targets.length===1) || (name==='借势' && targets.some(t=>!t.alive))) {
+      // 烹刑 can remove the sole target. The chain still counts as used for 黒槛.
+      const drawAfterChain = name==='连营' && !recast && p.skills.includes('黒槛');
+      if (this.winner || !p.alive || (q && !q.alive && targets.length===1 && !drawAfterChain) || (name==='借势' && targets.some(t=>!t.alive))) {
         if (!virtual) yield* this.discardCards([this.physical(card)]);
         return;
       }
@@ -3433,6 +3436,9 @@ const ZhuLu = (() => {
         yield* this.single(p,q,name,targets[1],true,null,unanswerable);
       }
       if (!virtual) yield* this.discardCards([this.physical(card)]);
+      if (drawAfterChain && p.alive && !this.winner) {
+        yield* this.drawCards(p,1,'黒槛');
+      }
     }
 
     // Keep the printed card for transfers and discards, and the converted name for judgments.

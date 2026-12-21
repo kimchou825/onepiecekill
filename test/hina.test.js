@@ -26,7 +26,7 @@ test('缇娜在囚徒困境正式选用，普通身份四血、船长五血',()=
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.ability,p.gender,p.rarity,p.hp,p.max],
     ['缇娜','黑槛','囚徒困境','军','特','女','稀有',4,4]);
   assert.deepEqual(p.tags,['海军','人类','能力者']);
-  assert.deepEqual(p.skills,['羽槛','黑枪']);
+  assert.deepEqual(p.skills,['羽槛','黑枪','黒槛']);
   assert.equal(setup('主')[1].hp,5);
 });
 
@@ -40,15 +40,62 @@ test('羽槛将梅花普通锦囊和延时锦囊当铁索使用，可横置、�
   }
   run(g.play(h,counter,[q,r]));
   assert.ok(q.linked && r.linked);
+  assert.equal(h.hand.length,4);
   run(g.play(h,delay,[q]));
   assert.equal(q.linked,false);
   assert.deepEqual(q.delays,[]);
   run(g.play(h,borrow,[r]));
   assert.equal(r.linked,false);
   run(g.play(h,supply,[]));
-  assert.equal(h.hand.length,1);
+  assert.equal(h.hand.length,4);
+  assert.equal(g.log.filter(e=>e.text.includes('【黒槛】')).length,3);
   assert.deepEqual(g.discard,[counter,delay,borrow,supply]);
   assert.equal(g.playName(h,supply),'断粮');
+});
+
+test('黒槛在实体铁索所有目标结算后只摸一次，被无懈抵消也算使用',()=>{
+  const [g,h,q,r]=setup();
+  const chain=card('连营','♠'),second=card('连营'),reward=card('攻','♥');
+  h.hand=[chain,second];
+  g.pile.push(reward);
+  r.hand=[card('驳令','♠')];
+  run(g.play(h,chain,[q,r]),req=>{
+    assert.equal(req.need,'驳令');
+    assert.ok(!h.hand.includes(reward));
+    return null;
+  });
+  assert.ok(q.linked && r.linked);
+  assert.deepEqual(h.hand,[second,reward]);
+  run(g.play(h,second,[q]),req=>req.options[0]);
+  assert.ok(q.linked);
+  assert.equal(h.hand.length,2);
+  assert.equal(g.log.filter(e=>e.text.includes('【黒槛】')).length,2);
+});
+
+test('铁索的唯一目标因烹刑中途阵亡，缇娜仍因黒槛摸牌',()=>{
+  const [g,h]=setup('主');
+  const q=g.players.find(t=>t.role==='反');
+  q.skills=['烹刑'];
+  q.cooking=[card('攻')];
+  q.hp=1;
+  h.hand=[card('连营')];
+  run(g.play(h,h.hand[0],[q]));
+  assert.equal(q.alive,false);
+  assert.equal(h.hand.length,1);
+  assert.ok(g.log.some(e=>e.text.includes('【黒槛】')));
+});
+
+test('黒槛不因重铸或其他角色将铁索当杀而摸牌',()=>{
+  const [g,h,q]=setup();
+  h.hand=[card('连营','♠')];
+  run(g.play(h,h.hand[0],[]));
+  assert.equal(h.hand.length,1);
+  g.active=q;
+  q.hand=[card('连营')];
+  run(g.play(q,q.hand[0],[h]),()=>null);
+  assert.equal(h.hand.length,1);
+  assert.equal(q.hand.length,0);
+  assert.ok(!g.log.some(e=>e.text.includes('【黒槛】')));
 });
 
 test('羽槛保留梅花装备和基本牌原效果，其他花色锦囊不变',()=>{
