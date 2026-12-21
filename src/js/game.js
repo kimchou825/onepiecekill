@@ -26,6 +26,8 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
+    求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，若对方装备区里有防具，则你可以弃置此防具，然后令其摸一张牌。',
     夺果:'每回合每名角色限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
     火拳:'锁定技，你的普通【杀】视为【火杀】，你使用非转化的【火杀】时无视对方防具且伤害+1，此【火杀】没有距离限制。',
@@ -282,6 +284,12 @@ const ZhuLu = (() => {
     tags:['革命军','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['龙爪','夺果'], derived:['火拳']
   });
+  generals.push({
+    name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg',
+    pack:'兄弟团圆', faction:'贼', baseHp:3, gender:'男',
+    tags:['白胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
+    skills:['火拳','义愤','求援']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -438,6 +446,7 @@ const ZhuLu = (() => {
         p.hammerUsed = false;
         p.fortified = false;
         p.reformUsed = false;
+        p.appealUsed = false;
         p.shipDoctorUsed = false;
         p.freedomUsed = false;
         p.writingUsed = false;
@@ -1611,7 +1620,7 @@ const ZhuLu = (() => {
     *choose(p, title, reason, options, suggested = options[0], optional = false, promptCard = null) {
       if (!options.length) return null;
       // Let players inspect even a sole harvest or point-duel card.
-      if (!optional && !promptCard && options.length === 1 && !['分粮','夺刀','书室'].includes(title)) return options[0];
+      if (!optional && !promptCard && options.length === 1 && !['分粮','夺刀','书室','义愤'].includes(title)) return options[0];
       const labels = options.map(o => {
         if (typeof o === 'string') return o;
         if (Array.isArray(o)) return o.map(t => t.name + (t === p ? '（自己）' : '')).join(' → ');
@@ -2302,6 +2311,99 @@ const ZhuLu = (() => {
       return false;
     }
 
+    *indignantSlash(p,target) {
+      if (!p.alive || !target.alive || this.winner) return;
+      if (!this.canTarget(p,target,'炎攻') || !(this.inAttackRange(p,target) || this.unlimitedReach(p,target))) {
+        yield this.event(p.name+' 因【义愤】无法对'+target.name+'使用【火杀】',p);
+        return;
+      }
+      yield this.event(p.name+' 因【义愤】对'+target.name+'使用「火杀」',target,null,attackCue(p,[target],'炎攻'));
+      yield* this.attackTargets(p,[target],'炎攻',this.attackPower(p),{name:'炎攻'});
+    }
+
+    *indignation(source,victim) {
+      if (!source?.alive || source===victim || source.resting || !source.hand.length) return;
+      const ace=this.players.find(t=>t.alive && t.skills.includes('义愤'));
+      if (!ace || ace===source || !ace.hand.length) return;
+      const who=ace===victim ? '你' : victim.name;
+      const reachable=this.canTarget(ace,source,'炎攻') && (this.inAttackRange(ace,source) || this.unlimitedReach(ace,source));
+      const best=duelCard(this,ace);
+      const risk=ace.delays.some(c=>c.name==='围城') || ace.hp<=1;
+      const worth=reachable && threat(this,ace,source)>0 && point(best)>=(risk?10:8) &&
+        (best.name!=='毒' || this.quietPlay);
+      const reason=source.name+'将对'+who+'造成伤害。是否与'+source.name+'拼点？'+
+        (reachable ? '' : '当前无法对其使用【火杀】。');
+      if (!(yield* this.confirm(ace,'义愤',reason,worth))) return;
+      const won=yield* this.compare(ace,source,'义愤');
+      if (this.winner || !source.alive) return;
+      if (won) return yield* this.indignantSlash(ace,source);
+      yield* this.drawCards(source,1,'义愤');
+      if (!source.alive || !ace.alive || this.winner) return;
+      if (ace.delays.some(c=>c.name==='围城')) return yield* this.indignantSlash(source,ace);
+      // This is a direct placement, not a use. Keep its material and printed suit/rank.
+      const pool=this.transferable(source);
+      if (!pool.length || ace.resting) return;
+      const cost=c=>source.gear.includes(c) ? loss(this,source,source,c) : value(this,source,c);
+      const bestCost=pool.slice().sort((a,b)=>cost(a)-cost(b))[0];
+      const suggested=threat(this,source,ace)>0 && cost(bestCost)<6 ? bestCost : null;
+      const choice=yield* this.choose(source,'义愤','可将一张手牌或装备牌置于'+ace.name+'的判定区，视为【乐不思蜀】。',pool,suggested,true);
+      if (!choice) return;
+      const equipped=source.gear.includes(choice);
+      const poison=this.handPoison(source,choice) && !this.quietPlay && !this.hasSilence(source);
+      remove(equipped ? source.gear : source.hand,choice);
+      const card=this.indulgence(this.physical(choice),'义愤');
+      if (this.quietPlay || this.hasSilence(source)) this.conceal(card);
+      ace.delays.push(card);
+      yield this.event(source.name+' 因【义愤】将一张牌作为【乐不思蜀】置于'+ace.name+'的判定区',ace,card,moveCue(source,ace));
+      if (equipped) yield* this.lostGear(source,choice);
+      else yield* this.offerFreedom(source);
+      if (poison) yield* this.poison(source,1);
+    }
+
+    *offerAppeal(ace,source,name) {
+      if (!ace?.alive || !ace.skills.includes('求援') || ace.appealUsed || ace===source ||
+          !ace.hand.length || this.winner) return null;
+      const delay=ace.delays.find(c=>c.name==='围城');
+      if (!delay) return null;
+      const options=this.skillRecipients(ace).filter(t=>t!==ace && t!==source);
+      if (!options.length) return null;
+      const hidden=this.quietFor(ace);
+      const label=hidden ? '暗牌' : '【'+cardName(name)+'】';
+      const reason=source.name+'对你使用了'+label+'。交出全部 '+ace.hand.length+' 张手牌，将牌的效果转移给收牌者，然后摸一张牌。';
+      const canAnswer=!hidden && (cards[name].attack || cards[name].replyWith==='闪') && ace.hand.some(c=>c.name==='闪');
+      const allies=options.filter(t=>threat(this,ace,t)<0);
+      const best=allies.sort((a,b)=>b.hp-a.hp)[0] ||
+        options.slice().sort((a,b)=>threat(this,ace,b)-threat(this,ace,a))[0];
+      const worth=ace.hp<=1 || ace.hand.length===1 || (allies.length && (canAnswer || best.hp>2));
+      const target=yield* this.choose(ace,'求援',reason,options,worth ? best : null,true);
+      if (!target) return null;
+      // Give the entire hand as one event. A nested gain can itself lead to another attack.
+      ace.appealUsed=true;
+      const hand=ace.hand.splice(0);
+      target.hand.push(...hand);
+      yield this.event(ace.name+' 发动【求援】，将 '+hand.length+' 张手牌交给'+target.name+'，并将牌的效果转移给该角色',target,null,moveCue(ace,target,hand.length));
+      yield* this.afterHandGain(target);
+      if (ace.alive && !this.winner) yield* this.drawCards(ace,1,'求援');
+      return {ace,source,delay,target};
+    }
+
+    *finishAppeal({ace,source,delay},dealt) {
+      if (this.winner || !ace.alive || !ace.delays.includes(delay)) return;
+      if (!dealt) {
+        yield* this.drop(ace,[delay],{message:'【求援】转移的牌未造成伤害，'+ace.name+'弃置【乐不思蜀】'});
+        return;
+      }
+      const canMove=()=>source.alive && !source.resting && !this.bindingBlocks(source,'围城') &&
+        !source.delays.some(c=>c.name==='围城');
+      if (!canMove()) return;
+      const prompt='此牌造成了伤害，是否失去 1 点体力，将【乐不思蜀】移至'+source.name+'的判定区？';
+      if (!(yield* this.confirm(ace,'求援',prompt,ace.hp>1 && threat(this,ace,source)>0))) return;
+      yield* this.loseHp(ace,1,'求援');
+      if (this.winner || !ace.alive || !ace.delays.includes(delay) || !canMove()) return;
+      source.delays.push(remove(ace.delays,delay));
+      yield this.event(ace.name+' 因【求援】将【乐不思蜀】移至'+source.name+'的判定区',source,delay,moveCue(ace,source));
+    }
+
     *offerShelter(p,source,name,amount) {
       if (!name || p===this.active || !p.skills.includes('藏子') || amount<=0) return false;
       const label = this.quietFor(p) ? '暗牌' : '【'+cardName(name)+'】';
@@ -2797,6 +2899,9 @@ const ZhuLu = (() => {
         yield this.event(source.name+' 发动【手术】，防止了 '+n+' 点伤害，'+p.name+' 获得 '+n+' 枚「屠」',p,null,{kind:'status',label:'屠 +'+n});
         return false;
       }
+      // A transfer continues the same damage. A chained hit is a separate event.
+      if (n>0 && !options.transferred) yield* this.indignation(source,p);
+      if (!p.alive || this.winner) return false;
       if (element==='雷' && p.skills.includes('橡胶')) {
         yield this.event(p.name+' 因【橡胶】免疫雷属性伤害',p,null,{kind:'status',label:'免疫'});
         return false;
@@ -3345,6 +3450,10 @@ const ZhuLu = (() => {
       }
       if (name === '攻' && has(p,'朱雀羽扇') &&
           (yield* this.confirm(p,'朱雀羽扇','将本次普通杀转为火杀？'))) name = '炎攻';
+      const appeal=targets.length===1 && !exempt.includes(targets[0]) &&
+        (yield* this.offerAppeal(targets[0],p,name));
+      if (appeal) targets=[appeal.target];
+      let hit=false;
       // Confirm every target before the first hit. A physical Slash can only move once.
       for (const q of targets) {
         if (!exempt.includes(q) && ((yield* this.offerRubber(q,p,name,card,use)) ||
@@ -3355,13 +3464,17 @@ const ZhuLu = (() => {
       const missed=[];
       for (const q of this.order(p)) {
         if (this.winner || (boosted && !p.alive)) break;
-        if (!targets.includes(q) || !this.canTarget(p,q,name,stored)) continue;
+        if (!targets.includes(q) || (!appeal && !this.canTarget(p,q,name,stored))) continue;
         if (!exempt.includes(q)) {
           this.signal(p,q,false);
-          if (yield* this.strike(p,q,name,n+Number(boosted),card,targets.length===1,unanswerable,boosted ? 2 : 1,true,enhanced)) continue;
+          if (yield* this.strike(p,q,name,n+Number(boosted),card,targets.length===1,unanswerable,boosted ? 2 : 1,true,enhanced)) {
+            hit=true;
+            continue;
+          }
         }
         missed.push(q);
       }
+      if (appeal) yield* this.finishAppeal(appeal,hit);
       if (use.material) yield* this.discardCards([use.material]);
       if (p.skills.includes('乱打') && !use.flurry) {
         for (const q of missed) yield* this.flurry(p,q);
@@ -3371,6 +3484,10 @@ const ZhuLu = (() => {
 
     *mass(p,name,targets,eligible = this.massTargets(p,name,targets),unanswerable=false,exempt=[]) {
       const def = cards[name];
+      const appeal=def.replyWith && eligible.length===1 && !exempt.includes(eligible[0]) &&
+        (yield* this.offerAppeal(eligible[0],p,name));
+      if (appeal) eligible=[appeal.target];
+      let dealt=false;
       if (def.replyWith) eligible = eligible.filter(t => !has(t,'藤甲'));
       // Confirm targets before revealing the harvest. Preserve the original target count.
       for (const t of eligible) {
@@ -3416,15 +3533,24 @@ const ZhuLu = (() => {
             yield* this.afterHandGain(t);
           }
         } else if (unanswerable || !(yield* this.reply(t,def.replyWith,`${p.name} 使用「${cardName(name)}」，将造成 1 点伤害`,p))) {
-          yield* this.damage(t,p,1,'普通',{trick:true,soleCard:eligible.length===1 && name});
+          dealt=yield* this.damage(t,p,1,'普通',{trick:true,soleCard:eligible.length===1 && name});
         }
       }
+      if (appeal) yield* this.finishAppeal(appeal,dealt);
       if (name === '分粮') this.harvest = outerHarvest;
       yield* this.discardCards(pool);
       if (pool.length) this.record(`剩余 ${pool.length} 张牌进入弃牌堆`,null,p,null,pool);
     }
 
     *single(p,q,name,victim,soleTarget = true,skipped=null,unanswerable=false) {
+      const appeal=soleTarget && damageTricks.has(name) && (yield* this.offerAppeal(q,p,name));
+      const target=appeal ? appeal.target : q;
+      const dealt=(!target || target.alive) && !this.winner &&
+        (yield* this.resolveSingle(p,target,name,victim,soleTarget,skipped,unanswerable));
+      if (appeal) yield* this.finishAppeal(appeal,dealt);
+    }
+
+    *resolveSingle(p,q,name,victim,soleTarget,skipped,unanswerable) {
       const recipient = q || p;
       if (yield* this.avoidCard(recipient,p,name)) return;
       if (q && !['拆营','夺粮','互市'].includes(name)) this.signal(p,q,['解毒','整军','易装'].includes(name));
@@ -3440,8 +3566,7 @@ const ZhuLu = (() => {
           while (!unanswerable && (yield* this.reply(one,'攻',`与${two.name}决斗，需打出一张杀`,two))) {
             [one,two] = [two,one];
           }
-          yield* this.damage(one,two,1,'普通',{trick:true,soleCard:one===q && name});
-          break;
+          return yield* this.damage(one,two,1,'普通',{trick:true,soleCard:one===q && name});
         }
         case '拆营': case '夺粮':
           yield* this.take(p,q,name);
@@ -3472,7 +3597,7 @@ const ZhuLu = (() => {
           const cost = yield* this.choose(p,name,blind ? '对方展示暗牌。可弃一张牌，花色相同才造成火伤害。' : '可弃一张 '+suit+' 对'+q.name+'造成火伤害。',matching,cheap(this,p,matching),true);
           if (cost) {
             yield* this.drop(p,[cost]);
-            if (this.suit(p,cost)===suit) yield* this.damage(q,p,1,'火',{trick:true,soleCard:soleTarget && name});
+            if (this.suit(p,cost)===suit) return yield* this.damage(q,p,1,'火',{trick:true,soleCard:soleTarget && name});
           }
           break;
         }
@@ -3530,7 +3655,7 @@ const ZhuLu = (() => {
             yield* this.offerFreedom(q);
             yield* this.goldenLand(q,p);
             if (poison) yield* this.poison(q,1);
-          } else yield* this.damage(q,p,1,'普通',{trick:true,soleCard:name});
+          } else return yield* this.damage(q,p,1,'普通',{trick:true,soleCard:name});
           break;
         }
         default: throw new Error('缺少牌效 '+name);
@@ -3671,9 +3796,11 @@ const ZhuLu = (() => {
     }
 
     // Keep the printed card for transfers and discards, and the converted name for judgments.
+    indulgence(cost,skill) {
+      return {name:'围城',id:cost.id,suit:cost.suit,rank:cost.rank,delayCost:cost,delaySkill:skill};
+    }
     *useIndulgence(p,target,cost,skill) {
-      const card={name:'围城',id:cost.id,suit:cost.suit,rank:cost.rank,delayCost:cost,delaySkill:skill};
-      yield* this.play(p,card,[target]);
+      yield* this.play(p,this.indulgence(cost,skill),[target]);
     }
 
     *dragonClaw(p,target) {

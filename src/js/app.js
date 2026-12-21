@@ -107,7 +107,7 @@
     if (gameBoard.hidden || panel.open || quickMark.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (['寂静','橘园','共处','解放','供金','手术','托志','缚身'].includes(step.title)) return askSkill();
+      if (['寂静','橘园','共处','解放','供金','手术','托志','缚身','求援'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -914,7 +914,7 @@
     const state=h.rumbleCount!==undefined && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      ${(name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
       ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
       ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
@@ -2235,10 +2235,6 @@
     {name:'幻',heroes:[
       {name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
         tags:['黑胡子海贼团','人类','能力者']}
-    ]},
-    {name:'兄弟团圆',heroes:[
-      {name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['白胡子海贼团','人类','能力者']}
     ]},
     {name:'答案回答',after:'兄弟团圆',heroes:[
       {name:'艾斯【少年】', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
