@@ -49,7 +49,7 @@ const ZhuLu = (() => {
     炸弹:'出牌阶段限一次，你可以弃置一枚“灵”标记，令本回合“幽灵”失效，然后对一名攻击范围内的角色造成一点火焰伤害。',
     供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌；其他角色的出牌阶段开始时，若你在其攻击范围内，你可以选择交给其一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
-    羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为【杀】或【闪】，你手中的所有♣手牌视为【铁索连环】。',
+    羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
     黑枪:'锁定技，你【杀】造成的伤害视为属性伤害。',
     垂击:'每回合限一次，你可以将任意两张手牌当【杀】使用，此【杀】没有距离限制。',
     禁锢:'当你使用【杀】造成伤害后，你可以将一张手牌当【乐不思蜀】对该角色使用，若如此做，你将牌堆最上方一张牌置于自己的判定区，视为对自己使用一张【乐不思蜀】。',
@@ -1734,7 +1734,10 @@ const ZhuLu = (() => {
     // Only actual hand cards change. A transfer or death takes effect immediately.
     cageName(p,c,incoming=false) {
       if (!incoming && !p.hand.includes(c)) return null;
-      if (p.skills.includes('羽槛')) return p.alive && this.suit(p,c)==='♣' ? '连营' : null;
+      if (p.skills.includes('羽槛')) {
+        const trick=['锦囊','延时'].includes(cards[c.name]?.kind);
+        return p.alive && trick && this.suit(p,c)==='♣' ? '连营' : null;
+      }
       return c.name==='连营' && this.players.some(t=>t.alive && t.skills.includes('羽槛')) ? '攻' : null;
     }
     slashOrDodge(p,c) {
@@ -1742,7 +1745,7 @@ const ZhuLu = (() => {
       return cage ? cage==='攻' : this.combatPeach(p,c);
     }
     handPoison(p,c) {
-      return c.name==='毒' && p.hand.includes(c) && !this.cageName(p,c);
+      return c.name==='毒' && p.hand.includes(c);
     }
     // Keep the original card for its suit, moves, discard and replay.
     playName(p,c,mode) {
@@ -2942,7 +2945,7 @@ const ZhuLu = (() => {
     }
 
     *send(p,card,q,mode) {
-      // Check before removal. 羽槛 ends when the card leaves the hand.
+      // Only poison that leaves the hand face up costs HP.
       const publicPoison = this.handPoison(p,card) && !this.quietPlay;
       remove(p.hand,card);
       if (mode === '信鸽') {

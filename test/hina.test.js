@@ -30,56 +30,67 @@ test('缇娜在囚徒困境正式选用，普通身份四血、船长五血',()=
   assert.equal(setup('主')[1].hp,5);
 });
 
-test('羽槛将梅花装备、酒、借刀均当铁索使用，可横置和解除，不触发原效果',()=>{
+test('羽槛将梅花普通锦囊和延时锦囊当铁索使用，可横置、解除和重铸',()=>{
   const [g,h,q,r]=setup();
-  const armor=card('藤甲'),wine=card('酒'),borrow=card('借势');
-  h.hand=[armor,wine,borrow];
+  const counter=card('驳令'),delay=card('围城'),borrow=card('借势'),supply=card('断粮');
+  h.hand=[counter,delay,borrow,supply];
   for (const c of h.hand) {
     assert.equal(g.playName(h,c),'连营');
     assert.equal(g.plan(h,c).max,2);
   }
-  run(g.play(h,armor,[q,r]));
+  run(g.play(h,counter,[q,r]));
   assert.ok(q.linked && r.linked);
-  assert.deepEqual(h.gear,[]);
-  run(g.play(h,wine,[q]));
+  run(g.play(h,delay,[q]));
   assert.equal(q.linked,false);
-  assert.ok(!h.drank && !g.hasWine(h));
+  assert.deepEqual(q.delays,[]);
   run(g.play(h,borrow,[r]));
   assert.equal(r.linked,false);
-  assert.deepEqual(g.discard,[armor,wine,borrow]);
-  assert.equal(g.attacks,0);
+  run(g.play(h,supply,[]));
+  assert.equal(h.hand.length,1);
+  assert.deepEqual(g.discard,[counter,delay,borrow,supply]);
+  assert.equal(g.playName(h,supply),'断粮');
 });
 
-test('梅花毒摸到、重铸、公开使用和弃置均无毒效，离手恢复原牌',()=>{
-  const [g,h,q]=setup();
-  const poison=card('毒'),use=card('毒'),drop=card('毒');
+test('羽槛保留梅花装备和基本牌原效果，其他花色锦囊不变',()=>{
+  const [g,h]=setup();
+  const armor=card('藤甲'),wine=card('酒'),trick=card('拆营','♠');
+  h.hand=[armor,wine,trick];
+  for (const c of h.hand) assert.equal(g.playName(h,c),c.name);
+  run(g.play(h,armor,[]));
+  assert.ok(h.gear.includes(armor));
+  run(g.play(h,wine,[]));
+  assert.ok(h.drank && g.hasWine(h));
+});
+
+test('梅花毒摸到时可转交，不能重铸，公开弃置照常失去体力',()=>{
+  const [g,h]=setup();
+  const poison=card('毒');
   g.pile.push(poison);
-  run(g.drawCards(h,1));
+  let offered=false;
+  run(g.drawCards(h,1),req=>{
+    assert.equal(req.title,'摸到毒');
+    offered=true;
+    return null;
+  });
+  assert.ok(offered);
   assert.deepEqual(h.hand,[poison]);
-  run(g.play(h,poison,[]));
-  assert.equal(h.hand.length,1);
-  assert.equal(g.discard.at(-1),poison);
   assert.equal(g.playName(h,poison),'毒');
-  h.hand.push(use,drop);
-  run(g.play(h,use,[q]));
-  run(g.drop(h,[drop]));
-  assert.equal(h.hp,4);
-  assert.equal(q.linked,true);
-  const ordinary=card('毒','♠');
-  h.hand.push(ordinary);
-  run(g.drop(h,[ordinary]));
+  assert.ok(g.plan(h,poison).reason);
+  run(g.drop(h,[poison]));
   assert.equal(h.hp,3);
 });
 
-test('羽槛不能拿梅花杀、无懈、酒响应，用于重铸仍受消极的使用限制',()=>{
+test('缇娜可以响应梅花杀和酒，梅花无懈只能作铁索，消极时只能重铸',()=>{
   const [g,h,q]=setup();
-  h.hand=[card('攻'),card('驳令'),card('酒')];
-  for (const need of ['攻','驳令','酒','药']) assert.equal(run(g.reply(h,need,'响应',h)),false);
+  const counter=card('驳令');
+  h.hand=[card('攻'),counter,card('酒')];
+  assert.equal(run(g.reply(h,'驳令','响应',h)),false);
+  for (const need of ['攻','酒']) assert.ok(run(g.reply(h,need,'响应',h),req=>req.options[0]));
   g.negative=h;
-  assert.equal(g.plan(h,h.hand[0]).recastOnly,true);
-  assert.throws(()=>run(g.play(h,h.hand[0],[q])),/目标无效/);
-  run(g.play(h,h.hand[0],[]));
-  assert.equal(h.hand.length,3);
+  assert.equal(g.plan(h,counter).recastOnly,true);
+  assert.throws(()=>run(g.play(h,counter,[q])),/目标无效/);
+  run(g.play(h,counter,[]));
+  assert.equal(h.hand.length,1);
 });
 
 test('其他角色的铁索作普通杀，受次数、距离及防具限制，不可重铸',()=>{
@@ -163,13 +174,13 @@ test('黑枪不改变火杀、雷杀原属性，刺杀也能传导',()=>{
   }
 });
 
-test('人机能先用梅花手牌横置敌人，再以普通杀触发黑枪',()=>{
+test('人机能先用梅花锦囊横置敌人，再以梅花杀触发黑枪',()=>{
   const [g,h,q]=setup('反');
   const r=g.lord;
   assert.ok(!g.inAttackRange(h,r));
   const distant=g.players.find(t=>t!==h && t!==r && !g.inAttackRange(h,t));
   distant.support=5;
-  const chain=card('藤甲'),attack=card('攻','♦');
+  const chain=card('围城'),attack=card('攻');
   h.hand=[attack,chain];
   const action=bot(g,{p:h,type:'play'});
   assert.equal(action.card,chain);
