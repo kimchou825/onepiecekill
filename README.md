@@ -40,7 +40,7 @@
 | 开放情况 | 扩展包与武将 |
 | --- | --- |
 | 可选武将 | [幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) |
-| 即将推出 | [答案回答](docs/generals/answers.md) |
+| 即将推出 | [答案回答](docs/generals/answers.md) · [生命游行](docs/generals/life-parade.md) |
 
 在「角色图鉴」中可以按武将名、技能或标签搜索，查看技能问答、调整记录和分身份梯度。想试某名武将，打开详情后点「自定义模式选用」。
 

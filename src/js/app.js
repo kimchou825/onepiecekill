@@ -2256,6 +2256,28 @@
         tags:['人类','海军']},
       {name:'卡利·达旦', portrait:'assets/generals/dadan.jpg', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',
         tags:['人类','哥亚王国']}
+    ]},
+    {name:'生命游行',after:'兄弟团圆',heroes:[
+      {name:'布鲁克【灵魂之王】', alias:'灵魂之王', faction:'贼', baseHp:3, initialHp:2, gender:'男', rarity:'稀有', ability:'斩',
+        tags:['草帽一伙','人类','能力者']},
+      {name:'小紫', alias:'花魁小紫', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
+        tags:['和之国','人类']},
+      {name:'南子', alias:'见习游女', faction:'民', baseHp:4, gender:'女', rarity:'普通', ability:'知',
+        tags:['和之国','人类','SMILE','能力者']},
+      {name:'传次郎【狂死郎】', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
+        tags:['和之国','赤鞘九侠','人类']},
+      {name:'黑炭大蛇', alias:'黑炭将军', faction:'民', baseHp:8, gender:'男', rarity:'稀有', ability:'知',
+        tags:['和之国','黑炭家','人类','能力者']},
+      {name:'加洛特【月狮】', alias:'王之鸟', faction:'民', baseHp:3, gender:'女', rarity:'稀有', ability:'特',
+        tags:['毛茸茸公国','火枪队','毛皮族']},
+      {name:'贝克慕斯【月狮】', alias:'神秘慕斯', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
+        tags:['BIG MOM海贼团','毛皮族','能力者']},
+      {name:'贝波【月狮】', alias:'贝宝', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
+        tags:['心脏海贼团','毛皮族']},
+      {name:'犬岚【月狮】', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
+        tags:['毛茸茸公国','赤鞘九侠','毛皮族']},
+      {name:'猫蝮蛇【月狮】', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
+        tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
     ]}
   ];
   const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{
