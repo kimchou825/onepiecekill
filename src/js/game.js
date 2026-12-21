@@ -49,7 +49,7 @@ const ZhuLu = (() => {
     炸弹:'出牌阶段限一次，你可以弃置一枚“灵”标记，令本回合“幽灵”失效，然后对一名攻击范围内的角色造成一点火焰伤害。',
     供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌；其他角色的出牌阶段开始时，若你在其攻击范围内，你可以选择交给其一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
-    书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你可以弃置对方一张牌并将其背置于武将牌上，称为“书”。当你受到火焰伤害时，你弃置武将牌的一张“书”，全场翻面状态下的角色可以复原其武将牌。',
+    书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你将拼点牌正面朝上置于武将牌上，称为“书”。当你受到火焰伤害时，你弃置武将牌的一张“书”，全场翻面状态下的角色可以复原其武将牌。',
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于武将牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
     镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。你永远视为拥有“镜”标记。',
     反射: '当场上没有“镜”标记的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以令该牌或该技能对拥有“镜”标记的角色无效。',
@@ -838,7 +838,12 @@ const ZhuLu = (() => {
       if (!silent) {
         for (const [i,c] of picks.entries()) if (c.name==='毒') yield* this.poison(players[i],1);
       }
-      this.discard.push(...picks);
+      if (skill==='书室' && !won && p.alive && !this.winner) {
+        const [book,other]=picks;
+        this.discard.push(other);
+        p.books.push(book);
+        yield this.event(p.name+' 因【书室】将自己的拼点牌「'+cardLabel(book)+'」置为“书”',p,book,moveCue(null,p));
+      } else this.discard.push(...picks);
       return won;
     }
     *disarm(p,t) {
@@ -865,18 +870,13 @@ const ZhuLu = (() => {
     *study(p,t) {
       this.phaseUsed.add('书室');
       const won=yield* this.compare(p,t,'书室');
-      if (!p.alive || !t.alive || this.winner) return;
-      if (won) {
-        const reason='拼点获胜，是否令'+t.name+'翻至'+(t.faceDown?'正面':'背面')+'？';
-        if (!(yield* this.confirm(p,'书室',reason,t.faceDown===(threat(this,p,t)<0)))) return;
-        if (yield* this.protectCrew(t,'翻面')) return;
-        const flip=this.turnOver(t);
-        yield this.event(t.name+(flip?' 因【书室】翻面':' 因【佛陀】免于翻面'),t,null,
-          {kind:'status',label:flip?'翻面':'佛陀',flip});
-      } else {
-        const picked=yield* this.chooseTargetCards(p,t,'书室',t.gear.slice(),'弃置并置为“书”',true);
-        if (picked.length) yield* this.drop(t,picked,picked[0].writing ? {by:p} : {bookOwner:p});
-      }
+      if (!won || !p.alive || !t.alive || this.winner) return;
+      const reason='拼点获胜，是否令'+t.name+'翻至'+(t.faceDown?'正面':'背面')+'？';
+      if (!(yield* this.confirm(p,'书室',reason,t.faceDown===(threat(this,p,t)<0)))) return;
+      if (yield* this.protectCrew(t,'翻面')) return;
+      const flip=this.turnOver(t);
+      yield this.event(t.name+(flip?' 因【书室】翻面':' 因【佛陀】免于翻面'),t,null,
+        {kind:'status',label:flip?'翻面':'佛陀',flip});
     }
     *removeBooks(p,count,reason) {
       const spent=p.books.splice(0,count);
@@ -959,7 +959,7 @@ const ZhuLu = (() => {
           p.hand.slice(),limit,booksToPlace(this,p),true,1);
         if (!picks.length) return;
         this.phaseUsed.add('文书');
-        yield* this.drop(p,picks,{bookOwner:p});
+        yield* this.drop(p,picks,{asBook:true});
       } else if (action==='移去两张书') {
         const card=yield* this.choose(p,'文书','移去两张“书”。选择已记录的牌名会受到 1 点火焰伤害。',options,best,true);
         if (card) yield* this.useVirtual(p,card);
@@ -2715,31 +2715,30 @@ const ZhuLu = (() => {
 
     // Remove the whole cost before resolving triggers. No card used to
     // pay the cost can be selected again during a dying response.
-    *drop(p,list,{message,by,bookOwner,actor=by || p,asUse=false} = {}) {
+    *drop(p,list,{message,by,asBook=false,actor=by || p,asUse=false} = {}) {
       // An opponent may discard a card from this seat. The actor owns the discard.
-      const destination=asUse || bookOwner ? this.discard : this.discardPileFor(actor);
+      const destination=asUse || asBook ? this.discard : this.discardPileFor(actor);
       const lostHand=list.some(c=>p.hand.includes(c));
       const equipment = list.filter(c => p.gear.includes(c));
       const hidden = this.quietPlay || this.hasSilence(p);
-      const poison = hidden || bookOwner ? 0 : list.filter(c => p.hand.includes(c) && c.name === '毒').length;
+      const poison = hidden || asBook ? 0 : list.filter(c => p.hand.includes(c) && c.name === '毒').length;
       for (const c of list) {
         const zone = p.hand.includes(c) ? p.hand : p.gear.includes(c) ? p.gear : p.delays;
         if (hidden) this.conceal(c);
         else if (zone === p.hand) this.concealed.delete(c);
         remove(zone,c);
-        // Books stay face down even to their owner. A virtual equipment card vanishes on leaving play.
+        // Only 文书 stores face-down books. 书室 keeps the revealed comparison card.
         if (c.writing) this.concealed.delete(c);
-        else if (bookOwner) {
+        else if (asBook) {
           this.concealed.set(c,[]);
-          bookOwner.books.push(this.physical(c));
+          p.books.push(this.physical(c));
         } else destination.push(this.physical(c));
       }
       // Snapshot before equipment loss or poison can start a nested resolution.
       // Keep the original animation timing and avoid a second log row for the same cost.
       let notice;
-      if (bookOwner) {
-        const what=bookOwner===p ? '将 '+list.length+' 张手牌' : '弃置'+p.name+'的一张牌并将其';
-        notice=this.event(bookOwner.name+' '+what+'背置为“书”',bookOwner,null,moveCue(p,bookOwner,list.length));
+      if (asBook) {
+        notice=this.event(p.name+' 将 '+list.length+' 张手牌背置为“书”',p,null,moveCue(p,p,list.length));
       } else if (by) {
         const card = list[0];
         notice = this.event(`${by.name} 弃置了${p.name}的「${cardLabel(card)}」`,p,card,moveCue(p,null));
