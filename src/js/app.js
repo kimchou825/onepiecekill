@@ -585,12 +585,14 @@
     const chosen = selected.includes(c);
     const fort=me.fortress.includes(c);
     const stored = fort || me.cargo.includes(c);
+    const cage=game.cageName(me,c);
     const conversion = bartendReply(c) ? '视为酒' :
+      cage==='连营' ? '铁索' : cage==='攻' ? '杀/闪' :
       step.type==='play' && myTurn() && !me.drank && game.canBartend(me,c) ? '酒保' :
       game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
       step.type==='play' && game.canDose(me,c) ? '服毒' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
-    const hint = (me.resting || game.negative===me) && !stored ? (c.name==='连营' ? '重铸' : '禁用') : buddhaHint(c);
+    const hint = (me.resting || game.negative===me) && !stored ? (game.playName(me,c)==='连营' ? '重铸' : '禁用') : buddhaHint(c);
     const convertedClass = conversion === '视为闪' ? ' as-dodge' : conversion==='视为桃' ? ' as-peach' : '';
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
@@ -637,7 +639,7 @@
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
-      const need = [...new Set(step.options.map(c => bartendReply(c) ? '酒保·酒' : game.asDodge(me,c) ? '闪' : game.combatPeach(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
+      const need = [...new Set(step.options.map(c => bartendReply(c) ? '酒保·酒' : game.asDodge(me,c) ? '闪' : game.slashOrDodge(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
       return ['请响应',step.reason + ' · ' + need + (step.options.some(c=>c.writing) ? '（可点文书）' : step.options.some(c=>c.timeCost) ? '（可点时间）' : '')];
     }
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
@@ -668,7 +670,10 @@
     }
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
         game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
-    if (choice.recastOnly) return ['铁索连环','消极 · 此阶段仅可重铸'];
+    if (choice.recastOnly) return ['铁索连环',(me.resting ? '休整' : '消极')+' · 此阶段仅可重铸'];
+    if (!mode && game.cageName(me,c)==='连营') {
+      return ['羽槛 · 铁索连环',choice.reason || (targets.length ? '目标 · '+targets.map(t=>t.name).join('、') : '选择一至两名角色，不选目标可重铸')];
+    }
     if (!mode && game.canDose(me,c)) {
       const loss = game.doseCost(me);
       const cost = loss ? '自己先失去 '+loss+' 体力' : '暗用不扣体力';
@@ -700,7 +705,7 @@
       return ['赠予',t.name+' · '+(blocked ? '战象会弃置赠牌' : equipHint(t,selected[0]))];
     }
     if (!mode && selectedGear) return [cardName(selected[0].name),equipHint(me,selected[0])];
-    if (mode === '赠予' && selected[0].name === '毒') {
+    if (mode === '赠予' && game.handPoison(me,c)) {
       const effect = game.quietPlay ? '寂静 · 暗中赠予，不失去体力' : '公开赠予会失去体力';
       return ['赠予',effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
@@ -711,10 +716,10 @@
     if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛' || mode==='垂击')) {
       return [mode || cardName(c.name),'Room · 无距离和次数限制，伤害改为获得「屠」'];
     }
-    if (!mode && game.combatPeach(me,c)) {
+    if (!mode && game.slashOrDodge(me,c)) {
       const hint = targets.length ? '目标 · '+targets.map(t=>t.name).join('、') :
         choice.max===3 ? '请选择一至三名角色' : '请选择一名高亮角色';
-      return ['桃作杀',hint];
+      return [c.name==='连营' ? '羽槛 · 铁索作杀' : '桃作杀',hint];
     }
     if (!mode && me.skills.includes('庸医') && (choice.healing || c.name==='解毒')) {
       const action = me.poisonMarks ? '先移去1枚“毒”再判定' : '使用时进行「庸医」判定';
@@ -813,13 +818,13 @@
     $('accept').disabled = !ready() && !game.winner;
     $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
     $('accept').textContent = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
-      step.type === 'reply' ? '打出' : mode ? '确认' : selected[0]?.name === '连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
+      step.type === 'reply' ? '打出' : mode ? '确认' : selected.length && game.playName(me,selected[0])==='连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
     if (canSkipCounters) $('pass').textContent = '本次放弃';
-    if (myTurn() && selected.length && !mode && game.combatPeach(me,selected[0])) {
+    if (myTurn() && selected.length && !mode && game.slashOrDodge(me,selected[0])) {
       if (step.type==='play') $('accept').textContent = '当杀使用';
-      if (step.type==='reply') $('accept').textContent = '当'+cardName(step.need)+'打出';
+      if (step.type==='reply') $('accept').textContent = '当'+cardName(step.need)+(step.forced?'使用':'打出');
     }
     if (!mode && myTurn() && step.type==='play' && selected.length && game.canDose(me,selected[0])) {
       $('accept').textContent = '服毒';
@@ -828,7 +833,7 @@
     else if (mode==='信鸽') $('accept').textContent = '确认暗送';
     else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
-    else if (!mode && myTurn() && step.type==='play' && selected.length && cards[selected[0].name].slot) {
+    else if (!mode && myTurn() && step.type==='play' && selected.length && cards[game.playName(me,selected[0])].slot) {
       $('accept').textContent = '装备';
     }
     // Keep the confirmation and cancellation controls distinct from ending the turn.
@@ -1670,7 +1675,10 @@
     }
     const inHand = me?.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
     const dose = c.name==='毒' && me?.skills.includes('服毒') && (inHand || me.cargo.includes(c) && el.closest('#hand'));
-    const info = inHand && game.asDodge(me,c)
+    const cage=inHand && game.cageName(me,c);
+    const info = cage==='连营' ? skillInline('羽槛 · 此牌视为【铁索连环】。'+cards.连营.text) :
+      cage==='攻' ? skillInline('羽槛 · 此牌只能当普通【杀】或【闪】，不能重铸。') :
+      inHand && game.asDodge(me,c)
       ? skillInline(`自陨 · 此牌视为【闪】。${cards.闪.text}`)
       : inHand && c.name === '酒' && game.wineAsPeach(me)
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
@@ -2206,11 +2214,6 @@
 
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
-    {name:'囚徒困境',type:'补充包',heroes:[
-      {name:'缇娜', alias:'黑槛', portrait:'assets/generals/hina.jpg',
-        faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
-        tags:['海军','人类','能力者']}
-    ]},
     {name:'兄弟团圆',after:'囚徒困境',heroes:[
       {name:'蒙奇·D·路飞', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['草帽一伙','人类','能力者']},

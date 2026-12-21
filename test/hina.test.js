@@ -1,0 +1,183 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot}=require('../src/js/game');
+
+const card=(name,suit='♣',rank='7')=>({name,suit,rank});
+function setup(role='忠') {
+  const g=new Game({general:'缇娜',role,random:()=>.32});
+  for (const p of g.players) {
+    p.hand=[];
+    if (p.id) { p.skills=[]; p.hp=p.max=4; }
+  }
+  g.active=g.players[0];
+  g.phase='出牌';
+  g.pile=Array.from({length:20},()=>card('闪','♦'));
+  return [g,...g.players];
+}
+function run(stream,answer=req=>assert.fail('意外询问：'+(req.title || req.reason || req.type))) {
+  let step=stream.next();
+  while (!step.done) step=stream.next(step.value.type==='event' ? null : answer(step.value));
+  return step.value;
+}
+
+test('缇娜在囚徒困境正式选用，普通身份四血、船长五血',()=>{
+  const [,p]=setup();
+  assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.ability,p.gender,p.rarity,p.hp,p.max],
+    ['缇娜','黑槛','囚徒困境','军','特','女','稀有',4,4]);
+  assert.deepEqual(p.tags,['海军','人类','能力者']);
+  assert.deepEqual(p.skills,['羽槛','黑枪']);
+  assert.equal(setup('主')[1].hp,5);
+});
+
+test('羽槛将梅花装备、酒、借刀均当铁索使用，可横置和解除，不触发原效果',()=>{
+  const [g,h,q,r]=setup();
+  const armor=card('藤甲'),wine=card('酒'),borrow=card('借势');
+  h.hand=[armor,wine,borrow];
+  for (const c of h.hand) {
+    assert.equal(g.playName(h,c),'连营');
+    assert.equal(g.plan(h,c).max,2);
+  }
+  run(g.play(h,armor,[q,r]));
+  assert.ok(q.linked && r.linked);
+  assert.deepEqual(h.gear,[]);
+  run(g.play(h,wine,[q]));
+  assert.equal(q.linked,false);
+  assert.ok(!h.drank && !g.hasWine(h));
+  run(g.play(h,borrow,[r]));
+  assert.equal(r.linked,false);
+  assert.deepEqual(g.discard,[armor,wine,borrow]);
+  assert.equal(g.attacks,0);
+});
+
+test('梅花毒摸到、重铸、公开使用和弃置均无毒效，离手恢复原牌',()=>{
+  const [g,h,q]=setup();
+  const poison=card('毒'),use=card('毒'),drop=card('毒');
+  g.pile.push(poison);
+  run(g.drawCards(h,1));
+  assert.deepEqual(h.hand,[poison]);
+  run(g.play(h,poison,[]));
+  assert.equal(h.hand.length,1);
+  assert.equal(g.discard.at(-1),poison);
+  assert.equal(g.playName(h,poison),'毒');
+  h.hand.push(use,drop);
+  run(g.play(h,use,[q]));
+  run(g.drop(h,[drop]));
+  assert.equal(h.hp,4);
+  assert.equal(q.linked,true);
+  const ordinary=card('毒','♠');
+  h.hand.push(ordinary);
+  run(g.drop(h,[ordinary]));
+  assert.equal(h.hp,3);
+});
+
+test('羽槛不能拿梅花杀、无懈、酒响应，用于重铸仍受消极的使用限制',()=>{
+  const [g,h,q]=setup();
+  h.hand=[card('攻'),card('驳令'),card('酒')];
+  for (const need of ['攻','驳令','酒','药']) assert.equal(run(g.reply(h,need,'响应',h)),false);
+  g.negative=h;
+  assert.equal(g.plan(h,h.hand[0]).recastOnly,true);
+  assert.throws(()=>run(g.play(h,h.hand[0],[q])),/目标无效/);
+  run(g.play(h,h.hand[0],[]));
+  assert.equal(h.hand.length,3);
+});
+
+test('其他角色的铁索作普通杀，受次数、距离及防具限制，不可重铸',()=>{
+  const [g,h,q,r,,far]=setup();
+  g.active=q;
+  const chain=card('连营'),second=card('连营','♠');
+  q.hand=[chain,second];
+  assert.equal(g.plan(q,chain).min,1);
+  assert.ok(!g.plan(q,chain).targets.includes(far));
+  assert.throws(()=>run(g.play(q,chain,[])),/目标无效/);
+  r.gear=[card('仁王盾')];
+  assert.ok(!g.plan(q,chain).targets.includes(r));
+  run(g.play(q,chain,[h]));
+  assert.equal(h.hp,3);
+  assert.equal(g.attacks,1);
+  assert.match(g.plan(q,second).reason,/次数/);
+  g.negative=q;
+  assert.ok(!g.plan(q,second).recastOnly);
+  assert.equal(g.discard.at(-1),chain);
+  assert.equal(chain.name,'连营');
+});
+
+test('羽槛对其他角色可当杀或闪打出，借刀受命出杀后仍按杀结算',()=>{
+  const [g,h,q,r]=setup();
+  const pick=req=>req.options[0];
+  q.hand=[card('连营'),card('连营','♠'),card('连营')];
+  assert.ok(run(g.reply(q,'攻','决斗',h),pick));
+  run(g.strike(h,q,'攻',1,card('攻','♦')),pick);
+  assert.equal(q.hp,4);
+  q.gear=[card('青釭剑')];
+  h.hand=[card('借势','♠')];
+  run(g.play(h,h.hand[0],[q,r]),pick);
+  assert.equal(r.hp,3);
+  assert.equal(q.hand.length,0);
+  assert.equal(q.gear.length,1);
+});
+
+test('羽槛只影响手牌，换手、缇娜离场即时失效，虚拟铁索及存牌不受影响',()=>{
+  const [g,h,q]=setup();
+  const c=card('连营','♠');
+  h.hand=[c];
+  assert.equal(g.playName(h,c),'连营');
+  run(g.giveCard(h,q,c,'测试'));
+  assert.equal(g.playName(q,c),'攻');
+  assert.equal(g.playName(q,{name:'连营',writing:true}),'连营');
+  q.cargo.push(q.hand.pop());
+  assert.equal(g.playName(q,c),'连营');
+  q.hand.push(q.cargo.pop());
+  h.alive=false;
+  assert.equal(g.plan(q,c).min,0);
+  assert.equal(g.playName(q,c),'连营');
+  assert.equal(run(g.reply(q,'闪','测试',h)),false);
+});
+
+test('黑枪只改变杀的伤害，普通杀仍受藤甲阻挡，传导不触发藤甲加伤或书室',()=>{
+  const [g,h,q,r]=setup();
+  q.linked=r.linked=true;
+  q.gear=[card('藤甲')];
+  r.gear=[card('藤甲')]; r.skills=['书室']; r.books=[card('闪')];
+  const attack=card('攻','♦');
+  h.hand=[attack];
+  assert.ok(!g.plan(h,attack).targets.includes(q));
+  run(g.strike(h,q,'攻',1,attack));
+  assert.equal(q.hp,4);
+  q.gear=[];
+  run(g.damage(q,h));
+  assert.ok(q.linked && r.linked);
+  run(g.play(h,attack,[q]));
+  assert.deepEqual([q.hp,r.hp,q.linked,r.linked,r.books.length],[2,3,false,false,1]);
+});
+
+test('黑枪不改变火杀、雷杀原属性，刺杀也能传导',()=>{
+  for (const [name,extra] of [['炎攻',1],['雷攻',0],['刺攻',0]]) {
+    const [g,h,q,r]=setup();
+    q.linked=r.linked=true;
+    r.gear=[card('藤甲')];
+    const c=card(name,'♥');
+    h.hand=[c];
+    run(g.play(h,c,[q]));
+    assert.deepEqual([q.hp,r.hp,q.linked,r.linked],[3,3-extra,false,false]);
+  }
+});
+
+test('人机能先用梅花手牌横置敌人，再以普通杀触发黑枪',()=>{
+  const [g,h,q]=setup('反');
+  const r=g.lord;
+  assert.ok(!g.inAttackRange(h,r));
+  const distant=g.players.find(t=>t!==h && t!==r && !g.inAttackRange(h,t));
+  distant.support=5;
+  const chain=card('藤甲'),attack=card('攻','♦');
+  h.hand=[attack,chain];
+  const action=bot(g,{p:h,type:'play'});
+  assert.equal(action.card,chain);
+  assert.ok(action.targets.includes(q));
+  assert.ok(action.targets.includes(r));
+  run(g.play(h,action.card,action.targets));
+  const slash=bot(g,{p:h,type:'play'});
+  assert.equal(slash.card,attack);
+  run(g.play(h,slash.card,slash.targets));
+  assert.equal(r.hp,3);
+});
