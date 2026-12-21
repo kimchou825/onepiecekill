@@ -626,7 +626,7 @@
       藏孤:'选择体力值为 1 或没有手牌的其他角色',
       赎女:`先给 ${half} 张，再给 ${me.hand.length-half} 张 · 已选 ${count}/2 人`,
       藏子:'选择一人回复体力并获得遗留手牌',
-      自陨:seatRequest.skill ? `自伤 ${me.hp-1} 点，火杀 ${me.hp-1} 次，体力上限变为 1` : '可选一名其他角色增加体力上限并回复体力'
+      自陨:seatRequest.skill ? `火杀 ${me.hp-1} 次，可支援一人，再受 ${me.hp-1} 点火伤，上限变为 1` : '可选一名其他角色增加体力上限并回复体力'
     };
     if (promptCard) {
       const action = count ? '转交给'+targets[0].name : me.skills.includes('服毒') ? '保留可用于服毒，或点武将转交' : '点高亮武将安全转交，或保留';
@@ -672,6 +672,11 @@
     }
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
         game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
+    if (!mode && !choice.reason && !choice.min && me.skills.includes('黒槛') && game.playName(me,c)==='连营') {
+      const title=game.cageName(me,c)==='连营' ? '羽槛 · 铁索连环' : '铁索连环';
+      return [title,choice.recastOnly ? '仅可重铸，摸 2 张牌' :
+        targets.length ? '目标 · '+targets.map(t=>t.name).join('、')+'，结算后摸 1 张' : '选择一至两名角色，或重铸摸 2 张牌'];
+    }
     if (choice.recastOnly) return ['铁索连环',(me.resting ? '休整' : '消极')+' · 此阶段仅可重铸'];
     if (!mode && game.cageName(me,c)==='连营') {
       return ['羽槛 · 铁索连环',choice.reason || (targets.length ? '目标 · '+targets.map(t=>t.name).join('、') : '选择一至两名角色，不选目标可重铸')];
@@ -934,7 +939,7 @@
     if (h.derived.length===1) {
       const [skill]=h.derived;
       if (listed.includes(skill)) return current;
-      const origin=skill==='火拳' ? '夺果' : '永生';
+      const origin={火拳:'夺果',屠心:'永生',故友:'欺君'}[skill];
       return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>
         <section class="skill-copy"><b>${skill}</b>${skillText(skill,h)}</section></details>`;
     }
@@ -1534,7 +1539,7 @@
       ${declarationInfo(p)}
       ${gearPanel(p)}
       ${p.darkWaterSkills ? '<p>暗水 · 所有武将技能失效，直到本回合结束。</p>' : ''}
-      ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
+      ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 所有【桃】和【酒】均视为【闪】，包括木牛流马存牌。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
       ${game.negative===p ? '<p>消极 · 此出牌阶段不能使用或打出手牌。</p>' : ''}
       ${game.ghostSuppressed===p ? '<p>炸弹 · 本回合【幽灵】失效。</p>' : ''}
@@ -1593,7 +1598,7 @@
       <h3>回合流程</h3>
       <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。延时锦囊后放先判，武将牌下方的标记从左到右依次判定。每次判定从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
-      <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后的手牌【桃】仍只能当【闪】。</p>
+      <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后，手牌和存牌中的【桃】仍只能当【闪】。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
       <p>多目标锦囊逐人结算【无懈可击】。「本次放弃」只跳过当前询问。「跳过其他人」只跳过这张锦囊对其他角色的无懈和反无懈询问，不消耗手牌。轮到你自己时照常询问。</p>
       <h3>装备区</h3>
@@ -1697,9 +1702,12 @@
     const inHand = me?.hand.includes(c) && el.closest('#hand,.choice-grid,.share-cards');
     const dose = c.name==='毒' && me?.skills.includes('服毒') && (inHand || me.cargo.includes(c) && el.closest('#hand'));
     const cage=inHand && game.cageName(me,c);
-    const info = cage==='连营' ? skillInline('羽槛 · 此牌视为【铁索连环】。'+cards.连营.text) :
+    const chain=inHand && (cage==='连营' || c.name==='连营') && me.skills.includes('黒槛');
+    const info = chain ? skillInline((cage==='连营' ? '羽槛 · 此牌视为【铁索连环】。' : '')+
+      '切换一至两名角色的连环状态。使用后摸一张牌，或不选目标重铸摸两张牌。') :
+      cage==='连营' ? skillInline('羽槛 · 此牌视为【铁索连环】。'+cards.连营.text) :
       cage==='攻' ? skillInline('羽槛 · 此牌只能当普通【杀】或【闪】，不能重铸。') :
-      inHand && game.asDodge(me,c)
+      (inHand || me?.cargo.includes(c)) && game.asDodge(me,c)
       ? skillInline(`自陨 · 此牌视为【闪】。${cards.闪.text}`)
       : inHand && c.name === '酒' && game.wineAsPeach(me)
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')

@@ -36,11 +36,11 @@ function pick(s,option,who,index=0) {
 
 test('萨博在兄弟团圆开放，火拳是整局获得的衍生技',()=>{
   const [,p]=table();
-  assert.deepEqual([p.pack,p.name,p.alias,p.faction,p.hp,p.rarity,p.ability],['兄弟团圆','萨博','炎帝','革',4,'史诗','特']);
+  assert.deepEqual([p.pack,p.name,p.alias,p.faction,p.hp,p.rarity,p.ability],['兄弟团圆','萨博','炎帝','革',3,'史诗','特']);
   assert.deepEqual(p.tags,['革命军','人类','能力者']);
   assert.deepEqual(p.skills,['龙爪','夺果']);
   assert.deepEqual(p.derived,['火拳']);
-  assert.equal(new Game({general:'萨博',role:'主'}).players[0].hp,5);
+  assert.equal(new Game({general:'萨博',role:'主'}).players[0].hp,4);
 });
 
 test('龙爪在实际伤害后弃防具，白银狮子先回血，对方的补牌可立即触发夺果',()=>{
@@ -227,7 +227,7 @@ test('夺果③使用非杀时不占普通杀次数，原牌进弃牌堆，毒�
   const poison=card('毒');
   p.hand=[poison];
   run(g.giveCard(p,t,poison,'供金'),s=>pick(s,'③',t));
-  assert.equal(p.hp,3);
+  assert.equal(p.hp,p.max-1);
   assert.equal(t.hp,4);
   assert.equal(g.attacks,0);
   assert.ok(g.plan(p,card('攻')).targets.includes(t));

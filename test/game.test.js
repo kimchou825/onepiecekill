@@ -121,7 +121,7 @@ test('耗尽后借刀杀人与青龙偃月刀用桃出杀时按普通杀结算',
   assert.equal(g.discard.filter(c=>c.name==='药').length,2);
 });
 
-test('耗尽后鼓舞的酒转桃仍可救人，自陨手牌桃只作闪，木牛中的桃可作杀',()=>{
+test('耗尽后鼓舞的酒转桃仍可救人，自陨手牌和木牛中的桃都只作闪',()=>{
   const prior=setup(),[a,b]=prior.players;
   prior.pile=[card('攻')];prior.top();
   a.skills=['鼓舞'];a.hand=[card('酒')]; b.hp=1;
@@ -133,9 +133,10 @@ test('耗尽后鼓舞的酒转桃仍可救人，自陨手牌桃只作闪，木�
   const stored=card('药'),held=card('药');
   p.cargo=[stored];g.pile=[held];g.draw(p,1);
   assert.match(g.plan(p,held).reason,/视为闪/);
-  assert.equal(exhaust(g.reply(p,'攻','南蛮入侵',q),reply),stored);
+  assert.match(g.plan(p,stored).reason,/视为闪/);
   assert.equal(exhaust(g.reply(p,'攻','南蛮入侵',q),reply),false);
   assert.equal(exhaust(g.reply(p,'闪','万箭齐发',q),reply),held);
+  assert.equal(exhaust(g.reply(p,'闪','万箭齐发',q),reply),stored);
 });
 
 test('庸医判定取走最后一张牌，已发动的桃继续回血，此后不能再用实体桃治疗',()=>{
@@ -1990,7 +1991,7 @@ test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻�
   const attacks=[];
   exhaust(g.activate(p,'自陨',q),req=>{
     if (req.cue?.kind==='attack') {
-      assert.equal(p.hp,1);
+      assert.equal(p.hp,4);
       assert.equal(req.card,null);
       attacks.push(req.cue.name);
     }
@@ -2037,7 +2038,7 @@ test('自陨一点体力时不造成自伤也不出火杀，仍能选择其他�
   assert.deepEqual([q.hp,r.hp,r.max,p.max],[4,5,5,1]);
 });
 
-test('自陨两点体力时自伤一点并使用一张火杀，满体力者只回复一点',()=>{
+test('自陨两点体力时先使用一张火杀后受到一点火伤，满体力者只回复一点',()=>{
   const g=escortGame('忠'), [p,q,r]=g.players;
   p.hp=2;
   exhaust(g.activate(p,'自陨',q),req=>{
@@ -2064,14 +2065,22 @@ test('自陨目标阵亡停止追加火杀，发动者因火焰伤害阵亡则�
   assert.ok(!q.alive);
   assert.equal(p.max,1);
   const h=escortGame(), [owner,other]=h.players;
+  owner.hp=3;
   owner.gear.push(card('藤甲'));
-  exhaust(h.activate(owner,'自陨',other));
-  assert.ok(!owner.alive);
+  const ally=h.players[2];
+  exhaust(h.activate(owner,'自陨',other),req=>{
+    if (req.title==='自陨') {
+      assert.deepEqual([other.hp,owner.hp],[2,3]);
+      return ally;
+    }
+  });
+  assert.deepEqual([ally.hp,ally.max],[5,5]);
+  assert.ok(!owner.alive && !owner.dodgeConversion);
   assert.equal(owner.max,5);
-  assert.equal(other.hp,4);
+  assert.equal(other.hp,2);
 });
 
-test('自陨后新旧桃酒仅在手中视为闪，不能治疗或救援，存牌保留原效果，也能护航',()=>{
+test('自陨后手牌和存牌的桃酒均视为闪，不能治疗或救援，也能护航',()=>{
   const g=escortGame(), [p,q,r]=g.players;
   const peach=card('药'), wine=card('酒'), stored=card('药');
   p.hand.push(peach);
@@ -2083,13 +2092,34 @@ test('自陨后新旧桃酒仅在手中视为闪，不能治疗或救援，存�
   assert.ok(g.plan(p,wine).reason);
   assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
   assert.equal(exhaust(g.reply(p,'药','救援',q),reply),false);
-  p.cargo.push(stored);
-  assert.equal(exhaust(g.reply(p,'药','救援',q),reply),stored);
+  const storedWine=card('酒');
+  p.cargo.push(stored,storedWine);
+  assert.equal(exhaust(g.reply(p,'药','救援',q),reply),false);
+  assert.equal(exhaust(g.reply(p,'药','救援',p),reply),false);
+  assert.equal(exhaust(g.reply(p,'酒','使用',p),reply),false);
   assert.equal(exhaust(g.reply(p,'闪','测试',q),reply),peach);
+  assert.equal(exhaust(g.reply(p,'闪','测试',q),()=>stored),stored);
+  assert.equal(exhaust(g.reply(p,'闪','测试',q),()=>storedWine),storedWine);
   q.gear.push(card('赤兔'));
   assert.equal(exhaust(g.reply(q,'闪','测试',r),req=>req.escort ? wine : req.reason?.includes('可替') ? '发动' : null),wine);
   assert.equal(p.hand.length,0);
-  assert.deepEqual(g.discard.map(c=>c.name),['药','药','酒']);
+  assert.deepEqual(g.discard.map(c=>c.name),['药','药','酒','酒']);
+});
+
+test('自陨的火伤先结算濒死，救活后才降上限并转化桃酒',()=>{
+  const g=escortGame(), [p,q]=g.players;
+  p.hp=2;
+  p.gear.push(card('藤甲'));
+  const wine=card('酒');
+  p.cargo=[wine];
+  exhaust(g.activate(p,'自陨',q),req=>{
+    if (req.type==='reply' && req.need==='药') {
+      assert.deepEqual([q.hp,p.hp,p.max],[3,0,5]);
+      assert.ok(!p.dodgeConversion);
+      return wine;
+    }
+  });
+  assert.deepEqual([p.alive,p.hp,p.max,p.dodgeConversion,p.cargo.length],[true,1,1,true,0]);
 });
 
 test('静和藏限制自陨的目标，船长自陨后不再改变距离',()=>{
@@ -3752,7 +3782,7 @@ test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，�
   assert.deepEqual([p.hand.length,q.hand.length,r.hand.length],[4,1,1]);
 });
 
-test('所有角色怀疑时，仍额外摸一张。获救不计死亡，正确声明保留大话',()=>{
+test('获救不计死亡，猜中首死获得故友，发动后正常摸牌改为三张',()=>{
   const g=nolandGame(), [p,q,r]=g.players;
   makeClaim(g,q,[]);
   r.hp=1;
@@ -3766,8 +3796,13 @@ test('所有角色怀疑时，仍额外摸一张。获救不计死亡，正确�
   exhaust(g.loseHp(r,1,'测试'));
   assert.deepEqual([q.deathOrder,r.deathOrder],[1,2]);
   assert.deepEqual([p.hp,p.max],[5,6]);
-  assert.ok(g.activeDeclaration);
-  exhaust(g.turn(p));
+  assert.equal(g.activeDeclaration,null);
+  assert.deepEqual(p.skills,['欺君','金乡','故友']);
+  let asks=0;
+  exhaust(g.turn(p),req=>{
+    if(req.title==='故友') {asks++;assert.ok(req.optional);return '发动';}
+  });
+  assert.equal(asks,1);
   assert.deepEqual([p.hp,p.hand.length],[5,3]);
 });
 
@@ -4389,16 +4424,24 @@ test('欺君令预言目标失去体力阵亡，仍只结算一次',()=>{
   assert.ok(!owner.skills.includes('大话'));
 });
 
-test('猜中首名阵亡角色只加上限，保留大话，存活相信者后续仍获分牌',()=>{
+test('猜中首死后停止分牌，可放弃故友，跳过摸牌阶段时不询问',()=>{
   const g=nolandGame('忠'), [owner]=g.players;
   const [target,believer,doubter]=g.players.filter(t=>t!==g.lord && t!==owner);
   makeClaim(g,target,[believer]);
   owner.hp=2;
   exhaust(g.die(target,null));
   assert.deepEqual([owner.hp,owner.max,believer.hp,doubter.hand.length],[2,5,4,0]);
-  assert.ok(g.activeDeclaration);
+  assert.equal(g.activeDeclaration,null);
+  assert.ok(owner.skills.includes('故友'));
   exhaust(g.distributeClaim(owner),reply);
-  assert.deepEqual([owner.hand.length,believer.hand.length],[1,1]);
+  assert.deepEqual([owner.hand.length,believer.hand.length],[0,0]);
+  let asks=0;
+  exhaust(g.turn(owner),req=>{if (req.title==='故友') asks++;});
+  assert.equal(asks,1);
+  assert.deepEqual([owner.hand.length,believer.hand.length],[2,0]);
+  owner.delays.push(card('断粮'));
+  exhaust(g.turn(owner),req=>assert.notEqual(req.title,'故友'));
+  assert.equal(owner.hand.length,2);
   exhaust(g.die(doubter,null));
   assert.equal(owner.max,5);
   assert.equal(g.log.filter(e=>e.text.includes('声明应验')).length,1);

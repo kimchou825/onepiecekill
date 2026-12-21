@@ -62,7 +62,7 @@ const ZhuLu = (() => {
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
     黑枪:'锁定技，你【杀】造成的伤害视为属性伤害。',
-    黒槛:'锁定技，你使用【铁索连环】后，摸一张牌。',
+    黒槛:'锁定技，你使用【铁索连环】后，摸一张牌，你重铸【铁索连环】可以摸两张牌。',
     垂击:'每回合限一次，你可以将任意两张手牌当【杀】使用，此【杀】没有距离限制。',
     禁锢:'当你使用【杀】造成伤害后，你可以将一张手牌当【乐不思蜀】对该角色使用，若如此做，你将牌堆最上方一张牌置于自己的判定区，视为对自己使用一张【乐不思蜀】。',
     假投:'当你受到伤害后，你可以摸一张牌，然后交给伤害来源一张牌，若如此做，你变更势力与特征与其相同，你对与你势力与特征完全相同的角色造成的伤害+1。',
@@ -112,13 +112,14 @@ const ZhuLu = (() => {
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
-    自陨: '限定技，出牌阶段，你可以对自己造成X点火焰伤害，然后对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力。\n然后你的体力上限变为1，且你手牌的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
+    自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
     大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
-    欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。然后你失去【大话】。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限。',
+    欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限，获得“故友”。然后你失去“大话”。',
+    故友: '摸牌阶段，你可以多摸一张牌。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
     共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
@@ -166,7 +167,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'蒙布朗·诺兰度', alias:'大话王', portrait:'assets/generals/noland.jpg', highPortrait:true,
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
-    tags:['人类'], ability:'知', rarity:'稀有', skills:['大话','欺君','金乡']
+    tags:['人类'], ability:'知', rarity:'稀有', skills:['大话','欺君','金乡'], derived:['故友']
   });
   generals.push({
     name:'费舍尔·泰格', alias:'英雄泰格', portrait:'assets/generals/tiger.jpg', highPortrait:true,
@@ -283,7 +284,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'萨博', alias:'炎帝', portrait:'assets/generals/sabo.jpg',
-    pack:'兄弟团圆', faction:'革', baseHp:4, gender:'男',
+    pack:'兄弟团圆', faction:'革', baseHp:3, gender:'男',
     tags:['革命军','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['龙爪','夺果'], derived:['火拳']
   });
@@ -1119,7 +1120,6 @@ const ZhuLu = (() => {
     *lastStand(p,target) {
       const x = p.hp-1;
       yield this.event(`${p.name} 发动自陨，X 为 ${x}`,p,null,{kind:'status',label:'自陨'});
-      if (x>0) yield* this.damage(p,p,x,'火');
       // Virtual attacks have no physical suit, cost or normal attack quota.
       for (let i=1; i<=x && p.alive && !this.winner && this.canTarget(p,target); i++) {
         yield this.event(`${p.name} 对${target.name}使用「火杀」（${i}/${x}）`,target,null,attackCue(p,[target],'炎攻'));
@@ -1134,9 +1134,12 @@ const ZhuLu = (() => {
         yield* this.heal(recipient,p,`${recipient.name} 因自陨增加 1 点体力上限，回复 1 点体力`,
           null,{kind:'recover',label:'+1'});
       }
+      if (!p.alive || this.winner) return;
+      if (x>0) yield* this.damage(p,null,x,'火');
+      if (!p.alive || this.winner) return;
       p.dodgeConversion = true;
       p.max = p.hp = 1;
-      yield this.event(`${p.name} 的体力上限变为 1，手牌中的桃、酒均视为闪`,p,null,{kind:'status',label:'上限 1'});
+      yield this.event(`${p.name} 的体力上限变为 1，所有桃、酒均视为闪`,p,null,{kind:'status',label:'上限 1'});
     }
     turnOver(p) {
       if (p.skills.includes('佛陀')) return false;
@@ -1779,7 +1782,7 @@ const ZhuLu = (() => {
     doseCost(p) { return this.quietPlay ? 0 : this.poisonCost(p); }
     wineAsPeach(p) { return p.skills.includes('鼓舞'); }
     asDodge(p,c) {
-      return !!p.dodgeConversion && (c.name === '药' || c.name === '酒') && p.hand.includes(c);
+      return !!p.dodgeConversion && (c.name === '药' || c.name === '酒') && (p.hand.includes(c) || storedCard(p,c));
     }
     combatPeach(p,c) {
       return this.peachesChanged && !c.writing && !c.timeCost && c.name==='药' && !this.asDodge(p,c);
@@ -1840,7 +1843,7 @@ const ZhuLu = (() => {
         if ((p.resting || this.negative===p) && this.playName(p,card)==='连营' && !mode) return {min:0,max:0,targets:[],recastOnly:true};
         return no((p.resting?'休整':this.negative===p?'消极':'大佛')+' · 不能使用或打出这张手牌');
       }
-      if (!mode && this.asDodge(p,card)) return no('自陨 · 这张手牌视为闪，只能在响应时打出');
+      if (!mode && this.asDodge(p,card)) return no('自陨 · 此牌视为闪，只能在响应时打出');
       const name = fruit==='fire' ? '炎攻' : this.playName(p,card,mode);
       const def = cards[name];
       const stored = storedCard(p,card);
@@ -2202,7 +2205,7 @@ const ZhuLu = (() => {
       const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
       yield this.event(statement,target,null,{kind:'status',label:'大话'});
       for (const voter of seats.slice(1)) {
-        const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。猜中时声明者增加1点体力上限。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的【杀】并摸一张牌。';
+        const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。猜中时声明者增加1点体力上限并获得【故友】。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的【杀】并摸一张牌。首名角色阵亡并结算后，声明者失去【大话】。';
         const chance = voter===target ? 0 : threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
         const vote = yield* this.choose(voter,'大话',reason,['相信','怀疑'],this.random()<chance?'相信':'怀疑');
         (vote==='相信' ? believers : doubters).add(voter);
@@ -2243,27 +2246,30 @@ const ZhuLu = (() => {
       const correct = target===dead;
       claim.resolution = {dead,correct};
       if (correct) {
-        if (owner.alive) owner.max++;
-        const reward = owner.alive ? '，'+owner.name+'增加1点体力上限' : '';
-        yield this.event(`欺君 · ${dead.name}第一个阵亡，声明应验${reward}`,owner,null,{kind:'status',label:'欺君'});
-        return;
-      }
-      yield this.event(`欺君 · 预言${target.name}第一个阵亡，实际第一个阵亡的是${dead.name}，声明落空`,owner,null,{kind:'status',label:'欺君'});
-      const affected=this.skillRecipients(owner,this.order(this.active)).filter(t=>believers.has(t) || doubters.has(t));
-      const exempt=yield* this.reflected(owner,'欺君',affected,t=>doubters.has(t));
-      const seats=affected.filter(t=>!exempt.includes(t));
-      for (const t of seats) {
-        if (this.winner) break;
-        if (!t.alive || !doubters.has(t)) continue;
-        if (this.canTarget(t,owner)) {
-          yield this.event(`欺君 · ${t.name}对${owner.name}使用「杀」`,owner,null,attackCue(t,[owner],'攻'));
-          yield* this.attackTargets(t,[owner],'攻',this.attackPower(t),{name:'攻'});
+        if (owner.alive) {
+          owner.max++;
+          this.gainSkill(owner,'故友');
         }
-        if (t.alive && !this.winner) yield* this.drawCards(t,1);
-      }
-      for (const t of seats) {
-        if (this.winner) break;
-        if (believers.has(t) && t.alive) yield* this.loseHp(t,1,'欺君');
+        const reward = owner.alive ? '，'+owner.name+'增加1点体力上限并获得【故友】' : '';
+        yield this.event(`欺君 · ${dead.name}第一个阵亡，声明应验${reward}`,owner,null,{kind:'status',label:'欺君'});
+      } else {
+        yield this.event(`欺君 · 预言${target.name}第一个阵亡，实际第一个阵亡的是${dead.name}，声明落空`,owner,null,{kind:'status',label:'欺君'});
+        const affected=this.skillRecipients(owner,this.order(this.active)).filter(t=>believers.has(t) || doubters.has(t));
+        const exempt=yield* this.reflected(owner,'欺君',affected,t=>doubters.has(t));
+        const seats=affected.filter(t=>!exempt.includes(t));
+        for (const t of seats) {
+          if (this.winner) break;
+          if (!t.alive || !doubters.has(t)) continue;
+          if (this.canTarget(t,owner)) {
+            yield this.event(`欺君 · ${t.name}对${owner.name}使用「杀」`,owner,null,attackCue(t,[owner],'攻'));
+            yield* this.attackTargets(t,[owner],'攻',this.attackPower(t),{name:'攻'});
+          }
+          if (t.alive && !this.winner) yield* this.drawCards(t,1);
+        }
+        for (const t of seats) {
+          if (this.winner) break;
+          if (believers.has(t) && t.alive) yield* this.loseHp(t,1,'欺君');
+        }
       }
       // Keep the general template intact for subsequent matches.
       owner.skills = owner.skills.filter(name=>name!=='大话');
@@ -3861,7 +3867,8 @@ const ZhuLu = (() => {
       } else if (recast) {
         this.recastCards.add(card);
         yield* this.discardCards([this.physical(card)]);
-        yield* this.drawCards(p,1);
+        const cage=p.skills.includes('黒槛');
+        yield* this.drawCards(p,cage ? 2 : 1,cage ? '黒槛' : undefined);
         return;
       } else if (['连营','休整','分粮'].includes(name) || def.replyWith) {
         yield* this.mass(p,name,targets,resolved,unanswerable,exempt);
@@ -4043,7 +4050,10 @@ const ZhuLu = (() => {
         if (yield* this.skippedPhase(p)) extra++;
       } else {
         yield* this.distributeClaim(p);
-        yield* this.drawCards(p,p.skills.includes('人兽') || p.skills.includes('人类') ? 3 : 2);
+        if (!p.alive || this.winner) return;
+        const extraDraw=p.skills.includes('故友') && (yield* this.confirm(p,'故友','摸牌阶段是否多摸一张牌？'));
+        const count=p.skills.includes('人兽') || p.skills.includes('人类') ? 3 : 2;
+        yield* this.drawCards(p,count+Number(extraDraw),extraDraw ? '故友' : undefined);
       }
       if (!p.alive || this.winner) return;
       this.phase = '出牌';

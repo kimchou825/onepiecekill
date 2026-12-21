@@ -47,8 +47,8 @@ test('羽槛将梅花普通锦囊和延时锦囊当铁索使用，可横置、�
   run(g.play(h,borrow,[r]));
   assert.equal(r.linked,false);
   run(g.play(h,supply,[]));
-  assert.equal(h.hand.length,4);
-  assert.equal(g.log.filter(e=>e.text.includes('【黒槛】')).length,3);
+  assert.equal(h.hand.length,5);
+  assert.equal(g.log.filter(e=>e.text.includes('【黒槛】')).length,4);
   assert.deepEqual(g.discard,[counter,delay,borrow,supply]);
   assert.equal(g.playName(h,supply),'断粮');
 });
@@ -86,17 +86,17 @@ test('缇娜使用铁索不会触发御田的烹刑，照常横置并因黒槛�
   assert.ok(g.log.some(e=>e.text.includes('【黒槛】')));
 });
 
-test('黒槛不因重铸或其他角色将铁索当杀而摸牌',()=>{
+test('黒槛重铸一次摸两张，不叠加使用奖励，其他角色将铁索当杀不触发',()=>{
   const [g,h,q]=setup();
   h.hand=[card('连营','♠')];
   run(g.play(h,h.hand[0],[]));
-  assert.equal(h.hand.length,1);
+  assert.equal(h.hand.length,2);
   g.active=q;
   q.hand=[card('连营')];
   run(g.play(q,q.hand[0],[h]),()=>null);
-  assert.equal(h.hand.length,1);
+  assert.equal(h.hand.length,2);
   assert.equal(q.hand.length,0);
-  assert.ok(!g.log.some(e=>e.text.includes('【黒槛】')));
+  assert.equal(g.log.filter(e=>e.text.includes('【黒槛】')).length,1);
 });
 
 test('羽槛保留梅花装备和基本牌原效果，其他花色锦囊不变',()=>{
@@ -138,7 +138,7 @@ test('缇娜可以响应梅花杀和酒，梅花无懈只能作铁索，消极�
   assert.equal(g.plan(h,counter).recastOnly,true);
   assert.throws(()=>run(g.play(h,counter,[q])),/目标无效/);
   run(g.play(h,counter,[]));
-  assert.equal(h.hand.length,1);
+  assert.equal(h.hand.length,2);
 });
 
 test('其他角色的铁索作普通杀，受次数、距离及防具限制，不可重铸',()=>{
