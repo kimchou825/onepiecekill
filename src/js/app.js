@@ -2267,7 +2267,7 @@
       {name:'传次郎【狂死郎】', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
         tags:['和之国','赤鞘九侠','人类']},
       {name:'黑炭大蛇', alias:'黑炭将军', faction:'民', baseHp:8, gender:'男', rarity:'稀有', ability:'知',
-        tags:['和之国','黑炭家','人类','能力者']},
+        tags:['和之国','黑炭家','大蛇','人类','能力者']},
       {name:'加洛特【月狮】', alias:'王之鸟', faction:'民', baseHp:3, gender:'女', rarity:'稀有', ability:'特',
         tags:['毛茸茸公国','火枪队','毛皮族']},
       {name:'贝克慕斯【月狮】', alias:'神秘慕斯', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
