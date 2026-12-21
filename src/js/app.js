@@ -348,7 +348,7 @@
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.toughCount && '硬汉'+p.toughCount, p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -912,7 +912,9 @@
     const seals = h===game?.active && game.buddhaSeals.length ?
       `<p class="form-state">大佛 · ${game.buddhaSeals.map(s=>s.hidden?'暗牌':s.suit+s.rank).join('、')} · 本回合有效</p>` : '';
     const state=h.rumbleCount!==undefined && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
-    const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
+    const listed=h.darkWaterSkills || h.skills;
+    const current=listed.map(name => `<section class="skill-copy"><b>${name}</b>
+      ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
@@ -931,7 +933,7 @@
     if (!h.derived || compact) return seals+state+current;
     if (h.derived.length===1) {
       const [skill]=h.derived;
-      if (h.skills.includes(skill)) return current;
+      if (listed.includes(skill)) return current;
       const origin=skill==='火拳' ? '夺果' : '永生';
       return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>
         <section class="skill-copy"><b>${skill}</b>${skillText(skill,h)}</section></details>`;
@@ -1531,6 +1533,7 @@
       ${p.faceDown ? '<p><b>背面朝上</b> · 若轮到该角色时仍为背面，翻回正面并跳过该回合。</p>' : ''}
       ${declarationInfo(p)}
       ${gearPanel(p)}
+      ${p.darkWaterSkills ? '<p>暗水 · 所有武将技能失效，直到本回合结束。</p>' : ''}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 手牌中的【桃】和【酒】均视为【闪】。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
       ${game.negative===p ? '<p>消极 · 此出牌阶段不能使用或打出手牌。</p>' : ''}
@@ -2232,10 +2235,6 @@
 
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
-    {name:'幻',heroes:[
-      {name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['黑胡子海贼团','人类','能力者']}
-    ]},
     {name:'答案回答',after:'兄弟团圆',heroes:[
       {name:'艾斯【少年】', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['人类','哥亚王国']},

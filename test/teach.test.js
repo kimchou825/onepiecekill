@@ -1,0 +1,237 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,skills}=require('../src/js/game');
+const name='幻·马歇尔·D·蒂奇';
+const card=(name='攻',suit='♥')=>({name,suit,rank:'8'});
+
+function setup() {
+  const g=new Game({general:name,role:'忠',random:()=>.42});
+  for (const p of g.players) {
+    p.hand=[];
+    if (!p.id) continue;
+    p.skills=[]; p.tags=['人类']; p.hp=p.max=4; p.ability='斩';
+  }
+  g.active=g.players[0]; g.phase='出牌';
+  g.pile=Array.from({length:30},()=>card());
+  return [g,...g.players];
+}
+function run(stream,answer=()=>null) {
+  let step=stream.next(),steps=0;
+  while (!step.done) {
+    assert.ok(++steps<300,'结算未结束');
+    const req=step.value;
+    step=stream.next(req.type==='event'?null:answer(req));
+  }
+  return step.value;
+}
+function stab(req) {
+  if (req.title==='背刺') return req.options[0];
+  if (req.type==='take') return {handIndex:0};
+  return null;
+}
+const noStab=req=>assert.notEqual(req.title,'背刺');
+
+test('蒂奇在幻包开放，贼势力三血特属性，暗水自动生效',()=>{
+  const [,p]=setup();
+  assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.hp,p.max,p.rarity,p.ability],
+    [name,'幻','黑胡子','贼',3,3,'史诗','特']);
+  assert.deepEqual(p.tags,['黑胡子海贼团','人类','能力者']);
+  assert.deepEqual(p.skills,['暗水','不眠','背刺']);
+  assert.equal(p.portrait,'assets/generals/teach.jpg');
+  assert.doesNotMatch(skills.暗水,/可令/);
+  assert.equal(new Game({general:name,role:'主'}).players[0].hp,4);
+});
+
+test('暗水按目标分别生效，先封技能后响应，闪避也不解除，装备仍正常生效',()=>{
+  const [g,p,a,b,c]=setup();
+  a.tags.push('能力者'); b.tags.push('能力者');
+  a.skills=['求援','火拳','义愤']; a.delays=[card('围城')]; a.hand=[card('闪')];
+  b.skills=['感化','幽灵']; b.gear=[card('八卦阵')];
+  c.skills=['硬汉'];c.toughCount=1;
+  let dodged=false,armor=false;
+  run(g.attackTargets(p,[a,b,c],'攻',1,card()),req=>{
+    assert.deepEqual(a.skills,[]);
+    assert.deepEqual(b.skills,[]);
+    if(req.need==='闪') {dodged=true;return a.hand[0];}
+    assert.equal(req.title,'八卦阵'); armor=true; return '发动';
+  });
+  assert.ok(dodged && armor);
+  assert.deepEqual([a.hp,b.hp,c.hp],[4,4,2]);
+  assert.deepEqual(c.skills,['硬汉']);
+  assert.deepEqual(a.skills,[]);
+  run(g.attackTargets(p,[a],'攻',1,card()));
+  g.resetTurn();
+  assert.deepEqual(a.skills,['求援','火拳','义愤']);
+  assert.deepEqual(b.skills,['感化','幽灵']);
+});
+
+test('暗水封锁衍生技、怪物与坚城，保留牌和限定技状态，回合结束自动恢复',()=>{
+  const [g,p,t]=setup();
+  t.tags=['能力者']; t.skills=['怪物','坚城','火拳']; t.rumble='怪物';
+  t.used.add('其他'); t.fortress=[card('闪')];
+  const hit=card();
+  p.hand=[hit]; let played=false;
+  run(g.turn(p),req=>{
+    if(req.type==='play' && !played) {played=true;return {card:hit,targets:[t]};}
+    if(req.type==='play') {
+      assert.equal(t.hp,3);
+      assert.deepEqual(t.skills,[]);
+      assert.equal(g.playName(t,card()),'攻');
+    }
+    assert.notEqual(req.need,'闪');
+    return null;
+  });
+  assert.ok(played && t.used.has('其他'));
+  assert.equal(t.fortress.length,1);
+  assert.deepEqual(t.skills,['怪物','坚城','火拳']);
+  assert.equal(g.playName(t,card()),'炎攻');
+});
+
+test('暗水减伤取特属性来源到蒂奇的距离，仅对杀生效，减至零不再传导',()=>{
+  const [g,p,t,far]=setup();
+  p.hp=p.max=10;
+  t.ability=far.ability='特'; p.gear=[card('的卢')];
+  assert.equal(g.distance(t,p),2);
+  assert.equal(g.distance(p,t),1);
+  run(g.damage(p,t,1,'普通',{slash:true}));
+  assert.equal(p.hp,9);
+  p.gear=[]; far.gear=[card('赤兔')];
+  assert.equal(g.distance(far,p),1);
+  p.linked=t.linked=true;
+  run(g.damage(p,far,1,'火',{slash:true}));
+  assert.ok(p.linked && t.linked && p.hp===9 && t.hp===4);
+  run(g.damage(p,far,2,'普通',{slash:true}));
+  run(g.damage(p,t,1));
+  t.ability='打';
+  run(g.damage(p,t,1,'普通',{slash:true}));
+  assert.equal(p.hp,6);
+});
+
+test('不眠拒绝乐和兵粮，包括转移和虚拟牌，允许闪电',()=>{
+  const [g,p,t,u]=setup();
+  for(const key of ['围城','断粮']) {
+    const c=card(key);
+    t.hand=[c];u.delays=[c];
+    assert.ok(!g.canTarget(t,p,key));
+    assert.ok(!g.plan(t,c).targets.includes(p));
+    assert.ok(!g.plan(t,{...c,writing:true}).targets.includes(p));
+    assert.ok(!g.movableDelays(t).some(m=>m.targets.includes(p)));
+  }
+  assert.ok(g.canTarget(t,p,'落雷'));
+});
+
+test('背刺排除本人、获牌者自己的摸牌阶段、休整及攻击范围外，镜世不扩大技能范围',()=>{
+  const [g,p,t,u]=setup();
+  p.hand=[card()];
+  g.active=t; g.phase='摸牌';
+  run(g.drawCards(t,2),noStab);
+  run(g.drawCards(p,1),noStab);
+  u.mirror=p.mirror=true;
+  run(g.drawCards(u,1),noStab);
+  t.resting=true; g.active=u;
+  run(g.drawCards(t,1),noStab);
+  t.resting=false;
+  run(g.drawCards(t,1),stab);
+  assert.equal(t.hp,3);
+  assert.equal(t.backstabRound,g.round);
+});
+
+test('背刺能在自己或他人回合发动，每轮每人一次，拒绝不计次，虚拟杀不占次数',()=>{
+  const [g,p,t,,,,,,u]=setup();
+  p.hand=[card(),card(),card()]; g.attacks=1;
+  run(g.drawCards(t,1));
+  assert.equal(t.backstabRound,undefined);
+  run(g.drawCards(t,2),stab);
+  assert.equal(g.attacks,1);
+  g.resetTurn(); g.active=u;
+  run(g.drawCards(t,1),noStab);
+  run(g.drawCards(u,1),stab);
+  assert.deepEqual([t.hp,u.hp],[3,3]);
+  g.round++;
+  run(g.drawCards(t,1),stab);
+  assert.equal(t.hp,2);
+});
+
+test('背刺弃装备，命中先取判定牌，再由藏子防止伤害',()=>{
+  const [g,p,t]=setup();
+  const cost=card('青釭剑'),delay=card('围城'),gear=card('诸葛连弩');
+  p.gear=[cost]; t.gear=[gear]; t.delays=[delay]; t.skills=['藏子'];
+  run(g.drawCards(t,2),req=>{
+    if(req.type==='take' && req.name==='背刺') {
+      assert.deepEqual(req.visible,[gear,delay]);
+      assert.equal(req.handCount,2);
+      return delay;
+    }
+    if(req.title==='藏子') {
+      assert.deepEqual(p.hand,[delay]);
+      return '发动';
+    }
+    return stab(req);
+  });
+  assert.deepEqual([t.hp,t.timeMarks,t.delays.length],[4,1,0]);
+  assert.ok(g.discard.includes(cost) && g.discard.includes(delay));
+});
+
+test('背刺触发暗水，闪避时不能拿牌，空手无装备不能发动',()=>{
+  const [g,p,t]=setup();
+  t.tags.push('能力者'); t.skills=['感化'];
+  run(g.drawCards(t,1),noStab);
+  p.hand=[card()]; t.hand=[card('闪')];
+  let asks=0;
+  run(g.drawCards(t,1),req=>{
+    if(req.title==='背刺' && req.options[0]==='发动') asks++;
+    if(req.need==='闪') {assert.deepEqual(t.skills,[]);return t.hand[0];}
+    assert.notEqual(req.type,'take');
+    return stab(req);
+  });
+  assert.equal(asks,1);
+  assert.deepEqual([p.hand.length,t.hp],[0,4]);
+  assert.equal(t.backstabRound,g.round);
+});
+
+test('背刺从手牌原始位置拿牌，不能选择武将牌上的牌',()=>{
+  const [g,p,t]=setup();
+  p.hand=[card()];
+  const first=card('酒'),second=card('药'),stored=card('攻');
+  t.hand=[first];t.fortress=[stored];g.pile=[second];
+  run(g.drawCards(t,1),req=>{
+    if(req.type==='take') {
+      assert.equal(req.handCount,2);assert.deepEqual(req.visible,[]);
+      return {handIndex:1};
+    }
+    return stab(req);
+  });
+  assert.deepEqual(p.hand,[second]);
+  assert.deepEqual(t.hand,[first]);
+  assert.deepEqual(t.fortress,[stored]);
+});
+
+test('推心置腹取牌被插入背刺后，按尚有的手牌数交还',()=>{
+  for (const n of [1,2]) {
+    const [g,p,t,u]=setup();
+    g.active=t;p.hand=[card()];u.hand=[card('药'),card('酒')].slice(0,n);
+    run(g.single(t,u,'互市'),req=>{
+      if(req.name==='互市') return u.hand.map((_,handIndex)=>({handIndex}));
+      if(req.type==='multi') {assert.equal(req.count,1);return req.options.slice();}
+      return stab(req);
+    });
+    assert.deepEqual([p.hand.length,t.hand.length,u.hand.length],[1,0,n-1]);
+  }
+});
+
+test('夺果结算中被背刺封技，新获得的火拳直到回合结束才生效',()=>{
+  const [g,p,sabo,t]=setup();
+  g.active=sabo; sabo.tags.push('能力者'); sabo.skills=['夺果'];
+  p.hand=[card()]; t.hand=[card('酒')];
+  run(g.offerFruit(sabo,t),req=>{
+    if(req.type==='take') return {handIndex:0};
+    if(req.title==='背刺' && req.reason?.includes('命中')) return null;
+    if(req.title==='夺果' || req.title==='背刺') return req.options[0];
+    return null;
+  });
+  assert.equal(sabo.hp,3);
+  assert.deepEqual(sabo.skills,[]);
+  g.resetTurn();
+  assert.deepEqual(sabo.skills,['夺果','火拳']);
+});

@@ -26,6 +26,9 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    暗水:'锁定技，当你使用【杀】指定目标后，若对方有“能力者”标签，令其所有技能失效直至回合结束，当你受到【杀】的伤害时，若伤害来源的属性为“特”且与你的距离为1，则此【杀】伤害-1。',
+    不眠:'锁定技，你不能成为【乐不思蜀】、【兵粮寸断】的目标。',
+    背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张【杀】，若此【杀】命中，你可以获得其区域内的一张牌。',
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，若对方装备区里有装备，则你可以弃置其一张牌，然后令其摸一张牌。',
@@ -290,6 +293,12 @@ const ZhuLu = (() => {
     tags:['白胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['火拳','义愤','求援']
   });
+  generals.push({
+    name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', portrait:'assets/generals/teach.jpg',
+    pack:'幻', faction:'贼', baseHp:3, gender:'男',
+    tags:['黑胡子海贼团','人类','能力者'], ability:'特', rarity:'史诗',
+    skills:['暗水','不眠','背刺']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -311,7 +320,8 @@ const ZhuLu = (() => {
   const area = p => [...p.hand, ...p.gear, ...p.delays];
   // Stored cards can be used or played, but are not hand costs or removable equipment.
   const storedCard = (p,c) => p.cargo.includes(c) || p.fortress.includes(c);
-  const playable = p => p.cargo.length || p.fortress.length ? p.hand.concat(p.cargo,p.fortress) : p.hand;
+  const playable = p => p.cargo.length || p.fortress.length ?
+    p.hand.concat(p.cargo,p.darkWaterSkills ? [] : p.fortress) : p.hand;
   const spend = (p,c) => remove(p.fortress.includes(c) ? p.fortress : p.cargo.includes(c) ? p.cargo : p.hand,c);
   const black = suit => suit === '♠' || suit === '♣';
   const slot = (p, key) => p.gear.find(c => cards[c.name].slot === key);
@@ -435,7 +445,20 @@ const ZhuLu = (() => {
       this.record(`${this.lord.name} 亮明船长身份，先行出牌。`);
     }
 
+    gainSkill(p,name) {
+      // An inserted attack may have disabled skills while this effect was resolving.
+      const key=p.darkWaterSkills ? 'darkWaterSkills' : p.tankSkills ? 'tankSkills' : 'skills';
+      p[key]=p[key].concat(name);
+    }
+    restoreDarkWater() {
+      for (const p of this.players) {
+        if (!p.darkWaterSkills) continue;
+        p.skills=p.darkWaterSkills;
+        delete p.darkWaterSkills;
+      }
+    }
     resetTurn() {
+      this.restoreDarkWater();
       this.hurtThisTurn=new Set();
       this.dealtThisTurn=new Set();
       this.openDoor=null;
@@ -568,7 +591,7 @@ const ZhuLu = (() => {
       if (target.alive && !this.winner) yield* this.drawCards(target,3,'永生');
       if (p.alive && !this.winner) {
         this.signal(p,target,true);
-        p.skills=p.skills.concat('屠心');
+        this.gainSkill(p,'屠心');
         yield this.event(p.name+' 获得【屠心】',p,null,{kind:'status',label:'屠心'});
       }
       return true;
@@ -619,7 +642,7 @@ const ZhuLu = (() => {
       return this.canSelect(p,q,name,stored);
     }
     bindingBlocks(q,name) {
-      return (name==='围城' || name==='断粮') && q.skills.includes('缚身');
+      return (name==='围城' || name==='断粮') && (q.skills.includes('缚身') || q.skills.includes('不眠'));
     }
     canSelect(p,q,name,stored=false) {
       if (this.bindingBlocks(q,name)) return false;
@@ -1409,11 +1432,11 @@ const ZhuLu = (() => {
     }
     removeEffects(p) {
       p.slaughterMarks=0;
-      if (p.skills.includes('手术')) {
+      if ((p.darkWaterSkills || p.skills).includes('手术')) {
         this.room=null;
         for (const t of this.players) t.slaughterMarks=0;
       } else if (this.room===p) {
-        this.room=this.living.find(t=>t.skills.includes('手术')) || null;
+        this.room=this.living.find(t=>(t.darkWaterSkills || t.skills).includes('手术')) || null;
         if (this.room) this.record('「Room」回到'+this.room.name+'身上。');
       }
       if (this.silence?.owner === p) this.silence = null;
@@ -1806,6 +1829,7 @@ const ZhuLu = (() => {
     }
     plan(p, card, mode, {door=this.openDoor===p,fruit}={}) {
       const no = reason => ({ reason, min: 0, max: 0, targets: [] });
+      if (p.darkWaterSkills && p.fortress.includes(card)) return no('暗水 · 坚城本回合失效');
       if (mode && !this.modes(p,card).includes(mode)) return no('不能进行此操作');
       if (mode === '木牛流马') return {min:0,max:0,targets:[]};
       if (mode === '赠予' || mode === '信鸽') {
@@ -2648,6 +2672,42 @@ const ZhuLu = (() => {
       if (this.phase==='出牌' && (!this.skipPlay || this.extraPlay) && p!==t && p.alive && t.alive && !t.resting && !this.winner &&
           !this.fruitTargets.has(t) && p.skills.includes('夺果')) yield* this.offerFruit(p,t);
       yield* this.offerOpening(t);
+      yield* this.offerBackstab(t);
+    }
+
+    *offerBackstab(t) {
+      if (!t.alive || t.resting || this.winner || t.backstabRound===this.round ||
+          this.phase==='开局' || this.phase==='结算' ||
+          (this.active===t && this.phase==='摸牌' && !this.skipDraw)) return;
+      const p=this.players.find(q=>q.alive && q.skills.includes('背刺'));
+      if (!p || p===t || !this.inAttackRange(p,t) || !this.canTarget(p,t,'攻')) return;
+      if (this.slashBlocker(p,t,'普通',null,true) && !has(p,'朱雀羽扇')) return;
+      const pool=[...p.hand,...p.gear];
+      if (!pool.length) return;
+      const price=c=>p.gear.includes(c) ? loss(this,p,p,c) :
+        this.handPoison(p,c) && !this.hasSilence(p) && !this.quietPlay ? 10 : value(this,p,c);
+      const best=pool.slice().sort((a,b)=>price(a)-price(b))[0];
+      const worth=threat(this,p,t)>0 && price(best)<=(t.hp<=1 ? 8 : 5);
+      const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用【杀】？';
+      if (!(yield* this.confirm(p,'背刺',prompt,worth))) return;
+      const cost=yield* this.choose(p,'背刺','弃置一张手牌或装备牌，对'+t.name+'使用【杀】。',pool,best,true);
+      if (!cost) return;
+      // Reserve the target before the discard can trigger another gain (卷卷).
+      t.backstabRound=this.round;
+      yield* this.drop(p,[cost],{message:p.name+' 发动【背刺】，弃置一张牌'});
+      if (this.winner || !p.alive || !this.canTarget(p,t,'攻')) return;
+      yield this.event(p.name+' 因【背刺】对'+t.name+'使用「杀」',t,null,attackCue(p,[t],'攻'));
+      yield* this.attackTargets(p,[t],'攻',this.attackPower(p),{name:'攻',backstab:true});
+    }
+
+    *backstabLoot(p,t) {
+      if (!p.alive || !t.alive || this.winner) return;
+      const visible=[...t.gear,...t.delays].filter(c=>!c.writing);
+      if (!t.hand.length && !visible.length) return;
+      const best=removals(this,p,t,visible,t.hand.length)[0];
+      if (yield* this.confirm(p,'背刺','【杀】命中，是否获得'+t.name+'区域内的一张牌？',best.score>0)) {
+        yield* this.take(p,t,'背刺');
+      }
     }
 
     *offerFruit(p,t) {
@@ -2699,8 +2759,8 @@ const ZhuLu = (() => {
       const name=asFire ? '炎攻' : this.playName(p,card);
       const targets=yield* this.chooseUseTargets(p,{name},asFire ? fire : normal,true);
       yield* this.play(p,card,targets,undefined,asFire ? 'fire' : 'use');
-      if (!asFire && !p.skills.includes('火拳') && p.alive && !this.winner) {
-        p.skills=p.skills.concat('火拳');
+      if (!asFire && !(p.darkWaterSkills || p.tankSkills || p.skills).includes('火拳') && p.alive && !this.winner) {
+        this.gainSkill(p,'火拳');
         yield this.event(p.name+' 获得【火拳】，解锁【夺果】选项③',p,null,{kind:'status',label:'火拳'});
       }
     }
@@ -2851,6 +2911,7 @@ const ZhuLu = (() => {
       let dealt;
       try {
         if (muted) {
+          p.tankSkills=prior;
           p.skills=remaining;
           p.tankMuted=true;
           yield this.event(source.name+' 发动【坦克】，'+p.name+'的锁定技在本次伤害结算中失效',p,null,{kind:'status',label:'坦克'});
@@ -2858,7 +2919,8 @@ const ZhuLu = (() => {
         dealt=yield* this.resolveDamage(p,source,n,element,options,chain);
       } finally {
         if (muted) {
-          p.skills=prior;
+          if (!p.darkWaterSkills) p.skills=p.tankSkills;
+          delete p.tankSkills;
           p.tankMuted=false;
         }
       }
@@ -2875,7 +2937,7 @@ const ZhuLu = (() => {
       // Transferred and propagated damage already include the source's modifiers.
       const poison = n>0 && original && source?.skills.includes('残生') ? source.poisonMarks : 0;
       const power = n>0 && source && original ?
-        Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物' && !source.tankMuted) : 0;
+        Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物' && !source.tankMuted && !source.darkWaterSkills) : 0;
       const outgoing=n>0 && original && source?.skills.includes('硬汉') ? source.toughCount : 0;
       const allegiance=n>0 && original && source && source!==p && source.skills.includes('假投') &&
         sameAllegiance(source,p);
@@ -2914,8 +2976,13 @@ const ZhuLu = (() => {
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
       if (!options.ignore && element==='火') n+=p.gear.filter(c=>c.name==='藤甲').length;
+      if (n>0 && options.slash && p.skills.includes('暗水') && source?.ability==='特' && this.distance(source,p)===1) {
+        n--;
+        yield this.event(p.name+' 发动【暗水】，【杀】伤害 -1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 -1'});
+        if (!n) return false;
+      }
       const fur = p.skills.includes('毛皮');
-      const monster=p.rumble==='怪物' && !p.tankMuted;
+      const monster=p.rumble==='怪物' && !p.tankMuted && !p.darkWaterSkills;
       if (fur || monster) {
         n = fur && this.active===p ? 0 : n-Number(fur)-Number(monster);
         if (n<=0) {
@@ -3234,7 +3301,8 @@ const ZhuLu = (() => {
     }
 
     *take(p, target, name, optional = false) {
-      const visible = name==='夺果' ? target.gear.filter(c=>!c.writing) :
+      const visible = name==='背刺' ? [...target.gear,...target.delays].filter(c=>!c.writing) :
+        name==='夺果' ? target.gear.filter(c=>!c.writing) :
         ['寒冰剑','龙爪'].includes(name) ? target.gear.slice() : [...target.gear, ...target.delays];
       const gain = !['拆营','寒冰剑','藏子','龙爪'].includes(name);
       const chosen = yield* this.chooseTargetCards(p,target,name,visible,gain ? '获得' : '弃置',optional,name==='互市' ? 2 : 1);
@@ -3325,6 +3393,11 @@ const ZhuLu = (() => {
           yield* this.forcedStrike(p,q,'可再攻击一次'+q.name);
         }
         return;
+      }
+      // A hit precedes damage prevention. Dodges and armor nullification returned above.
+      if (card?.backstab) {
+        yield* this.backstabLoot(p,q);
+        if (!q.alive || this.winner) return;
       }
       if (has(p,'古锭刀') && !q.hand.length) n++;
       const dealt = yield* this.damage(q,p,n,element,{ignore,ice:has(p,'寒冰剑'),bow:has(p,'麒麟弓'),slash:true,soleCard:soleTarget && name});
@@ -3450,6 +3523,15 @@ const ZhuLu = (() => {
       }
       if (name === '攻' && has(p,'朱雀羽扇') &&
           (yield* this.confirm(p,'朱雀羽扇','将本次普通杀转为火杀？'))) name = '炎攻';
+      // Target designation precedes 求援, defensive skills and all responses, even on a miss.
+      if (p.skills.includes('暗水')) {
+        for (const t of targets) {
+          if (!t.alive || t.darkWaterSkills || !t.tags.includes('能力者')) continue;
+          t.darkWaterSkills=t.tankSkills || t.skills;
+          t.skills=[];
+          yield this.event(p.name+' 发动【暗水】，'+t.name+'的所有技能失效直到本回合结束',t,null,{kind:'status',label:'暗水'});
+        }
+      }
       const appeal=targets.length===1 && !exempt.includes(targets[0]) &&
         (yield* this.offerAppeal(targets[0],p,name));
       if (appeal) targets=[appeal.target];
@@ -3629,7 +3711,9 @@ const ZhuLu = (() => {
           break;
         }
         case '互市': {
-          const count = yield* this.take(p,q,name,true);
+          // An inserted 背刺 can take a newly gained card before the return step.
+          const taken = yield* this.take(p,q,name,true);
+          const count = Math.min(taken,p.hand.length);
           if (!count || !q.alive || !p.alive || this.winner) break;
           const pool = p.hand.slice();
           const suggested = pool.slice().sort(byTransfer(this,p,q)).slice(0,count);
@@ -3872,7 +3956,7 @@ const ZhuLu = (() => {
 
     *resolveDelay(p,c) {
       if (this.bindingBlocks(p,c.name)) {
-        yield this.event(p.name+' 因【缚身】免疫该延时锦囊',p);
+        yield this.event(p.name+' 因【'+(p.skills.includes('不眠')?'不眠':'缚身')+'】免疫该延时锦囊',p);
         if (!c.writing) yield* this.discardCards([this.physical(c)]);
         return;
       }
@@ -3905,6 +3989,7 @@ const ZhuLu = (() => {
       try {
         yield* this.resolveTurn(p);
       } finally {
+        this.restoreDarkWater();
         this.buddhaSeals = [];
         this.wineTargets.clear();
         this.tributePartners.clear();
@@ -3986,7 +4071,7 @@ const ZhuLu = (() => {
       this.phase = '结束';
       if (p.alive && !this.winner) yield* this.offerBinding(p);
       if (p.alive && !this.winner) yield* this.settleSurgery(p);
-      if (p.rumble==='怪物' && p.alive && !this.winner) {
+      if (p.rumble==='怪物' && !p.darkWaterSkills && p.alive && !this.winner) {
         if (p.hand.length) yield* this.drop(p,p.hand.slice(),{message:p.name+' 因怪物弃置所有手牌'});
         yield* this.loseHp(p,1,'怪物');
       }
@@ -4050,7 +4135,7 @@ const ZhuLu = (() => {
 
     *settleSmile(p) {
       const hp=this.smileHp;
-      if (hp!==null && p.hp>hp) yield* this.loseHp(p,p.hp-hp,'笑颜');
+      if (hp!==null && !p.darkWaterSkills && p.hp>hp) yield* this.loseHp(p,p.hp-hp,'笑颜');
     }
 
     settleScores() {
