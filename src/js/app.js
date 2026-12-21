@@ -2108,7 +2108,7 @@
     function tile(name) {
       const h = generals.find(hero=>hero.name===name);
       return `<button data-hero="${name}" aria-label="${name}" title="${name}" aria-haspopup="dialog">
-        <img src="${portraitSrc(h)}" alt="">
+        <img src="${portraitSrc(h)}" alt=""${h.highPortrait ? ' class="high-portrait"' : ''}>
       </button>`;
     }
     function render(role) {
