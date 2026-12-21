@@ -1610,9 +1610,12 @@ test('木牛存牌可在空手时使用，不能重铸、赠予或当作方天�
 function supportGame() {
   const hero = require('../src/js/game').generals.find(h=>h.skills.includes('鼓舞'));
   const g = new Game({general:hero.name,role:'忠',random:seeded(41)});
-  for (const t of g.players) t.hand=[];
+  // Keep random seats from reacting to 服药's health loss or the last hand card.
+  for (const t of g.players) {
+    t.hand=[];
+    if (t.id!==0) t.skills=[];
+  }
   g.active=g.players[1];
-  g.active.skills=[]; // The card user should not trigger a skill when their hand empties.
   g.phase='出牌';
   return g;
 }

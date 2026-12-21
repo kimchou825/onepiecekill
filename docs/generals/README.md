@@ -4,7 +4,7 @@
 
 ## 扩展包
 
-点击包名查看全包资料，点击武将名直达个人条目。当前可选 **28 名**，另有 **10 名**即将推出。
+点击包名查看全包资料，点击武将名直达个人条目。当前可选 **29 名**，另有 **9 名**即将推出。
 
 | 已开放的扩展包 | 可选武将 |
 | --- | --- |
@@ -13,11 +13,12 @@
 | [异世之旅](otherworld-journey.md) | [夏洛特·布蕾](otherworld-journey.md#brulee)、[夏洛特·蒙多尔](otherworld-journey.md#mont-dor)、[田中先生](otherworld-journey.md#tanaka)、[佩罗娜](otherworld-journey.md#perona)、[布鲁诺](otherworld-journey.md#blueno)、[布鲁克](otherworld-journey.md#brook)、[卡彭·贝基](otherworld-journey.md#bege)、[特拉法尔加·罗](otherworld-journey.md#law)、[赛尼奥尔·皮克](otherworld-journey.md#senor-pink)、[光月时](otherworld-journey.md#toki) |
 | [人人果实](human-human.md) | [托尼·托尼·乔巴](human-human.md#chopper)、[战国](human-human.md#sengoku)、[牛鬼丸](human-human.md#gyukimaru)、[蒙奇·D·路飞【五档】](human-human.md#luffy-gear5) |
 | [囚徒困境](prisoners-dilemma.md) | [雷藏](prisoners-dilemma.md#raizo)、[福禄寿](prisoners-dilemma.md#fukurokuju)、[缇娜](prisoners-dilemma.md#hina) |
+| [兄弟团圆](brothers-reunion.md) | [蒙奇·D·路飞](brothers-reunion.md#luffy) |
 
 | 扩展包 | 即将推出的武将 |
 | --- | --- |
 | [幻](phantom.md) | [幻·马歇尔·D·蒂奇](phantom.md#teach) |
-| [兄弟团圆](brothers-reunion.md) | [波特卡斯·D·艾斯](brothers-reunion.md#ace)、[萨博](brothers-reunion.md#sabo)、[蒙奇·D·路飞](brothers-reunion.md#luffy) |
+| [兄弟团圆](brothers-reunion.md) | [波特卡斯·D·艾斯](brothers-reunion.md#ace)、[萨博](brothers-reunion.md#sabo) |
 | [答案回答](answers.md) | [艾斯【少年】](answers.md#young-ace)、[蒙奇·D·路飞【顶上战争】](answers.md#marineford-luffy)、[爱德华·纽盖特](answers.md#newgate)、[斯库亚德](answers.md#squard)、[蒙奇·D·卡普](answers.md#garp)、[卡利·达旦](answers.md#dadan) |
 
 ## 在游戏中查武将

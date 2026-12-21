@@ -1483,6 +1483,7 @@
     const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
     const reach = game.roomTarget(me,p) ? '（手术 · 用牌无距离和次数限制）' :
+      me.skills.includes('橡胶') ? '（橡胶 · 用牌无距离限制）' :
       game.swimReach(me,p) ? '（游泳 · 用牌无距离限制）' :
       game.mirrorReach(me,p) ? '（镜世 · 用牌无距离限制）' : '';
     const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${reach}</dd>` : '';
@@ -2220,15 +2221,13 @@
       {name:'幻·马歇尔·D·蒂奇', alias:'黑胡子', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
         tags:['黑胡子海贼团','人类','能力者']}
     ]},
-    {name:'兄弟团圆',after:'囚徒困境',heroes:[
+    {name:'兄弟团圆',heroes:[
       {name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg', faction:'贼', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
         tags:['白胡子海贼团','人类','能力者']},
       {name:'萨博', alias:'炎帝', portrait:'assets/generals/sabo.jpg', faction:'革', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['革命军','人类','能力者']},
-      {name:'蒙奇·D·路飞', alias:'草帽小子', portrait:'assets/generals/luffy.jpg', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
-        tags:['草帽一伙','人类','能力者']}
+        tags:['革命军','人类','能力者']}
     ]},
-    {name:'答案回答',after:'囚徒困境',heroes:[
+    {name:'答案回答',after:'兄弟团圆',heroes:[
       {name:'艾斯【少年】', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['人类','哥亚王国']},
       {name:'蒙奇·D·路飞【顶上战争】', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'打',

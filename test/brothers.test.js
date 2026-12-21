@@ -1,0 +1,288 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot,generals}=require('../src/js/game');
+
+const name='蒙奇·D·路飞';
+const card=(name='攻',suit='♥',rank='7')=>({name,suit,rank});
+function table(role='主') {
+  const g=new Game({general:name,role,random:()=>0.42});
+  for (const t of g.players) {
+    t.hand=[];
+    if (t.id===0) continue;
+    t.skills=[];
+    t.tags=[];
+    t.ability='斩';
+    t.hp=t.max=4;
+  }
+  g.phase='出牌';
+  g.active=g.players[0];
+  return [g,...g.players];
+}
+function run(stream,pick=()=>null) {
+  let step=stream.next(),n=0;
+  while (!step.done) {
+    assert.ok(++n<300,'结算循环');
+    step=stream.next(step.value.type==='event'?null:pick(step.value));
+  }
+  return step.value;
+}
+
+test('兄弟团圆路飞和五档路飞分别选将，普通身份四血，船长五血',()=>{
+  const [,p]=table('忠');
+  assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.ability,p.rarity,p.hp,p.max],
+    [name,'兄弟团圆','草帽小子','贼','打','稀有',4,4]);
+  assert.deepEqual(p.tags,['草帽一伙','人类','能力者']);
+  assert.deepEqual(p.skills,['橡胶','乱打','草帽']);
+  const gear5=generals.find(h=>h.name===name+'【五档】');
+  assert.ok(gear5.skills.includes('笑颜'));
+  assert.notEqual(p.portrait,gear5.portrait);
+  assert.equal(table()[1].hp,5);
+});
+
+test('橡胶仅解除用牌距离，保留其他目标限制与出杀次数',()=>{
+  const [g,p,q,,,far]=table();
+  far.hand=[card('闪')];
+  assert.equal(g.distance(p,far),4);
+  assert.ok(!g.inAttackRange(p,far));
+  for (const key of ['攻','断粮','夺粮','互市']) assert.ok(g.plan(p,card(key)).targets.includes(far));
+  assert.ok(g.inReach(p).includes(far));
+  far.gear=[card('藤甲')];
+  assert.ok(!g.plan(p,card()).targets.includes(far));
+  g.silence={owner:q,group:[p,q]};
+  assert.ok(!g.plan(p,card('炎攻')).targets.includes(far));
+  g.attacks=1;
+  assert.ok(g.plan(p,card()).reason);
+});
+
+test('橡胶免疫无来源雷伤、雷杀和连环传来的雷伤，火伤与流失照常',()=>{
+  const [g,p,q]=table();
+  run(g.damage(p,null,3,'雷',{trick:true}));
+  run(g.attackTargets(q,[p],'雷攻',1,card('雷攻')));
+  p.linked=q.linked=true;
+  run(g.damage(q,null,1,'雷'));
+  assert.equal(p.hp,p.max);
+  assert.equal(q.hp,q.max-1);
+  run(g.damage(p,null,1,'火'));
+  run(g.loseHp(p,1,'测试'));
+  assert.equal(p.hp,p.max-2);
+});
+
+test('草帽仅船长生效，两个方向每回合各一次，其他草帽成员共用救援次数',()=>{
+  const [g,p,q,r,s]=table();
+  q.tags=r.tags=['草帽一伙'];
+  const helpers=[];
+  const accept=req=>{
+    assert.equal(req.title,'草帽');
+    helpers.push(req.p);
+    return '发动';
+  };
+  q.hp=r.hp=1;
+  run(g.damage(q,s),accept);
+  assert.deepEqual([p.hp,q.hp],[4,1]);
+  run(g.damage(r,s),accept);
+  assert.ok(!r.alive);
+  r.alive=true;
+  r.hp=3;
+  q.hp=3;
+  p.hp=1;
+  run(g.damage(p,s),accept);
+  assert.deepEqual([p.hp,q.hp],[1,2]);
+  p.hand=[card('药')];
+  run(g.damage(p,s),req=>{
+    assert.equal(req.type,'reply');
+    return req.options[0];
+  });
+  assert.deepEqual(helpers,[p,q]);
+  assert.equal(p.hp,1);
+  g.resetTurn();
+  run(g.damage(p,s),accept);
+  assert.equal(q.hp,1);
+  const [other,crew,ally]=table('忠');
+  ally.tags=['草帽一伙'];
+  ally.hp=1;
+  run(other.damage(ally,crew),()=>assert.fail('非船长不能发动草帽'));
+  assert.ok(!ally.alive);
+});
+
+test('橡胶每名打属性来源只检查首次，回合重置，回收实体杀不进弃牌堆',()=>{
+  const [g,p,q,r,s]=table();
+  g.active=q;
+  q.ability=r.ability='打';
+  p.hand=[card('闪'),card('闪')];
+  let prompts=0;
+  const play=(from,claim)=>{
+    const c=card('炎攻');
+    from.hand=[c];
+    run(g.play(from,c,[p]),req=>{
+      if (req.title!=='橡胶') return null;
+      if (req.options[0]==='发动') {
+        prompts++;
+        return claim?'发动':null;
+      }
+      return req.options.find(t=>t.name==='闪');
+    });
+    assert.equal(p.hand.includes(c),!g.discard.includes(c));
+    return p.hand.includes(c);
+  };
+  assert.equal(play(s,true),false);
+  assert.equal(play(q,false),false);
+  assert.equal(play(q,true),false);
+  assert.equal(play(r,true),true);
+  assert.equal(prompts,2);
+  g.resetTurn();
+  assert.equal(play(q,true),true);
+  assert.equal(prompts,3);
+  assert.equal(p.hp,p.max-3);
+});
+
+test('橡胶可弃装备抵消虚拟杀，丈八的两张材料留在弃牌堆',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  q.ability='打';
+  q.gear=[card('丈八蛇矛')];
+  const materials=[card('药'),card('闪')];
+  q.hand=materials.slice();
+  const cost=card('八卦阵');
+  p.gear=[cost];
+  run(g.play(q,q.hand[0],[p],'丈八蛇矛'),req=>req.options[0]);
+  assert.equal(p.hp,p.max);
+  assert.equal(p.hand.length,0);
+  assert.equal(p.gear.length,0);
+  assert.deepEqual(g.discard,[...materials,cost]);
+});
+
+test('借刀杀人中被橡胶获得的杀不触发卷卷，仍视为出杀，保留武器',()=>{
+  const [g,p,q,r,s]=table();
+  g.active=r;
+  q.ability='打';
+  const c=card('攻');
+  q.hand=[c];
+  q.gear=[card('青釭剑')];
+  p.hand=[card('闪')];
+  s.skills=['卷卷'];
+  s.hand=[card('闪')];
+  run(g.single(r,q,'借势',p),req=>{
+    if (req.title==='卷卷') { assert.ok(!req.options.includes(c)); return null; }
+    return req.options[0];
+  });
+  assert.deepEqual(p.hand,[c]);
+  assert.equal(q.gear.length,1);
+  assert.equal(g.discard.includes(c),false);
+});
+
+test('方天多目标杀对路飞无效，其余目标继续结算，回收后不重复弃置',()=>{
+  const [g,p,q,r]=table();
+  g.active=q;
+  q.ability='打';
+  q.gear=[card('方天画戟')];
+  const c=card('攻');
+  q.hand=[c];
+  p.hand=[card('闪')];
+  run(g.play(q,c,[p,r]),req=>req.options[0]);
+  assert.deepEqual(p.hand,[c]);
+  assert.equal(g.discard.includes(c),false);
+  assert.equal(r.hp,r.max-1);
+  assert.equal(p.hp,p.max);
+});
+
+test('乱打可连续消耗手里的杀追击同一人，命中后停止，第一张酒杀不加成后续攻击',()=>{
+  const [g,p,q]=table();
+  g.wineTargets.add(p);
+  const attacks=[card(),card('炎攻'),card('雷攻')];
+  p.hand=attacks.slice();
+  q.hand=[card('闪'),card('闪')];
+  let asks=0;
+  run(g.play(p,p.hand[0],[q]),req=>{
+    if (req.title==='乱打') asks++;
+    if (req.forced) assert.equal(req.other,q);
+    return req.options[0];
+  });
+  assert.equal(asks,2);
+  assert.equal(p.hand.length,0);
+  assert.equal(q.hp,q.max-1);
+  assert.equal(g.attacks,1);
+  assert.equal(p.hp,p.max);
+  for (const c of attacks) assert.equal(g.discard.filter(t=>t===c).length,1);
+});
+
+test('乱打首张未命中不能直接扣血，追击也被防止才可失去体力造成普通伤害',()=>{
+  for (const chase of [true,false]) {
+    const [g,p,q]=table();
+    q.skills=['橡胶'];
+    q.ability='斩';
+    p.hand=chase?[card('雷攻'),card('雷攻')]:[card('雷攻')];
+    let asks=0;
+    run(g.play(p,p.hand[0],[q]),req=>{
+      if (req.title==='乱打') asks++;
+      return req.options[0];
+    });
+    assert.equal(asks,chase?2:0);
+    assert.equal(q.hp,q.max-Number(chase));
+    assert.equal(p.hp,p.max-Number(chase));
+    assert.equal(g.attacks,1);
+  }
+});
+
+test('乱打追击遵守明置防具，其他角色的决斗打出杀不触发',()=>{
+  const [g,p,q]=table();
+  q.gear=[card('藤甲')];
+  q.hand=[card('闪')];
+  p.hand=[card('炎攻'),card('攻'),card('攻')];
+  run(g.play(p,p.hand[0],[q]),req=>{
+    assert.equal(req.need,'闪');
+    return req.options[0];
+  });
+  assert.equal(p.hand.length,2);
+  run(g.single(q,p,'单挑'),req=>{
+    assert.equal(req.type,'reply');
+    return req.options[0];
+  });
+  assert.equal(p.hand.length,1);
+});
+
+test('草帽先结算失去体力造成的濒死，再完成原救援，拒绝不消耗机会',()=>{
+  const [g,p,q,r,s]=table();
+  p.hp=q.hp=1;
+  q.tags=r.tags=s.tags=['草帽一伙'];
+  const asked=[];
+  run(g.damage(q,null),req=>{
+    assert.equal(req.title,'草帽');
+    asked.push(req.p);
+    if (req.p!==p) assert.equal(q.hp,0);
+    return req.p===r?null:'发动';
+  });
+  assert.deepEqual(asked,[p,r,s]);
+  assert.deepEqual([p.hp,q.hp,r.hp,s.hp],[1,1,4,3]);
+  assert.ok(p.alive && q.alive);
+});
+
+test('乱打可放弃继续追击，失去体力时先求救再造成伤害',()=>{
+  const [g,p,q]=table();
+  p.hp=1;
+  p.hand=[card(),card(),card(),card('药')];
+  q.hand=[card('闪'),card('闪')];
+  let saved=false;
+  run(g.play(p,p.hand[0],[q]),req=>{
+    if (req.title==='乱打') return req.options.at(-1);
+    if (req.need==='药') {
+      assert.equal(q.hp,q.max);
+      saved=true;
+    }
+    return req.options[0];
+  });
+  assert.ok(saved && p.alive);
+  assert.equal(p.hp,1);
+  assert.equal(q.hp,q.max-1);
+  assert.deepEqual(p.hand,[card()]);
+});
+
+test('雷杀仍能指定路飞，人机优先选择能造成伤害的杀',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  q.role='反';
+  q.hand=[card('雷攻'),card()];
+  for (const t of g.players.slice(2)) t.alive=false;
+  assert.ok(g.plan(q,q.hand[0]).targets.includes(p));
+  assert.equal(bot(g,{type:'play',p:q}).card.name,'攻');
+});
