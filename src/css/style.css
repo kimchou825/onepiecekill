@@ -2314,9 +2314,9 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .comparison div:last-child b { color:#175745; }
 .comparison p { white-space:pre-line; }
 .comparison .skill-type { color:inherit; }
-.comparison mark { color:#892e18; background:#f1ca8485; font-weight:700; }
+.comparison mark,.tag-change mark { color:#892e18; background:#f1ca8485; font-weight:700; }
 .comparison mark strong { color:inherit; }
-.change-note,.fix-note { margin-top:7px; }
+.change-note,.fix-note,.tag-change { margin-top:7px; }
 .change-note::before { content:'说明'; color:var(--umber); font-weight:700; margin-right:8px; }
 @media (max-width:640px) {
   .comparison { grid-template-columns:1fr; }

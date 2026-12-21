@@ -2162,6 +2162,15 @@
 
   function comparison({name,before,after}) {
     const effect = text=>skillInline(text).replace(/\*\*(.+?)\*\*/g,'<mark>$1</mark>');
+    if (name==='人物标签') {
+      const tags = value=>value.replaceAll('**','').split('/').map(s=>s.trim()).filter(Boolean);
+      const oldTags = tags(before), newTags = tags(after);
+      const changes = [
+        ...newTags.filter(t=>!oldTags.includes(t)).map(t=>`新增<mark>「${t}」</mark>标签`),
+        ...oldTags.filter(t=>!newTags.includes(t)).map(t=>`移除<mark>「${t}」</mark>标签`)
+      ];
+      return changes.map(line=>`<p class="tag-change">${line}</p>`).join('');
+    }
     if (name==='体力上限' || name==='初始体力') {
       const life = value=>{
         const [initialHp,baseHp=initialHp] = value.split('/').map(Number);
