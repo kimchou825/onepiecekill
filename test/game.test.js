@@ -874,6 +874,8 @@ test('三人残局可标记两名反贼，两人仍能对船长用杀，整组�
   for (const t of rest) t.alive=false;
   p.hp=2;
   q.role=r.role='反';
+  // 隔离随机选将带来的【反射】，这里只测试寂静的连续选人和攻击范围。
+  for (const t of [q,r]) t.skills=t.skills.filter(skill=>skill!=='反射');
   assert.deepEqual(g.silenceGroups(p),[[q],[q,r],[r]]);
   exhaust(g.offerSilence(p),req=>bot(g,req));
   assert.deepEqual(g.silence.group,[p,q,r]);

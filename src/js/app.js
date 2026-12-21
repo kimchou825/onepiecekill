@@ -396,7 +396,7 @@
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
-    return `<span class="general ${faction[p.faction]}${p.portrait ? ' has-portrait' : ''}">
+    return `<span class="general ${faction[p.faction] || 'unaffiliated'}${p.portrait ? ' has-portrait' : ''}">
       <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
         ${p.portrait ? `<img alt="" draggable="false" src="${portraitSrc(p)}">` : icon('cloud-border')}
       </span>
@@ -405,7 +405,7 @@
       ${p.linked ? '<svg class="chain-mark" aria-hidden="true"><use href="#chain-mark"/></svg>' : ''}
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
-      <span class="flag">${icon('seal-rim')}<span>${p.faction}</span></span>
+      <span class="flag">${icon('seal-rim')}<span>${p.faction || '无'}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
       ${p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
@@ -431,7 +431,7 @@
       targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const indicators=seatMarks(p), delays=delayNames(p);
-    const label = [p.name,p.faction,seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
+    const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
@@ -562,7 +562,7 @@
     const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
-    const virtual = c.bindingCost ? '缚身' : c.timeCost ? '时间' : c.musician ? '乐师' : c.writing ? '文书' : c.freedom ? '自由' : '';
+    const virtual = c.delaySkill || (c.timeCost ? '时间' : c.musician ? '乐师' : c.writing ? '文书' : c.freedom ? '自由' : '');
     return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${virtual ? c.name : c.id}" data-virtual="${virtual}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
@@ -708,7 +708,7 @@
       const effect = c.name==='毒' ? '暗送毒，不失去体力' : '暗送【'+cardName(c.name)+'】';
       return [mode,effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
-    if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛')) {
+    if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛' || mode==='垂击')) {
       return [mode || cardName(c.name),'Room · 无距离和次数限制，伤害改为获得「屠」'];
     }
     if (!mode && game.combatPeach(me,c)) {
@@ -724,6 +724,7 @@
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
     if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
+    if (mode === '垂击') return [mode,'无距离限制，选择目标后再选第二张手牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
@@ -738,7 +739,7 @@
     return [cardName(selected[0].name),cards[selected[0].name].text];
   }
   function previewAttack() {
-    if (seatRequest || !targets.length || (mode && !['丈八蛇矛','朱雀羽扇'].includes(mode))) return;
+    if (seatRequest || !targets.length || (mode && !['丈八蛇矛','朱雀羽扇','垂击'].includes(mode))) return;
     const name = game.playName(me,selected[0],mode);
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
@@ -897,7 +898,7 @@
     const state=h.rumbleCount!==undefined && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
     const current=h.skills.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      ${(name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${(name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
       ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
       ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
@@ -1478,7 +1479,7 @@
       game.swimReach(me,p) ? '（游泳 · 用牌无距离限制）' :
       game.mirrorReach(me,p) ? '（镜世 · 用牌无距离限制）' : '';
     const distance = p.alive && me.alive && p!==me ? `<dt>距离</dt><dd>${game.distance(me,p)}${game.claimFixesDistance(me,p)?'（大话）':''}${reach}</dd>` : '';
-    modal(p.name+' · '+p.faction+' · '+p.gender,`
+    modal(p.name+' · '+(p.faction || '无势力')+' · '+p.gender,`
       <div class="profile">
         ${general(p,true)}
         <div class="bio">
@@ -1522,7 +1523,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
-      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing || c.timeCost || c.bindingCost ? c.name : c.id}" data-virtual="${c.bindingCost ? '缚身' : c.timeCost ? '时间' : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '') {
@@ -1594,8 +1595,8 @@
       <p id="art-status" role="status">已配置 ${art.size} 种牌图。</p>
     `);
   }
-  function reviewCard(id,timeName,bindingName) {
-    const c = bindingName ? {...deck[id],name:bindingName,gift:false,bindingCost:deck[id]} : timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
+  function reviewCard(id,timeName,delaySkill) {
+    const c = delaySkill ? {...deck[id],name:'围城',gift:false,delaySkill,delayCost:deck[id]} : timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
     if (!c) return `<span class="back" role="img" aria-label="暗牌">${icon('crest')}</span>`;
     return `<button class="review-card" aria-label="查看${cardName(c.name)} ${c.suit}${c.rank}牌效">${face(c)}</button>`;
   }
@@ -1626,7 +1627,7 @@
       $('previous').disabled = i===0;
       $('next').disabled = $('latest').disabled = i===last;
       $('review-focus').innerHTML = `
-        ${entry.cardId!==undefined ? reviewCard(entry.cardId,entry.timeName,entry.bindingName) : ''}
+        ${entry.cardId!==undefined ? reviewCard(entry.cardId,entry.timeName,entry.delaySkill) : ''}
         <div><div class="review-meta"><b>第 ${entry.round} 轮 · ${entry.phase}</b><span>${i+1} / ${entries.length}</span></div>
         <small>${tableText(entry.turn)} 的回合</small>
         <p>${tableText(entry.summary || entry.text)}</p>
@@ -2206,9 +2207,6 @@
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'囚徒困境',type:'补充包',heroes:[
-      {name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
-        faction:'贼', baseHp:3, gender:'男', rarity:'稀有', ability:'打',
-        tags:['凯多海贼团','御庭番众','大蛇','和之国','人类']},
       {name:'缇娜', alias:'黑槛', portrait:'assets/generals/hina.jpg',
         faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
         tags:['海军','人类','能力者']}

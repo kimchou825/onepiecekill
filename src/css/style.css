@@ -237,6 +237,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .seat3 { left: 69%; }
 .seat4 { left: 50%; }
 .seat5 { left: 31%; }
+.unaffiliated { --banner: #535c60; --deep: #20292c; --wash: #849295; }
 .navy { --banner: #265583; --deep: #12263f; --wash: #6989ac; }
 .raider { --banner: #a63120; --deep: #471714; --wash: #bd7359; }
 .civil { --banner: #846221; --deep: #48310d; --wash: #ba994b; }
