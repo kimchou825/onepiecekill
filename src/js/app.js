@@ -2244,17 +2244,17 @@
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'答案回答',after:'兄弟团圆',heroes:[
-      {name:'艾斯【少年】', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
+      {name:'艾斯【少年】', portrait:'assets/generals/young_ace.jpg', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['人类','哥亚王国']},
-      {name:'蒙奇·D·路飞【顶上战争】', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
+      {name:'蒙奇·D·路飞【顶上战争】', portrait:'assets/generals/marineford_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
         tags:['人类','草帽一伙','能力者']},
-      {name:'爱德华·纽盖特', alias:'白胡子', faction:'贼', baseHp:6, gender:'男', rarity:'史诗', ability:'斩',
+      {name:'爱德华·纽盖特', portrait:'assets/generals/newgate.jpg', alias:'白胡子', faction:'贼', baseHp:6, gender:'男', rarity:'史诗', ability:'斩',
         tags:['人类','白胡子海贼团','能力者']},
-      {name:'斯库亚德', alias:'大涡蜘蛛', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'斩',
+      {name:'斯库亚德', portrait:'assets/generals/squard.jpg', alias:'大涡蜘蛛', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'斩',
         tags:['人类','白胡子海贼团']},
-      {name:'蒙奇·D·卡普', alias:'铁拳', faction:'军', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
+      {name:'蒙奇·D·卡普', portrait:'assets/generals/garp.jpg', alias:'铁拳', faction:'军', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
         tags:['人类','海军']},
-      {name:'卡利·达旦', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',
+      {name:'卡利·达旦', portrait:'assets/generals/dadan.jpg', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',
         tags:['人类','哥亚王国']}
     ]}
   ];

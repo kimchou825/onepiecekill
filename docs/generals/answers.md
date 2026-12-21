@@ -17,37 +17,37 @@
 
 ## 艾斯【少年】
 
-火拳 · 男 · 稀有 · 人类 / 哥亚王国 · 立绘暂无
+火拳 · 男 · 稀有 · 人类 / 哥亚王国 · [查看插画](../../assets/generals/young_ace.jpg)
 
 <a id="marineford-luffy"></a>
 
 ## 蒙奇·D·路飞【顶上战争】
 
-草帽小子 · 男 · 史诗 · 人类 / 草帽一伙 / 能力者 · 立绘暂无
+草帽小子 · 男 · 史诗 · 人类 / 草帽一伙 / 能力者 · [查看插画](../../assets/generals/marineford_luffy.jpg)
 
 <a id="newgate"></a>
 
 ## 爱德华·纽盖特
 
-白胡子 · 男 · 史诗 · 人类 / 白胡子海贼团 / 能力者 · 立绘暂无
+白胡子 · 男 · 史诗 · 人类 / 白胡子海贼团 / 能力者 · [查看插画](../../assets/generals/newgate.jpg)
 
 <a id="squard"></a>
 
 ## 斯库亚德
 
-大涡蜘蛛 · 男 · 稀有 · 人类 / 白胡子海贼团 · 立绘暂无
+大涡蜘蛛 · 男 · 稀有 · 人类 / 白胡子海贼团 · [查看插画](../../assets/generals/squard.jpg)
 
 <a id="garp"></a>
 
 ## 蒙奇·D·卡普
 
-铁拳 · 男 · 史诗 · 人类 / 海军 · 立绘暂无
+铁拳 · 男 · 史诗 · 人类 / 海军 · [查看插画](../../assets/generals/garp.jpg)
 
 <a id="dadan"></a>
 
 ## 卡利·达旦
 
-山贼 · 女 · 史诗 · 人类 / 哥亚王国 · 立绘暂无
+山贼 · 女 · 史诗 · 人类 / 哥亚王国 · [查看插画](../../assets/generals/dadan.jpg)
 
 ---
 
