@@ -316,10 +316,7 @@
     return text;
   }
   function nameplate(name) {
-    const chars = [...name];
-    const tail = name.endsWith('】') ? 6 : 4;
-    const letters = chars.length <= 5+tail ? chars : [...chars.slice(0,4),'…',...chars.slice(-tail)];
-    const line = letters.map(ch=>{
+    const line = [...name].map(ch=>{
       const style = separator(ch) ? 'separator' : '【】'.includes(ch) ? 'bracket' : '';
       return `<i${style ? ' class="'+style+'"' : ''}>${ch}</i>`;
     }).join('');

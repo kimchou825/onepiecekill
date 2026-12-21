@@ -438,7 +438,9 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   transform:rotate(45deg); background:#f0d28b; box-shadow:0 0 0 1px #704424;
 }
 .name-lines:has(:nth-child(7)) i { transform:scaleY(.88); }
+.name-lines:has(:nth-child(10)) { font-size:min(1em,10cqw); }
 @container (max-width: 80px) {
+  .name-lines:has(:nth-child(10)) { font-size:min(1em,12cqw); }
   .name-lines:has(:nth-child(8)) i { transform:scaleY(.74); }
 }
 .self-stamp, .fallen {
