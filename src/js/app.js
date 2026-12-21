@@ -107,7 +107,7 @@
     if (gameBoard.hidden || panel.open || quickMark.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (['寂静','橘园','共处','解放','供金','手术','托志'].includes(step.title)) return askSkill();
+      if (['寂静','橘园','共处','解放','供金','手术','托志','缚身'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -562,7 +562,7 @@
     const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
-    const virtual = c.timeCost ? '时间' : c.musician ? '乐师' : c.writing ? '文书' : c.freedom ? '自由' : '';
+    const virtual = c.bindingCost ? '缚身' : c.timeCost ? '时间' : c.musician ? '乐师' : c.writing ? '文书' : c.freedom ? '自由' : '';
     return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${virtual ? c.name : c.id}" data-virtual="${virtual}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
@@ -611,6 +611,7 @@
       消极:'选择其他角色，弃一张手牌并交给其一枚灵',
       炸弹:'弃置 1 枚灵，本回合幽灵失效，造成 1 点火焰伤害',
       供金:'选择攻击范围内一名有牌的其他角色',
+      缚身:'失去 1 点体力，对本回合受过伤害的一人使用【乐不思蜀】',
       书室:'选择有手牌的其他角色拼点',
       夺刀:'选择有手牌且武器对你可见的其他角色拼点',
       隐居:'选择一名其他角色猜测真实花色',
@@ -1377,7 +1378,7 @@
     if (step.options[0]?.name && cards[step.options[0].name]) {
       const choices = step.options.map((c,i)=>{
         const owner = game.players.find(t=>t.delays.includes(c));
-        const caption = c.writing ? writingCaption(c) : owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
+        const caption = step.title==='忍术' ? (i ? '替换判定' : '保留原判定') : c.writing ? writingCaption(c) : owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
         return cardOption('pick',i,c,caption);
       });
       cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
@@ -1521,7 +1522,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
-      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing || c.timeCost || c.bindingCost ? c.name : c.id}" data-virtual="${c.bindingCost ? '缚身' : c.timeCost ? '时间' : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '') {
@@ -1593,8 +1594,8 @@
       <p id="art-status" role="status">已配置 ${art.size} 种牌图。</p>
     `);
   }
-  function reviewCard(id,timeName) {
-    const c = timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
+  function reviewCard(id,timeName,bindingName) {
+    const c = bindingName ? {...deck[id],name:bindingName,gift:false,bindingCost:deck[id]} : timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
     if (!c) return `<span class="back" role="img" aria-label="暗牌">${icon('crest')}</span>`;
     return `<button class="review-card" aria-label="查看${cardName(c.name)} ${c.suit}${c.rank}牌效">${face(c)}</button>`;
   }
@@ -1625,7 +1626,7 @@
       $('previous').disabled = i===0;
       $('next').disabled = $('latest').disabled = i===last;
       $('review-focus').innerHTML = `
-        ${entry.cardId!==undefined ? reviewCard(entry.cardId,entry.timeName) : ''}
+        ${entry.cardId!==undefined ? reviewCard(entry.cardId,entry.timeName,entry.bindingName) : ''}
         <div><div class="review-meta"><b>第 ${entry.round} 轮 · ${entry.phase}</b><span>${i+1} / ${entries.length}</span></div>
         <small>${tableText(entry.turn)} 的回合</small>
         <p>${tableText(entry.summary || entry.text)}</p>
@@ -2202,13 +2203,9 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
-  // Preview packs belong only to the library, outside the playable and statistics rosters.
+  // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
-    {name:'囚徒困境',after:'人人果实',type:'补充包',heroes:[
-      // 拼接立绘排在前两格，双列图鉴也能同排显示。
-      {name:'雷藏', alias:'雾之雷藏', portrait:'assets/generals/raizo.jpg',
-        faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['和之国','佐乌','人类','赤鞘九侠']},
+    {name:'囚徒困境',type:'补充包',heroes:[
       {name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
         faction:'贼', baseHp:3, gender:'男', rarity:'稀有', ability:'打',
         tags:['凯多海贼团','御庭番众','大蛇','和之国','人类']},
@@ -2216,7 +2213,7 @@
         faction:'军', baseHp:4, gender:'女', rarity:'稀有', ability:'特',
         tags:['海军','人类','能力者']}
     ]},
-    {name:'兄弟团圆',after:'人人果实',heroes:[
+    {name:'兄弟团圆',after:'囚徒困境',heroes:[
       {name:'蒙奇·D·路飞', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['草帽一伙','人类','能力者']},
       {name:'萨博', alias:'炎帝', faction:'革', baseHp:3, gender:'男', rarity:'史诗', ability:'特',

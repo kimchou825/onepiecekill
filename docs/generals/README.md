@@ -22,7 +22,7 @@
 - [燃烧生命](burning-life.md) · 武将资料、技能与结算问答
 - [异世之旅](otherworld-journey.md) · 布蕾、蒙多尔、田中先生、佩罗娜、布鲁诺、布鲁克、卡彭·贝基、特拉法尔加·罗、赛尼奥尔·皮克、光月时已开放选用
 - [人人果实](human-human.md) · 武将资料、技能与结算问答
-- [囚徒困境](prisoners-dilemma.md) · 补充包即将推出，查看三位角色立绘
+- [囚徒困境](prisoners-dilemma.md) · 雷藏已开放选用，福禄寿、缇娜即将推出
 - [兄弟团圆](brothers-reunion.md) · 扩展包即将推出，立绘暂无
 
 ## 牌的范围
