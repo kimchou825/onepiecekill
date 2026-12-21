@@ -62,4 +62,4 @@ git diff --check          # 检查改动中的空白字符
 node scripts/build.js     # 将当前版本打包成单文件「沧海争锋.html」
 ```
 
-[项目结构与发布流程](docs/development.md) · [战绩后台部署与维护](docs/community.md)
+[全部文档](docs/README.md) · [项目结构与发布流程](docs/development.md) · [战绩后台部署与维护](docs/community.md)

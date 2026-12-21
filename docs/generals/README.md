@@ -1,32 +1,58 @@
 # 武将图鉴
 
-[返回项目首页](../../README.md)
-
-在「角色图鉴」里点开武将，默认展开技能原文。点击「调整记录」「Q&A」或「胜率」可分别查看改动、按技能分组的结算问答，以及综合和四种身份的战绩。关闭弹窗后回到武将详情。
-
-「参考梯度」按综合、船长、忠臣、反贼、内奸分别列出武将的档位，与图鉴的梯度榜一致。未上榜的角色显示「待评」。
-
-梯度榜基于 28 名武将随机入座的 40,000 局模拟（种子 825000 至 864999）。【烹刑】加强后（规则版本 `cacf7dc00b52`），按原阵容和座次重跑幻·光月御田出场的 11,621 局，合并其余对局后重评御田的五项梯度。缇娜沿用 `752239b` 的档位，其余 26 名武将沿用 `ec72c0c` 的档位。
-
-先在各身份内分别将胜率、场均得分换算成距平均值的标准差数，再按 60% 和 40% 加权。综合榜取四个身份的加权结果平均值。各榜分别分档，同档不分先后。模拟结果不计入玩家战绩。
-
-图鉴里的胜率取自本机个人战绩。从「对局数据分析」点开武将时，胜率沿用排行榜当前的数据来源、座位和对局范围。
-
-## 调整记录
-
-在游戏首页打开「角色图鉴」，点「武将调整记录」可查看所有武将的改动。日期从新到旧，同一天按加强、削弱、平调、Bug 修复排列，同类武将沿用图鉴顺序。每位武将先列属性，再按详情页的技能顺序列出改动。
-
-[记录源文件](../../src/js/hero-history.js) 随游戏版本一同保存在 Git 中，日期按北京时间计算。同一武将一天只记一次，从首次修改前对照到当天最终效果。每位武将每天只有一个总体评价，按整套技能的变化判断。若同一天既有加强又有削弱，以对武将影响更大的改动为准，得失相当时归为平调。只有修复时归为 Bug 修复。筛选按总体评价展示当天的完整记录。加强、削弱、平调按技能或属性对照调整前后的效果，标出改动的字句。Bug 修复只写简短说明。人机相关调整不计入记录。
+[文档导航](../README.md) · [项目首页](../../README.md) · [对局指南](../play.md) · [战绩与计分](../stats.md)
 
 ## 扩展包
 
-- [幻](phantom.md) · 幻·光月御田已开放选用，[幻·马歇尔·D·蒂奇](phantom.md#teach)即将推出
-- [燃烧生命](burning-life.md) · 武将资料、技能与结算问答
-- [异世之旅](otherworld-journey.md) · 布蕾、蒙多尔、田中先生、佩罗娜、布鲁诺、布鲁克、卡彭·贝基、特拉法尔加·罗、赛尼奥尔·皮克、光月时已开放选用
-- [人人果实](human-human.md) · 武将资料、技能与结算问答
-- [囚徒困境](prisoners-dilemma.md) · 武将资料、技能与结算问答
-- [兄弟团圆](brothers-reunion.md) · 扩展包即将推出，已公开艾斯、萨博、路飞的三连立绘
-- [答案回答](answers.md) · 六名武将即将推出，立绘暂无
+点击包名查看全包资料，点击武将名直达个人条目。当前可选 **28 名**，另有 **10 名**即将推出。
+
+| 已开放的扩展包 | 可选武将 |
+| --- | --- |
+| [幻](phantom.md) | [幻·光月御田](phantom.md#oden) |
+| [燃烧生命](burning-life.md) | [唐吉诃德·罗西南迪](burning-life.md#rosinante)、[文斯莫克·索拉](burning-life.md#sora)、[佩德洛](burning-life.md#pedro)、[波特卡斯·D·露玖](burning-life.md#rouge)、[贝尔梅尔](burning-life.md#bellemere)、[希鲁鲁克](burning-life.md#hiriluk)、[乙姬](burning-life.md#otohime)、[蒙布朗·诺兰度](burning-life.md#noland)、[费舍尔·泰格](burning-life.md#tiger)、[霜月康家](burning-life.md#yasuie) |
+| [异世之旅](otherworld-journey.md) | [夏洛特·布蕾](otherworld-journey.md#brulee)、[夏洛特·蒙多尔](otherworld-journey.md#mont-dor)、[田中先生](otherworld-journey.md#tanaka)、[佩罗娜](otherworld-journey.md#perona)、[布鲁诺](otherworld-journey.md#blueno)、[布鲁克](otherworld-journey.md#brook)、[卡彭·贝基](otherworld-journey.md#bege)、[特拉法尔加·罗](otherworld-journey.md#law)、[赛尼奥尔·皮克](otherworld-journey.md#senor-pink)、[光月时](otherworld-journey.md#toki) |
+| [人人果实](human-human.md) | [托尼·托尼·乔巴](human-human.md#chopper)、[战国](human-human.md#sengoku)、[牛鬼丸](human-human.md#gyukimaru)、[蒙奇·D·路飞【五档】](human-human.md#luffy-gear5) |
+| [囚徒困境](prisoners-dilemma.md) | [雷藏](prisoners-dilemma.md#raizo)、[福禄寿](prisoners-dilemma.md#fukurokuju)、[缇娜](prisoners-dilemma.md#hina) |
+
+| 扩展包 | 即将推出的武将 |
+| --- | --- |
+| [幻](phantom.md) | [幻·马歇尔·D·蒂奇](phantom.md#teach) |
+| [兄弟团圆](brothers-reunion.md) | [波特卡斯·D·艾斯](brothers-reunion.md#ace)、[萨博](brothers-reunion.md#sabo)、[蒙奇·D·路飞](brothers-reunion.md#luffy) |
+| [答案回答](answers.md) | [艾斯【少年】](answers.md#young-ace)、[蒙奇·D·路飞【顶上战争】](answers.md#marineford-luffy)、[爱德华·纽盖特](answers.md#newgate)、[斯库亚德](answers.md#squard)、[蒙奇·D·卡普](answers.md#garp)、[卡利·达旦](answers.md#dadan) |
+
+## 在游戏中查武将
+
+在首页打开「角色图鉴」，可按武将名、称号、技能或标签搜索，也可以按势力筛选。点开武将后可查看技能原文。已开放的武将可直接点「自定义模式选用」。
+
+| 想查什么 | 入口 |
+| --- | --- |
+| 伤害、判定或技能互动如何结算 | 武将详情 → Q&A |
+| 不同身份下的表现 | 图鉴 → 梯度榜，或查看详情中的[参考梯度](#参考梯度) |
+| 自己的对局表现 | 武将详情 → 胜率，查看综合与四种身份的[个人战绩](../stats.md#查看排行榜) |
+| 某次更新改了什么 | 武将详情 → 调整记录，或在图鉴首页看[全部调整](#调整记录) |
+
+## 参考梯度
+
+梯度榜根据模拟对局分档，分为综合、船长、忠臣、反贼和内奸五个榜。常规模式选将时，候选卡显示本局身份对应的档位。未上榜显示「待评」。同档不分先后。
+
+**梯度和胜率的数据来源不同。** 模拟结果不计入玩家战绩。图鉴中的胜率来自个人战绩。从「对局数据分析」点开武将时，胜率沿用当前的数据来源、座位和对局范围。
+
+<details>
+<summary>查看本期模拟样本和分档算法</summary>
+
+梯度榜基于 28 名武将随机入座的 40,000 局模拟（种子 825000 至 864999）。【烹刑】加强后（规则版本 `cacf7dc00b52`），按原阵容和座次重跑幻·光月御田出场的 11,621 局，合并其余对局后重评御田的五项梯度。缇娜沿用 `752239b` 的档位，其余 26 名武将沿用 `ec72c0c` 的档位。
+
+先在各身份内分别将胜率、场均得分换算成距平均值的标准差数，再按 60% 和 40% 加权。综合榜取四个身份的加权结果平均值，各榜分别分档。
+
+</details>
+
+## 调整记录
+
+在「角色图鉴」点「武将调整记录」。记录按北京时间从新到旧排列，同日依次显示加强、削弱、平调和 Bug 修复，同类按图鉴顺序排列。
+
+- **看改动**　每名武将每天合并为一条记录，先列属性，再按技能顺序对比当天首次修改前和最终生效的效果。加粗处为变化内容。
+- **看分类**　筛选依据是武将当天的总体评价。若同时有加强和削弱，以影响较大的一项为准，得失相当时归为平调。只有修复时归为 Bug 修复。
+- **查历史**　筛选后仍可看到当天的完整记录。[调整记录源文件](../../src/js/hero-history.js)随游戏版本保存，不收录人机策略调整。
 
 ## 牌的范围
 
@@ -37,3 +63,5 @@
 | 一名角色区域内的牌 | 手牌区、装备区、判定区 |
 
 木牛存牌可如手牌般使用或打出，但不属于手牌。用语参考《三国杀官方规则集》V2.2 的公开整理本，见[区域定义](https://github.com/zz412000428/sgsrule/blob/master/Chapter2/Section3.md#L18-L53)与[角色的牌](https://github.com/zz412000428/sgsrule/blob/master/Chapter2/Section5.md#L21-L26)。
+
+[返回扩展包目录](#扩展包) · [查看技能与选人规则](../play.md#技能与选人)
