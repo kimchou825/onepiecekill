@@ -64,8 +64,8 @@ const ZhuLu = (() => {
     镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。你永远视为拥有“镜”标记。',
     反射: '当场上没有“镜”标记的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以令该牌或该技能对拥有“镜”标记的角色无效。',
     镜镜: '锁定技，没有“镜”标记的角色对你造成伤害后，获得一枚“镜”标记。',
-    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”花色相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力，若该角色含“赤鞘九侠”特征，则你摸一张牌。',
-    开国: '锁定技，若你的“烹”标记未达到上限，除你以外，每轮每名角色在回合外首次获得手牌时，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量，上限为你的剩余体力值）',
+    烹刑: '若你的武将牌上有“烹”标记时，当你使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力，若该角色含“赤鞘九侠”特征，则你摸一张牌。',
+    开国: '锁定技，除你以外，若你的“烹”标记未达到上限，每轮每名角色在回合外首次获得手牌时，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量，上限为你的剩余体力值）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
     笑颜: '锁定技，你的出牌阶段开始时，你回复所有体力，并将手牌摸至体力上限。在你的回合内，你免疫所有伤害。出牌阶段结束时，将体力流失至与回合开始前相同。',
@@ -2432,17 +2432,17 @@ const ZhuLu = (() => {
       }
     }
 
-    cookingMatches(p,card,actor=p) {
-      const suit=this.suit(actor,card);
-      return p.cooking.filter(c=>suit && c.suit===suit && !this.pendingCooking.has(c));
+    cookingMatches(p,card) {
+      const suit=this.suit(p,card), rank=point(card);
+      return p.cooking.filter(c=>!this.pendingCooking.has(c) &&
+        ((suit && c.suit===suit) || point(c)===rank));
     }
 
-    *triggerCooking(actor,card) {
-      const p=this.players.find(t=>t.alive && t.cooking.length);
-      if (!p || this.winner || this.isHidden(card,p)) return;
+    *triggerCooking(p,card) {
+      if (!p.alive || !p.cooking.length || this.winner || this.isHidden(card,p)) return;
       // Snapshot the matches once. A rescue can trigger other marks and a reward
       // can add new ones, but neither should change this card's pending effects.
-      const matches=this.cookingMatches(p,card,actor).reverse();
+      const matches=this.cookingMatches(p,card).reverse();
       for (const mark of matches) this.pendingCooking.add(mark);
       for (const mark of matches) {
         if (p.alive && !this.winner) yield* this.resolveCooking(p,mark);
@@ -3372,7 +3372,7 @@ const ZhuLu = (() => {
       if (!virtual && !recast) yield* this.triggerCooking(p,card);
       if ((bartend || card.timeCost || (card.delayCost && fromHand)) && (card.timeCost || material).name==='毒' && !this.concealed.has(card)) yield* this.poison(p,1);
       if (fromHand && !p.hand.length) yield* this.offerFreedom(p);
-      // 烹刑 can remove the sole target. The chain still counts as used for 黒槛.
+      // A chain still counts as used for 黒槛 if its sole target dies during resolution.
       const drawAfterChain = name==='连营' && !recast && p.skills.includes('黒槛');
       if (this.winner || !p.alive || (q && !q.alive && targets.length===1 && !drawAfterChain) || (name==='借势' && targets.some(t=>!t.alive))) {
         if (!virtual) yield* this.discardCards([this.physical(card)]);

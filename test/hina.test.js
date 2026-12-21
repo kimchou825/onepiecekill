@@ -72,7 +72,7 @@ test('黒槛在实体铁索所有目标结算后只摸一次，被无懈抵消�
   assert.equal(g.log.filter(e=>e.text.includes('【黒槛】')).length,2);
 });
 
-test('铁索的唯一目标因烹刑中途阵亡，缇娜仍因黒槛摸牌',()=>{
+test('缇娜使用铁索不会触发御田的烹刑，照常横置并因黒槛摸牌',()=>{
   const [g,h]=setup('主');
   const q=g.players.find(t=>t.role==='反');
   q.skills=['烹刑'];
@@ -80,7 +80,8 @@ test('铁索的唯一目标因烹刑中途阵亡，缇娜仍因黒槛摸牌',()=
   q.hp=1;
   h.hand=[card('连营')];
   run(g.play(h,h.hand[0],[q]));
-  assert.equal(q.alive,false);
+  assert.ok(q.alive && q.linked);
+  assert.equal(q.cooking.length,1);
   assert.equal(h.hand.length,1);
   assert.ok(g.log.some(e=>e.text.includes('【黒槛】')));
 });
