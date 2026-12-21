@@ -132,7 +132,12 @@ test('同日按武将总体评价排序，筛选保留整条记录',()=>{
   const cooking=next.items[0].comparison;
   assert.equal(cooking.name,'【烹刑】');
   assert.equal(oden.items[0].comparison.after.replaceAll('**',''),cooking.before.replaceAll('**',''));
-  assert.equal(cooking.after.replaceAll('**',''),require('../src/js/game').skills.烹刑);
+  const latest=select('幻·光月御田','削弱').find(c=>c.date==='2026-12-21');
+  const [fire,opening]=latest.items.map(i=>i.comparison);
+  assert.equal(fire.before.replaceAll('**',''),cooking.after.replaceAll('**',''));
+  assert.equal(opening.before.replaceAll('**',''),oden.items[1].comparison.after.replaceAll('**',''));
+  assert.equal(fire.after.replaceAll('**',''),require('../src/js/game').skills.烹刑);
+  assert.equal(opening.after.replaceAll('**',''),require('../src/js/game').skills.开国);
   assert.match(oden.items[1].text,/每张都要结算一次火焰伤害/);
   const chopper=select('托尼·托尼·乔巴','加强').find(c=>c.date==='2026-12-17');
   assert.deepEqual(chopper.items.map(i=>i.comparison.name),['【变形】','【怪物】','【船医】']);

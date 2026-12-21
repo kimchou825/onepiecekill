@@ -47,7 +47,7 @@ test('御田不再在出牌结束时放烹，已有的烹跨回合保留',()=>{
   assert.equal(g.discard.length,0);
 });
 
-test('烹刑按使用牌的点数触发，先受火伤再弃烹，目标回血、双方各摸一张或两张',()=>{
+test('烹刑按花色触发，先受火伤再弃烹，目标回复一点，只有选赤鞘九侠时御田摸一张',()=>{
   for (const scabbard of [false,true]) {
     const {g,p,q,r}=table();
     g.active=q;
@@ -56,7 +56,7 @@ test('烹刑按使用牌的点数触发，先受火伤再弃烹，目标回血�
     p.cooking.push(mark);
     r.hp=1;
     if (scabbard) r.tags=['赤鞘九侠'];
-    const c=card('酒','♣','K');
+    const c=card('酒','♥','3');
     q.hand=[c];
     run(g.play(q,c,[]),req=>{
       if (req.cue?.kind==='loss') assert.equal(p.cooking.at(-1),mark);
@@ -66,8 +66,7 @@ test('烹刑按使用牌的点数触发，先受火伤再弃烹，目标回血�
         return r;
       }
     });
-    const count=scabbard ? 2 : 1;
-    assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[3,count,1+count,count]);
+    assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[3,Number(scabbard),2,0]);
     assert.equal(g.discard.filter(x=>x===mark).length,1);
   }
 });
@@ -85,12 +84,12 @@ test('烹刑按使用者的有效花色匹配，失感将黑桃视为红桃',()=
   assert.equal(p.hp,p.max-1);
 });
 
-test('烹刑忽略花色点数均不同的牌、重铸和不可见的暗牌，御田自己使用同花色牌会触发',()=>{
+test('烹刑忽略同点数异花色的牌、重铸和不可见的暗牌，御田自己使用同花色牌会触发',()=>{
   const {g,p,q,r}=table();
   g.active=q;
   const mark=card('闪','♥','7');
   p.cooking.push(mark);
-  const [wine,chain,blade]=q.hand=[card('酒','♣','8'),card('连营','♥','8'),card('青釭剑','♥','9')];
+  const [wine,chain,blade]=q.hand=[card('酒','♣','7'),card('连营','♥','8'),card('青釭剑','♥','9')];
   run(g.play(q,wine,[]));
   run(g.play(q,chain,[]));
   g.silence={owner:r,group:[r,q]};
@@ -103,7 +102,7 @@ test('烹刑忽略花色点数均不同的牌、重铸和不可见的暗牌，�
   assert.deepEqual(p.cooking,[]);
 });
 
-test('烹刑区分单纯打出与响应时使用的同花色或同点数牌',()=>{
+test('烹刑只匹配使用牌的花色，单纯打出和仅点数相同均不触发',()=>{
   for (const [suit,rank] of [['♦','7'],['♠','8']]) for (const [need,context,uses] of [
     ['闪',{},false],['攻',{},false],['攻',{forced:true,borrowed:true},true],
     ['药',{rescue:true},true],['驳令',{},true]
@@ -116,45 +115,69 @@ test('烹刑区分单纯打出与响应时使用的同花色或同点数牌',()=
     r.hp=0;
     const result=run(g.reply(q,need,'响应',r,context),req=>req.type==='reply'?response:null);
     assert.equal(result,response);
-    assert.equal(p.hp,p.max-Number(uses));
-    assert.deepEqual(p.cooking,uses?[]:[mark]);
+    const triggered=uses && suit===mark.suit;
+    assert.equal(p.hp,p.max-Number(triggered));
+    assert.deepEqual(p.cooking,triggered?[]:[mark]);
   }
 });
 
-test('烹刑插入濒死，同点数救援牌不重复触发，阵亡时清理标记牌',()=>{
+test('烹刑插入濒死，同花色救援牌不重复触发，阵亡时清理标记牌',()=>{
   for (const save of [true,false]) {
     const {g,p,q,r}=table();
     g.active=q;
     const mark=card();
     p.cooking.push(mark);
     p.hp=1;
+    r.hp=1;
     if (save) p.hand=[card('药')];
     q.hand=[card('酒')];
     run(g.play(q,q.hand[0],[]),req=>req.type==='reply' ? req.options[0] : req.title==='烹刑' ? r : null);
     assert.equal(p.alive,save);
     assert.equal(g.discard.filter(c=>c===mark).length,1);
-    assert.equal(r.hand.length,Number(save));
+    assert.equal(r.hp,1+Number(save));
+    assert.equal(r.hand.length,0);
     assert.equal(g.log.filter(e=>e.text.includes('【烹刑】触发')).length,1);
   }
 });
 
-test('开国按轮和获得者计次，自己回合获得牌不触发，放弃不消耗次数',()=>{
+test('开国每轮每名其他角色首次回合外获牌时强制发动，回合内获牌不占用',()=>{
   const {g,p,q,r}=table();
-  let offers=0;
-  function answer(req) {
+  g.active=q;
+  const give=req=>{
     if (req.title!=='开国') return;
-    if (req.optional) return ++offers===1 ? null : '发动';
+    assert.equal(req.optional,false);
     return req.options[0];
-  }
-  run(g.drawCards(p,1),answer);
-  for (let i=0;i<3;i++) run(g.drawCards(q,1),answer);
-  run(g.drawCards(r,1),answer);
-  assert.deepEqual([offers,p.hand.length,q.hand.length,r.hand.length],[3,2,4,2]);
-  assert.equal(p.cooking.length,2);
+  };
+  run(g.drawCards(q,1),give);
+  assert.equal(q.openingRound,undefined);
+  g.active=p;
+  run(g.drawCards(q,2),give);
+  run(g.drawCards(q,1),give);
+  run(g.drawCards(r,1),give);
+  assert.deepEqual([p.hand.length,q.hand.length,r.hand.length,p.cooking.length],[1,5,2,2]);
   g.round++;
-  run(g.drawCards(q,1),answer);
-  assert.deepEqual([offers,p.hand.length,q.hand.length],[4,4,6]);
+  run(g.drawCards(q,1),give);
+  assert.deepEqual([p.hand.length,q.hand.length,p.cooking.length],[3,7,3]);
+});
+
+test('开国以当前体力为上限，已有的烹保留，错过首次获牌不能在同轮补发',()=>{
+  const {g,p,q,r,s}=table();
+  const marks=[card(),card('酒'),card('攻')];
+  p.cooking.push(...marks);
+  run(g.loseHp(p,3,'测试'));
+  assert.equal(p.hp,2);
+  run(g.drawCards(q,1));
+  assert.deepEqual(p.cooking,marks);
+  run(g.heal(p));
+  run(g.drawCards(r,1));
   assert.equal(p.cooking.length,3);
+  run(g.heal(p));
+  run(g.drawCards(q,1));
+  run(g.drawCards(r,1));
+  assert.deepEqual([q.hand.length,r.hand.length,p.hand.length],[2,2,0]);
+  run(g.drawCards(s,1));
+  assert.deepEqual([s.hand.length,p.hand.length,p.cooking.length],[2,3,4]);
+  assert.deepEqual(p.cooking.slice(0,3),marks);
 });
 
 test('开国以交牌前的烹数加一摸牌，交出普通牌或装备后才置入牌堆顶的烹',()=>{
@@ -166,7 +189,7 @@ test('开国以交牌前的烹数加一摸牌，交出普通牌或装备后才�
     g.pile.push(mark,card(),card(),gift);
     run(g.offerOpening(q),req=>{
       if (req.title==='开国') {
-        if (req.optional) return '发动';
+        assert.equal(req.optional,false);
         assert.equal(p.hand.length,3);
         assert.deepEqual(p.cooking,old);
         return gift;
@@ -184,43 +207,39 @@ test('烹刑可以命中较早放置的烹，未匹配的保留',()=>{
   const {g,p,q,r}=table();
   const earlier=card('闪','♥','A'),latest=card('酒','♦','2');
   p.cooking.push(earlier,latest);
-  run(g.triggerCooking(q,card('攻','♠','A')),req=>req.title==='烹刑' ? r : null);
+  run(g.triggerCooking(q,card('攻','♥','3')),req=>req.title==='烹刑' ? r : null);
   assert.deepEqual(p.cooking,[latest]);
   assert.deepEqual(g.discard,[earlier]);
-  assert.deepEqual([p.hp,r.hand.length],[4,1]);
+  assert.deepEqual([p.hp,r.hand.length],[4,0]);
 });
 
-test('开国可以对自己发动，交给自己的普通牌留在手里，装备牌直接替换',()=>{
-  for (const gear of [false,true]) {
-    const {g,p,q}=table();
-    g.active=q;
-    const c=gear ? card('青釭剑') : card();
-    const old=card('折戟');
-    p.gear=[old];
-    g.pile.push(c);
-    run(g.drawCards(p,1),req=>req.optional ? '发动' : c);
-    assert.equal(p.hand.length,gear?1:2);
-    assert.equal(p.cooking.length,1);
-    assert.deepEqual(p.gear,[gear?c:old]);
-    assert.equal(g.discard.includes(old),gear);
-    assert.equal(p.openingRound,1);
-  }
+test('御田自己在回合外获得手牌不触发开国',()=>{
+  const {g,p,q}=table();
+  g.active=q;
+  const c=card('青釭剑');
+  g.pile.push(c);
+  run(g.drawCards(p,1),req=>assert.notEqual(req.title,'开国'));
+  assert.deepEqual(p.hand,[c]);
+  assert.deepEqual(p.cooking,[]);
+  assert.deepEqual(p.gear,[]);
+  assert.equal(p.openingRound,undefined);
 });
 
-test('信鸽转交触发开国，御田回合外摸牌也能插入对自己发动，装备不经过手牌',()=>{
+test('信鸽转交触发开国，御田摸牌不会额外触发，交出的装备不经过手牌',()=>{
   const {g,p,q,r}=table();
   g.active=r;
   r.hand=[card()];
   const blade=card('青釭剑');
   p.hand=[blade];
-  let offers=0;
+  let picks=0;
   run(g.send(r,r.hand[0],q,'信鸽'),req=>{
     if (req.title!=='开国') return;
-    if (req.optional) { offers++; return '发动'; }
-    return req.reason.includes('交给自己') ? req.options[1] : blade;
+    assert.equal(req.optional,false);
+    picks++;
+    return blade;
   });
-  assert.deepEqual([offers,p.hand.length,q.hand.length],[2,2,1]);
-  assert.equal(p.cooking.length,2);
+  assert.deepEqual([picks,p.hand.length,q.hand.length],[1,1,1]);
+  assert.equal(p.cooking.length,1);
   assert.deepEqual(q.gear,[blade]);
 });
 
@@ -319,13 +338,13 @@ test('御田置底毒不属于公开移出',()=>{
   assert.deepEqual([p.hp,q.hp],[5,4]);
 });
 
-test('同花色、同点数和两者都相同的烹各结算一次，双方逐次摸牌',()=>{
+test('每张同花色的烹各结算一次，点数相同但花色不同的烹保留',()=>{
   const {g,p,q,r,s}=table();
   const rank=card('闪','♥','7'),second=card('酒','♠','3'),both=card(),other=card('闪','♦','J');
   p.cooking.push(rank,second,both,other);
   r.hp=s.hp=1;
   q.hand=[card('酒')];
-  const recipients=[r,s,r];
+  const recipients=[r,s];
   let hits=0;
   run(g.play(q,q.hand[0],[]),req=>{
     if (req.title!=='烹刑') return;
@@ -333,10 +352,10 @@ test('同花色、同点数和两者都相同的烹各结算一次，双方逐�
     assert.equal(p.cooking.length,3-hits);
     return recipients[hits++];
   });
-  assert.equal(hits,3);
-  assert.deepEqual([p.hand.length,r.hp,r.hand.length,s.hp,s.hand.length],[3,3,2,2,1]);
-  assert.deepEqual(p.cooking,[other]);
-  for (const mark of [rank,second,both]) assert.equal(g.discard.filter(c=>c===mark).length,1);
+  assert.equal(hits,2);
+  assert.deepEqual([p.hand.length,r.hp,r.hand.length,s.hp,s.hand.length],[0,2,0,2,0]);
+  assert.deepEqual(p.cooking,[rank,other]);
+  for (const mark of [second,both]) assert.equal(g.discard.filter(c=>c===mark).length,1);
 });
 
 test('烹刑单挑也能放弃选人，先受火伤并弃烹，人机不会给对手送牌',()=>{
@@ -364,7 +383,7 @@ test('烹刑单挑也能放弃选人，先受火伤并弃烹，人机不会给�
 
 test('烹刑每张烹独立决定是否选人，放弃第一张后仍能救助队友',()=>{
   const {g,p,q,r}=table();
-  const marks=[card('攻','♥','7'),card('闪','♠','7')];
+  const marks=[card('攻','♠','6'),card('闪','♠','7')];
   p.cooking.push(...marks);
   r.support=3;
   r.hp=1;
@@ -378,64 +397,76 @@ test('烹刑每张烹独立决定是否选人，放弃第一张后仍能救助�
     return r;
   });
   assert.equal(asks,2);
-  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-2,1,2,1]);
+  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-2,0,2,0]);
   assert.deepEqual(g.discard,marks.slice().reverse());
 });
 
-test('烹刑先让目标摸牌再由御田摸牌，两人回合外获牌各可触发一次开国',()=>{
+test('满血的赤鞘九侠仍可选，只有御田摸一张，回合外也不会触发自身开国',()=>{
   const {g,p,q,r}=table();
   g.active=q;
   p.cooking=[card()];
-  const draws=[],offers=[];
+  r.tags=['赤鞘九侠'];
   run(g.triggerCooking(q,card()),req=>{
-    if (req.title==='烹刑') return r;
-    if (req.cue?.kind==='draw') draws.push(req.focus);
-    if (req.title==='开国') {
-      if (!req.optional) return req.options[0];
-      offers.push(req.reason);
-      return '发动';
+    assert.notEqual(req.title,'开国');
+    if (req.title==='烹刑') {
+      assert.ok(!req.options.includes(p));
+      return r;
     }
   });
-  assert.deepEqual(draws,[r,p,p,p]);
-  assert.equal(offers.length,2);
-  assert.ok(offers[0].startsWith(r.name));
-  assert.ok(offers[1].startsWith('自己'));
-  assert.equal(r.openingRound,g.round);
-  assert.equal(p.openingRound,g.round);
-  assert.equal(p.cooking.length,2);
-  assert.equal(g.pendingOpenings,0);
+  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-1,1,r.max,0]);
+  assert.equal(p.openingRound,undefined);
+  assert.equal(r.openingRound,undefined);
+  assert.equal(p.cooking.length,0);
 });
 
-test('多张烹插入救援后继续，已匹配的烹不重复触发，期间开国新放的烹不追溯触发',()=>{
+test('多张烹插入救援后继续，救援用的同花色桃不重复触发',()=>{
   const {g,p,q,r}=table();
   const first=card('闪'),second=card('攻');
   p.cooking.push(first,second);
   p.hp=1;
   p.hand=[card('药'),card('药','♥','Q')];
-  const fresh=g.pile.at(-4);
+  r.hp=1;
   let hits=0;
   run(g.triggerCooking(q,card()),req=>{
     if (req.type==='reply') return req.options[0];
     if (req.title==='烹刑') { hits++; return r; }
-    if (req.title==='开国') return req.optional ? '发动' : req.options.at(-1);
+    return null;
   });
-  assert.deepEqual([hits,p.hp,p.alive,r.hand.length],[2,1,true,3]);
-  assert.equal(p.cooking.length,1);
-  assert.equal(p.cooking[0],fresh);
+  assert.deepEqual([hits,p.hp,p.alive,r.hp,r.hand.length],[2,1,true,3,0]);
+  assert.equal(g.pendingCooking.size,0);
+  assert.deepEqual(p.cooking,[]);
+});
+
+test('烹刑奖励摸毒转交触发开国，新放的同花色烹不追溯结算',()=>{
+  const {g,p,q,r,s}=table();
+  r.tags=['赤鞘九侠'];
+  const old=card(),fresh=card('攻'),gift=card('闪','♦'),poison=card('毒','♣');
+  p.cooking=[old];
+  g.pile.push(fresh,gift,poison);
+  run(g.triggerCooking(q,card()),req=>{
+    if (req.title==='烹刑') return r;
+    if (req.title==='摸到毒') return s;
+  });
+  assert.equal(p.hp,p.max-1);
+  assert.deepEqual(p.cooking,[fresh]);
+  assert.deepEqual(g.discard,[old]);
+  assert.deepEqual(s.hand,[poison,gift]);
   assert.equal(g.pendingCooking.size,0);
 });
 
-test('满血的赤鞘九侠照常摸两张，不能选择御田自己',()=>{
-  const {g,p,q,r}=table();
-  p.cooking.push(card());
-  r.tags=['赤鞘九侠'];
-  run(g.triggerCooking(q,card()),req=>{
-    if(req.title==='烹刑') {
-      assert.ok(!req.options.includes(p));
-      return r;
-    }
-  });
-  assert.deepEqual([p.hp,p.hand.length,r.hp,r.hand.length],[p.max-1,2,r.max,2]);
+test('开国在烹达到上限时停发，消耗后可对本轮尚未在回合外获牌的人发动',()=>{
+  const {g,p,q,r,s}=table();
+  p.hp=2;
+  p.cooking=[card(),card('闪','♥')];
+  run(g.drawCards(q,1));
+  assert.equal(q.hand.length,1);
+  run(g.heal(p));
+  run(g.triggerCooking(q,card()),req=>req.title==='烹刑' ? r : null);
+  assert.deepEqual([p.hp,p.cooking.length],[2,1]);
+  run(g.drawCards(q,1));
+  assert.equal(q.hand.length,2);
+  run(g.drawCards(s,1));
+  assert.deepEqual([s.hand.length,p.hand.length,p.cooking.length],[2,1,2]);
 });
 
 test('烹刑致死时所有烹一并弃置，不能触发后续回复和摸牌',()=>{
@@ -449,99 +480,60 @@ test('烹刑致死时所有烹一并弃置，不能触发后续回复和摸牌',
   assert.deepEqual(g.discard,marks);
 });
 
-function wouldOpen(g,t) {
-  const request=g.offerOpening(t).next().value;
-  assert.equal(request.title,'开国');
-  return bot(g,request)==='发动';
-}
-
-test('船长御田先观察公开立场，保护受伤队友，不为未知身份冒险',()=>{
-  const {g,p,q}=table();
-  q.hp=2;
-  assert.equal(wouldOpen(g,q),false);
-  q.support=3;
-  assert.equal(wouldOpen(g,q),true);
-  p.cooking.push(card());
-  assert.equal(wouldOpen(g,q),true);
-  p.gear.push(card('藤甲'));
-  assert.equal(wouldOpen(g,q),false);
-  p.gear=[];
-  p.linked=q.linked=true;
-  assert.equal(wouldOpen(g,q),false);
+test('开国摸毒转交时插入结算，放烹时再检查上限',()=>{
+  for (const hp of [1,2]) {
+    const {g,p,q,r}=table();
+    p.hp=hp;
+    p.hand=[card('酒')];
+    const poison=card('毒');
+    g.pile.push(poison,card());
+    run(g.drawCards(q,1),req=>req.title==='摸到毒' ? r : req.options?.[0]);
+    assert.equal(p.cooking.length,hp);
+    assert.equal(q.hand.length,2);
+    assert.equal(r.hand.length,2);
+    assert.equal(p.hand.length,0);
+    assert.equal(g.pendingOpenings,0);
+  }
 });
 
-test('忠臣御田保船长时计算待放的烹，避免嵌套摸牌透支体力',()=>{
-  const {g,p,q}=table('忠');
-  g.active=q;
-  g.lord.hp=1;
-  p.hp=2;
-  p.hand=[card('药')];
-  const offers=[];
-  run(g.offerOpening(g.lord),req=>{
-    const answer=bot(g,req);
-    if (req.optional) offers.push(answer);
-    return answer;
-  });
-  // A rescue card lets the second activation go through, but must be kept.
-  assert.deepEqual(offers,['发动','发动']);
-  assert.equal(p.cooking.length,2);
-  assert.ok(p.hand.some(c=>c.name==='药'));
-  assert.equal(g.pendingOpenings,0);
-  assert.equal(g.lord.hand[0].name,'闪');
-});
-
-test('没有自救牌时，不为同一次开国追加致命的烹',()=>{
-  const {g,p,q}=table('忠');
-  g.active=q;
-  g.lord.hp=1;
-  p.hp=2;
+test('人机开国必须交牌，能用折戟替换敌方船长的连弩',()=>{
+  const {g,p}=table('反');
+  g.lord.gear.push(card('诸葛连弩'));
+  const blade=card('折戟');
+  p.hand=[card('毒'),blade];
   run(g.offerOpening(g.lord),req=>bot(g,req));
+  assert.deepEqual(g.lord.gear,[blade]);
+  assert.equal(p.cooking.length,1);
+});
+
+test('人机开国受烹刑威胁时保留自救牌，不对自己再次发动',()=>{
+  const {g,p,q}=table('忠');
+  g.active=q;
+  g.lord.hp=1;
+  p.hp=1;
+  p.hand=[card('药')];
+  run(g.offerOpening(g.lord),req=>bot(g,req));
+  assert.ok(p.hand.some(c=>c.name==='药'));
   assert.equal(p.cooking.length,1);
   assert.equal(p.openingRound,undefined);
   assert.equal(g.pendingOpenings,0);
 });
 
-test('反贼御田只在能压制敌方装备时向船长开国，单挑不再给对手送收益',()=>{
-  const {g,p,q}=table('反');
-  q.support=-3;
-  g.lord.gear.push(card('诸葛连弩'));
-  p.hand=[card('毒')];
-  assert.equal(wouldOpen(g,g.lord),false);
-  const blade=card('折戟');
-  p.hand.push(blade);
-  assert.equal(wouldOpen(g,g.lord),true);
-  run(g.offerOpening(g.lord),req=>bot(g,req));
-  assert.deepEqual(g.lord.gear,[blade]);
-  for (const t of g.players) t.alive=t===p || t===g.lord;
-  g.active=g.lord;
-  assert.equal(wouldOpen(g,p),false);
-});
-
-test('内奸御田只在仍有多名对手、船长危急时出手',()=>{
-  const {g,p,q}=table('内');
-  assert.equal(wouldOpen(g,g.lord),false);
-  g.lord.hp=1;
-  assert.equal(wouldOpen(g,g.lord),true);
-  for (const t of g.players) t.alive=[p,q,g.lord].includes(t);
-  assert.equal(wouldOpen(g,g.lord),false);
-});
-
-test('御田单纯打出不用避开烹，使用牌时避开会致命的同点数或同花色牌',()=>{
+test('御田单纯打出不用避开烹，使用牌时仅避开会致命的同花色牌',()=>{
   const {g,p,q}=table();
-  p.cooking.push(card('攻','♥','7'),card('酒','♦','7'));
+  p.cooking.push(card('攻','♦','2'),card('酒','♦','7'));
   p.hp=2;
   const [bad,safe]=p.hand=[card(),card('闪','♥','3')];
   assert.equal(bot(g,{type:'reply',need:'闪',p,options:[bad,safe],other:q}),bad);
   const options=[card('攻','♦','7'),card('攻','♥','3')];
   assert.equal(bot(g,{type:'reply',need:'攻',forced:true,p,options,other:q}),options[1]);
-  p.hand=[card('整军','♥','3')];
+  p.hand=[card('整军','♦','3')];
+  assert.equal(bot(g,{type:'play',p}),null);
+  p.hand=[card('整军','♥','7')];
   assert.equal(bot(g,{type:'play',p}).card,p.hand[0]);
   p.hp=1;
-  assert.equal(bot(g,{type:'play',p}),null);
-  p.hp=2;
-  p.hand=[card('整军')];
-  assert.equal(bot(g,{type:'play',p}),null);
-  p.hand=[card('连营'),card('雷攻')];
+  assert.equal(bot(g,{type:'play',p}).card,p.hand[0]);
+  p.hand=[card('连营','♦'),card('雷攻','♦')];
   const play=bot(g,{type:'play',p});
   assert.equal(play.card.name,'连营');
   assert.deepEqual(play.targets,[]);

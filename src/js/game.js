@@ -64,8 +64,8 @@ const ZhuLu = (() => {
     镜世: '锁定技，游戏开始时，你令所有的角色获得一枚“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。你永远视为拥有“镜”标记。',
     反射: '当场上没有“镜”标记的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以令该牌或该技能对拥有“镜”标记的角色无效。',
     镜镜: '锁定技，没有“镜”标记的角色对你造成伤害后，获得一枚“镜”标记。',
-    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色，令其回复一点体力，你与其各摸一张牌。若该角色含“赤鞘九侠”特征，则改为令其回复2点体力，你与其各摸两张牌。',
-    开国: '每轮每名角色限一次，当有角色在回合外获得手牌时，你可以选择摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量）',
+    烹刑: '若你的武将牌上有“烹”标记时，当场上有角色使用了与“烹”花色相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力，若该角色含“赤鞘九侠”特征，则你摸一张牌。',
+    开国: '锁定技，若你的“烹”标记未达到上限，除你以外，每轮每名角色在回合外首次获得手牌时，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于武将牌上作为“烹”标记。（X为“烹”标记的数量，上限为你的剩余体力值）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
     笑颜: '锁定技，你的出牌阶段开始时，你回复所有体力，并将手牌摸至体力上限。在你的回合内，你免疫所有伤害。出牌阶段结束时，将体力流失至与回合开始前相同。',
@@ -2433,9 +2433,8 @@ const ZhuLu = (() => {
     }
 
     cookingMatches(p,card,actor=p) {
-      const rank=point(card), suit=this.suit(actor,card);
-      return p.cooking.filter(c=>!this.pendingCooking.has(c) &&
-        (point(c)===rank || (suit && c.suit===suit)));
+      const suit=this.suit(actor,card);
+      return p.cooking.filter(c=>suit && c.suit===suit && !this.pendingCooking.has(c));
     }
 
     *triggerCooking(actor,card) {
@@ -2459,45 +2458,44 @@ const ZhuLu = (() => {
       yield this.event(p.name+' 将“烹”置入弃牌堆',p,null,null,[mark]);
       if (this.winner) return;
       const others=this.skillRecipients(p).filter(t=>t!==p);
-      const reward=t=>t.tags.includes('赤鞘九侠') ? 2 : 1;
+      const scabbard=t=>t.tags.includes('赤鞘九侠');
       const score=t=>{
-        const recovery=Math.min(reward(t),t.max-t.hp);
+        const recovery=t.hp<t.max;
         const inspire=recovery && t!==this.active && t.skills.includes('鼓舞');
-        const help=reward(t)+recovery*2+Number(t.hp===1)*2+Number(inspire)*2;
+        const help=Number(scabbard(t))+Number(recovery)*2+Number(t.hp===1)*2+Number(inspire)*2;
         return help-threat(this,p,t);
       };
-      const best=others.filter(t=>threat(this,p,t)<0).sort((a,b)=>score(b)-score(a))[0];
-      const t=yield* this.choose(p,'烹刑','可选一名其他角色回复 1 点体力，双方各摸 1 张牌。若选赤鞘九侠，对方回复 2 点，双方各摸 2 张。',others,best ?? null,true);
+      const best=others.filter(t=>threat(this,p,t)<0 && (t.hp<t.max || scabbard(t)))
+        .sort((a,b)=>score(b)-score(a))[0];
+      const t=yield* this.choose(p,'烹刑','可选一名其他角色回复 1 点体力。若其含“赤鞘九侠”特征，你摸 1 张牌。',others,best ?? null,true);
       if (!t) return;
-      this.signal(p,t,true);
-      const count=reward(t);
-      const n=Math.min(count,t.max-t.hp);
-      if (n) yield* this.heal(t,p,t.name+' 因【烹刑】回复 '+n+' 点体力',null,{kind:'recover'},n);
-      for (const recipient of [t,p]) {
-        if (recipient.alive && !this.winner) yield* this.drawCards(recipient,count);
+      const draw=scabbard(t);
+      if (t.hp<t.max) {
+        this.signal(p,t,true);
+        yield* this.heal(t,p,t.name+' 因【烹刑】回复 1 点体力');
       }
+      if (draw && p.alive && !this.winner) yield* this.drawCards(p,1,'烹刑');
     }
 
     *offerOpening(t) {
-      if (!t.alive || t.resting || this.winner || this.ownTurn(t) || this.phase==='开局' || t.openingRound===this.round) return;
+      if (!t.alive || this.winner || this.ownTurn(t) || this.phase==='开局' || t.openingRound===this.round) return;
       const p=this.players.find(q=>q.alive && q.skills.includes('开国'));
-      if (!p) return;
-      const n=p.cooking.length+1;
-      const who=t===p ? '自己' : t.name;
-      const reason=who+'在回合外获得手牌。摸 '+n+' 张牌，再交给'+who+'一张手牌，装备牌直接置入装备区。之后将牌堆顶一张牌置为“烹”。';
-      if (!(yield* this.confirm(p,'开国',reason,shouldOpen(this,p,t)))) return;
-      // Reserve the recipient before a nested draw, poison transfer or equipment trigger.
+      if (!p || p===t) return;
+      // The first gain counts even if the cap prevents activation.
       t.openingRound=this.round;
-      // A nested draw or equipment effect can offer 开国 again before the mark is placed.
+      // Nested gains check only marks already placed. Recheck the cap after giving.
+      if (t.resting || p.cooking.length>=p.hp) return;
+      const n=p.cooking.length+1;
       this.pendingOpenings++;
       try {
-        yield* this.giveOpening(p,t,who,n);
+        yield* this.giveOpening(p,t,n);
       } finally {
         this.pendingOpenings--;
       }
     }
 
-    *giveOpening(p,t,who,n) {
+    *giveOpening(p,t,n) {
+      const who=t.name;
       yield this.event(p.name+' 对'+who+'发动【开国】',p,null,{kind:'status',label:'开国'});
       yield* this.drawCards(p,n);
       if (!p.alive || !t.alive || this.winner || !p.hand.length) return;
@@ -2507,14 +2505,14 @@ const ZhuLu = (() => {
       if (cards[card.name].slot) {
         remove(p.hand,card);
         this.concealed.delete(card);
-        if (p!==t && !this.quietPlay) this.signal(p,t,equipGain(this,p,t,card)>0);
+        if (!this.quietPlay) this.signal(p,t,equipGain(this,p,t,card)>0);
         yield this.event(p.name+' 发动【开国】，为'+who+'装备「'+cardName(card.name)+'」',t,card,moveCue(p,t));
         yield* this.equip(t,card);
-      } else if (p!==t) {
+      } else {
         t.hand.push(remove(p.hand,card));
         yield this.event(p.name+' 因【开国】交给'+who+'一张手牌',t,null,moveCue(p,t));
       }
-      if (!p.alive || this.winner) return;
+      if (!p.alive || this.winner || p.cooking.length>=p.hp) return;
       const mark=this.top();
       if (!mark) return;
       p.cooking.push(mark);
@@ -4162,42 +4160,12 @@ const ZhuLu = (() => {
     return hits.length*cookingDamage(p);
   }
 
-  function shouldOpen(g,p,t) {
-    const lord=g.lord, others=g.living.filter(q=>q!==p);
-    // Avoid risking fire damage for a self-draw in a duel.
-    if (others.length<2) return false;
-    const friends=others.filter(q=>threat(g,p,q)<0);
-    const aid=friends.some(q=>q.hp<q.max);
-    const urgent=p.role==='忠' && lord.hp<=2;
-    const chain=p.linked && others.some(q=>q.linked && threat(g,p,q)>0);
-    if (p.linked && friends.some(q=>q.linked)) return false;
-    if (!friends.length && !chain) return false;
-
-    // Count the fire from unfinished gifts, without counting them toward the draw.
-    const after=p.hp-(p.cooking.length+g.pendingOpenings+1)*cookingDamage(p);
-    if (after<1 && !(after===0 && urgent && playable(p).some(c=>g.canSelfRescue(p,c)))) return false;
-    // Captains need a credible wounded ally. A renegade only buys time for a
-    // critical captain while several rivals still remain.
-    if (p.role==='主' && (after<3 || !friends.some(q=>q.support>=2 && q.hp<q.max))) return false;
-    if (p.role==='内' && (after<2 || lord.hp>1 || others.length<3)) return false;
-    if (after===1 && !aid && !chain) return false;
-
-    // An extra self-trigger before the first mark usually trades another HP for just one card.
-    if (g.pendingOpenings && !p.cooking.length && !urgent) return false;
-    if (t===p || friends.includes(t)) return aid || chain || p.cooking.length>0 || t.hand.length<=2;
-    // Only give an opponent a card for a substantial, visible equipment downgrade.
-    return (aid || chain || t===lord) && threat(g,p,t)>=2 &&
-      p.hand.some(c=>cards[c.name].slot && equipGain(g,p,t,c)<=-4);
-  }
-
   function openingCost(g,p,t,c) {
     const friend=threat(g,p,t)<0;
     if (cards[c.name].slot) {
       const gain=equipGain(g,p,t,c);
-      if (p===t) return c.name==='藤甲' ? 10 : -gain;
       return value(g,p,c)-(friend ? gain : -gain)*2;
     }
-    if (p===t) return 0;
     const exposed=p.hp<=(p.cooking.length+g.pendingOpenings)*cookingDamage(p);
     if (exposed && g.canSelfRescue(p,c)) return 20;
     if (friend && t.hp<=2 && p.hp>1) {

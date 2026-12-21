@@ -122,6 +122,8 @@ test('镜世先结算濒死救援，之后摸牌照常触发摸到毒和回合�
   b.hand=[card('药')];
   q.hp=1;
   r.skills=['开国'];
+  const gift=card('闪');
+  r.hand=[gift];
   const prompts=resolve(g.damage(q,p),req=>{
     if (req.type==='event') return;
     if (req.type==='reply') {
@@ -130,10 +132,15 @@ test('镜世先结算濒死救援，之后摸牌照常触发摸到毒和回合�
       return req.options[0];
     }
     assert.equal(q.hp,1);
+    if (req.title==='开国') {
+      assert.equal(req.optional,false);
+      return gift;
+    }
     return null;
   });
   assert.deepEqual(prompts.map(r=>r.title || r.need),['药','摸到毒','开国']);
-  assert.deepEqual(b.hand,[poison]);
+  assert.deepEqual(b.hand,[poison,gift]);
+  assert.equal(r.cooking.length,1);
 });
 
 test('布蕾阵亡后其余角色保留镜世距离效果，反射停止',()=>{
