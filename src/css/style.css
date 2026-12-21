@@ -2173,6 +2173,14 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #archive input::placeholder { color:#c1cfbe; }
 #archive input { flex:1; }
 #archive select { max-width:42%; }
+.result-tools { display:flex; align-items:center; justify-content:space-between; margin:6px 0; font-size:14px; color:#d7dbce; }
+#clear-filters { min-height:40px; color:var(--gold); }
+#clear-filters:hover { text-decoration:underline; }
+@media (max-width:680px) {
+  .shelf-tools { display:grid; grid-template-columns:1fr 1.6fr; gap:8px; }
+  #archive .shelf-tools input { grid-column:1/-1; font-size:16px; }
+  #archive .shelf-tools select { max-width:none; width:100%; padding-inline:6px; }
+}
 #open-changes {
   display:flex; align-items:center; gap:8px; width:100%; min-height:44px; margin-top:12px;
   padding:6px 10px; border:1px solid #c3a26980; border-radius:5px;

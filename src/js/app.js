@@ -2291,37 +2291,55 @@
   const libraryHeroes = new Map(libraryPacks.flatMap(p=>p.heroes.map(h=>[h.name,h])));
 
   function showLibrary() {
+    const tags = [...new Set([...libraryHeroes.values()].flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     archive.innerHTML = `<div class="shelf-tools">
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
       <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
-        ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select></div>
+        ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select>
+      <select id="tag-filter" aria-label="标签"><option value="">全部标签</option>
+        ${tags.map(tag=>`<option>${tag}</option>`).join('')}</select></div>
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
+      <div id="hero-packs">
       ${libraryPacks.map(({name,heroes,preview,type})=>`<details open class="hero-pack${heroes.some(h=>h.preview) ? ' pack-preview' : ''}">
-        <summary>${name}${type ? `<small>${type}</small>` : ''}<small class="pack-count"></small>${preview ? '<strong>即将推出</strong>' : ''}</summary>
+        <summary>${name}${type ? `<small>${type}</small>` : ''}<small class="pack-count">${heroes.length} 名</small>${preview ? '<strong>即将推出</strong>' : ''}</summary>
         <div class="hero-picker">${heroes.map(h=>heroChoice(h,{library:true})).join('')}</div>
       </details>`).join('')}
-      <p id="no-heroes" hidden>未找到匹配的角色，请换个关键词或势力。</p>`;
+      </div>
+      <div id="hero-results" hidden>
+        <div class="result-tools"><span role="status"></span><button id="clear-filters">清空条件</button></div>
+        <div class="hero-picker pack-preview"></div>
+        <p id="no-heroes" hidden>未找到匹配的角色，请调整关键词、势力或标签。</p>
+      </div>`;
+    const search = $('hero-search'), camp = $('faction-filter'), tag = $('tag-filter');
+    const groups = $('hero-packs'), results = $('hero-results');
+    // Reuse cards across views and keep each pack's expanded state.
+    const cards = Array.from(groups.querySelectorAll('button'),button=>{
+      const h = libraryHeroes.get(button.dataset.hero || button.dataset.preview);
+      const status = h.preview ? '即将推出 可选角色预告' : '';
+      const keywords = [h.name,h.alias,h.pack,h.ability,status,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags];
+      return {button,grid:button.parentElement,h,text:keywords.join(' ').toLowerCase()};
+    });
     const filter = ()=>{
-      const query = $('hero-search').value.trim().toLowerCase();
-      const camp = $('faction-filter').value;
-      for (const btn of archive.querySelectorAll('[data-hero],[data-preview]')) {
-        const h = libraryHeroes.get(btn.dataset.hero || btn.dataset.preview);
-        const status = h.preview ? '即将推出 可选角色预告' : '';
-        btn.hidden = (camp && camp!==h.faction) ||
-          ![h.name,h.alias,h.pack,h.ability,status,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags].join(' ').toLowerCase().includes(query);
+      const query = search.value.trim().toLowerCase();
+      groups.hidden = !!(query || camp.value || tag.value);
+      results.hidden = !groups.hidden;
+      if (results.hidden) {
+        for (const {grid,button} of cards) grid.append(button);
+        return;
       }
-      for (const group of archive.querySelectorAll('details')) {
-        const count = group.querySelectorAll('button:not([hidden])').length;
-        group.hidden = !count;
-        group.querySelector('.pack-count').textContent = count+' 名';
-      }
-      $('no-heroes').hidden = !!archive.querySelector('details:not([hidden])');
+      const matches = cards.filter(({h,text})=>text.includes(query) &&
+        (!camp.value || h.faction===camp.value) && (!tag.value || h.tags.includes(tag.value)));
+      results.querySelector('.hero-picker').replaceChildren(...matches.map(c=>c.button));
+      results.querySelector('[role="status"]').textContent = `共 ${matches.length} 名武将`;
+      $('no-heroes').hidden = matches.length>0;
     };
     $('open-changes').onclick = ()=>showChanges();
-    $('hero-search').oninput = filter;
-    $('faction-filter').onchange = filter;
-    filter();
+    search.oninput = camp.onchange = tag.onchange = filter;
+    $('clear-filters').onclick = ()=>{
+      search.value = camp.value = tag.value = '';
+      filter();
+    };
   }
 
   function roleBreakdown(h,entries,scope) {
