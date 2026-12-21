@@ -984,7 +984,7 @@
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
     $('brief').innerHTML = h ? heroHeader(h)+(skillSheet(h) || '<p>这名武将没有个人技能。</p>') :
-      '<h3>随机武将</h3><p>从全体武将中随机分配。每位武将只会出现一次。</p>';
+      '<div class="random-brief"><h3>随机武将</h3><p>开局时分配，武将不重复。</p></div>';
     $('brief').scrollTop = 0;
   }
   function heroChoice(h,{library=false,role}={}) {
@@ -1137,7 +1137,7 @@
     const taken = new Set(lineup.flatMap((_,j)=>j===i ? [] : [seatGeneral(j)]));
     if (!personal && human===null) taken.add(playerGeneral);
     const title = personal ? '我的武将 · 随机座位' : seatLabel(i)+' · '+(human===null?'选将':i===human?'我的武将':'人机选将');
-    modal(title,`<div class="setup">
+    modal(title,`<div class="setup seat-picker">
       <div class="roster">
         <div class="pack-bar"><b>${roles[role]?.name || '随机身份'}</b><button data-hero="随机">随机选将</button></div>
         ${packs.map(pack => {
@@ -1176,7 +1176,11 @@
     };
     choose(general);
     for (const btn of buttons) {
-      btn.onclick = ()=>choose(btn.dataset.hero);
+      btn.onclick = ()=>{
+        choose(btn.dataset.hero);
+        // Expanding the skill sheet can put the selected card below the fold.
+        if (btn.closest('.seat-picker')) btn.scrollIntoView({block:'nearest'});
+      };
       btn.onpointerenter = e => {
         if (e.pointerType === 'mouse' && btn.dataset.hero !== selectedHero) previewHero(btn.dataset.hero);
       };

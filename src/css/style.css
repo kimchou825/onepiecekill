@@ -1454,6 +1454,13 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .hero-picker button { padding-block:5px; gap:4px; }
   .hero-picker { gap:5px; }
   #brief { flex:1; border-left:0; border-top:1px solid var(--rule); }
+  .seat-picker .roster { flex:1; max-height:none; }
+  .seat-picker .art-choice { scroll-margin-block:6px; }
+  .seat-picker #brief { flex:none; max-height:clamp(37%,100% - 305px,46%); }
+  .seat-picker #brief:has(.random-brief) { padding-block:10px; }
+  .random-brief { display:flex; align-items:center; gap:10px; }
+  #content .random-brief h3 { flex:none; margin:0; font-size:15px; }
+  #content .random-brief p { margin:0; font-size:13px; line-height:1.5; }
   .launch { padding:10px 14px; }
   .launch button { width:50%; }
 }
