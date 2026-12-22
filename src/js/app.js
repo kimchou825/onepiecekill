@@ -650,7 +650,7 @@
     const label = game.extraPlay ? '额外出牌' : '出牌阶段';
     if (!selected.length && me.resting) return ['休整','下回合开始前不能使用或打出手牌'];
     if (!selected.length && game.negative===me) return ['消极','此阶段不能使用或打出手牌'];
-    if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时弃置所有手牌并失去 1 点体力'];
+    if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时先失去 1 点体力，再按上限 0 弃牌'];
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
     if (!playable(me).length) {
@@ -1610,7 +1610,7 @@
       <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
-      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3，【震慑】将手牌上限固定为 4。</p>
+      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3，【怪物】令本回合手牌上限为 0，【震慑】将手牌上限固定为 3。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。延时锦囊后放先判，武将牌下方的标记从左到右依次判定。每次判定从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后，手牌和存牌中的【桃】仍只能当【闪】。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>

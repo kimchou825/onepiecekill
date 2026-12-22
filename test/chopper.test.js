@@ -280,7 +280,7 @@ test('怪物摸回刚放置的毒时可立即转交，转交后不重复补牌',
   assert.deepEqual([p.hp,p.max,p.hand.length],[4,5,4]);
 });
 
-test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次轮到时恢复并跳过',()=>{
+test('每三次仅触发怪物，7不叠加腕力，结束先失血再按上限零弃牌，下次轮到时恢复并跳过',()=>{
   const g=setup(),[p,q]=g.players;
   run(g.changeForm(p),()=> '人类');
   for(let cycle=0;cycle<2;cycle++){
@@ -307,6 +307,75 @@ test('每三次仅触发怪物，7不叠加腕力，结束清手失血，下次�
     assert.deepEqual([p.faceDown,p.rumble,g.pile.length],[false,null,deckSize]);
     assert.deepEqual(p.skills,['变形','蓝波','怪物','船医','人类']);
   }
+});
+
+test('怪物仅剩一点体力时先用手牌自救，存活后只按上限零弃牌一次',()=>{
+  for (const aid of ['药','酒']) {
+    const g=setup(),p=g.lord,cost=card('7'),save=card('3',aid);
+    p.rumbleCount=2;
+    p.hp=1;
+    p.hand=[cost,save];
+    const stream=g.turn(p),steps=[];
+    let item=stream.next();
+    while (!item.done) {
+      const r=item.value;
+      let answer=null;
+      if (r.type==='play' && !p.rumble) answer={skill:'蓝波',target:p};
+      if (r.title==='蓝波') answer=cost;
+      if (r.type==='reply') {
+        steps.push('救援');
+        assert.equal(r.need,'药');
+        assert.ok(r.options.includes(save));
+        assert.deepEqual([p.hp,p.hand.length],[0,5]);
+        answer=save;
+      }
+      if (r.type==='discard') {
+        steps.push('弃牌');
+        assert.deepEqual([p.hp,p.hand.length,r.count],[1,4,4]);
+        answer=p.hand.slice();
+      }
+      item=stream.next(answer);
+    }
+    assert.deepEqual(steps,['救援','弃牌']);
+    assert.deepEqual([p.alive,p.hp,p.hand.length],[true,1,0]);
+  }
+});
+
+test('怪物失去体力后阵亡，即使对局继续也不会再要求弃牌',()=>{
+  const g=setup('忠'),p=g.active,cost=card('7');
+  p.hp=1;
+  p.rumbleCount=2;
+  p.hand=[cost];
+  const turn=g.turn(p);
+  let s=turn.next();
+  while (!s.done) {
+    const r=s.value;
+    assert.notEqual(r.type,'discard');
+    s=turn.next(r.title==='蓝波' ? cost : r.type==='play' && !p.rumble ? {skill:'蓝波',target:p} : null);
+  }
+  assert.equal(p.alive,false);
+  assert.ok(!g.winner);
+});
+
+test('怪物按上限零弃牌后新获得的牌可以保留，下回合恢复正常上限',()=>{
+  const g=setup(),p=g.lord,cost=card('7');
+  p.rumbleCount=2;
+  p.hand=[cost];
+  let gained;
+  run(g.turn(p),r=>{
+    if (r.type==='play' && !p.rumble) return {skill:'蓝波',target:p};
+    if (r.title==='蓝波') return cost;
+    if (r.type==='event' && r.text.includes('弃置了')) {
+      assert.deepEqual([g.phase,p.hp,p.hand.length],['弃牌',3,0]);
+      gained=g.pile.pop();
+      p.hand.push(gained);
+    }
+  });
+  assert.ok(gained);
+  assert.deepEqual(p.hand,[gained]);
+  run(g.turn(p)); // 翻回并跳过。
+  run(g.turn(p));
+  assert.equal(p.hand.length,3);
 });
 
 test('怪物翻面不打断当前出牌阶段，下一回合翻回跳过，再下一回合正常出牌',()=>{

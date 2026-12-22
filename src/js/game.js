@@ -106,7 +106,7 @@ const ZhuLu = (() => {
     元帅: '领袖技，你的回合中，“贼”势力的角色不能使用【桃】。',
     变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，你的回合开始前，你可以随意变换上述三个技能。',
     蓝波: '出牌阶段限一次，你可以将一张牌放置于牌堆顶，在你的下个回合开始前，失去技能“变形”，然后根据此牌的点数，获得以下七个技能中的任意一个（“重量”，“跳跃”，“毛皮”，“腕力”，“头脑”，“鹿角”，“脚力”），并失去变形获得的衍生技。',
-    怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面并摸牌至体力上限。在你的下个回合开始前，你失去技能“蓝波”、“变形”和“船医”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你弃置所有手牌并失去一点体力。',
+    怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面并摸牌至体力上限。在你的下个回合开始前，你失去技能“蓝波”、“变形”和“船医”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你失去一点体力，然后将本回合的手牌上限改为0。',
     船医: '每回合限一次，当有角色受到体力流失效果时，你可以弃一张牌，该角色流失的体力值-1。',
     人兽: '锁定技，你计算和别人的距离-1，摸牌阶段你多摸一张牌。出牌阶段开始时，你弃置一张手牌。',
     人类: '锁定技，摸牌阶段多摸一张牌。',
@@ -4575,7 +4575,13 @@ const ZhuLu = (() => {
       }
       if (!p.alive || this.winner) return;
       this.phase = '弃牌';
-      const handLimit = p.skills.includes('震慑') ? 3 : p.hp + (p.skills.includes('脚力') ? 3 : 0);
+      // 怪物 resolves HP loss and any rescue before the turn's single discard check.
+      const monster=p.rumble==='怪物' && !p.darkWaterSkills;
+      if (monster) {
+        yield* this.loseHp(p,1,'怪物');
+        if (!p.alive || this.winner) return;
+      }
+      const handLimit = monster ? 0 : p.skills.includes('震慑') ? 3 : p.hp + (p.skills.includes('脚力') ? 3 : 0);
       const count = p.hand.length - handLimit;
       if (count > 0) {
         const chosen = yield { type: 'discard', p, count };
@@ -4592,10 +4598,6 @@ const ZhuLu = (() => {
       if (p.alive && !this.winner && p.skills.includes('屹立')) {
         yield* this.loseHp(p,1,'屹立');
         if (p.alive && !this.winner) yield* this.drawCards(p,2,'屹立');
-      }
-      if (p.rumble==='怪物' && !p.darkWaterSkills && p.alive && !this.winner) {
-        if (p.hand.length) yield* this.drop(p,p.hand.slice(),{message:p.name+' 因怪物弃置所有手牌'});
-        yield* this.loseHp(p,1,'怪物');
       }
     }
 
