@@ -570,7 +570,7 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
       const limited=p.gear.map(c=>cards[c.name].slot).filter(key=>key!=='武器' || !p.skills.includes('头目'));
       assert.equal(new Set(limited).size,limited.length);
     }
-    const all = [...g.pile, ...g.discard, ...g.removed, ...g.players.flatMap(p=>[...p.hand,...p.gear.filter(c=>!c.writing),...p.delays.filter(c=>!c.writing),...p.cargo,...p.cooking,...p.books,...p.souls,...p.fortress])];
+    const all = [...g.pile, ...g.discard, ...g.removed, ...g.players.flatMap(p=>[...p.hand,...p.gear.filter(c=>!c.writing),...p.delays.filter(c=>!c.writing),...p.cargo,...p.cooking,...p.books,...p.souls,...p.fortress,...p.gold])];
     assert.equal(all.length,size);
     assert.equal(new Set(all.map(c => c.id)).size,size);
   }

@@ -331,7 +331,7 @@
     return `<span class="delay-strip" aria-hidden="true">${names.map(name=>
       `<b title="${name}">${delaySymbols[name]}</b>`).join('')}</span>`;
   }
-  const pileMarks = {fortress:'城',souls:'魂',books:'书',cooking:'烹'};
+  const pileMarks = {gold:'金',fortress:'城',souls:'魂',books:'书',cooking:'烹'};
   function pileCards(p,key) {
     // Keep the same visibility and order in both the hover preview and the profile.
     const visible=p[key].map(c=>game.isHidden(c) ? null : c);
@@ -574,16 +574,17 @@
     if (game.active===me) return '大佛';
     return !game.buddhaSeals.some(s=>s.hidden) && game.blockedHand(me,c) ? '禁用' : '';
   }
-  function bartendReply(c) {
+  function wineReply(c) {
     return step.type==='reply' && step.p===me && step.options.includes(c) &&
-      game.bartendReply(me,c,step.need,step.other);
+      (game.goldWineReply(me,c,step.need,step.other) ? '存金' : game.bartendReply(me,c,step.need,step.other) ? '酒保' : '');
   }
   function handCard(c) {
     const chosen = selected.includes(c);
     const fort=me.fortress.includes(c);
-    const stored = fort || me.cargo.includes(c);
+    const gold=me.gold.includes(c);
+    const stored = gold || fort || me.cargo.includes(c);
     const cage=game.cageName(me,c);
-    const conversion = bartendReply(c) ? '视为酒' :
+    const conversion = wineReply(c) ? '视为酒' :
       game.nativeFire(me,c) ? '火拳+1' :
       me.skills.includes('火拳') && c.name==='攻' ? '火杀' :
       cage==='连营' ? '铁索' : cage==='攻' ? '杀/闪' :
@@ -596,8 +597,8 @@
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
-    return `<button class="card${convertedClass}${fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
+    return `<button class="card${convertedClass}${gold ? ' stored gold-card' : fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
+      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
   }
   function seatPrompt() {
     const {title,reason,promptCard} = seatRequest;
@@ -638,7 +639,7 @@
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
-      const need = [...new Set(step.options.map(c => bartendReply(c) ? '酒保·酒' : game.asDodge(me,c) ? '闪' : game.slashOrDodge(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
+      const need = [...new Set(step.options.map(c => wineReply(c) ? wineReply(c)+'·酒' : game.asDodge(me,c) ? '闪' : game.slashOrDodge(me,c) ? cardName(step.need) : cardName(c.name)))].join(' / ');
       return ['请响应',step.reason + ' · ' + need + (step.options.some(c=>c.writing) ? '（可点文书）' : step.options.some(c=>c.timeCost) ? '（可点时间）' : '')];
     }
     if (step.type === 'pick' || step.type === 'multi') return [step.title,step.reason];
@@ -662,6 +663,7 @@
     }
     const choice = plan();
     const c = selected[0];
+    if (mode==='存金') return ['存金','将此牌当【酒】使用，本回合不能再使用或打出其他「金」。'];
     if (mode==='酒保') {
       const target=targets[0] || me;
       const cost=c.name==='毒' && !game.quietPlay ? '公开移出毒，将失去体力 · ' : '';
@@ -820,7 +822,7 @@
     renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     $('modes').innerHTML = mode ? '<button class="secondary" data-mode="">取消</button>' :
-      modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m}</button>`).join('');
+      modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m==='存金'?'存金·酒':m}</button>`).join('');
     const canSkipCounters = myTurn() && step.canSkipCounters;
     if (canSkipCounters) $('modes').innerHTML = '<button class="secondary" data-skip-counters>跳过其他人</button>';
     $('accept').hidden = !!(modes.length && !mode && plan()?.reason);
@@ -838,7 +840,7 @@
     if (!mode && myTurn() && step.type==='play' && selected.length && game.canDose(me,selected[0])) {
       $('accept').textContent = '服毒';
     }
-    if (mode==='酒保' || (selected.length && bartendReply(selected[0]))) $('accept').textContent = step.need==='酒' ? '当酒打出' : '当酒使用';
+    if (mode==='酒保' || mode==='存金' || (selected.length && wineReply(selected[0]))) $('accept').textContent = step.need==='酒' ? '当酒打出' : '当酒使用';
     else if (mode==='信鸽') $('accept').textContent = '确认暗送';
     else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
@@ -1426,7 +1428,7 @@
       }
       return;
     }
-    const layout = ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
+    const layout = step.title==='指梦' ? ' dream-ranks' : ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
     const preview=step.title==='夺果' && step.promptCard ? '<div class="review-discards">'+reviewCard(step.promptCard.id)+'</div>' : '';
     modal(step.title,preview+'<p>'+skillInline(tableText(step.reason))+'</p><div class="choices'+layout+'">'+
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(tableText(label))}</span></button>`).join('')+
@@ -1526,6 +1528,8 @@
         </div>
       </div>
       ${indicators ? '<p class="current-marks"><b>当前标记</b>　'+indicators+'</p>' : ''}
+      ${p.gold.length ? `<h3>存金 · ${p.gold.length} 张${p.goldUsed ? ' · 本回合已用' : ''}</h3>
+        <div class="review-discards" aria-label="存金">${pileReview(p,'gold')}</div>` : ''}
       ${p.fortress.length ? `<h3>坚城 · ${p.fortress.length} / ${game.fortressLimit(p)}</h3>
         <div class="review-discards" aria-label="坚城存牌">${pileReview(p,'fortress')}</div>` : ''}
       ${p.souls.length ? `<h3>魂 × ${p.souls.length}</h3>
@@ -1725,7 +1729,7 @@
     const label = gear ? ' · '+slotLabel(gear) : '';
     const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
-    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}${wineHint}<span>${info}${el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}${wineHint}<span>${info}${el.closest('.gold-card') ? ' 存金 · 每回合可用一张，按原牌使用或打出，也可当酒使用。' : el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function seatTipTarget(node) {
     const seat=node?.closest?.('[data-seat]');
@@ -2253,9 +2257,7 @@
 
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
-    {name:'答案回答',after:'兄弟团圆',heroes:[
-      {name:'艾斯【少年】', portrait:'assets/generals/young_ace.jpg', alias:'火拳', faction:'民', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
-        tags:['人类','哥亚王国']},
+    {name:'答案回答',heroes:[
       {name:'蒙奇·D·路飞【顶上战争】', portrait:'assets/generals/marineford_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
         tags:['草帽一伙','超新星','人类','能力者']},
       {name:'爱德华·纽盖特', portrait:'assets/generals/newgate.jpg', alias:'白胡子', faction:'贼', baseHp:6, gender:'男', rarity:'史诗', ability:'斩',
@@ -2267,7 +2269,7 @@
       {name:'卡利·达旦', portrait:'assets/generals/dadan.jpg', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',
         tags:['人类','哥亚王国']}
     ]},
-    {name:'生命游行',after:'兄弟团圆',heroes:[
+    {name:'生命游行',after:'答案回答',heroes:[
       {name:'布鲁克【灵魂之王】', portrait:'assets/generals/soul_king.jpg', alias:'灵魂之王', faction:'贼', baseHp:3, initialHp:2, gender:'男', rarity:'稀有', ability:'斩',
         tags:['草帽一伙','人类','能力者']},
       {name:'小紫', portrait:'assets/generals/komurasaki.jpg', alias:'花魁小紫', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',

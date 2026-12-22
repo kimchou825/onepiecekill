@@ -1024,6 +1024,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .fortress .face { border-color:#a46b34; }
 .fortress .ornament { background:#73401d; }
 .fortress .ornament::before { content:'坚城'; }
+.gold-card .ornament { background:#855419; }
+.gold-card .ornament::before { content:'存金'; }
 .as-peach .kind,.as-dodge .kind { color:#913b26; font-weight:700; letter-spacing:0; }
 .as-dodge .kind { color:#1c5260; }
 .face:has(.illustration) .rank {
@@ -1893,6 +1895,9 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 
 /* Keep both vote choices together on small screens. */
+.choices.dream-ranks { grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
+.choices.dream-ranks button { justify-content:center; padding:10px 2px; font-weight:700; }
+.choices.dream-ranks button:last-child { grid-column:span 2; }
 .choices.votes { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .choices.votes button { justify-content:center; padding:11px 3px; font-weight:700; }
 
