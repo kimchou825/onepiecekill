@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, phaseSkills, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   function portraitSrc({portrait}) {
@@ -915,7 +915,7 @@
   function skillText(name,hero) {
     let text=hero?.leaderSkills?.[name] || skills[name];
     if (name==='夺果' && hero?.skills.includes('火拳')) {
-      text=text.replace('，然后你获得技能“火拳”，并修改“夺果”，增加选项③','').replace('※③','③');
+      text=text.replace('，然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③','').replace('※③','③');
     }
     const paragraphs = text.split('\n').map(line=>`<p>${skillInline(line)}</p>`).join('');
     if (name==='秋水') return paragraphs+
@@ -945,7 +945,7 @@
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
-      ${name==='夺果' && h===game?.active && game.fruitTargets.size ? '<small>本回合已对'+[...game.fruitTargets].map(t=>tableText(t.name)).join('、')+'发动</small>' : ''}
+      ${name==='夺果' && h===game?.active && game.fruitTarget ? '<small>本回合已对'+tableText(game.fruitTarget.name)+'发动</small>' : ''}
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name,h)}</section>`).join('');
     if (!h.derived || compact) return seals+state+current;
@@ -1418,7 +1418,7 @@
         <div class="decision"><button data-decline>放弃</button><button data-pick="0">发动</button></div>`,true);
     }
     if (step.title==='变形') {
-      const buttons=step.options.map((name,i)=>`<button data-pick="${i}"><b>${name}</b><span>${skillInline(skills[name])}</span></button>`);
+      const buttons=step.options.map((name,i)=>`<button data-pick="${i}"><b>${name}</b><span>种族 · ${formTags[name].join('、')}<br>${skillInline(skills[name])}</span></button>`);
       return modal('变形',`<p>${step.reason}</p><div class="choices form-options">${buttons.join('')}
         <button data-decline>${me.form ? '保留当前形态' : '暂不变形'}</button></div>`,true);
     }
@@ -2281,7 +2281,7 @@
       {name:'小紫', portrait:'assets/generals/komurasaki.jpg', alias:'花魁小紫', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
         tags:['和之国','人类']},
       {name:'南子', portrait:'assets/generals/toko.jpg', alias:'见习游女', faction:'民', baseHp:4, gender:'女', rarity:'普通', ability:'知',
-        tags:['和之国','人类','SMILE','能力者']},
+        tags:['和之国','人类','SMILE']},
       {name:'狂死郎', portrait:'assets/generals/kyoshiro.jpg', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
         tags:['和之国','人类']},
       {name:'黑炭大蛇', portrait:'assets/generals/orochi.jpg', alias:'黑炭将军', faction:'民', baseHp:8, gender:'男', rarity:'稀有', ability:'知',
@@ -2289,7 +2289,7 @@
       {name:'加洛特【月狮】', portrait:'assets/generals/carrot_sulong.jpg', alias:'王之鸟', faction:'民', baseHp:3, gender:'女', rarity:'稀有', ability:'特',
         tags:['毛茸茸公国','火枪队','毛皮族']},
       {name:'贝克慕斯【月狮】', portrait:'assets/generals/pekoms_sulong.jpg', alias:'神秘慕斯', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
-        tags:['BIG MOM海贼团','毛茸茸公国','毛皮族','能力者']},
+        tags:['毛皮族','能力者']},
       {name:'贝波【月狮】', portrait:'assets/generals/bepo_sulong.jpg', alias:'贝宝', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['心脏海贼团','毛皮族']},
       {name:'犬岚【月狮】', portrait:'assets/generals/inuarashi_sulong.jpg', alias:'白昼之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
@@ -2302,8 +2302,8 @@
         tags:['海军','大将','人类','能力者']},
       {name:'宾兹', alias:'茂盛忍者', faction:'军', baseHp:4, gender:'男', ability:'特',
         tags:['FILM','新生海军','人类','能力者']},
-      {name:'巴伦大男爵&莉莉康乃馨', alias:'永恒的狂欢', faction:'民', baseHp:4, ability:'射/特',
-        tags:['FILM','狂欢岛','人类','植物']}
+      {name:'巴伦大男爵&莉莉康乃馨', alias:'永恒的狂欢', faction:'贼', baseHp:4, ability:'射/特',
+        tags:['FILM','狂欢岛','原红箭海贼团','人类','植物']}
     ]}
   ];
   const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{

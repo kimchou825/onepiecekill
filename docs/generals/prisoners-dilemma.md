@@ -48,7 +48,7 @@
 
 ## 福禄寿
 
-御庭番众队长 · 男 · 稀有 · 凯多海贼团 / 御庭番众 / 和之国 / 人类 · [查看插画](../../assets/generals/fukurokuju.jpg)
+御庭番众队长 · 男 · 稀有 · 百兽海贼团 / 御庭番众 / 和之国 / 人类 · [查看插画](../../assets/generals/fukurokuju.jpg)
 
 ### 垂击
 

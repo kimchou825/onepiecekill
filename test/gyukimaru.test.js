@@ -23,7 +23,7 @@ test('牛鬼丸入局，夺刀只看其他角色的武器和双方手牌，不�
   const {g,p,q}=table(), t=g.players[4];
   assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability,p.gender,p.rarity],
     ['劫路桥的牛鬼','人人果实','民',4,5,'斩','男','稀有']);
-  assert.deepEqual(p.tags,['和之国','动物','能力者','人类']);
+  assert.deepEqual(p.tags,['和之国','动物','能力者']);
   p.gear=[card('折戟')];
   q.gear=[card('贯石斧')];
   q.cargo=[card('闪')];

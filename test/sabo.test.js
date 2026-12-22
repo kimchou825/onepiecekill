@@ -14,7 +14,7 @@ function table(fist=false) {
   const p=g.players[0];
   g.phase='出牌';
   g.active=p;
-  if (fist) p.skills=p.skills.concat('火拳');
+  if (fist) { p.skills=p.skills.concat('火拳'); p.tags.push('能力者'); }
   return [g,...g.players];
 }
 function run(it,answer=()=>null) {
@@ -37,7 +37,7 @@ function pick(s,option,who,index=0) {
 test('萨博在兄弟团圆开放，火拳是整局获得的衍生技',()=>{
   const [,p]=table();
   assert.deepEqual([p.pack,p.name,p.alias,p.faction,p.hp,p.rarity,p.ability],['兄弟团圆','萨博','炎帝','革',4,'史诗','特']);
-  assert.deepEqual(p.tags,['革命军','人类','能力者']);
+  assert.deepEqual(p.tags,['革命军','人类']);
   assert.deepEqual(p.skills,['龙爪','夺果']);
   assert.deepEqual(p.derived,['火拳']);
   assert.equal(new Game({general:'萨博',role:'主'}).players[0].hp,5);
@@ -152,7 +152,7 @@ test('龙爪拒绝用手牌位置绕过装备区限制',()=>{
   assert.equal(t.gear.length,1);
 });
 
-test('夺果按获牌者分别限次，放弃不消耗，额外出牌阶段不重置，自己摸牌不触发',()=>{
+test('夺果每回合共限一次，放弃不消耗，额外出牌阶段不重置，自己摸牌不触发',()=>{
   const [g,p,a,b]=table();
   g.pile=Array.from({length:10},()=>card('青釭剑'));
   let count=0;
@@ -170,12 +170,14 @@ test('夺果按获牌者分别限次，放弃不消耗，额外出牌阶段不�
   g.extraPlay=true;
   run(g.drawCards(a,1),answer);
   run(g.drawCards(b,1),answer);
-  assert.equal(count,2);
-  assert.deepEqual([...g.fruitTargets],[a,b]);
+  assert.equal(count,1);
+  assert.equal(g.fruitTarget,a);
   assert.equal(p.skills.filter(x=>x==='火拳').length,1);
   g.resetTurn();
   run(g.drawCards(a,1),answer);
-  assert.equal(count,3);
+  assert.equal(count,2);
+  assert.equal(p.tags.filter(x=>x==='能力者').length,1);
+  assert.deepEqual(generals.find(h=>h.name==='萨博').tags,['革命军','人类']);
 });
 
 test('夺果①按手牌位置选，远距离使用首张杀，结算完才获得火拳',()=>{
@@ -188,6 +190,7 @@ test('夺果①按手牌位置选，远距离使用首张杀，结算完才获�
       assert.deepEqual(s.visible,[]);
     }
     if (s.type==='multi') assert.ok(s.options.includes(far));
+    assert.ok(!p.tags.includes('能力者'));
     if (s.title==='夺果') assert.ok(s.options.every(o=>!o.startsWith('③')));
     return pick(s,'①',far,1);
   });
@@ -195,18 +198,19 @@ test('夺果①按手牌位置选，远距离使用首张杀，结算完才获�
   assert.equal(far.hp,4);
   assert.equal(g.attacks,1);
   assert.ok(p.skills.includes('火拳'));
+  assert.ok(p.tags.includes('能力者'));
   assert.ok(g.log.some(x=>x.text.includes('受到 1 点伤害')));
   assert.equal(g.discard.filter(c=>c===hit).length,1);
 });
 
-test('夺果②可以附带零张或任意张手牌杀，只能给第三人，且第三人获牌也可触发',()=>{
+test('夺果②可以附带零张或任意张手牌杀，只能给第三人，第三人获牌不会再次触发',()=>{
   for (const n of [0,2]) {
     const [g,p,t,r]=table();
     const extras=[card('攻'),card('雷攻')],gift=card('闪'),keep=card('酒');
     p.hand=[...extras,keep];g.pile=[gift];
     let triggers=0;
     run(g.drawCards(t,1),s=>{
-      if (s.title==='夺果' && s.options[0]==='发动' && ++triggers===2) return null;
+      if (s.title==='夺果' && s.options[0]==='发动') triggers++;
       if (s.type==='multi') {
         assert.deepEqual(s.options,extras);
         assert.equal(s.min,0);
@@ -217,8 +221,9 @@ test('夺果②可以附带零张或任意张手牌杀，只能给第三人，�
     });
     assert.deepEqual(r.hand,[gift,...extras.slice(0,n)]);
     assert.ok(!p.skills.includes('火拳'));
-    assert.equal(triggers,2);
-    assert.deepEqual([...g.fruitTargets],[t]);
+    assert.ok(!p.tags.includes('能力者'));
+    assert.equal(triggers,1);
+    assert.equal(g.fruitTarget,t);
   }
 });
 
@@ -298,20 +303,22 @@ test('缇娜在场时夺果①能把铁索当杀无距离使用，选项③遵�
   assert.equal(g.attacks,1);
 });
 
-test('夺果①使用五谷丰登时再次发动①，内外层只获得一次火拳',()=>{
+test('夺果①使用五谷丰登不再触发夺果，结算后才获得火拳和能力者标签',()=>{
   const [g,p,t]=table();
   const harvest=card('分粮');
   g.pile=[...g.players.map(()=>card('青釭剑')),harvest];
   run(g.drawCards(t,1),s=>{
+    assert.ok(!p.tags.includes('能力者'));
     if (s.title==='五谷丰登') return s.options[0];
-    if (s.title==='夺果' && s.options[0]==='发动' && g.fruitTargets.size>=2) return null;
+    if (s.title==='夺果' && s.options[0]==='发动') assert.equal(g.fruitTarget,null);
     return pick(s,'①');
   });
   assert.equal(g.harvest,null);
   assert.equal(p.skills.filter(skill=>skill==='火拳').length,1);
   assert.equal(g.log.filter(e=>e.text.includes('获得【火拳】')).length,1);
   assert.ok(g.discard.includes(harvest));
-  assert.equal(g.fruitTargets.size,2);
+  assert.equal(g.fruitTarget,t);
+  assert.equal(p.tags.filter(tag=>tag==='能力者').length,1);
 });
 
 test('跳过出牌阶段时不触发夺果，消极生效时只可交牌',()=>{
@@ -322,7 +329,6 @@ test('跳过出牌阶段时不触发夺果，消极生效时只可交牌',()=>{
   g.extraPlay=true;
   g.negative=p;
   run(g.drawCards(t,1),s=>{
-    if (s.title==='夺果' && s.options[0]==='发动' && g.fruitTargets.size) return null;
     if (s.promptCard) assert.deepEqual(s.options.map(x=>x[0]),['②']);
     return pick(s,'②',r,1);
   });
@@ -347,4 +353,19 @@ test('夺果拿装备可以直接使用，不移走判定牌和虚拟装备',()=
   assert.deepEqual(t.gear,[virtual]);
   assert.equal(t.delays.length,1);
   assert.ok(p.skills.includes('火拳'));
+});
+
+test('萨博仅在夺果①结算完获得能力者标签后受暗水影响',()=>{
+  const [g,p,t,teach]=table();
+  teach.skills=['暗水'];
+  const slash=()=>run(g.attackTargets(teach,[p],'攻',1,card('攻')));
+  slash();
+  assert.deepEqual(p.skills,['龙爪','夺果']);
+  g.pile=[card('青釭剑')];
+  run(g.drawCards(t,1),s=>pick(s,'①'));
+  slash();
+  assert.deepEqual(p.skills,[]);
+  g.resetTurn();
+  assert.deepEqual(p.skills,['龙爪','夺果','火拳']);
+  assert.deepEqual(p.tags,['革命军','人类','能力者']);
 });

@@ -225,3 +225,17 @@ test('人机会救助已表明友好立场的船员，其他标签不触发父�
   q.hp=0;
   run(g.fatherlyLove(q),()=>assert.fail('无相关标签'));
 });
+
+test('斯库亚德属于白胡子旗下，父爱的两个方向均可生效',()=>{
+  const [g,p,t]=table('主');
+  t.tags=generals.find(h=>h.name==='斯库亚德').tags.slice();
+  assert.ok(!t.tags.includes('白胡子海贼团'));
+  t.hp=0;
+  p.hp=2;
+  run(g.dying(t,null),r=>r.options[0]);
+  assert.deepEqual([p.hp,t.hp],[1,1]);
+  p.hp=0;
+  p.hand=[card('酒')];
+  run(g.dying(p,null),r=>r.options[0]);
+  assert.deepEqual([p.hp,t.hp],[1,2]);
+});

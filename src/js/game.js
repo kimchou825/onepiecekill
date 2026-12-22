@@ -16,7 +16,8 @@ const ZhuLu = (() => {
     鼓舞: ['回复一点体力','摸2张牌','本回合下一次造成的伤害+1'],
     感化: ['取消此伤害，然后回复一点体力','取消此伤害，然后摸两张牌','失去一点体力','弃置两张手牌']
   };
-  const forms = ['人兽','人类','兽类'];
+  const formTags = {人兽:['动物','人类'],人类:['人类'],兽类:['动物']};
+  const forms = Object.keys(formTags);
   const rumbleRanks = {重量:'A/2',跳跃:'3/4',毛皮:'5/6',腕力:'7',头脑:'8/9',鹿角:'10/J',脚力:'Q/K'};
   const rumbleByRank = new Map(Object.entries(rumbleRanks).flatMap(([name,ranks])=>
     ranks.split('/').map(rank=>[rank,name])));
@@ -39,7 +40,7 @@ const ZhuLu = (() => {
     饮酒:'你可以将一张♠手牌当【酒】使用。',
     屹立:'锁定技，当你受到伤害时，若你不是此伤害原本的指定对象，则你免疫此伤害。自己的回合结束时，你失去一点体力并摸两张牌。',
     震慑:'锁定技，你的手牌上限永远为3。',
-    父爱:'船长技，当你进入濒死状态时，你可以令一名其他含“白胡子海贼团”标签的角色回复一点体力。当其他含“白胡子海贼团”标签的角色进入濒死状态时，你可以失去一点体力，令其回复一点体力。',
+    父爱:'船长技，当你进入濒死状态时，你可以令一名其他含“白胡子海贼团”或“白胡子旗下”标签的角色回复一点体力。当其他含“白胡子海贼团”或“白胡子旗下”标签的角色进入濒死状态时，你可以失去一点体力，令其回复一点体力。',
     援兄:'当你于回合外获得手牌后，你于当前回合受到的伤害-1。若此回合你没有受到伤害，回合结束时，你可以将你手牌的一半（向下取整）交给一名其他角色。若此时对方体力值为全场最低，其回复一点体力。若此时你的手牌数为全场最少，你摸一张牌。',
     霸王:'锁定技，当场上有其他角色陷入濒死状态时，若你此时正面朝上，你可以弃置两张牌并失去一点体力，然后令其回复一点体力。若如此做，你令场上除该角色和你以外的所有角色翻面。',
     指梦:'出牌阶段开始时，你可以声明一个点数，其他角色可以各弃置一张点数与声明点数相同的手牌，然后摸一张牌。若有人如此做，你视为使用一张【酒】。若恰好有两名角色如此做，你可以弃置一张牌，令你和这两名角色各摸一张牌。',
@@ -51,7 +52,7 @@ const ZhuLu = (() => {
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，若对方装备区里有装备，则你可以弃置其装备区里的一张牌，然后令其摸一张牌。',
-    夺果:'每回合每名角色限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
+    夺果:'每名角色的回合限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
     火拳:'锁定技，你的普通【杀】视为【火杀】，你使用非转化的【火杀】时无视对方防具且伤害+1，此【火杀】没有距离限制。',
     橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃置一张牌，获得此【杀】。',
     乱打:'当你使用的普通【杀】被【闪】抵消后，你可以立即对该角色再使用一张普通【杀】。若此时你的手牌中没有普通【杀】，你可以失去一点体力或弃置两张牌，然后对该角色造成一点伤害。',
@@ -109,7 +110,7 @@ const ZhuLu = (() => {
     佛陀: '锁定技，你不会被翻面，被横置，你不能成为其他角色使用的非伤害性锦囊的目标。',
     大佛: '出牌阶段开始时，你可以进行判定，在你的回合内，其他角色无法使用或打出和判定牌点数或花色相同的手牌，你使用和判定牌花色或点数相同的牌时，选择一项：',
     元帅: '领袖技，你的回合中，“贼”势力的角色不能使用【桃】。',
-    变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，你的回合开始前，你可以随意变换上述三个技能。',
+    变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，你的回合开始前，你可以随意变换上述三个技能。当你的技能改变时，你对应的种族标签发生变化。',
     蓝波: '出牌阶段限一次，你可以将一张牌放置于牌堆顶，在你的下个回合开始前，失去技能“变形”，然后根据此牌的点数，获得以下七个技能中的任意一个（“重量”，“跳跃”，“毛皮”，“腕力”，“头脑”，“鹿角”，“脚力”），并失去变形获得的衍生技。',
     怪物: '锁定技，当你第三次使用“蓝波”时，你增加一点体力上限，然后翻面并摸牌至体力上限。在你的下个回合开始前，你失去技能“蓝波”、“变形”和“船医”，然后你受到的伤害-1，造成的伤害+1。回合结束时，你失去一点体力，然后将本回合的手牌上限改为0。',
     船医: '每回合限一次，当有角色受到体力流失效果时，你可以弃一张牌，该角色流失的体力值-1。',
@@ -125,7 +126,7 @@ const ZhuLu = (() => {
     脚力: '锁定技，别人计算与你的距离+1，本回合你手牌上限+3。',
     解放: '限定技，每轮游戏开始时，你可以选择任意数量的角色，弃置其判定区所有牌并令其武将牌复原，然后你摸X张牌。（X为此法成功复原的角色数+弃置判定区牌数）',
     不屈: '锁定技，当你濒死时，词条中含“人类”的角色使用的【桃】对你无效。词条中不含“人类”的角色对你使用【桃】回复量+1。',
-    除烙: '领袖技，当词条含“天龙人奴隶”或“太阳海贼团”的角色的回合内有阶段被跳过时，你可以弃一张牌，令其在本回合额外执行一个出牌阶段。',
+    除烙: '领袖技，当词条含“原天龙人奴隶”或“太阳海贼团”的角色的回合内有阶段被跳过时，你可以弃一张牌，令其在本回合额外执行一个出牌阶段。',
     爆笑: '你的出牌阶段，每回合限一次，你可以失去一点体力并摸三张牌，然后弃两张牌。',
     失感: '锁定技，你所有的花色均视为♥。',
     隐居: '出牌阶段开始时，你可以选择一张手牌和一名角色，令其猜测该手牌的真实花色是否为♥，若其猜错，你可以弃置一张牌并获得其区域中的一张牌，若其猜对，则你获得一个“隐”标记，若“隐”标记超过体力上限，则你死亡。',
@@ -190,22 +191,22 @@ const ZhuLu = (() => {
   generals.push({
     name:'蒙布朗·诺兰度', alias:'大话王', portrait:'assets/generals/noland.jpg', highPortrait:true,
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
-    tags:['人类'], ability:'知', rarity:'稀有', skills:['大话','欺君','金乡'], derived:['故友']
+    tags:['卢布尼尔王国','人类'], ability:'知', rarity:'稀有', skills:['大话','欺君','金乡'], derived:['故友']
   });
   generals.push({
     name:'费舍尔·泰格', alias:'英雄泰格', portrait:'assets/generals/tiger.jpg', highPortrait:true,
     pack:'燃烧生命', faction:'贼', baseHp:4, gender:'男',
-    tags:['太阳海贼团','鱼人','天龙人奴隶'], ability:'打', rarity:'稀有', skills:['解放','不屈','除烙']
+    tags:['太阳海贼团','鱼人','原天龙人奴隶'], ability:'打', rarity:'稀有', skills:['解放','不屈','除烙']
   });
   generals.push({
     name:'霜月康家', alias:'白舞大名', portrait:'assets/generals/yasuie.jpg',
     pack:'燃烧生命', faction:'民', baseHp:5, gender:'男',
-    tags:['和之国','SMILE','人类','能力者'], ability:'知', rarity:'稀有', skills:['爆笑','失感','隐居']
+    tags:['和之国','SMILE','人类'], ability:'知', rarity:'稀有', skills:['爆笑','失感','隐居']
   });
   generals.push({
     name:'托尼·托尼·乔巴', alias:'船医', portrait:'assets/generals/chopper.jpg',
     pack:'人人果实', faction:'贼', baseHp:3, gender:'男',
-    tags:['草帽一伙','磁鼓王国','动物','人类','能力者'], ability:'打', rarity:'稀有',
+    tags:['草帽一伙','磁鼓王国','动物','能力者'], ability:'打', rarity:'稀有',
     skills:['变形','蓝波','怪物','船医'], rumbleCount:0, derived:[...forms,...Object.keys(rumbleRanks)]
   });
   generals.push({
@@ -216,12 +217,12 @@ const ZhuLu = (() => {
   generals.push({
     name:'牛鬼丸', alias:'劫路桥的牛鬼', portrait:'assets/generals/gyukimaru.jpg',
     pack:'人人果实', faction:'民', baseHp:4, gender:'男',
-    tags:['和之国','动物','能力者','人类'], ability:'斩', rarity:'稀有', skills:['夺刀','秋水']
+    tags:['和之国','动物','能力者'], ability:'斩', rarity:'稀有', skills:['夺刀','秋水']
   });
   generals.push({
     name:'蒙奇·D·路飞【五档】', alias:'草帽小子', portrait:'assets/generals/luffy_gear5.jpg',
     pack:'人人果实', faction:'贼', baseHp:5, initialHp:3, gender:'男',
-    tags:['草帽一伙','人类','能力者'], ability:'打', rarity:'史诗',
+    tags:['草帽一伙','超新星','人类','能力者'], ability:'打', rarity:'史诗',
     skills:['自由','笑颜','信念','解放'], keywords:['五档路飞','路飞五档','五挡','Luffy'],
     // The captain skill shares its displayed name with Tiger's limited skill.
     leaderSkills:{解放:'领袖技，当其他含“草帽一伙”特征的角色被翻面，横置或成为【乐不思蜀】和【兵粮寸断】的目标时，你可以弃一张牌，取消之。'}
@@ -243,7 +244,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'田中先生', alias:'田中教师', portrait:'assets/generals/tanaka.jpg',
-    pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
+    pack:'异世之旅', faction:'民', baseHp:4, gender:'男',
     tags:['黄金城','FILM','人类','能力者'], ability:'特', rarity:'普通', skills:['供金','穿梭']
   });
   generals.push({
@@ -290,7 +291,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
     pack:'囚徒困境', faction:'贼', baseHp:4, gender:'男',
-    tags:['凯多海贼团','御庭番众','和之国','人类'], ability:'打', rarity:'稀有',
+    tags:['百兽海贼团','御庭番众','和之国','人类'], ability:'打', rarity:'稀有',
     skills:['垂击','禁锢','假投','愚忠','御庭']
   });
   generals.push({
@@ -308,7 +309,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'萨博', alias:'炎帝', portrait:'assets/generals/sabo.jpg',
     pack:'兄弟团圆', faction:'革', baseHp:4, gender:'男',
-    tags:['革命军','人类','能力者'], ability:'特', rarity:'史诗',
+    tags:['革命军','人类'], ability:'特', rarity:'史诗',
     skills:['龙爪','夺果'], derived:['火拳']
   });
   generals.push({
@@ -324,7 +325,7 @@ const ZhuLu = (() => {
     skills:['暗水','不眠','背刺']
   });
   generals.push({
-    name:'艾斯【少年】', alias:'火拳', portrait:'assets/generals/young_ace.jpg',
+    name:'艾斯【少年】', alias:'科尔波山的少年', portrait:'assets/generals/young_ace.jpg',
     pack:'答案回答', faction:'民', baseHp:4, gender:'男',
     tags:['人类','哥亚王国'], ability:'打', rarity:'稀有',
     skills:['指梦','存金','侠盗']
@@ -344,7 +345,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'斯库亚德', alias:'大涡蜘蛛', portrait:'assets/generals/squard.jpg',
     pack:'答案回答', faction:'贼', baseHp:4, gender:'男',
-    tags:['人类','白胡子海贼团'], ability:'斩', rarity:'稀有',
+    tags:['大涡蜘蛛海贼团','白胡子旗下','人类'], ability:'斩', rarity:'稀有',
     skills:['蒙士','悔意'], derived:['奋起']
   });
   generals.push({
@@ -570,7 +571,7 @@ const ZhuLu = (() => {
       this.skipPlay = false;
       this.heartUsed = false;
       this.theftUsed=false;
-      this.fruitTargets = new Set();
+      this.fruitTarget = null;
       this.strawHatOut = false;
       this.strawHatIn = false;
       this.rubberSources = new Set();
@@ -1324,7 +1325,7 @@ const ZhuLu = (() => {
     *offerExtraPlay(p) {
       const leader=this.lord;
       if (!leader.alive || !leader.skills.includes('除烙') ||
-          !p.tags.some(tag=>tag==='天龙人奴隶' || tag==='太阳海贼团')) return false;
+          !p.tags.some(tag=>tag==='原天龙人奴隶' || tag==='太阳海贼团')) return false;
       const pool=[...leader.hand,...leader.gear];
       if (!pool.length) return false;
       const reason=`${p.name}跳过了${this.phase}阶段。弃一张牌，令其在弃牌前额外执行一个出牌阶段。`;
@@ -1335,6 +1336,13 @@ const ZhuLu = (() => {
       if (!p.alive || this.winner) return false;
       yield this.event(`除烙 · ${p.name}获得一个额外出牌阶段`,p,null,{kind:'status',label:'除烙'});
       return true;
+    }
+
+    syncFormTags(p) {
+      const race=p.rumble || !p.form ? formTags.兽类 : formTags[p.form];
+      const index=p.tags.findIndex(tag=>tag==='动物' || tag==='人类');
+      p.tags=p.tags.filter(tag=>tag!=='动物' && tag!=='人类');
+      p.tags.splice(index<0 ? p.tags.length : index,0,...race);
     }
 
     *changeForm(p,opening=false) {
@@ -1350,6 +1358,7 @@ const ZhuLu = (() => {
       if (!choice) return;
       p.skills=p.skills.filter(name=>!forms.includes(name)).concat(choice);
       p.form=choice;
+      this.syncFormTags(p);
       yield this.event(p.name+' 发动变形，获得【'+choice+'】',p,null,{kind:'status',label:choice});
     }
 
@@ -1369,6 +1378,7 @@ const ZhuLu = (() => {
       p.rumble=result;
       p.rumbleCount=(p.rumbleCount+1)%3;
       p.skills=p.normalSkills.filter(name=>name!=='变形' && name!==p.form);
+      this.syncFormTags(p);
       if (result==='怪物') {
         p.skills=p.skills.filter(name=>name!=='蓝波' && name!=='船医');
         p.max++;
@@ -2865,12 +2875,12 @@ const ZhuLu = (() => {
     *fatherlyLove(target) {
       const p=this.lord;
       if (!p.alive || !p.skills.includes('父爱') || this.winner) return;
-      const crew=t=>t!==p && !t.resting && t.tags.includes('白胡子海贼团');
+      const crew=t=>t!==p && !t.resting && t.tags.some(tag=>tag==='白胡子海贼团' || tag==='白胡子旗下');
       let recipient=target;
       if (target===p) {
         const options=this.living.filter(t=>crew(t) && t.hp<t.max);
         const ally=options.filter(t=>threat(this,p,t)<0).sort((a,b)=>a.hp-b.hp)[0];
-        recipient=yield* this.choose(p,'父爱','你进入濒死状态，可令一名其他白胡子海贼团成员回复 1 点体力。',
+        recipient=yield* this.choose(p,'父爱','你进入濒死状态，可令白胡子海贼团或旗下的一名其他角色回复 1 点体力。',
           options,ally || null,true);
         if (!recipient) return;
       } else {
@@ -3161,7 +3171,7 @@ const ZhuLu = (() => {
       }
       const p=this.active;
       if (this.phase==='出牌' && (!this.skipPlay || this.extraPlay) && p!==t && p.alive && t.alive && !t.resting && !this.winner &&
-          !this.fruitTargets.has(t) && p.skills.includes('夺果')) yield* this.offerFruit(p,t);
+          !this.fruitTarget && p.skills.includes('夺果')) yield* this.offerFruit(p,t);
       yield* this.offerOpening(t);
       yield* this.offerBackstab(t);
       yield* this.offerTheft(t);
@@ -3204,8 +3214,8 @@ const ZhuLu = (() => {
       if (!t.hand.length && !gear.length) return;
       const best=removals(this,p,t,gear,t.hand.length)[0];
       if (!(yield* this.confirm(p,'夺果',t.name+'在回合外获得牌，是否获得其一张手牌或装备牌？',best.score>0))) return;
-      // Reserve this recipient before a lost card can trigger another gain.
-      this.fruitTargets.add(t);
+      // 先占用全回合的次数，避免获牌或转交时再次触发。
+      this.fruitTarget=t;
       yield this.event(p.name+' 对'+t.name+'发动【夺果】',t);
       const card=yield* this.take(p,t,'夺果');
       if (!p.alive || this.winner || !p.hand.includes(card)) return;
@@ -3214,7 +3224,7 @@ const ZhuLu = (() => {
       const recipients=this.skillRecipients(p).filter(q=>q!==p && q!==t && (!this.hasSilence(p) || this.hasSilence(q)));
       const normal=this.plan(p,card,null,{fruit:'use'});
       const fire=awakened && this.plan(p,card,null,{fruit:'fire'});
-      const use=awakened ? '① 使用此牌，无距离限制' : '① 使用此牌，无距离限制，然后获得【火拳】';
+      const use=awakened ? '① 使用此牌，无距离限制' : '① 使用此牌，无距离限制，然后获得【火拳】和“能力者”标签';
       const give='② 将此牌和任意张【杀】交给另一名角色';
       const strike='③ 视为【火杀】使用，不计入次数';
       const options=[];
@@ -3250,7 +3260,8 @@ const ZhuLu = (() => {
       yield* this.play(p,card,targets,undefined,asFire ? 'fire' : 'use');
       if (!asFire && !(p.darkWaterSkills || p.tankSkills || p.skills).includes('火拳') && p.alive && !this.winner) {
         this.gainSkill(p,'火拳');
-        yield this.event(p.name+' 获得【火拳】，解锁【夺果】选项③',p,null,{kind:'status',label:'火拳'});
+        if (!p.tags.includes('能力者')) p.tags.push('能力者');
+        yield this.event(p.name+' 获得【火拳】和“能力者”标签，解锁【夺果】选项③',p,null,{kind:'status',label:'火拳'});
       }
     }
 
@@ -4487,7 +4498,7 @@ const ZhuLu = (() => {
 
     *dragonClaw(p,target) {
       if (!target.gear.length) return;
-      const canTake=this.active===p && this.phase==='出牌' && !this.fruitTargets.has(target);
+      const canTake=this.active===p && this.phase==='出牌' && !this.fruitTarget;
       const [best]=removals(this,p,target,target.gear,0);
       const worth=best.score>0 && (canTake || threat(this,p,target)<0 || best.score>2);
       if (!(yield* this.confirm(p,'龙爪','弃置'+target.name+'装备区里的一张牌，然后令其摸一张牌？',worth))) return;
@@ -4631,6 +4642,7 @@ const ZhuLu = (() => {
         p.skills=p.normalSkills;
         p.normalSkills=null;
         p.rumble=null;
+        this.syncFormTags(p);
         yield this.event(p.name+' 的蓝波效果结束，恢复【变形】'+(p.form?'和【'+p.form+'】':''),p);
       }
       if (p.faceDown) {
@@ -5876,7 +5888,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, attack, playable };
+  return { Game, regularDraft, bot, forms, formTags, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;

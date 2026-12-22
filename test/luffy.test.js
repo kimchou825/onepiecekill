@@ -52,7 +52,7 @@ test('五档路飞普通身份开局3/5，船长4/6，笑颜补至上限后恢�
 test('五档路飞归入人人果实，船长体力上限为6，与泰格各自结算同名技能',()=>{
   const {g,p,q}=table();
   assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability],['草帽小子','人人果实','贼',5,6,'打']);
-  assert.deepEqual(p.tags,['草帽一伙','人类','能力者']);
+  assert.deepEqual(p.tags,['草帽一伙','超新星','人类','能力者']);
   assert.deepEqual(p.skills,['自由','笑颜','信念','解放']);
   assert.equal(g.offerLiberation(p).next().done,true);
   Object.assign(q,generals.find(h=>h.name==='费舍尔·泰格'));

@@ -26,7 +26,7 @@ function agree(g,t) {
 test('田中先生从异世之旅入局，穿梭双向无视对手船只，保留自身船只和其他技能',()=>{
   const g=table(),[p,q,r,,t]=g.players;
   assert.deepEqual([p.alias,p.pack,p.baseHp,p.faction,p.ability,p.skills],
-    ['田中教师','异世之旅',4,'贼','特',['供金','穿梭']]);
+    ['田中教师','异世之旅',4,'民','特',['供金','穿梭']]);
   assert.equal(g.distance(p,p),0);
   assert.equal(g.distance(p,q),1);
   r.gear=[card('战象'),card('赤兔')];

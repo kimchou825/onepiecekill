@@ -27,7 +27,7 @@ test('福禄寿进入囚徒困境，船长体力上限加一',()=>{
     assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
       ['御庭番众队长','囚徒困境','贼',4,'男','打','稀有']);
     assert.deepEqual([p.hp,p.max],role==='主' ? [5,5] : [4,4]);
-    assert.deepEqual(p.tags,['凯多海贼团','御庭番众','和之国','人类']);
+    assert.deepEqual(p.tags,['百兽海贼团','御庭番众','和之国','人类']);
     assert.deepEqual(p.skills,['垂击','禁锢','假投','愚忠','御庭']);
   }
 });

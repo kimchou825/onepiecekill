@@ -64,7 +64,7 @@
 
 ## 南子
 
-见习游女 · 女 · 普通 · 和之国 / 人类 / SMILE / 能力者 · [查看插画](../../assets/generals/toko.jpg)
+见习游女 · 女 · 普通 · 和之国 / 人类 / SMILE · [查看插画](../../assets/generals/toko.jpg)
 
 <a id="kyoshiro"></a>
 
@@ -88,7 +88,7 @@
 
 ## 贝克慕斯【月狮】
 
-神秘慕斯 · 男 · 稀有 · BIG MOM海贼团 / 毛茸茸公国 / 毛皮族 / 能力者 · [查看插画](../../assets/generals/pekoms_sulong.jpg)
+神秘慕斯 · 男 · 稀有 · 毛皮族 / 能力者 · [查看插画](../../assets/generals/pekoms_sulong.jpg)
 
 <a id="bepo-sulong"></a>
 

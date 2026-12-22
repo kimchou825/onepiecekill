@@ -3654,7 +3654,7 @@ test('诺兰度开局可声明自己首个阵亡，跳过选数字，七名其�
   const g=nolandGame('忠'), [p]=g.players;
   assert.deepEqual([p.alias,p.pack,p.gender,p.faction,p.max,p.ability,p.rarity],
     ['大话王','燃烧生命','男','民',4,'知','稀有']);
-  assert.deepEqual(p.tags,['人类']);
+  assert.deepEqual(p.tags,['卢布尼尔王国','人类']);
   assert.deepEqual(p.skills,['大话','欺君','金乡']);
   const run=g.run();
   const seats=run.next().value;
@@ -3948,7 +3948,7 @@ test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种�
   const g=burningGame('费舍尔·泰格','忠'),[p,q]=g.players;
   assert.deepEqual([p.alias,p.pack,p.gender,p.baseHp,p.ability,p.faction,p.rarity],
     ['英雄泰格','燃烧生命','男',4,'打','贼','稀有']);
-  assert.deepEqual(p.tags,['太阳海贼团','鱼人','天龙人奴隶']);
+  assert.deepEqual(p.tags,['太阳海贼团','鱼人','原天龙人奴隶']);
   assert.deepEqual(p.skills,['解放','不屈','除烙']);
   q.skills=['共处'];
   q.tags=['人鱼'];
@@ -3956,7 +3956,7 @@ test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种�
   const y=burningGame('霜月康家').players[0];
   assert.deepEqual([y.alias,y.pack,y.gender,y.baseHp,y.ability,y.faction,y.rarity],
     ['白舞大名','燃烧生命','男',5,'知','民','稀有']);
-  assert.deepEqual(y.tags,['和之国','SMILE','人类','能力者']);
+  assert.deepEqual(y.tags,['和之国','SMILE','人类']);
   assert.deepEqual(y.skills,['爆笑','失感','隐居']);
 });
 
@@ -4040,7 +4040,7 @@ test('除烙两次跳过可分别支付手牌和装备，两个出牌阶段分�
 });
 
 test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前，可放弃',()=>{
-  for (const tag of ['天龙人奴隶','太阳海贼团','人类']) {
+  for (const tag of ['原天龙人奴隶','太阳海贼团','人类']) {
     const g=burningGame('费舍尔·泰格'),[p,q]=g.players;
     p.hand=[card('攻')];
     q.tags=[tag];
@@ -4051,10 +4051,10 @@ test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前�
       if (req.title==='除烙') {
         assert.equal(req.p,p);
         assert.notEqual(tag,'人类');
-        return tag==='天龙人奴隶'?'发动':null;
+        return tag==='原天龙人奴隶'?'发动':null;
       }
     });
-    assert.deepEqual(plays,tag==='天龙人奴隶'?[false,true]:[false]);
+    assert.deepEqual(plays,tag==='原天龙人奴隶'?[false,true]:[false]);
   }
   const g=burningGame('费舍尔·泰格','忠');
   g.players[0].hand=[card('攻')];

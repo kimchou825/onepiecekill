@@ -38,7 +38,7 @@ test('人人果实入局资料、开局可选形态、变形不污染其他对�
   const g=setup('忠'),[p]=g.players;
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.hp,p.gender,p.rarity,p.ability],
     [name,'船医','人人果实','贼',3,'男','稀有','打']);
-  assert.deepEqual(p.tags,['草帽一伙','磁鼓王国','动物','人类','能力者']);
+  assert.deepEqual(p.tags,['草帽一伙','磁鼓王国','动物','能力者']);
   assert.equal(p.derived.length,10);
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   const stream=g.run(),start=stream.next().value;
@@ -48,11 +48,13 @@ test('人人果实入局资料、开局可选形态、变形不污染其他对�
   assert.deepEqual(start.options,forms);
   stream.next('人类');
   assert.equal(p.form,'人类');
+  assert.deepEqual(p.tags,['草帽一伙','磁鼓王国','人类','能力者']);
   assert.deepEqual(generals.find(h=>h.name===name).skills,['变形','蓝波','怪物','船医']);
   assert.equal(setup().lord.hp,4);
   const other=setup();
   run(other.changeForm(other.lord));
   assert.equal(other.lord.form,undefined);
+  assert.deepEqual(other.lord.tags,['草帽一伙','磁鼓王国','动物','能力者']);
 });
 
 test('变形在回合开始前决定摸牌数量，人兽到出牌阶段才弃手牌，额外阶段不能换形态',()=>{
@@ -626,4 +628,32 @@ test('船医人机保护船长，保留高价值牌，不帮助明确的敌人',
   run(g.loseHp(g.lord,1,'毒'),req=>bot(g,req));
   assert.equal(g.lord.hp,g.lord.max);
   assert.deepEqual(p.hand,[peach]);
+});
+
+test('变形同步种族，不屈按当前人类标签结算，蓝波和怪物结束后恢复原种族',()=>{
+  for (const count of [0,2]) {
+    const g=setup(),[p,t]=g.players;
+    t.skills=['不屈'];
+    const check=(race,hp)=>{
+      assert.deepEqual(p.tags,['草帽一伙','磁鼓王国',...race,'能力者']);
+      t.hp=0;
+      run(g.usePeach(p,t));
+      assert.equal(t.hp,hp);
+    };
+    check(['动物'],2);
+    run(g.changeForm(p),()=> '人类');
+    check(['人类'],0);
+    run(g.changeForm(p),()=> '兽类');
+    check(['动物'],2);
+    run(g.changeForm(p),()=> '人兽');
+    check(['动物','人类'],0);
+    t.hp=4;
+    p.rumbleCount=count;
+    p.hand=[card('K')];
+    run(g.takeRumble(p,p.hand[0]));
+    assert.equal(p.rumble,count===2 ? '怪物' : '脚力');
+    check(['动物'],2);
+    run(g.turn(p));
+    check(['动物','人类'],0);
+  }
 });

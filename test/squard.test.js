@@ -33,7 +33,7 @@ test('斯库亚德属于答案回答，白胡子可以用父爱救援',()=>{
   const [g,p]=table();
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.hp,p.max,p.rarity,p.ability],
     [general,'大涡蜘蛛','答案回答','贼',4,4,'稀有','斩']);
-  assert.deepEqual(p.tags,['人类','白胡子海贼团']);
+  assert.deepEqual(p.tags,['大涡蜘蛛海贼团','白胡子旗下','人类']);
   assert.deepEqual(p.skills,['蒙士','悔意']);
   assert.deepEqual(p.derived,['奋起']);
   g.lord.skills=['父爱'];

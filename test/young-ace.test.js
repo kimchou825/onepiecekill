@@ -27,7 +27,7 @@ function run(it,answer=()=>null) {
 test('答案回答开放少年艾斯，起手四张照常保留，只有自己的摸牌阶段不存金',()=>{
   const g=new Game({general:'艾斯【少年】',role:'忠'});
   const [p,q]=g.players;
-  assert.deepEqual([p.alias,p.pack,p.faction,p.hp,p.ability,p.rarity],['火拳','答案回答','民',4,'打','稀有']);
+  assert.deepEqual([p.alias,p.pack,p.faction,p.hp,p.ability,p.rarity],['科尔波山的少年','答案回答','民',4,'打','稀有']);
   assert.deepEqual(p.tags,['人类','哥亚王国']);
   assert.deepEqual(p.skills,['指梦','存金','侠盗']);
   assert.equal(p.hand.length,4);
