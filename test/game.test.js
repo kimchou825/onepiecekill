@@ -4040,7 +4040,9 @@ test('除烙两次跳过可分别支付手牌和装备，两个出牌阶段分�
 });
 
 test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前，可放弃',()=>{
-  for (const tag of ['原天龙人奴隶','太阳海贼团','人类']) {
+  for (const tag of ['天龙人奴隶','原天龙人奴隶','太阳海贼团','人类']) {
+    const accept=tag==='天龙人奴隶' || tag==='原天龙人奴隶';
+    let offered=false;
     const g=burningGame('费舍尔·泰格'),[p,q]=g.players;
     p.hand=[card('攻')];
     q.tags=[tag];
@@ -4050,11 +4052,12 @@ test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前�
       if (req.type==='play') plays.push(g.extraPlay);
       if (req.title==='除烙') {
         assert.equal(req.p,p);
-        assert.notEqual(tag,'人类');
-        return tag==='原天龙人奴隶'?'发动':null;
+        offered=true;
+        return accept?'发动':null;
       }
     });
-    assert.deepEqual(plays,tag==='原天龙人奴隶'?[false,true]:[false]);
+    assert.equal(offered,tag!=='人类',tag);
+    assert.deepEqual(plays,accept?[false,true]:[false],tag);
   }
   const g=burningGame('费舍尔·泰格','忠');
   g.players[0].hand=[card('攻')];
