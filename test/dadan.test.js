@@ -205,6 +205,7 @@ test('慈爱被反射的份额留在手中，范围只计算实际交出的张�
 test('人机能使用收容换牌，达旦能把多余手牌分给队友',()=>{
   const [g,p,q]=table();
   p.hand=Array.from({length:5},()=>card('攻'));
+  g.attacks=1;
   const action=bot(g,{type:'play',p});
   assert.equal(action.skill,'慈爱');
   run(g.activate(p,action.skill,action.target),r=>bot(g,r));
@@ -217,4 +218,72 @@ test('人机能使用收容换牌，达旦能把多余手牌分给队友',()=>{
   assert.equal(loan.skill,'收容');
   run(g.activate(q,loan.skill,loan.target),r=>bot(g,r));
   assert.deepEqual([p.hand.length,q.hand.length],[5,2]);
+});
+
+test('达旦人机先用现有射程打出杀，再将毒交给敌人、余牌交给队友',()=>{
+  const [g,p,t]=table();
+  t.support=-4;
+  const poison=card('毒'),peach=card('药'),dodge=card();
+  p.hand=[card('攻'),poison,peach,dodge,card('驳令'),card('驳令')];
+  const first=bot(g,{type:'play',p});
+  assert.equal(first.card.name,'攻');
+  run(g.play(p,first.card,first.targets),r=>bot(g,r));
+  assert.equal(t.hp,2);
+  assert.equal(bot(g,{type:'play',p}).skill,'慈爱');
+  run(g.activate(p,'慈爱',p),r=>bot(g,r));
+  assert.deepEqual(t.hand,[poison]);
+  assert.deepEqual(g.lord.hand,[card('驳令')]);
+  assert.ok(p.hand.includes(peach) && p.hand.includes(dodge));
+  assert.equal(p.hp,3);
+});
+
+test('达旦人机能用慈爱补足射程，留住最后一张杀或两张铁拳素材',()=>{
+  for (const fist of [false,true]) {
+    const [g,p,,,enemy]=table();
+    for (const q of g.players.slice(1)) q.support=q===enemy ? -4 : 3;
+    const poison=card('毒');
+    p.hand=[poison,card('驳令'),...(fist ? [card('驳令'),card('驳令')] : [card('攻')])];
+    assert.equal(g.distance(p,enemy),2);
+    assert.equal(bot(g,{type:'play',p}).skill,'慈爱');
+    run(g.activate(p,'慈爱',p),r=>bot(g,r));
+    assert.equal(range(p),2);
+    assert.deepEqual(enemy.hand,[poison]);
+    const attack=bot(g,{type:'play',p});
+    assert.equal(attack.mode,fist ? '铁拳' : undefined);
+    assert.deepEqual(attack.targets,[enemy]);
+    run(g.play(p,attack.card,attack.targets,attack.mode),r=>bot(g,r));
+    assert.equal(enemy.hp,2);
+  }
+});
+
+test('达旦人机用多余的闪打铁拳，保留一张闪，不给敌人可用的牌',()=>{
+  const [g,p,t]=table();
+  p.hand=[card(),card(),card()];
+  const action=bot(g,{type:'play',p});
+  assert.equal(action.mode,'铁拳');
+  run(g.play(p,action.card,action.targets,action.mode),r=>bot(g,r));
+  assert.deepEqual(p.hand,[card()]);
+  assert.equal(t.hand.length,0);
+});
+
+test('达旦人机不会为藤甲挡住的杀强行交牌，队友能用收容循环余牌',()=>{
+  const [g,p,,,enemy]=table();
+  for (const q of g.players.slice(1)) q.support=q===enemy ? -4 : 3;
+  enemy.gear=[card('藤甲')];
+  p.hand=[card('攻'),card('驳令'),card('驳令')];
+  assert.equal(bot(g,{type:'play',p}),null);
+  p.hand.push(card('攻'),card('攻'),card('攻'));
+  run(g.activate(p,'慈爱',p),r=>bot(g,r));
+  const recipient=g.players.slice(1).find(q=>q.hand.length);
+  assert.equal(recipient.hand.length,3);
+  assert.notEqual(recipient,enemy);
+  g.active=recipient;
+  recipient.role='忠';
+  p.support=4;
+  g.attacks=1;
+  const returned=recipient.hand.slice();
+  assert.equal(bot(g,{type:'play',p:recipient}).skill,'收容');
+  run(g.activate(recipient,'收容',p),r=>bot(g,r));
+  assert.ok(returned.every(c=>p.hand.includes(c)));
+  assert.equal(recipient.hand.length,3);
 });

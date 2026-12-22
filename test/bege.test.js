@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,bot,deck,playable,range,limit}=require('../src/js/game');
+const {Game,bot,deck,playable,baseRange,range,limit}=require('../src/js/game');
 
 function card(name) {
   const found=deck.find(c=>c.name===name);
@@ -56,24 +56,26 @@ test('坚城只在自己的出牌阶段发动，取消不消耗，同回合额�
   assert.deepEqual(g.skillTargets(p,'坚城'),[]);
 });
 
-test('坚城能出杀、响应闪，存牌不计手牌也不增加攻击范围',()=>{
+test('坚城存牌不计手牌，存杀可以选扩展范围的目标，出牌和响应后实时缩减范围',()=>{
   const [g,p,q,r]=setup();
   const attack=card('攻'),dodge=card('闪');
   place(g,p,attack);
-  assert.equal(range(p),0);
-  assert.ok(!g.plan(p,attack).targets.includes(q));
-  assert.ok(!g.plan(p,attack).targets.includes(r));
+  assert.equal(range(p),2);
+  assert.ok(g.plan(p,attack).targets.includes(q));
+  assert.ok(g.plan(p,attack).targets.includes(r));
   assert.ok(!g.plan(q,card('拆营')).targets.includes(p));
   assert.ok(!g.plan(q,card('夺粮')).targets.includes(p));
   assert.deepEqual(playable(p),[attack]);
-  run(g,g.equip(p,card('倚天剑')));
-  run(g,g.play(p,attack,[q]));
-  assert.equal(q.hp,3);
+  r.skills=['毛皮'];
+  run(g,g.play(p,attack,[r]));
+  assert.equal(r.hp,3);
   assert.equal(range(p),1);
   assert.equal(g.isHidden(attack,q),false);
   g.resetTurn();
   place(g,p,dodge);
+  assert.equal(range(p),2);
   run(g,g.reply(p,'闪','响应',q),()=>dodge);
+  assert.equal(range(p),1);
   assert.equal(p.fortress.length,0);
   assert.ok(g.discard.includes(dodge));
   assert.equal(g.isHidden(dodge,q),false);
@@ -98,10 +100,10 @@ test('坚城只允许非装备手牌，装备不能通过选牌或人机决策�
   assert.equal(limit(p),1);
 });
 
-test('头目空手范围零，连弩单装为零，与其他武器并存时仍可连杀',()=>{
+test('头目空手范围一，连弩单装为零，与其他武器并存时仍可连杀',()=>{
   const [g,p,q,r]=setup();
   const crossbow=card('诸葛连弩'),bow=card('麒麟弓'),slash=card('攻');
-  assert.equal(range(p),0);
+  assert.equal(range(p),1);
   p.hand=[crossbow,bow];
   assert.equal(bot(g,{type:'play',p}).card,bow);
   p.hand=[slash];
@@ -116,7 +118,7 @@ test('头目空手范围零，连弩单装为零，与其他武器并存时仍�
   run(g,g.drop(p,[bow]));
   assert.equal(range(p),0);
   run(g,g.drop(p,[crossbow]));
-  assert.equal(range(p),0);
+  assert.equal(range(p),1);
   run(g,g.equip(p,card('折戟')));
   assert.equal(range(p),0);
   run(g,g.equip(q,crossbow));
@@ -128,7 +130,8 @@ test('坦克以头目修正后的最长范围为界，距离相等不触发，�
   far.skills=['毛皮'];
   p.gear=[card('诸葛连弩'),card('麒麟弓')];
   p.fortress=[card('闪'),card('药')];
-  assert.equal(range(p),4);
+  assert.equal(baseRange(p),4);
+  assert.equal(range(p),6);
   assert.equal(g.distance(p,far),4);
   run(g,g.damage(far,p,1));
   assert.equal(far.hp,4);
@@ -150,7 +153,7 @@ test('头目仅武器可叠加，武器效果并存，最长武器范围减一',
   assert.equal(range(p),4);
   assert.equal(limit(p),Infinity);
   place(g,p,card('闪'));
-  assert.equal(range(p),4);
+  assert.equal(range(p),5);
   r.gear=[card('藤甲')];
   const attack=card('攻');
   p.hand=[attack];
@@ -434,18 +437,22 @@ test('公开放置清除旧暗置记录，放毒扣血后立即重新检查容�
   assert.ok(g.discard.includes(poison));
 });
 
-test('头目空手不能杀邻座，坦克按范围零压制邻座锁定技',()=>{
+test('未装备武器时相邻目标保留锁定技，连弩配一张坚城能连杀并压制相邻目标',()=>{
   const [g,p,q]=setup();
   const slash=card('攻');
   p.hand=[slash];
   q.skills=['毛皮'];
   assert.equal(g.distance(p,q),1);
-  assert.ok(!g.plan(p,slash).targets.includes(q));
+  assert.ok(g.plan(p,slash).targets.includes(q));
   run(g,g.damage(q,p,1));
+  assert.equal(q.hp,4);
+  p.gear=[card('诸葛连弩')];
+  place(g,p,card('药'));
+  assert.equal(baseRange(p),0);
+  assert.equal(range(p),1);
+  g.attacks=1;
+  assert.ok(g.plan(p,slash).targets.includes(q));
+  run(g,g.play(p,slash,[q]));
   assert.equal(q.hp,3);
   assert.deepEqual(q.skills,['毛皮']);
-  p.gear=[card('倚天剑')];
-  assert.equal(range(p),1);
-  run(g,g.damage(q,p,1));
-  assert.equal(q.hp,3);
 });

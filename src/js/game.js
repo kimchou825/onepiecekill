@@ -66,8 +66,8 @@ const ZhuLu = (() => {
     心脏:'领袖技，出牌阶段每回合限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
     屠心:'锁定技，你的回合开始时，所有拥有“屠”标记的角色失去X点体力，然后你死亡（X为其屠标记的数量）。',
     坚城:'出牌阶段每回合限一次，你可以将一张手牌中的非装备牌正面朝上置于武将牌上，你可以将这些牌如手牌般使用或打出。（武将牌上的牌上限为体力值的一半，向上取整）。',
-    头目:'锁定技，你的武器区没有装备数量限制，你的攻击范围-1。',
-    坦克:'锁定技，当你对距离大于X的玩家造成伤害时，令其所有锁定技无效。（X为你原本的攻击距离）。',
+    头目:'锁定技，你的武器区没有装备数量限制，你的武器的攻击范围-1。',
+    坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的玩家造成伤害时，令其所有锁定技无效。（X为你武将牌上牌的数量，Y为你原本的攻击距离）。',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你武将牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的武将牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的武将牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
     乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不记录使用次数的【杀】；\n♠，视为使用一张【酒】。',
@@ -405,15 +405,17 @@ const ZhuLu = (() => {
     const reach=gearName(p,c)==='秋水' ? autumnBlade.range : cards[c.name].range;
     return unlimitedWeapons(p) ? Math.max(0,reach-1) : reach;
   }
-  function range(p) {
-    if (p.kindnessRange) return p.kindnessRange;
+  function baseRange(p) {
     let longest;
     for (const c of p.gear) {
       if (cards[c.name].slot!=='武器') continue;
       longest=Math.max(longest ?? 0,weaponRange(p,c));
     }
-    // 头目 also reduces the unarmed range of 1.
-    return longest ?? (unlimitedWeapons(p) ? 0 : 1);
+    return longest ?? 1;
+  }
+  function range(p) {
+    if (p.kindnessRange) return p.kindnessRange;
+    return baseRange(p)+(p.skills.includes('坦克') ? p.fortress.length : 0);
   }
   const limit = p => has(p,'诸葛连弩') ? Infinity : 1;
   const cardName = key => cards[key]?.label || key;
@@ -722,8 +724,8 @@ const ZhuLu = (() => {
       if (this.protected(q) && p!==q && p!==this.guard.owner) return false;
       return p !== this.active || this.phase !== '出牌' || !this.hasSilence(p) || this.hasSilence(q);
     }
-    inAttackRange(p,q) {
-      return p.alive && q.alive && this.distance(p,q) <= range(p);
+    inAttackRange(p,q,reach=range(p)) {
+      return p.alive && q.alive && this.distance(p,q) <= reach;
     }
     silenceGroups(p) {
       if (!p.skills.includes('寂静') || !p.alive || p.hp < 1) return [];
@@ -1443,7 +1445,7 @@ const ZhuLu = (() => {
       if (!give.length) return;
       this.phaseUsed.add('收容');
       for (const c of give) owner.hand.push(remove(giver.hand,c));
-      this.signal(giver,owner,true);
+      this.signal(giver,owner,!give.every(c=>c.name==='毒'));
       yield this.event(giver.name+' 发动【收容】，交给'+owner.name+' '+give.length+' 张手牌',owner,null,moveCue(giver,owner,give.length));
       yield* this.afterHandGain(owner,give);
       yield* this.offerFreedom(giver);
@@ -1458,7 +1460,7 @@ const ZhuLu = (() => {
       const max=Math.min(3,seats.length,p.hand.length);
       const plan=kindnessPlan(this,p,seats);
       const targets=yield* this.chooseMany(p,'慈爱','选择至多 '+max+' 名其他角色，按选择顺序分配手牌。',
-        seats,max,plan ? [plan.target] : null,true,1);
+        seats,max,plan.size ? [...plan.keys()] : null,true,1);
       if (!targets.length) return;
       // Reserve one card per remaining recipient. Nothing moves until all choices are final.
       let pool=p.hand.slice();
@@ -1466,7 +1468,7 @@ const ZhuLu = (() => {
       for (const [i,t] of targets.entries()) {
         const limit=pool.length-(targets.length-i-1);
         const reason='交给'+t.name+' 1 至 '+limit+' 张手牌。已分配 '+(p.hand.length-pool.length)+' 张。';
-        const suggested=plan?.target===t ? plan.cards.filter(c=>pool.includes(c)).slice(0,limit) : [];
+        const suggested=(plan.get(t) || []).filter(c=>pool.includes(c)).slice(0,limit);
         const give=yield* this.chooseMany(p,'慈爱',reason,pool,limit,suggested.length ? suggested : [pool[0]],true,1);
         if (!give.length) return;
         shares.push([t,give]);
@@ -1481,7 +1483,7 @@ const ZhuLu = (() => {
       }
       const count=delivered.reduce((n,[,give])=>n+give.length,0);
       for (const [t,give] of delivered) {
-        this.signal(p,t,true);
+        this.signal(p,t,!give.every(c=>c.name==='毒'));
         yield this.event(p.name+' 发动【慈爱】，交给'+t.name+' '+give.length+' 张手牌',t,null,moveCue(p,t,give.length));
         if (t.alive && !this.winner) yield* this.afterHandGain(t,give);
       }
@@ -2067,7 +2069,7 @@ const ZhuLu = (() => {
     attackPower(p) {
       return this.wineTargets.delete(p) ? 2 : 1;
     }
-    plan(p, card, mode, {door=this.openDoor===p,fruit}={}) {
+    plan(p, card, mode, {door=this.openDoor===p,fruit,reach}={}) {
       const no = reason => ({ reason, min: 0, max: 0, targets: [] });
       if (p.gold.includes(card) && !goldAvailable(p)) return no('本回合无法再使用存金');
       if (p.darkWaterSkills && p.fortress.includes(card)) return no('暗水 · 坚城本回合失效');
@@ -2134,7 +2136,7 @@ const ZhuLu = (() => {
         if (q === p) return false;
         if (def.attack) {
           if (attackUsed && !this.roomTarget(p,q)) return false;
-          if (!unlimited(q) && !this.inAttackRange(p,q)) return false;
+          if (!unlimited(q) && !this.inAttackRange(p,q,reach)) return false;
           const gear=!enhanced && this.slashBlocker(p,q,def.attack,this.suit(p,card),true);
           if (!gear) return true;
           if (pairedMode(mode) && this.spearPartners(p,card,q).length) return true;
@@ -3347,7 +3349,7 @@ const ZhuLu = (() => {
       if (element==='普通' && options.slash && source?.skills.includes('黑枪')) element='属性';
       // Each link is a new damage event. Restore the previous target before spreading.
       const distant=n>0 && source?.alive && source!==p && source.skills.includes('坦克') &&
-        this.distance(source,p)>range(source);
+        this.distance(source,p)>baseRange(source);
       const prior=p.skills;
       const remaining=distant ? prior.filter(name=>!/^(领袖技，)?锁定技/.test(skills[name])) : prior;
       const muted=remaining.length!==prior.length;
@@ -4828,7 +4830,7 @@ const ZhuLu = (() => {
     if (unlimitedWeapons(t) && cards[c.name].slot==='武器' && weaponRange(t,c)===0) {
       const supported=g.visibleGears(t,'武器',viewer).some(w=>weaponRange(t,w)>0);
       if (supported && c.name==='折戟') return 0;
-      if (!supported && c.name==='诸葛连弩') return -2;
+      if (!supported && c.name==='诸葛连弩' && !(t.skills.includes('坦克') && t.fortress.length)) return -2;
     }
     return gearPower(t,c);
   }
@@ -5276,19 +5278,83 @@ const ZhuLu = (() => {
   function takeInCards(g,p,owner) {
     // Avoid feeding a hostile 铁拳 with spare cards. Keep lifesaving cards in hand.
     const ally=threat(g,p,owner)<0;
-    return p.hand.filter(c=>ally ? transferCost(g,p,owner,c)<=4 : c.name==='毒')
+    const dodge=p.hand.find(c=>c.name==='闪');
+    return p.hand.filter(c=>ally ? (c.name==='闪' ? c!==dodge : transferCost(g,p,owner,c)<=4) : c.name==='毒')
       .sort(byTransfer(g,p,owner)).slice(0,3);
   }
 
+  // Keep a dodge, but turn excess dodges into an attack or another draw for an ally.
+  function dadanSpare(g,p) {
+    const dodge=p.hand.find(c=>c.name==='闪');
+    return p.hand.filter(c=>c!==dodge && (c.name==='闪' || value(g,p,c)<6)).sort(byCost(g,p));
+  }
+
+  // Project the range after 慈爱 without changing the live board. Reserve the
+  // actual Slash or both 铁拳 materials before counting cards available to give.
+  function kindnessShot(g,p,spare,sent) {
+    if (!g.canAttackAgain(p)) return null;
+    const pool=spare.filter(c=>!g.blockedHand(p,c));
+    let best=null;
+    function consider(card,mode) {
+      for (const t of g.plan(p,card,mode,{reach:Infinity}).targets) {
+        if (threat(g,p,t)<=0 || g.inAttackRange(p,t) || g.unlimitedReach(p,t)) continue;
+        const keep=[card];
+        if (mode==='铁拳') {
+          const second=g.spearPartners(p,card,t).find(c=>pool.includes(c));
+          if (!second) continue;
+          keep.push(second);
+        }
+        const distance=g.distance(p,t);
+        const score=threat(g,p,t)-distance+(t.hp<=2 ? 2 : 0)-(keep.length-1);
+        if ((!best || score>best.score) && sent+spare.filter(c=>!keep.includes(c)).length>=distance) {
+          best={distance,keep,score};
+        }
+      }
+    }
+    for (const c of playable(p)) {
+      if (cards[g.playName(p,c)].attack) consider(c,g.fanMode(p,c));
+    }
+    if (p.skills.includes('铁拳') && pool.length>=2) {
+      for (const c of pool) consider(c,'铁拳');
+    }
+    return best;
+  }
+
   function kindnessPlan(g,p,seats) {
-    const target=seats.filter(t=>threat(g,p,t)<0)
-      .sort((a,b)=>a.hp-b.hp || a.hand.length-b.hand.length)[0];
-    if (!target) return null;
+    const plan=new Map();
+    const allies=seats.filter(t=>threat(g,p,t)<0)
+      .sort((a,b)=>a.hp-b.hp || a.hand.length-b.hand.length);
+    const enemy=seats.filter(t=>threat(g,p,t)>0 && harvestPoisonValue(g,p,t)<0)
+      .sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
+    const poison=p.hand.filter(c=>c.name==='毒');
+    if (enemy && poison.length) plan.set(enemy,poison);
+
+    const sent=enemy ? poison.length : 0;
+    const spare=dadanSpare(g,p);
+    const shot=kindnessShot(g,p,spare,sent);
+    const pool=spare.filter(c=>!shot?.keep.includes(c));
     const surplus=p.hand.length-p.hp;
-    const pool=p.hand.filter(c=>c.name!=='毒' && value(g,p,c)<6).sort(byTransfer(g,p,target));
-    const count=Math.max(surplus,Number(target.hp===1 && p.hand.length>1));
-    if (!pool.length || count<=0) return null;
-    return {target,cards:pool.slice(0,count)};
+    const count=Math.max(surplus,shot?.distance || 0)-sent;
+    // Only pass poison or genuinely harmful equipment to an enemy.
+    if (!allies.length) {
+      if (enemy && shot && count>0) {
+        const junk=pool.filter(c=>cards[c.name].slot && gearPower(enemy,c)<0);
+        const needed=shot.distance-sent;
+        if (needed>0 && junk.length>=needed) plan.set(enemy,poison.concat(junk.slice(0,needed)));
+      }
+      return plan;
+    }
+    if (count<=0 || !pool.length) return plan;
+    // Each ally can recycle up to three on their next play phase.
+    const recipients=allies.slice(0,3-plan.size);
+    let left=Math.min(count,pool.length);
+    for (const [i,t] of recipients.entries()) {
+      if (!left) break;
+      const limit=i===recipients.length-1 ? left : Math.min(3,left);
+      plan.set(t,pool.sort(byTransfer(g,p,t)).splice(0,limit));
+      left-=limit;
+    }
+    return plan;
   }
 
   function inciteTarget(g,giver,targets) {
@@ -5334,7 +5400,8 @@ const ZhuLu = (() => {
     if (type === 'take') return takeCards(g,request);
     if (type !== 'play') return null;
     const [host]=g.skillTargets(p,'收容');
-    if (host && takeInCards(g,p,host).length) return {skill:'收容',target:host};
+    // Unload poison immediately. Recycle spare cards only after useful plays.
+    if (host && threat(g,p,host)>0 && p.hand.some(c=>c.name==='毒')) return {skill:'收容',target:host};
     const [owner]=g.skillTargets(p,'蒙士');
     if (owner) {
       const target=inciteTarget(g,p,g.misledTargets(owner,p));
@@ -5347,10 +5414,7 @@ const ZhuLu = (() => {
       if (move) return move;
     }
     for (const skill of p.skills) {
-      if (skill==='慈爱') {
-        if (g.skillTargets(p,skill).length && kindnessPlan(g,p,g.skillRecipients(p).filter(t=>t!==p))) return {skill,target:p};
-        continue;
-      }
+      if (skill==='慈爱') continue; // Finish useful plays before fixing the range or distributing surplus.
       if (skill==='心脏') {
         const target=g.skillTargets(p,skill).filter(t=>threat(g,p,t)<0).sort((a,b)=>a.hp-b.hp)[0];
         if (target) return {skill,target};
@@ -5504,7 +5568,7 @@ const ZhuLu = (() => {
         continue;
       }
       const viable=t=>enemies(t) && !(name==='雷攻' && t.skills.includes('橡胶') &&
-        !g.tankCrew(p) && !g.roomTarget(p,t) && !(p.skills.includes('坦克') && g.distance(p,t)>range(p)));
+        !g.tankCrew(p) && !g.roomTarget(p,t) && !(p.skills.includes('坦克') && g.distance(p,t)>baseRange(p)));
       const candidates = name === '解毒' || name === '药' || name === '酒'
         ? plan.targets.filter(t => threat(g,p,t)<0).sort((a,b) => a.hp-b.hp)
         : plan.targets.filter(viable).sort((a,b) => priority(b)-priority(a));
@@ -5581,7 +5645,8 @@ const ZhuLu = (() => {
     }
     const pairSkill=p.skills.includes('铁拳') ? '铁拳' : p.skills.includes('垂击') && !p.hammerUsed ? '垂击' : null;
     if (!best && pairSkill && g.canAttackAgain(p)) {
-      const pool=p.hand.filter(c=>!g.blockedHand(p,c) && value(g,p,c)<6).sort(byCost(g,p));
+      const pool=p.skills.includes('慈爱') ? dadanSpare(g,p).filter(c=>!g.blockedHand(p,c)) :
+        p.hand.filter(c=>!g.blockedHand(p,c) && value(g,p,c)<6).sort(byCost(g,p));
       for (const card of pool) {
         if (pool.length<2) break;
         const target=g.plan(p,card,pairSkill).targets.filter(enemies)
@@ -5597,13 +5662,16 @@ const ZhuLu = (() => {
         return {card,targets:[target],mode:'丈八蛇矛'};
       }
     }
+    if (!best && host && takeInCards(g,p,host).length) return {skill:'收容',target:host};
+    if (!best && p.skills.includes('慈爱') && g.skillTargets(p,'慈爱').length &&
+        kindnessPlan(g,p,g.skillRecipients(p).filter(t=>t!==p)).size) return {skill:'慈爱',target:p};
     if (!best && has(p,'木牛流马') && !g.stored && p.hand.length) {
       const card = p.hand.find(c=>c.name === '毒') || p.hand.find(c=>cards[c.name].reply || c.name === '药');
       if (card || p.hand.length > p.hp) return {card:card || cheap(g,p,p.hand),targets:[],mode:'木牛流马'};
     }
     return best;
   }
-  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, range, limit, red, attack, playable };
+  return { Game, regularDraft, bot, forms, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;
