@@ -347,7 +347,7 @@
     const effects = [game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
-      game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
+      p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && p.alive && !detail) {
@@ -424,7 +424,7 @@
     const outside = measuring && !game.inAttackRange(me,p);
     const choice = plan(), targetable = isTarget(p,choice);
     const blocked = choice?.blocked?.get(p);
-    const order = seatRequest?.title === '赎女' || choice?.victims ? targets.indexOf(p)+1 : 0;
+    const order = ['赎女','慈爱'].includes(seatRequest?.title) || choice?.victims ? targets.indexOf(p)+1 : 0;
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
@@ -619,6 +619,7 @@
       夺刀:'选择有手牌且武器对你可见的其他角色拼点',
       隐居:'选择一名其他角色猜测真实花色',
       寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
+      慈爱:`按顺序分配手牌 · 已选 ${count}/${max} 人`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
       共处:'选择一名不同种族的角色，其将先对你使用【杀】',
       寻医:'选择体力值为 1 的角色',
@@ -654,7 +655,7 @@
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
     if (!playable(me).length) {
       const end = step.remaining ? '结束阶段' : '结束回合';
-      return [label,game.skillTargets(me,'蒙士').length || me.skills.some(name=>game.skillTargets(me,name).length)
+      return [label,game.skillTargets(me,'蒙士').length || game.skillTargets(me,'收容').length || me.skills.some(name=>game.skillTargets(me,name).length)
         ? `可发动技能或点「${end}」` : `暂无手牌，请点「${end}」`];
     }
     if (!selected.length && step.remaining) return [label,`本阶段结束后还有 ${step.remaining} 个额外出牌阶段`];
@@ -796,14 +797,14 @@
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
-    const shared=step.type==='play' && myTurn() && game.misledOwner(me);
-    const abilities=shared ? [...me.skills,'蒙士'] : me.skills;
+    const shared=step.type==='play' && myTurn() ? ['蒙士','收容'].filter(name=>game.sharedOwner(me,name)) : [];
+    const abilities=[...me.skills,...shared];
     $('skills').innerHTML = me.alive ? abilities.filter(name =>
-      (name==='蒙士' && shared) ||
+      shared.includes(name) || name==='慈爱' ||
       (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书','时间'].includes(name) || (!['解放','永生'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
-      const tag = name==='蒙士' ? (game.phaseUsed.has(name) ? '已用' : '交牌') :
+      const tag = shared.includes(name) || name==='慈爱' ? (game.phaseUsed.has(name) ? '已用' : '交牌') :
         phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
@@ -1221,7 +1222,7 @@
     }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if (name==='蒙士') return playSoundAndAdvance({skill:name,target:options[0]});
+    if (['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
     if (name === '赎女' || name === '爆笑' || name === '炸弹') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -2265,10 +2266,6 @@
 
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
-    {name:'答案回答',heroes:[
-      {name:'卡利·达旦', portrait:'assets/generals/dadan.jpg', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',
-        tags:['人类','哥亚王国']}
-    ]},
     {name:'生命游行',after:'答案回答',heroes:[
       {name:'布鲁克【灵魂之王】', portrait:'assets/generals/soul_king.jpg', alias:'灵魂之王', faction:'贼', baseHp:3, initialHp:2, gender:'男', rarity:'稀有', ability:'斩',
         tags:['草帽一伙','人类','能力者']},

@@ -144,7 +144,7 @@ test('悔意只认蒙士实际伤害，可推迟到下一回合，换技后全�
   run(g.turn(p),decide);
   assert.deepEqual(p.skills,['悔意','奋起']);
   assert.ok(generals.find(h=>h.name===general).skills.includes('蒙士'));
-  assert.equal(g.misledOwner(a),undefined);
+  assert.equal(g.sharedOwner(a,'蒙士'),undefined);
   run(g.turn(p),decide);
   assert.equal(times,2);
 });

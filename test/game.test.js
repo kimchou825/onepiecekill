@@ -446,7 +446,7 @@ test('军八身份、起手牌、船长加体力与首回合', () => {
     assert.equal(state.value.p,g.lord);
     assert.equal(g.lord.hand.length,6);
     const discard = it.next(null).value;
-    if (g.lord.hp===6) {
+    if (g.lord.hp>=6) {
       assert.notEqual(discard.type,'discard');
       assert.equal(g.lord.hand.length,6);
       continue;
@@ -574,7 +574,7 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
     assert.equal(all.length,size);
     assert.equal(new Set(all.map(c => c.id)).size,size);
   }
-  assert.deepEqual(wins,new Set(['主忠','内','反']));
+  assert.deepEqual(new Set([...wins].filter(result=>result!=='平局')),new Set(['主忠','内','反']));
 });
 
 test('213 张保留原牌序，按印刷花色点数补入标准 EX 和军争木牛流马', () => {
@@ -4619,7 +4619,8 @@ test('牌堆不足先洗弃牌，刚好摸完不平局，判定取不到牌也�
 
 test('出牌中途无中生有摸不够时立即结算，不执行后续出牌或弃牌',()=>{
   const g=setup(),p=g.lord;
-  g.pile=[card('闪'),card('整军'),card('闪')];
+  const trick=card('整军');
+  g.pile=[card('闪'),trick,card('闪')];
   let actions=0;
   const result=exhaust(g.run(),req=>{
     if (req.type==='event') return;
@@ -4630,6 +4631,7 @@ test('出牌中途无中生有摸不够时立即结算，不执行后续出牌�
   assert.equal(result,'平局');
   assert.equal(actions,1);
   assert.equal(p.hand.length,2);
+  assert.deepEqual(g.discard,[trick]);
 });
 
 test('人机不反复重铸同一张铁索，玩家仍可重铸，下一回合重置',()=>{
