@@ -999,7 +999,7 @@
   }
   function heroChoice(h,{library=false,role}={}) {
     const chars = [...h.name];
-    const lines = library && chars.length>11 ? h.name.split(/(?=【)/) : [h.name];
+    const lines = library && (chars.length>11 || h.name.includes('&')) ? h.name.split(/(?=【|&)/) : [h.name];
     const titleWidth = Math.max(...lines.map(line=>[...line].length));
     const title = library ? lines.join('<br>').replaceAll('·','·<wbr>') :
       chars.length > 5 ? nameRows(chars,chars.length>10 ? 6 : 5).join('<br>') : h.name;
@@ -2267,7 +2267,7 @@
 
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
-    {name:'生命游行',after:'答案回答',heroes:[
+    {name:'生命游行',after:'异世之旅',heroes:[
       {name:'布鲁克【灵魂之王】', portrait:'assets/generals/soul_king.jpg', alias:'灵魂之王', faction:'贼', baseHp:3, initialHp:2, gender:'男', rarity:'稀有', ability:'斩',
         tags:['草帽一伙','人类','能力者']},
       {name:'小紫', portrait:'assets/generals/komurasaki.jpg', alias:'花魁小紫', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
@@ -2288,6 +2288,14 @@
         tags:['毛茸茸公国','赤鞘九侠','毛皮族']},
       {name:'猫蝮蛇【月狮】', portrait:'assets/generals/nekomamushi_sulong.jpg', alias:'黑夜之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
         tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
+    ]},
+    {name:'永恒青绿',after:'答案回答',heroes:[
+      {name:'荒牧', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
+        tags:['海军','大将','人类','能力者']},
+      {name:'宾兹', faction:'军', baseHp:4, gender:'男', ability:'特',
+        tags:['FILM','新生海军','人类','能力者']},
+      {name:'巴伦大男爵&莉莉康乃馨', faction:'民', baseHp:4, ability:'射/特',
+        tags:['FILM','狂欢岛','人类','植物']}
     ]}
   ];
   const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{
