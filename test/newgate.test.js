@@ -125,23 +125,50 @@ test('艾斯求援转给白胡子的杀、决斗及群体牌都被屹立免疫�
   }
 });
 
-test('震慑先弃至四张，屹立再失去体力并摸二，体力为一或跳过回合不触发',()=>{
-  for (const hp of [1,2,7]) {
+test('震慑固定弃至三张，屹立再失去体力并摸二，跳过回合不触发',()=>{
+  for (const hp of [2,7]) {
     const [g,p]=table('主');
     p.hp=hp;
     p.hand=Array.from({length:4},()=>card());
     run(g.turn(p),req=>{
       if (req.type==='discard') {
-        assert.equal(req.count,2);
-        return p.hand.slice(0,2);
+        assert.equal(req.count,3);
+        return p.hand.slice(0,3);
       }
     });
-    assert.deepEqual([p.hp,p.hand.length],hp===1 ? [1,4] : [hp-1,6]);
+    assert.deepEqual([p.hp,p.hand.length],[hp-1,5]);
     const before=[p.hp,p.hand.length];
     p.faceDown=true;
     run(g.turn(p));
     assert.deepEqual([p.hp,p.hand.length],before);
   }
+});
+
+test('屹立在一点体力时先结算濒死，饮酒自救后才摸两张牌',()=>{
+  const [g,p]=table();
+  p.hp=1;
+  const spade=card('闪','♠');
+  p.hand=[spade];
+  run(g.turn(p),req=>{
+    if (req.need==='药') {
+      assert.deepEqual([p.hp,p.hand.length,g.pile.length],[0,3,28]);
+      assert.deepEqual(req.options,[spade]);
+      return spade;
+    }
+  });
+  assert.deepEqual([p.alive,p.hp,p.hand.length,g.pile.length],[true,1,4,26]);
+});
+
+test('屹立导致阵亡时，即使对局继续也不能提前摸到牌堆里的桃',()=>{
+  const [g,p]=table();
+  p.hp=1;
+  const peach=card('药');
+  g.pile[g.pile.length-3]=peach;
+  run(g.turn(p));
+  assert.ok(!g.winner);
+  assert.equal(p.alive,false);
+  assert.equal(g.pile.length,28);
+  assert.equal(g.pile.at(-1),peach);
 });
 
 test('白胡子可用黑桃当酒自救，不可当酒打出，其他人类能正常用桃救他',()=>{
