@@ -27,8 +27,8 @@ test('福禄寿进入囚徒困境，船长体力上限加一',()=>{
     assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
       ['御庭番众队长','囚徒困境','贼',4,'男','打','稀有']);
     assert.deepEqual([p.hp,p.max],role==='主' ? [5,5] : [4,4]);
-    assert.deepEqual(p.tags,['凯多海贼团','御庭番众','大蛇','和之国','人类']);
-    assert.deepEqual(p.skills,['垂击','禁锢','假投','御庭']);
+    assert.deepEqual(p.tags,['凯多海贼团','御庭番众','和之国','人类']);
+    assert.deepEqual(p.skills,['垂击','禁锢','假投','愚忠','御庭']);
   }
 });
 
@@ -183,4 +183,35 @@ test('御庭仅船长对有任一指定特征的角色使用桃，自己须两�
       }
     }
   }
+});
+
+test('愚忠按当前势力比较，保留判定牌并触发忍术，假投改势力后再判定',()=>{
+  const [g,p,ninja,t]=setup();
+  ninja.skills=['忍术'];
+  g.lord.faction='贼';
+  const delayed=card('围城');
+  p.delays=[delayed];
+  run(g.turn(p));
+  assert.deepEqual(p.delays,[delayed]);
+  assert.equal(ninja.hand.length,1);
+  assert.ok(!g.skipPlay);
+  const source=[ninja,t].find(x=>x!==g.lord);
+  source.faction='军';
+  run(g.offerDefection(p,source),r=>r.options[0]);
+  assert.equal(p.faction,'军');
+  const before=ninja.hand.length;
+  run(g.turn(p));
+  assert.equal(p.delays.length,0);
+  assert.ok(g.skipPlay);
+  assert.equal(ninja.hand.length,before+1);
+});
+
+test('福禄寿自己是船长也跳过判定，空判定区照常触发忍术，翻面跳过回合不触发',()=>{
+  const [g,p,q]=setup('主');
+  q.skills=['忍术'];
+  run(g.turn(p));
+  assert.equal(q.hand.length,1);
+  p.faceDown=true;
+  run(g.turn(p));
+  assert.equal(q.hand.length,1);
 });

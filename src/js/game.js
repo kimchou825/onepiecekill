@@ -11,6 +11,7 @@ const ZhuLu = (() => {
   };
   const identities = [...'主忠忠反反反反内'];
   const skillOptions = {
+    魂汲: ['回复一点体力。','将此次伤害改为体力流失。'],
     大佛: ['该牌无法被响应。','摸一张牌。'],
     鼓舞: ['回复一点体力','摸2张牌','本回合下一次造成的伤害+1'],
     感化: ['取消此伤害，然后回复一点体力','取消此伤害，然后摸两张牌','失去一点体力','弃置两张手牌']
@@ -27,7 +28,7 @@ const ZhuLu = (() => {
   };
   const skills = {
     收容:'其他角色的出牌阶段限一次，其可以交给你至多三张手牌，然后其可以摸等量的牌。你的手牌视为任意点数（拼点时除外）。',
-    慈爱:'出牌阶段限一次，你可以将X张手牌交给至多三名其他角色。若如此做，本回合你的攻击范围变为X。',
+    慈爱:'出牌阶段限一次，你可以将三张手牌分别赠予三名其他角色各一张。若如此做，本回合你的攻击范围变为3。',
     英雄:'锁定技，当你令自己或一名其他角色脱离濒死状态时，你和这名角色各摸一张牌。若其有“海军”标签，则你可以再摸一张牌。',
     托付:'回合开始时，若场上存在其他体力值为1的角色，你可以失去一点体力或弃置两张手牌，令这名角色与另一名角色分别获得“托”与“付”标记。直到你的下个回合开始前，当有“托”标记的角色下次受到伤害时，将此伤害转移给拥有“付”标记的角色，且视为你令拥有“托”标记的角色脱离了一次濒死状态。',
     铁拳:'锁定技，你可以将两张手牌当作无属性的【杀】使用。你造成的无属性【杀】伤害+1。你计算与其他角色的距离-1。',
@@ -70,7 +71,7 @@ const ZhuLu = (() => {
     坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的玩家造成伤害时，令其所有锁定技无效。（X为你武将牌上牌的数量，Y为你原本的攻击距离）。',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你武将牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
     黄泉:'限定技，锁定技，当你进入濒死状态时，你回复一点体力并增加一点体力上限，然后你将手牌摸至3张并获得“出窍”。',
-    魂汲:'锁定技，你使用【桃】时，获得一个“魂”标记。当你造成伤害时，若你有“魂”标记，则可以消耗一个“魂”标记进行一次判定，若结果为♠或♣，你回复一点体力，并将此次伤害改为体力流失。',
+    魂汲:'锁定技，当你使用♥手牌时，你获得一个“魂”标记。当你造成伤害时，若你有“魂”标记，你可以消耗一个“魂”标记进行一次判定，若结果为♠或♣，你选择一项：',
     出窍:'锁定技，当你使用或打出黑色牌时，你获得“出窍”标记。当你拥有“出窍”标记时，你不能成为其他玩家手牌的目标，当你使用手牌指定其他角色为目标时，取消之。当你使用或打出红色手牌时，标记取消。',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的武将牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的武将牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
     乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不记录使用次数的【杀】；\n♠，视为使用一张【酒】。',
@@ -87,6 +88,7 @@ const ZhuLu = (() => {
     垂击:'每回合限一次，你可以将任意两张手牌当【杀】使用，此【杀】没有距离限制。',
     禁锢:'当你使用【杀】造成伤害后，你可以将一张手牌当【乐不思蜀】对该角色使用，若如此做，你将牌堆最上方一张牌置于自己的判定区，视为对自己使用一张【乐不思蜀】。',
     假投:'当你受到伤害后，你可以摸一张牌，然后交给伤害来源一张牌，若如此做，你变更势力与特征与其相同，你对与你势力与特征完全相同的角色造成的伤害+1。',
+    愚忠:'锁定技，若你的势力与船长相同，你跳过判定阶段。',
     御庭:'领袖技，锁定技，当你对特征含有“大蛇”，“御庭番众”的角色使用【桃】时，若你的特征中不含此两项，回复的体力+1。',
     卷卷:'每轮限一次，当有牌进入弃牌堆时，若此时不是你的回合，你可以弃一张牌，然后从弃牌堆中获得此牌。',
     缚身:'锁定技，【兵粮寸断】和【乐不思蜀】对你无效，结束阶段，若你本回合造成过伤害，你可以失去一点体力然后将牌堆最上方的一张牌当作【乐不思蜀】对本回合一名受到过伤害的角色使用。',
@@ -288,8 +290,8 @@ const ZhuLu = (() => {
   generals.push({
     name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
     pack:'囚徒困境', faction:'贼', baseHp:4, gender:'男',
-    tags:['凯多海贼团','御庭番众','大蛇','和之国','人类'], ability:'打', rarity:'稀有',
-    skills:['垂击','禁锢','假投','御庭']
+    tags:['凯多海贼团','御庭番众','和之国','人类'], ability:'打', rarity:'稀有',
+    skills:['垂击','禁锢','假投','愚忠','御庭']
   });
   generals.push({
     name:'缇娜', alias:'黑槛', portrait:'assets/generals/hina.jpg',
@@ -359,7 +361,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'布鲁克【灵魂之王】', alias:'灵魂之王', portrait:'assets/generals/soul_king.jpg',
-    pack:'生命游行', faction:'贼', baseHp:3, initialHp:2, gender:'男',
+    pack:'生命游行', faction:'贼', baseHp:4, initialHp:3, gender:'男',
     tags:['草帽一伙','人类','能力者'], ability:'斩', rarity:'稀有',
     skills:['黄泉','魂汲'], derived:['出窍']
   });
@@ -900,8 +902,8 @@ const ZhuLu = (() => {
       }
       if (!p.skills.includes(skill)) return [];
       if (skill==='慈爱') {
-        if (this.phaseUsed.has(skill) || !p.hand.length) return [];
-        return this.skillRecipients(p).some(t=>t!==p) ? [p] : [];
+        if (this.phaseUsed.has(skill) || p.hand.length<3) return [];
+        return this.kindnessRecipients(p).length>=3 ? [p] : [];
       }
       if (skill==='心脏') {
         if (p!==this.lord || this.heartUsed || !this.heartCosts(p).length) return [];
@@ -1470,41 +1472,34 @@ const ZhuLu = (() => {
       }
     }
 
+    kindnessRecipients(p) {
+      return this.living.filter(t=>t!==p && this.canTarget(p,t));
+    }
     *kindness(p) {
-      const seats=this.skillRecipients(p).filter(t=>t!==p);
-      const max=Math.min(3,seats.length,p.hand.length);
+      const seats=this.kindnessRecipients(p);
       const plan=kindnessPlan(this,p,seats);
-      const targets=yield* this.chooseMany(p,'慈爱','选择至多 '+max+' 名其他角色，按选择顺序分配手牌。',
-        seats,max,plan.size ? [...plan.keys()] : null,true,1);
+      const targets=yield* this.chooseMany(p,'慈爱','选择三名其他角色，按顺序各赠予一张手牌。',
+        seats,3,plan.size ? [...plan.keys()] : null,true);
       if (!targets.length) return;
-      // Reserve one card per remaining recipient. Nothing moves until all choices are final.
-      let pool=p.hand.slice();
-      const shares=[];
-      for (const [i,t] of targets.entries()) {
-        const limit=pool.length-(targets.length-i-1);
-        const reason='交给'+t.name+' 1 至 '+limit+' 张手牌。已分配 '+(p.hand.length-pool.length)+' 张。';
-        const suggested=(plan.get(t) || []).filter(c=>pool.includes(c)).slice(0,limit);
-        const give=yield* this.chooseMany(p,'慈爱',reason,pool,limit,suggested.length ? suggested : [pool[0]],true,1);
-        if (!give.length) return;
-        shares.push([t,give]);
-        pool=pool.filter(c=>!give.includes(c));
+      // Confirm all assignments before spending the phase use or moving any cards.
+      const pool=p.hand.slice(), shares=new Map();
+      for (const t of targets) {
+        const reason='赠予'+t.name+'一张手牌。装备直接装上，公开赠予【毒】会令你失去体力。';
+        const card=yield* this.choose(p,'慈爱',reason,pool,plan.get(t) || null,true);
+        if (!card) return;
+        shares.set(t,remove(pool,card));
       }
       this.phaseUsed.add('慈爱');
       const exempt=yield* this.reflected(p,'慈爱',targets,()=>true);
-      const delivered=shares.filter(([t])=>!exempt.includes(t));
-      if (!delivered.length) return;
-      for (const [t,give] of delivered) {
-        for (const c of give) t.hand.push(remove(p.hand,c));
-      }
-      const count=delivered.reduce((n,[,give])=>n+give.length,0);
-      for (const [t,give] of delivered) {
-        this.signal(p,t,!give.every(c=>c.name==='毒'));
-        yield this.event(p.name+' 发动【慈爱】，交给'+t.name+' '+give.length+' 张手牌',t,null,moveCue(p,t,give.length));
-        if (t.alive && !this.winner) yield* this.afterHandGain(t,give);
+      for (const [t,card] of shares) {
+        if (this.winner || !p.alive) return;
+        if (exempt.includes(t) || !t.alive || !p.hand.includes(card)) continue;
+        this.concealed.delete(card);
+        yield* this.send(p,card,t,'赠予');
       }
       if (!p.alive || this.winner) return;
-      p.kindnessRange=count;
-      yield this.event(p.name+' 因【慈爱】本回合攻击范围变为 '+count,p,null,{kind:'status',label:'范围 '+count});
+      p.kindnessRange=3;
+      yield this.event(p.name+' 因【慈爱】本回合攻击范围变为 3',p,null,{kind:'status',label:'范围 3'});
     }
 
     misledTargets(owner,giver) {
@@ -2331,8 +2326,8 @@ const ZhuLu = (() => {
       return false;
     }
     // Decide which targets are cancelled using the mark at designation, before changing it.
-    *soulCard(p,card,fromHand,peach,targets) {
-      if (peach && p.skills.includes('魂汲')) {
+    *soulCard(p,card,fromHand,use,targets) {
+      if (use && fromHand && p.skills.includes('魂汲') && this.suit(p,card)==='♥') {
         p.soulMarks++;
         yield this.event(p.name+' 因【魂汲】获得一枚“魂”',p,null,{kind:'status',label:'魂 +1'});
       }
@@ -2433,8 +2428,7 @@ const ZhuLu = (() => {
           const action = context.escort ? '发动护航，替'+other.name+'打出' : use ? '使用' : '打出';
           const pending = use && !choice.writing && p===this.active && this.matchesBuddha(p,choice);
           yield this.event(`${p.name} ${choice.timeCost?'以【时间】':choice.writing?'以【文书】':''}${action}「${label}」`,p,choice,cue);
-          const peach=context.rescue && !context.asWine && (played==='药' || this.wineAsPeach(p));
-          context.cancelledTargets=yield* this.soulCard(p,choice,fromHand,peach,context.forced || context.rescue ? [other] : []);
+          context.cancelledTargets=yield* this.soulCard(p,choice,fromHand,use,context.forced || context.rescue ? [other] : []);
           if (!context.rescue && !context.resolveSlash && !pending && !choice.writing) yield* this.discardCards([this.physical(choice)]);
           if (use && !choice.writing) yield* this.triggerCooking(p,choice);
           if ((bartend || choice.timeCost) && (choice.timeCost || choice).name==='毒' && !this.concealed.has(choice)) yield* this.poison(p,1);
@@ -3476,17 +3470,24 @@ const ZhuLu = (() => {
         }
       };
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
-        const reason='消耗一枚“魂”判定？若为黑色，你回复 1 点体力，'+p.name+'改为失去 '+n+' 点体力。';
-        const worth=source.hp<source.max || p.skills.some(s=>['藏子','幽灵','感化','笑颜','毛皮'].includes(s)) ||
-          (n>1 && has(p,'白银狮子'));
-        if (yield* this.confirm(source,'魂汲',reason,worth)) {
+        const reason='消耗一枚“魂”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
+        const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
+          (p===this.active && p.skills.includes('笑颜')) || (n>1 && this.visibleEffect(p,'白银狮子',source));
+        const wounded=source.hp<source.max;
+        if (yield* this.confirm(source,'魂汲',reason,wounded || bypass)) {
           source.soulMarks--;
           yield this.event(source.name+' 发动【魂汲】，消耗一枚“魂”',source,null,{kind:'status',label:'魂 −1'});
           if (yield* this.judge(source,'魂汲',c=>black(c.suit))) {
-            commitSourceBonus();
+            if (this.winner || !p.alive) return false;
+            const [recover,loss]=skillOptions.魂汲;
+            const preferLoss=source.hp===source.max || (bypass && (source.hp>1 || p.hp<=n));
+            const pick=yield* this.choose(source,'魂汲','判定为黑色。回复体力后，原伤害仍会正常结算。',skillOptions.魂汲,preferLoss ? loss : recover);
+            if (pick===loss) {
+              commitSourceBonus();
+              yield* this.loseHp(p,n,'魂汲');
+              return false;
+            }
             yield* this.heal(source,source,source.name+' 因【魂汲】回复 1 点体力');
-            yield* this.loseHp(p,n,'魂汲');
-            return false;
           }
         }
       }
@@ -4389,7 +4390,7 @@ const ZhuLu = (() => {
         name==='借势' ? [q] : !q && ['药','酒','整军','易装'].includes(name) ? [p] : targets;
       yield this.event((card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || card.writing ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,
         def.attack ? attackCue(p,targets,name) : useCue(p,recipients));
-      const cancelled=!recast && (yield* this.soulCard(p,card,fromHand,name==='药',recipients));
+      const cancelled=!recast && (yield* this.soulCard(p,card,fromHand,true,recipients));
       if (cancelled) recipients=recipients.filter(t=>t===p);
       if (!virtual && !recast) yield* this.triggerCooking(p,card);
       if ((fire || bartend || card.timeCost || (card.delayCost && fromHand)) && (card.timeCost || material).name==='毒' && !this.concealed.has(card)) yield* this.poison(p,1);
@@ -4498,6 +4499,13 @@ const ZhuLu = (() => {
       if (target.alive && !this.winner) yield* this.drawCards(target,1,'龙爪');
     }
 
+    handLimit(p) {
+      if (p.rumble==='怪物' && !p.darkWaterSkills) return 0;
+      return p.skills.includes('震慑') ? 3 : p.hp + (p.skills.includes('脚力') ? 3 : 0);
+    }
+    skipsJudgment(p) {
+      return p.skills.includes('愚忠') && p.faction===this.lord.faction;
+    }
     *offerConfinement(p,target) {
       const legal=t=>this.canTarget(p,t,'围城',false,true) && !t.delays.some(c=>c.name==='围城');
       if (!legal(target)) return;
@@ -4505,7 +4513,7 @@ const ZhuLu = (() => {
       if (!pool.length) return;
       const cost=cheap(this,p,pool);
       const worth=threat(this,p,target)>0 && value(this,p,cost)<6 &&
-        (!legal(p) || target===this.lord || target.hand.length>=p.hand.length || target.hp<=2);
+        (this.skipsJudgment(p) || !legal(p) || target===this.lord || target.hand.length>=p.hand.length || target.hp<=2);
       const reason='将一张手牌当【乐不思蜀】对'+target.name+'使用。'+
         (legal(p) ? '随后将牌堆顶一张牌当【乐不思蜀】对自己使用。' : '你的判定区已有【乐不思蜀】，无需取牌堆顶的牌。');
       const pick=yield* this.choose(p,'禁锢',reason,pool,worth?cost:null,true);
@@ -4521,7 +4529,8 @@ const ZhuLu = (() => {
       const reason=source ?
         '摸一张牌，交给'+source.name+'一张手牌或装备牌，然后变为'+source.faction+'势力，特征改为'+source.tags.join('、')+'。' :
         '此次伤害没有来源。摸一张牌，无需交牌，清空你的势力和特征。';
-      if (!(yield* this.confirm(p,'假投',reason))) return;
+      const keepSkip=this.skipsJudgment(p) && p!==this.lord && p.delays.length && source?.faction!==this.lord.faction;
+      if (!(yield* this.confirm(p,'假投',reason,!keepSkip))) return;
       yield* this.drawCards(p,1,'假投');
       if (!p.alive || this.winner) return;
       if (source) {
@@ -4645,9 +4654,14 @@ const ZhuLu = (() => {
       yield* this.beforeJudgment(p);
       if (!p.alive || this.winner) return;
       this.phase = '判定';
-      while (p.delays.length && p.alive && !this.winner) yield* this.resolveDelay(p,p.delays.pop());
-      if (!p.alive || this.winner) return;
       let extra=0;
+      if (this.skipsJudgment(p)) {
+        yield this.event(p.name+' 因【愚忠】跳过判定阶段',p,null,{kind:'status',label:'愚忠'});
+        if (yield* this.skippedPhase(p)) extra++;
+      } else {
+        while (p.delays.length && p.alive && !this.winner) yield* this.resolveDelay(p,p.delays.pop());
+      }
+      if (!p.alive || this.winner) return;
       this.phase = '摸牌';
       if (this.skipDraw) {
         if (yield* this.skippedPhase(p)) extra++;
@@ -4677,8 +4691,7 @@ const ZhuLu = (() => {
         yield* this.loseHp(p,1,'怪物');
         if (!p.alive || this.winner) return;
       }
-      const handLimit = monster ? 0 : p.skills.includes('震慑') ? 3 : p.hp + (p.skills.includes('脚力') ? 3 : 0);
-      const count = p.hand.length - handLimit;
+      const count = p.hand.length - this.handLimit(p);
       if (count > 0) {
         const chosen = yield { type: 'discard', p, count };
         if (new Set(chosen).size !== count || chosen.length !== count ||
@@ -5374,11 +5387,18 @@ const ZhuLu = (() => {
   }
 
   function takeInCards(g,p,owner) {
-    // Avoid feeding a hostile 铁拳 with spare cards. Keep lifesaving cards in hand.
-    const ally=threat(g,p,owner)<0;
+    // Infer allies only from public actions. A lone renegade has no permanent allies.
+    if (p.role==='内' || threat(g,p,owner)>=0 || (owner!==g.lord && Math.abs(owner.support)<2)) return [];
+    // Up to three for 慈爱 plus two for 铁拳. Only send real surplus beyond three.
+    const held=owner.hand.length;
+    if (held>=5 || owner.faceDown) return [];
+    const spare=p.hand.length-g.handLimit(p);
+    const budget=Math.min(3,5-held,Math.max(spare,Math.min(2,3-held)));
+    if (budget<=0) return [];
     const dodge=p.hand.find(c=>c.name==='闪');
-    return p.hand.filter(c=>ally ? (c.name==='闪' ? c!==dodge : transferCost(g,p,owner,c)<=4) : c.name==='毒')
-      .sort(byTransfer(g,p,owner)).slice(0,3);
+    return p.hand.filter(c=>c!==dodge && !['药','酒','毒','驳令'].includes(c.name) &&
+      (c.name==='闪' || transferCost(g,p,owner,c)<=4))
+      .sort(byTransfer(g,p,owner)).slice(0,budget);
   }
 
   // Keep a dodge, but turn excess dodges into an attack or another draw for an ally.
@@ -5389,7 +5409,7 @@ const ZhuLu = (() => {
 
   // Project the range after 慈爱 without changing the live board. Reserve the
   // actual Slash or both 铁拳 materials before counting cards available to give.
-  function kindnessShot(g,p,spare,sent) {
+  function kindnessShot(g,p,spare) {
     if (!g.canAttackAgain(p)) return null;
     const pool=spare.filter(c=>!g.blockedHand(p,c));
     let best=null;
@@ -5404,7 +5424,7 @@ const ZhuLu = (() => {
         }
         const distance=g.distance(p,t);
         const score=threat(g,p,t)-distance+(t.hp<=2 ? 2 : 0)-(keep.length-1);
-        if ((!best || score>best.score) && sent+spare.filter(c=>!keep.includes(c)).length>=distance) {
+        if ((!best || score>best.score) && distance<=3 && spare.filter(c=>!keep.includes(c)).length>=3) {
           best={distance,keep,score};
         }
       }
@@ -5419,40 +5439,31 @@ const ZhuLu = (() => {
   }
 
   function kindnessPlan(g,p,seats) {
-    const plan=new Map();
-    const allies=seats.filter(t=>threat(g,p,t)<0)
-      .sort((a,b)=>a.hp-b.hp || a.hand.length-b.hand.length);
-    const enemy=seats.filter(t=>threat(g,p,t)>0 && harvestPoisonValue(g,p,t)<0)
-      .sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
-    const poison=p.hand.filter(c=>c.name==='毒');
-    if (enemy && poison.length) plan.set(enemy,poison);
-
-    const sent=enemy ? poison.length : 0;
-    const spare=dadanSpare(g,p);
-    const shot=kindnessShot(g,p,spare,sent);
-    const pool=spare.filter(c=>!shot?.keep.includes(c));
-    const surplus=p.hand.length-p.hp;
-    const count=Math.max(surplus,shot?.distance || 0)-sent;
-    // Only pass poison or genuinely harmful equipment to an enemy.
-    if (!allies.length) {
-      if (enemy && shot && count>0) {
-        const junk=pool.filter(c=>cards[c.name].slot && gearPower(enemy,c)<0);
-        const needed=shot.distance-sent;
-        if (needed>0 && junk.length>=needed) plan.set(enemy,poison.concat(junk.slice(0,needed)));
+    const plan=new Map(),spare=dadanSpare(g,p);
+    if (seats.length<3 || spare.length<3) return plan;
+    const shot=kindnessShot(g,p,spare);
+    if (!shot && p.hand.length-p.hp<3) return plan;
+    // A gift equips immediately. Match harmful replacements to enemies first.
+    const offers=[];
+    for (const t of seats) {
+      if (g.visibleEffect(t,'战象',p)) continue;
+      const ally=threat(g,p,t)<0;
+      for (const c of spare) {
+        if (shot?.keep.includes(c)) continue;
+        const equipment=cards[c.name].slot;
+        const gain=equipment ? giftGain(g,p,t,c) : 0;
+        if (equipment ? gain<=0 : !ally) continue;
+        offers.push({t,c,score:gain+(ally && !t.hand.length ? 1 : 0)-value(g,p,c)*.1});
       }
-      return plan;
     }
-    if (count<=0 || !pool.length) return plan;
-    // Each ally can recycle up to three on their next play phase.
-    const recipients=allies.slice(0,3-plan.size);
-    let left=Math.min(count,pool.length);
-    for (const [i,t] of recipients.entries()) {
-      if (!left) break;
-      const limit=i===recipients.length-1 ? left : Math.min(3,left);
-      plan.set(t,pool.sort(byTransfer(g,p,t)).splice(0,limit));
-      left-=limit;
+    const given=new Set();
+    for (const {t,c} of offers.sort((a,b)=>b.score-a.score)) {
+      if (plan.has(t) || given.has(c)) continue;
+      plan.set(t,c);
+      given.add(c);
+      if (plan.size===3) return plan;
     }
-    return plan;
+    return new Map();
   }
 
   function inciteTarget(g,giver,targets) {
@@ -5501,8 +5512,6 @@ const ZhuLu = (() => {
     if (type === 'take') return takeCards(g,request);
     if (type !== 'play') return null;
     const [host]=g.skillTargets(p,'收容');
-    // Unload poison immediately. Recycle spare cards only after useful plays.
-    if (host && threat(g,p,host)>0 && p.hand.some(c=>c.name==='毒')) return {skill:'收容',target:host};
     const [owner]=g.skillTargets(p,'蒙士');
     if (owner) {
       const target=inciteTarget(g,p,g.misledTargets(owner,p));
@@ -5770,7 +5779,7 @@ const ZhuLu = (() => {
     }
     if (!best && host && takeInCards(g,p,host).length) return {skill:'收容',target:host};
     if (!best && p.skills.includes('慈爱') && g.skillTargets(p,'慈爱').length &&
-        kindnessPlan(g,p,g.skillRecipients(p).filter(t=>t!==p)).size) return {skill:'慈爱',target:p};
+        kindnessPlan(g,p,g.kindnessRecipients(p)).size) return {skill:'慈爱',target:p};
     if (!best && has(p,'木牛流马') && !g.stored && p.hand.length) {
       const card = p.hand.find(c=>c.name === '毒') || p.hand.find(c=>cards[c.name].reply || c.name === '药');
       if (card || p.hand.length > p.hp) return {card:card || cheap(g,p,p.hand),targets:[],mode:'木牛流马'};

@@ -143,111 +143,115 @@ test('收容交出最后一张手牌，先结算自由，再决定是否摸牌',
   assert.equal(p.hand.length,1);
 });
 
-test('慈爱任意分给一至三人，覆盖武器范围，铁拳照常生效，到回合结束才恢复',()=>{
+test('慈爱须有三张手牌和三名不同的合法目标，取消不消耗次数',()=>{
+  const [g,p,a,b,c]=table();
+  p.hand=[card(),card('酒')];
+  assert.deepEqual(g.skillTargets(p,'慈爱'),[]);
+  p.hand.push(card('攻'));
+  for (const t of g.players.slice(3)) t.resting=true;
+  assert.deepEqual(g.skillTargets(p,'慈爱'),[]);
+  c.resting=false;
+  assert.deepEqual(g.skillTargets(p,'慈爱'),[p]);
+  const hand=p.hand.slice(),answers=[[a,b,c],hand[0],hand[1],null];
+  run(g.activate(p,'慈爱',p),r=>{
+    if (r.type==='multi') {
+      assert.deepEqual([r.min,r.count],[3,3]);
+      assert.deepEqual(r.options,[a,b,c]);
+    }
+    return answers.shift();
+  });
+  assert.deepEqual(p.hand,hand);
+  assert.ok(!g.phaseUsed.has('慈爱'));
+  assert.throws(()=>run(g.activate(p,'慈爱',p),()=>[a,b,a]),/选择无效/);
+});
+
+test('慈爱各赠予一张，战象拦截、装备替换和公开毒都按赠予结算，范围固定为3',()=>{
   const [g,p,a,b,c,far]=table();
   p.gear=[card('麒麟弓')];
-  const hand=[card(),card('酒'),card('药'),card('攻'),card()];
-  p.hand=hand.slice();
-  assert.equal(range(p),5);
-  const choices=[[a,b,c],[hand[0],hand[1]],[hand[2]],[hand[3]]];
-  const limits=[];
-  run(g.activate(p,'慈爱',p),r=>{
-    assert.ok(!r.options.includes(p));
-    limits.push(r.count);
-    return choices.shift();
-  });
-  assert.deepEqual(limits,[3,3,2,2]);
-  assert.deepEqual([a.hand,b.hand,c.hand,p.hand],[hand.slice(0,2),[hand[2]],[hand[3]],[hand[4]]]);
-  assert.equal(range(p),4);
-  assert.equal(g.distance(p,far),3);
-  assert.deepEqual(g.skillTargets(p,'慈爱'),[]);
-  run(g.playPhase(p));
-  assert.equal(range(p),4);
-  assert.deepEqual(g.skillTargets(p,'慈爱'),[p]);
-  run(g.activate(p,'慈爱',p),r=>r.options[0].hand ? [a] : r.options);
-  assert.equal(range(p),1);
-  assert.ok(g.inAttackRange(p,b) && !g.inAttackRange(p,c));
-  p.gear=[card('方天画戟')];
-  assert.equal(range(p),1);
-  g.resetTurn();
-  assert.equal(range(p),4);
-});
-
-test('慈爱可中途取消，不提前移动手牌，不消耗次数，回合结束清除范围',()=>{
-  const [g,p,a,b]=table();
-  const hand=[card(),card('酒')];
-  p.hand=hand.slice();
-  const answers=[[a,b],[hand[0]],null];
+  a.gear=[card('战象')];
+  b.gear=[card('藤甲')];
+  const blocked=card(),armor=card('八卦阵'),poison=card('毒');
+  p.hand=[blocked,armor,poison];
+  const answers=[[a,b,c],blocked,armor,poison];
   run(g.activate(p,'慈爱',p),()=>answers.shift());
-  assert.deepEqual(p.hand,hand);
-  assert.equal(a.hand.length+b.hand.length,0);
-  assert.ok(!g.phaseUsed.has('慈爱'));
-  g.resolveTurn=function*() {
-    run(g.activate(p,'慈爱',p),r=>r.options[0].hand ? [a] : r.options);
-    assert.equal(range(p),2);
-  };
-  run(g.turn(p));
-  assert.equal(range(p),1);
+  assert.ok(g.discard.includes(blocked));
+  assert.deepEqual([p.hand,a.hand,b.gear,c.hand],[[],[],[armor],[poison]]);
+  assert.equal(p.hp,2);
+  assert.equal(range(p),3);
+  assert.equal(g.distance(p,far),3);
+  p.hand=[card(),card(),card()];
+  assert.deepEqual(g.skillTargets(p,'慈爱'),[]);
+  g.resetTurn();
+  assert.equal(range(p),5);
 });
 
-test('慈爱被反射的份额留在手中，范围只计算实际交出的张数',()=>{
-  const [g,p,a,b,c]=table();
-  c.skills=['镜世','反射'];
-  a.mirror=true;
-  const hand=[card(),card('酒'),card('攻')];
-  p.hand=hand.slice();
-  const choices=[[a,b],[hand[0]],hand.slice(1),'发动'];
-  run(g.activate(p,'慈爱',p),()=>choices.shift());
-  assert.deepEqual([p.hand,a.hand,b.hand],[[hand[0]],[],hand.slice(1)]);
-  assert.equal(range(p),2);
+test('慈爱被反射的牌留在手中，即使全部被挡也固定范围为3',()=>{
+  for (const all of [false,true]) {
+    const [g,p,a,b,c]=table();
+    c.skills=['镜世','反射'];
+    a.mirror=true;
+    b.mirror=all;
+    const hand=[card(),card('酒'),card('攻')];
+    p.hand=hand.slice();
+    const choices=[[a,b,c],...hand,'发动'];
+    run(g.activate(p,'慈爱',p),()=>choices.shift());
+    assert.deepEqual(p.hand,all ? hand : [hand[0],hand[2]]);
+    assert.deepEqual(b.hand,all ? [] : [hand[1]]);
+    assert.equal(range(p),3);
+  }
 });
 
-test('人机能使用收容换牌，达旦能把多余手牌分给队友',()=>{
+test('人机不拿毒喂敌方达旦，阵营不明、背面朝上或已有充足手牌时也不交牌',()=>{
   const [g,p,q]=table();
-  p.hand=Array.from({length:5},()=>card('攻'));
+  g.active=q;
+  q.role='忠';
   g.attacks=1;
-  const action=bot(g,{type:'play',p});
-  assert.equal(action.skill,'慈爱');
-  run(g.activate(p,action.skill,action.target),r=>bot(g,r));
-  assert.equal(g.lord.hand.length,2);
+  q.hand=[card('攻'),card('毒'),card('闪'),card('药')];
+  const act=()=>bot(g,{type:'play',p:q})?.skill;
+  for (const signal of [-4,0,1]) {
+    p.support=signal;
+    assert.notEqual(act(),'收容');
+  }
+  p.support=4;
+  p.faceDown=true;
+  assert.notEqual(act(),'收容');
+  p.faceDown=false;
+  p.hand=Array.from({length:5},()=>card());
+  assert.notEqual(act(),'收容');
+  p.hand=[];
+  assert.equal(act(),'收容');
+  run(g.activate(q,'收容',p),r=>bot(g,r));
+  assert.deepEqual(p.hand,[card('攻')]);
+  assert.equal(q.hand.length,4);
+});
+
+test('队友可循环溢出牌，达旦已有三张时只给余牌，最多补到五张',()=>{
+  const [g,p,q]=table();
   g.active=q;
   p.support=4;
+  p.hand=[card(),card(),card()];
   q.role='忠';
-  q.hand=[card('攻'),card('酒')];
-  const loan=bot(g,{type:'play',p:q});
-  assert.equal(loan.skill,'收容');
-  run(g.activate(q,loan.skill,loan.target),r=>bot(g,r));
-  assert.deepEqual([p.hand.length,q.hand.length],[5,2]);
-});
-
-test('达旦人机先用现有射程打出杀，再将毒交给敌人、余牌交给队友',()=>{
-  const [g,p,t]=table();
-  t.support=-4;
-  const poison=card('毒'),peach=card('药'),dodge=card();
-  p.hand=[card('攻'),poison,peach,dodge,card('驳令'),card('驳令')];
-  const first=bot(g,{type:'play',p});
-  assert.equal(first.card.name,'攻');
-  run(g.play(p,first.card,first.targets),r=>bot(g,r));
-  assert.equal(t.hp,2);
-  assert.equal(bot(g,{type:'play',p}).skill,'慈爱');
-  run(g.activate(p,'慈爱',p),r=>bot(g,r));
-  assert.deepEqual(t.hand,[poison]);
-  assert.deepEqual(g.lord.hand,[card('驳令')]);
-  assert.ok(p.hand.includes(peach) && p.hand.includes(dodge));
-  assert.equal(p.hp,3);
+  g.attacks=1;
+  q.hand=Array.from({length:q.hp},()=>card('攻'));
+  assert.notEqual(bot(g,{type:'play',p:q})?.skill,'收容');
+  q.hand.push(card('攻'),card('攻'),card('攻'));
+  assert.equal(bot(g,{type:'play',p:q}).skill,'收容');
+  run(g.activate(q,'收容',p),r=>bot(g,r));
+  assert.equal(p.hand.length,5);
+  assert.equal(q.hand.length,7);
 });
 
 test('达旦人机能用慈爱补足射程，留住最后一张杀或两张铁拳素材',()=>{
   for (const fist of [false,true]) {
     const [g,p,,,enemy]=table();
     for (const q of g.players.slice(1)) q.support=q===enemy ? -4 : 3;
-    const poison=card('毒');
-    p.hand=[poison,card('驳令'),...(fist ? [card('驳令'),card('驳令')] : [card('攻')])];
+    p.hand=[card('驳令'),card('驳令'),card('驳令'),...(fist ? [card('驳令'),card('驳令')] : [card('攻')])];
     assert.equal(g.distance(p,enemy),2);
     assert.equal(bot(g,{type:'play',p}).skill,'慈爱');
     run(g.activate(p,'慈爱',p),r=>bot(g,r));
-    assert.equal(range(p),2);
-    assert.deepEqual(enemy.hand,[poison]);
+    assert.equal(range(p),3);
+    assert.deepEqual(enemy.hand,[]);
+    assert.equal(g.players.slice(1).filter(t=>t.hand.length===1).length,3);
     const attack=bot(g,{type:'play',p});
     assert.equal(attack.mode,fist ? '铁拳' : undefined);
     assert.deepEqual(attack.targets,[enemy]);
@@ -264,26 +268,4 @@ test('达旦人机用多余的闪打铁拳，保留一张闪，不给敌人可�
   run(g.play(p,action.card,action.targets,action.mode),r=>bot(g,r));
   assert.deepEqual(p.hand,[card()]);
   assert.equal(t.hand.length,0);
-});
-
-test('达旦人机不会为藤甲挡住的杀强行交牌，队友能用收容循环余牌',()=>{
-  const [g,p,,,enemy]=table();
-  for (const q of g.players.slice(1)) q.support=q===enemy ? -4 : 3;
-  enemy.gear=[card('藤甲')];
-  p.hand=[card('攻'),card('驳令'),card('驳令')];
-  assert.equal(bot(g,{type:'play',p}),null);
-  p.hand.push(card('攻'),card('攻'),card('攻'));
-  run(g.activate(p,'慈爱',p),r=>bot(g,r));
-  const recipient=g.players.slice(1).find(q=>q.hand.length);
-  assert.equal(recipient.hand.length,3);
-  assert.notEqual(recipient,enemy);
-  g.active=recipient;
-  recipient.role='忠';
-  p.support=4;
-  g.attacks=1;
-  const returned=recipient.hand.slice();
-  assert.equal(bot(g,{type:'play',p:recipient}).skill,'收容');
-  run(g.activate(recipient,'收容',p),r=>bot(g,r));
-  assert.ok(returned.every(c=>p.hand.includes(c)));
-  assert.equal(recipient.hand.length,3);
 });
