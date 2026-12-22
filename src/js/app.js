@@ -653,7 +653,7 @@
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
     if (!playable(me).length) {
       const end = step.remaining ? '结束阶段' : '结束回合';
-      return [label,me.skills.some(name=>game.skillTargets(me,name).length)
+      return [label,game.skillTargets(me,'蒙士').length || me.skills.some(name=>game.skillTargets(me,name).length)
         ? `可发动技能或点「${end}」` : `暂无手牌，请点「${end}」`];
     }
     if (!selected.length && step.remaining) return [label,`本阶段结束后还有 ${step.remaining} 个额外出牌阶段`];
@@ -794,11 +794,15 @@
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
-    $('skills').innerHTML = me.alive ? me.skills.filter(name =>
+    const shared=step.type==='play' && myTurn() && game.misledOwner(me);
+    const abilities=shared ? [...me.skills,'蒙士'] : me.skills;
+    $('skills').innerHTML = me.alive ? abilities.filter(name =>
+      (name==='蒙士' && shared) ||
       (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书','时间'].includes(name) || (!['解放','永生'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
-      const tag = phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
+      const tag = name==='蒙士' ? (game.phaseUsed.has(name) ? '已用' : '交牌') :
+        phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
         name==='心脏' ? (game.heartUsed ? '已用' : '弃红桃') :
@@ -921,6 +925,7 @@
       ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
       ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
       ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
@@ -938,7 +943,7 @@
     if (h.derived.length===1) {
       const [skill]=h.derived;
       if (listed.includes(skill)) return current;
-      const origin={火拳:'夺果',屠心:'永生',故友:'欺君'}[skill];
+      const origin={火拳:'夺果',屠心:'永生',故友:'欺君',奋起:'悔意'}[skill];
       return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>
         <section class="skill-copy"><b>${skill}</b>${skillText(skill,h)}</section></details>`;
     }
@@ -1214,6 +1219,7 @@
     }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
+    if (name==='蒙士') return playSoundAndAdvance({skill:name,target:options[0]});
     if (name === '赎女' || name === '爆笑' || name === '炸弹') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
@@ -2258,8 +2264,6 @@
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'答案回答',heroes:[
-      {name:'斯库亚德', portrait:'assets/generals/squard.jpg', alias:'大涡蜘蛛', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'斩',
-        tags:['人类','白胡子海贼团']},
       {name:'蒙奇·D·卡普', portrait:'assets/generals/garp.jpg', alias:'铁拳', faction:'军', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
         tags:['人类','海军']},
       {name:'卡利·达旦', portrait:'assets/generals/dadan.jpg', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',

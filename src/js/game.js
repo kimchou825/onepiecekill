@@ -26,6 +26,9 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    蒙士:'其他角色的出牌阶段限一次，其可以交给你一张牌并选择一名在你攻击范围内的角色，然后你弃置一张牌，视为对其选择的角色使用一张【杀】。若此【杀】命中，则你与其各摸一张牌。',
+    悔意:'回合开始时，若你在本局游戏已经通过【蒙士】造成过伤害，则你可以失去【蒙士】，然后获得【奋起】。',
+    奋起:'锁定技，当你造成伤害时，你失去一点体力，然后此伤害+1。',
     震震:'锁定技，当你使用【杀】对其他角色造成的非属性伤害值大于1时，你可以对另一名角色造成1点伤害（受伤角色到该角色的距离须为1，且不能选择你自己）。',
     饮酒:'你可以将一张♠手牌当【酒】使用。',
     屹立:'锁定技，当你受到伤害时，若你不是此伤害原本的指定对象，则你免疫此伤害。自己的回合结束时，若你的体力值大于1，则失去一点体力并摸两张牌。',
@@ -327,6 +330,12 @@ const ZhuLu = (() => {
     pack:'答案回答', faction:'贼', baseHp:6, gender:'男',
     tags:['人类','白胡子海贼团','能力者'], ability:'斩', rarity:'史诗',
     skills:['震震','饮酒','屹立','震慑','父爱']
+  });
+  generals.push({
+    name:'斯库亚德', alias:'大涡蜘蛛', portrait:'assets/generals/squard.jpg',
+    pack:'答案回答', faction:'贼', baseHp:4, gender:'男',
+    tags:['人类','白胡子海贼团'], ability:'斩', rarity:'稀有',
+    skills:['蒙士','悔意'], derived:['奋起']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
@@ -837,7 +846,13 @@ const ZhuLu = (() => {
     }
     skillTargets(p,skill) {
       if (this.phase !== '出牌' || this.active !== p || (this.skipPlay && !this.extraPlay) || !p.alive ||
-          !p.skills.includes(skill) || p.used.has(skill)) return [];
+          p.used.has(skill)) return [];
+      if (skill==='蒙士') {
+        const owner=this.misledOwner(p);
+        if (!owner || this.phaseUsed.has(skill) || !this.transferable(p).length) return [];
+        return this.misledTargets(owner,p).length ? [owner] : [];
+      }
+      if (!p.skills.includes(skill)) return [];
       if (skill==='心脏') {
         if (p!==this.lord || this.heartUsed || !this.heartCosts(p).length) return [];
         return this.skillRecipients(p).filter(t=>t!==p && t.hp<t.max && t.tags.includes('心脏海贼团'));
@@ -872,6 +887,7 @@ const ZhuLu = (() => {
     }
     *activate(p,skill,target) {
       if (!this.skillTargets(p,skill).includes(target)) throw new Error('技能或目标无效');
+      if (skill==='蒙士') return yield* this.incite(p,target);
       if (skill==='心脏') return yield* this.heart(p,target);
       if (skill==='坚城') return yield* this.fortify(p);
       if (skill==='门门') {
@@ -1380,6 +1396,49 @@ const ZhuLu = (() => {
         yield* this.offerFreedom(from);
         yield* this.goldenLand(from,to);
       }
+    }
+
+    misledOwner(giver) {
+      return this.players.find(t=>t!==giver && t.alive && !t.resting && t.skills.includes('蒙士'));
+    }
+    misledTargets(owner,giver) {
+      // The giver chooses, but range and legality belong to the actual attacker.
+      return this.living.filter(t=>t!==owner && this.inAttackRange(owner,t) && this.canTarget(owner,t,'攻') &&
+        (!this.visibleEffect(t,'藤甲',giver) || has(owner,'青釭剑') || has(owner,'朱雀羽扇')));
+    }
+    *incite(giver,owner) {
+      const pool=this.transferable(giver);
+      const best=pool.slice().sort(byTransfer(this,giver,owner))[0];
+      const gift=yield* this.choose(giver,'蒙士','交给'+owner.name+'一张手牌或装备牌，再选择其攻击范围内的角色出杀。',pool,best,true);
+      if (!gift) return;
+      this.phaseUsed.add('蒙士');
+      yield* this.giveCard(giver,owner,gift,'蒙士');
+      if (!giver.alive || !owner.alive || this.winner) return;
+      // 夺果、侠盗等获牌事件可能改变双方的牌和可选目标。
+      const targets=this.misledTargets(owner,giver);
+      const costs=[...owner.hand,...owner.gear];
+      if (!targets.length || !costs.length) {
+        yield this.event('【蒙士】'+(targets.length ? '没有可弃置的牌' : '没有可指定的目标'),owner);
+        return;
+      }
+      const target=yield* this.choose(giver,'蒙士','选择'+owner.name+'攻击范围内的一名角色，令其对该角色使用【杀】。',
+        targets,inciteTarget(this,giver,targets));
+      const cost=yield* this.choose(owner,'蒙士','弃置一张手牌或装备牌，视为对'+target.name+'使用【杀】。',
+        costs,cheap(this,owner,costs));
+      yield* this.drop(owner,[cost],{message:owner.name+' 因【蒙士】弃置一张牌'});
+      if (!owner.alive || this.winner || !this.canTarget(owner,target,'攻')) return;
+      this.signal(giver,target,false);
+      yield this.event(owner.name+' 因【蒙士】对'+target.name+'使用「杀」',target,null,attackCue(owner,[target],'攻'));
+      yield* this.attackTargets(owner,[target],'攻',this.attackPower(owner),{name:'攻',misledBy:giver});
+    }
+
+    *offerRemorse(p) {
+      if (!p.misledDamage || !p.skills.includes('悔意') || !p.skills.includes('蒙士')) return;
+      const reason='本局已通过【蒙士】造成伤害。是否失去【蒙士】并获得【奋起】？此后每次造成伤害时，你失去 1 点体力，伤害 +1。';
+      const ready=p.hp>=3 || (p.hp===2 && playable(p).some(c=>this.canSelfRescue(p,c)));
+      if (!(yield* this.confirm(p,'悔意',reason,ready))) return;
+      p.skills=[...p.skills.filter(s=>s!=='蒙士'),'奋起'];
+      yield this.event(p.name+' 发动【悔意】，失去【蒙士】，获得【奋起】',p,null,{kind:'status',label:'奋起'});
     }
 
     *offerTribute(active) {
@@ -3180,6 +3239,13 @@ const ZhuLu = (() => {
     }
     *resolveDamage(p,source,n,element,options,chain) {
       const original=!options.transferred && !options.spreading;
+      if (n>0 && original && source?.alive && source.skills.includes('奋起')) {
+        // Finish nested dying before resuming the original damage, even if its source died.
+        yield* this.loseHp(source,1,'奋起');
+        if (this.winner || !p.alive) return false;
+        n++;
+        yield this.event(source.name+' 因【奋起】令本次伤害 +1',p,null,{kind:'status',label:'伤害 +1'});
+      }
       const bonus = n>0 && !options.transferred ? source?.inspired || 0 : 0;
       // Transferred and propagated damage already include the source's modifiers.
       const poison = n>0 && original && source?.skills.includes('残生') ? source.poisonMarks : 0;
@@ -3278,6 +3344,7 @@ const ZhuLu = (() => {
       if (n>0) {
         this.hurtThisTurn.add(p);
         if (source) this.dealtThisTurn.add(source);
+        if (options.misled && source) source.misledDamage=true;
       }
       const shattered = n>0 && p.mirror && !p.skills.includes('镜世');
       if (shattered) p.mirror = false;
@@ -3657,12 +3724,18 @@ const ZhuLu = (() => {
         return 'dodged';
       }
       // A hit precedes damage prevention. Dodges and armor nullification returned above.
+      if (card?.misledBy) {
+        // Hit rewards precede prevention. Only HP damage below unlocks 悔意.
+        if (p.alive) yield* this.drawCards(p,1,'蒙士');
+        if (card.misledBy.alive && !this.winner) yield* this.drawCards(card.misledBy,1,'蒙士');
+        if (!q.alive || this.winner) return;
+      }
       if (card?.backstab) {
         yield* this.backstabLoot(p,q);
         if (!q.alive || this.winner) return;
       }
       if (has(p,'古锭刀') && !q.hand.length) n++;
-      const dealt = yield* this.damage(q,p,n,element,{ignore,ice:has(p,'寒冰剑'),bow:has(p,'麒麟弓'),slash:true,redirected,soleCard:soleTarget && name});
+      const dealt = yield* this.damage(q,p,n,element,{ignore,ice:has(p,'寒冰剑'),bow:has(p,'麒麟弓'),slash:true,redirected,misled:!!card?.misledBy,soleCard:soleTarget && name});
       if (!dealt) return;
       if (has(p,'倚天剑') && p.alive && p.hp < p.max && !this.winner) {
         const cost = yield* this.choose(p,'倚天剑','可弃一张手牌回复 1 点体力。',p.hand,cheap(this,p,p.hand),true);
@@ -4306,6 +4379,7 @@ const ZhuLu = (() => {
       yield* this.changeForm(p);
       this.record(`轮到 ${p.name} 行动。`);
       if (p.skills.includes('屠心')) return yield* this.heartSlaughter(p);
+      if (p.misledDamage) yield* this.offerRemorse(p);
       yield* this.moveRoom(p);
       yield* this.offerMedicine(p);
       if (!p.alive || this.winner) return;
@@ -5038,6 +5112,11 @@ const ZhuLu = (() => {
     return pool.filter(c=>priority(c)>0).sort((a,b)=>priority(b)-priority(a))[0] || null;
   }
 
+  function inciteTarget(g,giver,targets) {
+    const score=t=>threat(g,giver,t)+(t.hp===1 ? 2 : 0)-t.hand.length*.2;
+    return targets.slice().sort((a,b)=>score(b)-score(a))[0];
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
@@ -5075,6 +5154,13 @@ const ZhuLu = (() => {
     }
     if (type === 'take') return takeCards(g,request);
     if (type !== 'play') return null;
+    const [owner]=g.skillTargets(p,'蒙士');
+    if (owner) {
+      const target=inciteTarget(g,p,g.misledTargets(owner,p));
+      const give=g.transferable(p).sort(byTransfer(g,p,owner))[0];
+      const budget=target.hp===1 || threat(g,p,owner)<0 ? 4 : 2;
+      if (threat(g,p,target)>0 && transferCost(g,p,owner,give)<=budget) return {skill:'蒙士',target:owner};
+    }
     if (p.spirits && p.skills.includes('幽灵')) {
       const move=spiritMove(g,p);
       if (move) return move;
