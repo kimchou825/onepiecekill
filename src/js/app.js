@@ -2148,6 +2148,7 @@
     const tabs = $('tier-roles');
     tabs.innerHTML = rankButtons();
     const list = $('tier-list');
+    $('tier-count').textContent = HeroHistory.tiers.reduce((count,tier)=>count+tier.all.length,0);
     function tile(name) {
       const h = generals.find(hero=>hero.name===name);
       return `<button data-hero="${name}" aria-label="${name}" title="${name}" aria-haspopup="dialog">
