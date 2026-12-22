@@ -9,7 +9,7 @@
 | [布鲁克【灵魂之王】](#soul-king) | 贼 | 3/4 | 斩 |
 | [小紫](#komurasaki) | 民 | 3 | 知 |
 | [南子](#toko) | 民 | 4 | 知 |
-| [传次郎【狂死郎】](#kyoshiro) | 民 | 4 | 斩 |
+| [狂死郎](#kyoshiro) | 民 | 4 | 斩 |
 | [黑炭大蛇](#orochi) | 民 | 8 | 知 |
 | [加洛特【月狮】](#carrot-sulong) | 民 | 3 | 特 |
 | [贝克慕斯【月狮】](#pekoms-sulong) | 贼 | 4 | 打 |
@@ -68,7 +68,7 @@
 
 <a id="kyoshiro"></a>
 
-## 传次郎【狂死郎】
+## 狂死郎
 
 睡眠狂死郎 · 男 · 史诗 · 和之国 / 人类 · [查看插画](../../assets/generals/kyoshiro.jpg)
 

@@ -2282,7 +2282,7 @@
         tags:['和之国','人类']},
       {name:'南子', portrait:'assets/generals/toko.jpg', alias:'见习游女', faction:'民', baseHp:4, gender:'女', rarity:'普通', ability:'知',
         tags:['和之国','人类','SMILE','能力者']},
-      {name:'传次郎【狂死郎】', portrait:'assets/generals/kyoshiro.jpg', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
+      {name:'狂死郎', portrait:'assets/generals/kyoshiro.jpg', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
         tags:['和之国','人类']},
       {name:'黑炭大蛇', portrait:'assets/generals/orochi.jpg', alias:'黑炭将军', faction:'民', baseHp:8, gender:'男', rarity:'稀有', ability:'知',
         tags:['和之国','黑炭家','大蛇','人类','能力者']},
