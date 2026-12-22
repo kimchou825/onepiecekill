@@ -1617,7 +1617,10 @@ function supportGame() {
   // Keep random seats from reacting to 服药's health loss or the last hand card.
   for (const t of g.players) {
     t.hand=[];
-    if (t.id!==0) t.skills=[];
+    if (t.id!==0) {
+      t.skills=[];
+      t.hp=t.max; // 鼓舞用例默认其他座位满体力，隔离随机选到的非满血武将。
+    }
   }
   g.active=g.players[1];
   g.phase='出牌';

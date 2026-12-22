@@ -4,7 +4,7 @@
 
 ## 扩展包
 
-点击包名查看全包资料，点击武将名直达个人条目。当前可选 **34 名**，另有 **14 名**即将推出。
+点击包名查看全包资料，点击武将名直达个人条目。当前可选 **35 名**，另有 **13 名**即将推出。
 
 | 已开放的扩展包 | 可选武将 |
 | --- | --- |
@@ -14,11 +14,11 @@
 | [人人果实](human-human.md) | [托尼·托尼·乔巴](human-human.md#chopper)、[战国](human-human.md#sengoku)、[牛鬼丸](human-human.md#gyukimaru)、[蒙奇·D·路飞【五档】](human-human.md#luffy-gear5) |
 | [囚徒困境](prisoners-dilemma.md) | [雷藏](prisoners-dilemma.md#raizo)、[福禄寿](prisoners-dilemma.md#fukurokuju)、[缇娜](prisoners-dilemma.md#hina) |
 | [兄弟团圆](brothers-reunion.md) | [波特卡斯·D·艾斯](brothers-reunion.md#ace)、[萨博](brothers-reunion.md#sabo)、[蒙奇·D·路飞](brothers-reunion.md#luffy) |
-| [答案回答](answers.md) | [艾斯【少年】](answers.md#young-ace)、[蒙奇·D·路飞【顶上战争】](answers.md#marineford-luffy) |
+| [答案回答](answers.md) | [艾斯【少年】](answers.md#young-ace)、[蒙奇·D·路飞【顶上战争】](answers.md#marineford-luffy)、[爱德华·纽盖特](answers.md#newgate) |
 
 | 扩展包 | 即将推出的武将 |
 | --- | --- |
-| [答案回答](answers.md) | [爱德华·纽盖特](answers.md#newgate)、[斯库亚德](answers.md#squard)、[蒙奇·D·卡普](answers.md#garp)、[卡利·达旦](answers.md#dadan) |
+| [答案回答](answers.md) | [斯库亚德](answers.md#squard)、[蒙奇·D·卡普](answers.md#garp)、[卡利·达旦](answers.md#dadan) |
 | [生命游行](life-parade.md) | [布鲁克【灵魂之王】](life-parade.md#soul-king)、[小紫](life-parade.md#komurasaki)、[南子](life-parade.md#toko)、[传次郎【狂死郎】](life-parade.md#kyoshiro)、[黑炭大蛇](life-parade.md#orochi)、[加洛特【月狮】](life-parade.md#carrot-sulong)、[贝克慕斯【月狮】](life-parade.md#pekoms-sulong)、[贝波【月狮】](life-parade.md#bepo-sulong)、[犬岚【月狮】](life-parade.md#inuarashi-sulong)、[猫蝮蛇【月狮】](life-parade.md#nekomamushi-sulong) |
 
 ## 在游戏中查武将

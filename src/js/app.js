@@ -576,7 +576,7 @@
   }
   function wineReply(c) {
     return step.type==='reply' && step.p===me && step.options.includes(c) &&
-      (game.goldWineReply(me,c,step.need,step.other) ? '存金' : game.bartendReply(me,c,step.need,step.other) ? '酒保' : '');
+      (game.goldWineReply(me,c,step.need,step.other) ? '存金' : game.bartendReply(me,c,step.need,step.other) ? game.wineSkill(me) : '');
   }
   function handCard(c) {
     const chosen = selected.includes(c);
@@ -588,7 +588,7 @@
       game.nativeFire(me,c) ? '火拳+1' :
       me.skills.includes('火拳') && c.name==='攻' ? '火杀' :
       cage==='连营' ? '铁索' : cage==='攻' ? '杀/闪' :
-      step.type==='play' && myTurn() && !me.drank && game.canBartend(me,c) ? '酒保' :
+      step.type==='play' && myTurn() && !me.drank && game.canBartend(me,c) ? game.wineSkill(me) :
       game.asDodge(me,c) ? '视为闪' : game.combatPeach(me,c) ? '杀/闪' :
       step.type==='play' && game.canDose(me,c) ? '服毒' : c.name === '酒' && game.wineAsPeach(me) ? '视为桃' :
       game.suit(me,c)!==c.suit ? '视为♥' : '';
@@ -664,10 +664,10 @@
     const choice = plan();
     const c = selected[0];
     if (mode==='存金') return ['存金','将此牌当【酒】使用，本回合不能再使用或打出其他「金」。'];
-    if (mode==='酒保') {
+    if (mode==='酒保' || mode==='饮酒') {
       const target=targets[0] || me;
       const cost=c.name==='毒' && !game.quietPlay ? '公开移出毒，将失去体力 · ' : '';
-      return ['酒保',cost+(target===me ? '自己' : target.name)+'本回合下一张【杀】伤害 +1'];
+      return [mode,cost+(target===me ? '自己' : target.name)+'本回合下一张【杀】伤害 +1'];
     }
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
         game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
@@ -840,7 +840,7 @@
     if (!mode && myTurn() && step.type==='play' && selected.length && game.canDose(me,selected[0])) {
       $('accept').textContent = '服毒';
     }
-    if (mode==='酒保' || mode==='存金' || (selected.length && wineReply(selected[0]))) $('accept').textContent = step.need==='酒' ? '当酒打出' : '当酒使用';
+    if (mode==='酒保' || mode==='饮酒' || mode==='存金' || (selected.length && wineReply(selected[0]))) $('accept').textContent = step.need==='酒' ? '当酒打出' : '当酒使用';
     else if (mode==='信鸽') $('accept').textContent = '确认暗送';
     else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
     else if (mode==='赠予') $('accept').textContent = '确认赠予';
@@ -896,11 +896,11 @@
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
   function skillInline(text) {
-    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|领袖技|转换技|隐匿技|使命技/g,
+    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|领袖技|船长技|转换技|隐匿技|使命技/g,
       token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name,hero) {
-    let text=hero?.leaderSkills?.[name] || skills[name];
+    let text=hero?.skillTexts?.[name] || hero?.leaderSkills?.[name] || skills[name];
     if (name==='夺果' && hero?.skills.includes('火拳')) {
       text=text.replace('，然后你获得技能“火拳”，并修改“夺果”，增加选项③','').replace('※③','③');
     }
@@ -1601,7 +1601,7 @@
       <p>仅船长能发动领袖技。</p>
       ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
       <h3>回合流程</h3>
-      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3。</p>
+      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3，【震慑】将手牌上限固定为 4。</p>
       <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。延时锦囊后放先判，武将牌下方的标记从左到右依次判定。每次判定从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
       <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后，手牌和存牌中的【桃】仍只能当【闪】。</p>
       <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
@@ -1719,7 +1719,7 @@
         : dose
           ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
           : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name));
-    const wineHint=inHand && game.canBartend(me,c) ? '<span>酒保 · 可将此牌当【酒】使用或打出。</span>' : '';
+    const wineHint=inHand && game.canBartend(me,c) ? '<span>'+game.wineSkill(me)+' · 可将此牌当【酒】使用'+(me.skills.includes('酒保')?'或打出':'')+'。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
     const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :
       hint==='大佛' ? '<span>大佛 · 使用此牌时可选无法被响应或摸一张牌。</span>' :
@@ -2258,8 +2258,6 @@
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'答案回答',heroes:[
-      {name:'爱德华·纽盖特', portrait:'assets/generals/newgate.jpg', alias:'白胡子', faction:'贼', baseHp:6, gender:'男', rarity:'史诗', ability:'斩',
-        tags:['人类','白胡子海贼团','能力者']},
       {name:'斯库亚德', portrait:'assets/generals/squard.jpg', alias:'大涡蜘蛛', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'斩',
         tags:['人类','白胡子海贼团']},
       {name:'蒙奇·D·卡普', portrait:'assets/generals/garp.jpg', alias:'铁拳', faction:'军', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
