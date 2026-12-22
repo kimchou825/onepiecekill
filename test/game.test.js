@@ -1064,9 +1064,11 @@ test('静的牌面按观看者隔离，换装、弃牌、失去标记后仍暗�
 });
 
 test('同组能看到明细，组外无懈可击提示、记录和动画不暴露暗牌', () => {
-  const g=expansion();
+  const g=setup();
   const [me,p,q]=g.players;
+  me.skills=['寂静'];
   g.active=p;
+  g.phase='出牌';
   g.silence={owner:me,group:[p,q]};
   me.hand.push(card('驳令'));
   p.hand.push(card('单挑'));

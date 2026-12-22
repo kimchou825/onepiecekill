@@ -26,6 +26,9 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    英雄:'锁定技，当你令自己或一名其他角色脱离濒死状态时，你和这名角色各摸一张牌。若其有“海军”标签，则你可以再摸一张牌。',
+    托付:'回合开始时，若场上存在其他体力值为1的角色，你可以失去一点体力或弃置两张手牌，令这名角色与另一名角色分别获得“托”与“付”标记。直到你的下个回合开始前，当有“托”标记的角色下次受到伤害时，将此伤害转移给拥有“付”标记的角色，且视为你令拥有“托”标记的角色脱离了一次濒死状态。',
+    铁拳:'锁定技，你可以将两张手牌当作无属性的【杀】使用。你造成的无属性【杀】伤害+1。你计算与其他角色的距离-1。',
     蒙士:'其他角色的出牌阶段限一次，其可以交给你一张牌并选择一名在你攻击范围内的角色，然后你弃置一张牌，视为对其选择的角色使用一张【杀】。若此【杀】命中，则你与其各摸一张牌。',
     悔意:'回合开始时，若你在本局游戏已经通过【蒙士】造成过伤害，则你可以失去【蒙士】，然后获得【奋起】。',
     奋起:'锁定技，当你造成伤害时，你失去一点体力，然后此伤害+1。',
@@ -337,6 +340,12 @@ const ZhuLu = (() => {
     tags:['人类','白胡子海贼团'], ability:'斩', rarity:'稀有',
     skills:['蒙士','悔意'], derived:['奋起']
   });
+  generals.push({
+    name:'蒙奇·D·卡普', alias:'铁拳', portrait:'assets/generals/garp.jpg',
+    pack:'答案回答', faction:'军', baseHp:4, gender:'男',
+    tags:['人类','海军'], ability:'打', rarity:'史诗',
+    skills:['英雄','托付','铁拳']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -379,6 +388,7 @@ const ZhuLu = (() => {
   const armor = p => slot(p,'防具')?.name;
   const blocksSlash = (protection,element,suit) =>
     (protection === '藤甲' && element === '普通') || (protection === '仁王盾' && black(suit));
+  const pairedMode = mode => mode==='丈八蛇矛' || mode==='垂击' || mode==='铁拳';
   const canFortify = c => !cards[c.name].slot;
   const unlimitedWeapons = p => p.skills.includes('头目');
   const has = (p,name) => p.gear.some(c => gearName(p,c)===name);
@@ -481,6 +491,7 @@ const ZhuLu = (() => {
       this.silence = null;
       this.treatment = null;
       this.guard = null;
+      this.entrustment = null;
       this.concealed = new Map();
       this.pendingCooking = new Set();
       this.pendingOpenings = 0;
@@ -568,7 +579,7 @@ const ZhuLu = (() => {
       return Math.max(1, Math.min(diff, alive.length - diff)
         + (shuttle ? 0 : shipCount(q,'防御船'))
         - (q.skills.includes('穿梭') ? 0 : shipCount(p,'进攻船'))
-        - Number(shuttle)
+        - Number(shuttle) - Number(sourceSkills.includes('铁拳'))
         - Number(sourceSkills.includes('人兽') || sourceSkills.includes('兽类'))
         + Number(q.skills.includes('兽类')) + Number(q.skills.includes('脚力')));
     }
@@ -1432,6 +1443,37 @@ const ZhuLu = (() => {
       yield* this.attackTargets(owner,[target],'攻',this.attackPower(owner),{name:'攻',misledBy:giver});
     }
 
+    *offerEntrust(p) {
+      const seats=this.skillRecipients(p);
+      const wards=seats.filter(t=>t!==p && t.hp===1);
+      if (!wards.length) return;
+      const allies=wards.filter(t=>threat(this,p,t)<0);
+      const enemies=seats.filter(t=>threat(this,p,t)>0)
+        .sort((a,b)=>threat(this,p,b)-threat(this,p,a) || a.hp-b.hp);
+      const costs=p.hand.slice().sort(byCost(this,p)).slice(0,2);
+      const ready=enemies.length && (p.hp>1 || (costs.length===2 && !costs.some(c=>this.handPoison(p,c))));
+      const ward=yield* this.choose(p,'托付','选择一名体力为 1 的其他角色获得「托」',wards,
+        ready ? allies.find(t=>t===this.lord) || allies[0] || null : null,true);
+      if (!ward) return;
+      const proxy=yield* this.choose(p,'托付','选择获得「付」的角色，替'+ward.name+'承受下次伤害',
+        seats.filter(t=>t!==ward),enemies.find(t=>t!==ward) || null,true);
+      if (!proxy) return;
+      const hp='失去 1 点体力', discard='弃置两张手牌';
+      const preferCards=costs.length===2 && (p.hp<=2 || costs.every(c=>value(this,p,c)<4 && !this.handPoison(p,c)));
+      const pay=yield* this.choose(p,'托付',ward.name+'获得「托」，'+proxy.name+'获得「付」。请选择代价。',
+        costs.length===2 ? [hp,discard] : [hp],preferCards ? discard : hp,true);
+      if (!pay) return;
+      if (pay===discard) {
+        const chosen=yield* this.chooseMany(p,'托付','弃置两张手牌。',p.hand,2,costs,true);
+        if (!chosen.length) return;
+        yield* this.drop(p,chosen,{message:p.name+' 为【托付】弃置两张手牌'});
+      } else yield* this.loseHp(p,1,'托付');
+      if (this.winner || !p.alive || !ward.alive || !proxy.alive) return;
+      if ((yield* this.reflected(p,'托付',[ward,proxy],t=>t===ward)).length) return;
+      this.entrustment={owner:p,ward,proxy};
+      yield this.event(p.name+' 发动【托付】，'+ward.name+'获得「托」，'+proxy.name+'获得「付」',ward,null,{kind:'status',label:'托付'});
+    }
+
     *offerRemorse(p) {
       if (!p.misledDamage || !p.skills.includes('悔意') || !p.skills.includes('蒙士')) return;
       const reason='本局已通过【蒙士】造成伤害。是否失去【蒙士】并获得【奋起】？此后每次造成伤害时，你失去 1 点体力，伤害 +1。';
@@ -1540,6 +1582,8 @@ const ZhuLu = (() => {
     }
     removeEffects(p) {
       p.slaughterMarks=0;
+      const pair=this.entrustment;
+      if (pair && (p===pair.owner || p===pair.ward || p===pair.proxy)) this.entrustment=null;
       if ((p.darkWaterSkills || p.skills).includes('手术')) {
         this.room=null;
         for (const t of this.players) t.slaughterMarks=0;
@@ -1868,6 +1912,7 @@ const ZhuLu = (() => {
       if (has(p,'木牛流马') && !this.stored && p.hand.includes(c)) modes.push('木牛流马');
       if (this.canAttackAgain(p) && p.hand.includes(c) && !this.blockedHand(p,c) &&
           p.hand.some(other=>other!==c && !this.blockedHand(p,other))) {
+        if (p.skills.includes('铁拳')) modes.push('铁拳');
         if (p.skills.includes('垂击') && !p.hammerUsed) modes.push('垂击');
         if (has(p,'丈八蛇矛')) modes.push('丈八蛇矛');
       }
@@ -1921,7 +1966,7 @@ const ZhuLu = (() => {
     playName(p,c,mode) {
       if (mode==='酒保' || mode==='饮酒' || mode==='存金') return '酒';
       if (mode==='朱雀羽扇') return '炎攻';
-      const name=mode==='丈八蛇矛' || mode==='垂击' ? '攻' :
+      const name=pairedMode(mode) ? '攻' :
         this.cageName(p,c) || (this.combatPeach(p,c) ? '攻' : c.name);
       return name==='攻' && p.skills.includes('火拳') ? '炎攻' : name;
     }
@@ -2014,7 +2059,7 @@ const ZhuLu = (() => {
           if (!unlimited(q) && !this.inAttackRange(p,q)) return false;
           const gear=!enhanced && this.slashBlocker(p,q,def.attack,this.suit(p,card),true);
           if (!gear) return true;
-          if ((mode==='丈八蛇矛' || mode==='垂击') && this.spearPartners(p,card,q).length) return true;
+          if (pairedMode(mode) && this.spearPartners(p,card,q).length) return true;
           blocked.set(q,gear.name);
           return false;
         }
@@ -2053,10 +2098,23 @@ const ZhuLu = (() => {
       const weight = target === this.lord ? 3 : Math.sign(target.support) * 0.8;
       p.support = Math.max(-5, Math.min(5, p.support + (helpful ? weight : -weight)));
     }
+    *heroRescue(p,target) {
+      if (this.winner || !p?.alive || !target.alive || !p.skills.includes('英雄')) return;
+      const navy=target.tags.includes('海军');
+      yield* this.drawCards(p,p===target ? 2 : 1,'英雄');
+      if (target!==p && target.alive && !this.winner) yield* this.drawCards(target,1,'英雄');
+      if (navy && p.alive && !this.winner &&
+          (yield* this.confirm(p,'英雄',(p===target?'你':target.name)+'有“海军”标签，是否再摸一张牌？'))) {
+        yield* this.drawCards(p,1,'英雄');
+      }
+    }
+
     *heal(p,source=p,text=p.name+' 回复 1 点体力',card=null,cue={kind:'recover'},amount=1) {
       if (!p.alive || p.hp >= p.max) return;
+      const dying=p.hp<=0;
       p.hp = Math.min(p.max,p.hp+amount);
       yield this.event(text,p,card,cue);
+      if (dying && p.hp>0) yield* this.heroRescue(source,p);
       if (this.active === p || !p.skills.includes('鼓舞') || !source?.alive || source.resting || this.winner) return;
       const who = source === p ? '自己' : source.name;
       if (!(yield* this.confirm(p,'鼓舞',`是否让${who}选择一项奖励？`,threat(this,p,source)<0))) return;
@@ -2150,7 +2208,7 @@ const ZhuLu = (() => {
       if (!second) return null;
       if (mode==='垂击') p.hammerUsed=true;
       yield* this.drop(p,[first,second],{asUse:true});
-      yield this.event(`${p.name} 用两张手牌发动${mode==='垂击'?'【垂击】':this.equipmentName(p,mode)}`,p,null,
+      yield this.event(`${p.name} 用两张手牌发动${mode==='丈八蛇矛'?this.equipmentName(p,mode):'【'+mode+'】'}`,p,null,
         target && p.alive && !this.winner ? attackCue(p,[target],this.playName(p,first,mode)) : null);
       return {name:'攻', suit:this.spearSuit(p,first,second)};
     }
@@ -2262,8 +2320,9 @@ const ZhuLu = (() => {
         }
       }
       if (need==='攻') {
-        // 垂击 is a use, never a response-only Slash for Duel or Savage Assault.
+        // 垂击 and 铁拳 require using a Slash, not merely responding with one.
         const modes=[];
+        if (context.forced && p.skills.includes('铁拳')) modes.push('铁拳');
         if (context.forced && p.skills.includes('垂击') && !p.hammerUsed) modes.push('垂击');
         if (has(p,'丈八蛇矛')) modes.push('丈八蛇矛');
         for (const mode of modes) {
@@ -3239,6 +3298,10 @@ const ZhuLu = (() => {
     }
     *resolveDamage(p,source,n,element,options,chain) {
       const original=!options.transferred && !options.spreading;
+      if (n>0 && original && options.slash && element==='普通' && source?.skills.includes('铁拳')) {
+        n++;
+        this.record(source.name+' 因【铁拳】令无属性【杀】伤害 +1');
+      }
       if (n>0 && original && source?.alive && source.skills.includes('奋起')) {
         // Finish nested dying before resuming the original damage, even if its source died.
         yield* this.loseHp(source,1,'奋起');
@@ -3325,6 +3388,15 @@ const ZhuLu = (() => {
       // Only the original sole target qualifies. Chain propagation never carries this flag.
       if (options.soleCard && (yield* this.offerShelter(p,source,options.soleCard,n))) return false;
       commitSourceBonus();
+      if (n>0 && this.entrustment?.ward===p) {
+        // Consume both marks before nested damage, dying, or card-gain effects.
+        const {owner,proxy}=this.entrustment;
+        this.entrustment=null;
+        yield this.event('【托付】将'+p.name+'的 '+n+' 点伤害转移给'+proxy.name,proxy,null,{kind:'status',label:'转移'});
+        const dealt=yield* this.damage(proxy,source,n,element,{...options,transferred:true,soleCard:null});
+        yield* this.heroRescue(owner,p);
+        return dealt;
+      }
       if (n>0 && !options.transferred && p.tags.includes('和之国')) {
         const transferred=yield* this.offerTransfer(p,source,n,element,options);
         if (transferred!==null) return transferred;
@@ -4108,8 +4180,8 @@ const ZhuLu = (() => {
         yield* this.send(p,card,q,mode);
         return;
       }
-      const paired = mode==='丈八蛇矛' || mode==='垂击';
-      if (mode==='垂击' && !validTargets(this.plan(p,card,mode),targets)) throw new Error('不能用这两张手牌发动'+mode);
+      const paired = pairedMode(mode);
+      if ((mode==='垂击' || mode==='铁拳') && !validTargets(this.plan(p,card,mode),targets)) throw new Error('不能用这两张手牌发动'+mode);
       const virtual = paired || !!card.skillUse || !!card.freedom || !!card.writing;
       const material=card.delayCost || card;
       const fromHand = !virtual && p.hand.includes(card.timeCost || material);
@@ -4351,6 +4423,7 @@ const ZhuLu = (() => {
     }
     *resolveTurn(p) {
       this.phase = '准备';
+      if (this.entrustment?.owner===p) this.entrustment=null;
       if (this.silence?.owner === p) this.silence = null;
       if (p.resting) {
         p.resting=false;
@@ -4380,6 +4453,8 @@ const ZhuLu = (() => {
       this.record(`轮到 ${p.name} 行动。`);
       if (p.skills.includes('屠心')) return yield* this.heartSlaughter(p);
       if (p.misledDamage) yield* this.offerRemorse(p);
+      if (p.skills.includes('托付')) yield* this.offerEntrust(p);
+      if (!p.alive || this.winner) return;
       yield* this.moveRoom(p);
       yield* this.offerMedicine(p);
       if (!p.alive || this.winner) return;
@@ -5394,14 +5469,15 @@ const ZhuLu = (() => {
     if (p.rumbleCount===2 && g.skillTargets(p,'蓝波').length && shouldTransform(g,p,best)) {
       return {skill:'蓝波',target:p};
     }
-    if (!best && p.skills.includes('垂击') && !p.hammerUsed && g.canAttackAgain(p)) {
+    const pairSkill=p.skills.includes('铁拳') ? '铁拳' : p.skills.includes('垂击') && !p.hammerUsed ? '垂击' : null;
+    if (!best && pairSkill && g.canAttackAgain(p)) {
       const pool=p.hand.filter(c=>!g.blockedHand(p,c) && value(g,p,c)<6).sort(byCost(g,p));
       for (const card of pool) {
         if (pool.length<2) break;
-        const target=g.plan(p,card,'垂击').targets.filter(enemies)
+        const target=g.plan(p,card,pairSkill).targets.filter(enemies)
           .filter(q=>g.spearPartners(p,card,q).some(c=>pool.includes(c)))
           .sort((a,b)=>threat(g,p,b)-threat(g,p,a) || a.hp-b.hp)[0];
-        if (target) return {card,targets:[target],mode:'垂击'};
+        if (target) return {card,targets:[target],mode:pairSkill};
       }
     }
     if (!best && has(p,'丈八蛇矛') && p.hand.length >= 2 && g.canAttackAgain(p)) {

@@ -347,6 +347,7 @@
     const effects = [game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+      game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatment?.target === p && '医'].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && p.alive && !detail) {
@@ -719,7 +720,7 @@
       const effect = c.name==='毒' ? '暗送毒，不失去体力' : '暗送【'+cardName(c.name)+'】';
       return [mode,effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
-    if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛' || mode==='垂击')) {
+    if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛' || mode==='垂击' || mode==='铁拳')) {
       return [mode || cardName(c.name),'Room · 无距离和次数限制，伤害改为获得「屠」'];
     }
     if ((!mode || mode==='丈八蛇矛') && me.skills.includes('火拳') && game.playName(me,c,mode)==='炎攻') {
@@ -740,6 +741,7 @@
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
     if (mode === '木牛流马') return [mode,'确认暗存这张手牌，随后可转移宝具和存牌'];
+    if (mode === '铁拳') return [mode,'无属性杀伤害 +1，选择目标后再选第二张手牌'];
     if (mode === '垂击') return [mode,'无距离限制，选择目标后再选第二张手牌'];
     if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
@@ -755,7 +757,7 @@
     return [cardName(selected[0].name),cards[selected[0].name].text];
   }
   function previewAttack() {
-    if (seatRequest || !targets.length || (mode && !['丈八蛇矛','朱雀羽扇','垂击'].includes(mode))) return;
+    if (seatRequest || !targets.length || (mode && !['丈八蛇矛','朱雀羽扇','垂击','铁拳'].includes(mode))) return;
     const name = game.playName(me,selected[0],mode);
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
@@ -2264,8 +2266,6 @@
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'答案回答',heroes:[
-      {name:'蒙奇·D·卡普', portrait:'assets/generals/garp.jpg', alias:'铁拳', faction:'军', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
-        tags:['人类','海军']},
       {name:'卡利·达旦', portrait:'assets/generals/dadan.jpg', alias:'山贼', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'打',
         tags:['人类','哥亚王国']}
     ]},
