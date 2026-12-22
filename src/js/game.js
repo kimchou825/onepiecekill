@@ -26,6 +26,8 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
+    援兄:'当你于回合外获得手牌后，你于当前回合受到的伤害-1。若此回合你没有受到伤害，回合结束时，你可以将你手牌的一半（向下取整）交给一名其他角色。若此时对方体力值为全场最低，其回复一点体力。若此时你的手牌数为全场最少，你摸一张牌。',
+    霸王:'锁定技，当场上有其他角色陷入濒死状态时，若你此时正面朝上，你可以弃置两张牌并失去一点体力，然后令其回复一点体力。若如此做，你令场上除该角色和你以外的所有角色翻面。',
     指梦:'出牌阶段开始时，你可以声明一个点数，其他角色可以各弃置一张点数与声明点数相同的手牌，然后摸一张牌。若有人如此做，你视为使用一张【酒】。若恰好有两名角色如此做，你可以弃置一张牌，令你和这两名角色各摸一张牌。',
     存金:'锁定技，你于自己的摸牌阶段外获得的手牌须正面朝上置于武将牌上。每回合限一次，你可以将其中一张牌当作【酒】使用，或如手牌般使用或打出。',
     侠盗:'每回合限一次，当其他角色于其回合外获得手牌时，你可以弃置一张牌，视为对其使用一张无距离限制的【顺手牵羊】。',
@@ -309,6 +311,12 @@ const ZhuLu = (() => {
     tags:['人类','哥亚王国'], ability:'打', rarity:'稀有',
     skills:['指梦','存金','侠盗']
   });
+  generals.push({
+    name:'蒙奇·D·路飞【顶上战争】', alias:'草帽小子', portrait:'assets/generals/marineford_luffy.jpg',
+    pack:'答案回答', faction:'贼', baseHp:4, gender:'男',
+    tags:['超新星','人类','草帽一伙','能力者'], ability:'打', rarity:'史诗',
+    skills:['援兄','霸王']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -477,6 +485,7 @@ const ZhuLu = (() => {
     }
     resetTurn() {
       this.restoreDarkWater();
+      this.brotherGuard=null;
       this.hurtThisTurn=new Set();
       this.dealtThisTurn=new Set();
       this.openDoor=null;
@@ -986,10 +995,7 @@ const ZhuLu = (() => {
       if (!won || !p.alive || !t.alive || this.winner) return;
       const reason='拼点获胜，是否令'+t.name+'翻至'+(t.faceDown?'正面':'背面')+'？';
       if (!(yield* this.confirm(p,'书室',reason,t.faceDown===(threat(this,p,t)<0)))) return;
-      if (yield* this.protectCrew(t,'翻面')) return;
-      const flip=this.turnOver(t);
-      yield this.event(t.name+(flip?' 因【书室】翻面':' 因【佛陀】免于翻面'),t,null,
-        {kind:'status',label:flip?'翻面':'佛陀',flip});
+      yield* this.flipBySkill(t,'书室');
     }
     *removeBooks(p,count,reason) {
       const spent=p.books.splice(0,count);
@@ -1162,6 +1168,12 @@ const ZhuLu = (() => {
       p.dodgeConversion = true;
       p.max = p.hp = 1;
       yield this.event(`${p.name} 的体力上限变为 1，所有桃、酒均视为闪`,p,null,{kind:'status',label:'上限 1'});
+    }
+    *flipBySkill(t,skill) {
+      if (!t.alive || this.winner || (yield* this.protectCrew(t,'翻面'))) return;
+      const flip=this.turnOver(t);
+      yield this.event(t.name+(flip?' 因【'+skill+'】翻面':' 因【佛陀】免于翻面'),t,null,
+        {kind:'status',label:flip?'翻面':'佛陀',flip});
     }
     turnOver(p) {
       if (p.skills.includes('佛陀')) return false;
@@ -2516,6 +2528,65 @@ const ZhuLu = (() => {
       }
     }
 
+    *offerBrotherAid() {
+      const p=this.brotherGuard;
+      if (!p?.alive || !p.skills.includes('援兄') || this.hurtThisTurn.has(p) || this.winner) return;
+      const count=Math.floor(p.hand.length/2);
+      if (!count) return;
+      const options=this.skillRecipients(p).filter(t=>t!==p);
+      const lowest=Math.min(...this.living.map(t=>t.hp));
+      const benefit=t=>Number(t.hp===lowest && t.hp<t.max)*5+Number(t===this.lord)*2-t.hp-t.hand.length/2;
+      const ally=options.filter(t=>threat(this,p,t)<0).sort((a,b)=>benefit(b)-benefit(a))[0];
+      const reason='本回合未受到伤害，可选择一名其他角色，交给其 '+count+' 张手牌。';
+      const t=yield* this.choose(p,'援兄',reason,options,ally || null,true);
+      if (!t) return;
+      const pool=p.hand.slice();
+      const suggested=pool.slice().sort(byTransfer(this,p,t)).slice(0,count);
+      const give=yield* this.chooseMany(p,'援兄','选择 '+count+' 张手牌交给'+t.name+'。',pool,count,suggested,true);
+      if (!give.length) return;
+      this.signal(p,t,true);
+      for (const c of give) t.hand.push(remove(p.hand,c));
+      yield this.event(p.name+' 发动【援兄】，交给'+t.name+' '+count+' 张手牌',t,null,moveCue(p,t,count));
+      yield* this.afterHandGain(t,give);
+      if (this.winner) return;
+      if (t.alive && this.living.every(q=>q.hp>=t.hp)) {
+        yield* this.heal(t,p,t.name+' 因【援兄】回复 1 点体力');
+      }
+      if (!this.winner && p.alive && this.living.every(q=>q.hand.length>=p.hand.length)) {
+        yield* this.drawCards(p,1,'援兄');
+      }
+    }
+
+    *offerConqueror(target) {
+      if (this.winner || target.resting || !target.alive || target.hp>0) return;
+      const p=this.living.find(t=>t!==target && t.skills.includes('霸王'));
+      if (!p || p.hp<=0 || p.faceDown) return;
+      const pool=[...p.hand,...p.gear];
+      if (pool.length<2) return;
+      const keep=p.hp===1 && playable(p).find(c=>this.canSelfRescue(p,c));
+      const suggested=pool.slice().sort((a,b)=>Number(a===keep)-Number(b===keep) || byCost(this,p)(a,b)).slice(0,2);
+      const safe=p.hp>1 || (keep && !suggested.includes(keep));
+      const worth=threat(this,p,target)<0 && (target.hp===0 || target===this.lord) &&
+        (safe || (p.role==='忠' && target===this.lord));
+      const prompt=target.name+'濒死。是否弃置两张牌，再失去 1 点体力，令其回复 1 点体力，再令除你和其以外的所有角色翻面？';
+      if (!(yield* this.confirm(p,'霸王',prompt,worth))) return;
+      const pay=yield* this.chooseMany(p,'霸王','弃置两张手牌或装备牌，再失去 1 点体力，救援'+target.name+'。',
+        pool,2,suggested,true);
+      if (pay.length!==2) return;
+      yield* this.drop(p,pay,{message:p.name+' 发动【霸王】，弃置两张牌'});
+      // Resolve nested dying first. Once paid, the rescue survives the rescuer's death.
+      if (p.alive && !this.winner) yield* this.loseHp(p,1,'霸王');
+      if (this.winner || !target.alive) return;
+      this.signal(p,target,true);
+      yield* this.heal(target,p,target.name+' 因【霸王】回复 1 点体力');
+      if (this.winner) return;
+      const seats=this.skillRecipients(p,this.order(this.active)).filter(t=>t!==p && t!==target);
+      const exempt=yield* this.reflected(p,'霸王',seats,t=>t.faceDown);
+      for (const t of seats) {
+        if (!exempt.includes(t)) yield* this.flipBySkill(t,'霸王');
+      }
+    }
+
     *offerStrawHat(target) {
       const captain=this.lord;
       if (!captain.alive || !captain.skills.includes('草帽') || target.resting || this.winner) return;
@@ -2538,6 +2609,8 @@ const ZhuLu = (() => {
     }
 
     *dying(p, source) {
+      yield* this.offerConqueror(p);
+      if (!p.alive || p.hp>0 || this.winner) return;
       yield* this.offerStrawHat(p);
       if (!p.alive || p.hp>0 || this.winner) return;
       for (const rescuer of this.order(this.active)) {
@@ -2768,6 +2841,12 @@ const ZhuLu = (() => {
     }
 
     *afterHandGain(t,received=[]) {
+      // Apply before another character can use the gain to attack its recipient.
+      if (t.alive && !this.winner && t!==this.active && this.ownTurn(this.active) &&
+          t.skills.includes('援兄') && this.brotherGuard!==t) {
+        this.brotherGuard=t;
+        yield this.event(t.name+' 发动【援兄】，本回合受到的伤害 -1',t,null,{kind:'status',label:'援兄'});
+      }
       // Keep the exact batch. Poison may have been passed on, or another gain resolved first.
       if (t.alive && !this.winner && t.skills.includes('存金') &&
           !(this.active===t && this.phase==='摸牌' && !this.skipDraw)) {
@@ -3096,6 +3175,11 @@ const ZhuLu = (() => {
       if (n>0 && options.slash && p.skills.includes('暗水') && source?.ability==='特' && this.distance(source,p)===1) {
         n--;
         yield this.event(p.name+' 发动【暗水】，【杀】伤害 -1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 -1'});
+        if (!n) return false;
+      }
+      if (n>0 && this.brotherGuard===p && p.skills.includes('援兄')) {
+        n--;
+        yield this.event(p.name+' 因【援兄】伤害 -1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 -1'});
         if (!n) return false;
       }
       const fur = p.skills.includes('毛皮');
@@ -4117,7 +4201,12 @@ const ZhuLu = (() => {
       this.resetTurn();
       try {
         yield* this.resolveTurn(p);
+        if (this.brotherGuard && !this.winner) {
+          this.phase='结束';
+          yield* this.offerBrotherAid();
+        }
       } finally {
+        this.brotherGuard=null;
         this.restoreDarkWater();
         this.buddhaSeals = [];
         this.wineTargets.clear();

@@ -344,7 +344,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
+    const effects = [game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       game.treatment?.target === p && '医'].filter(Boolean);
@@ -2258,8 +2258,6 @@
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'答案回答',heroes:[
-      {name:'蒙奇·D·路飞【顶上战争】', portrait:'assets/generals/marineford_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:4, gender:'男', rarity:'史诗', ability:'打',
-        tags:['草帽一伙','超新星','人类','能力者']},
       {name:'爱德华·纽盖特', portrait:'assets/generals/newgate.jpg', alias:'白胡子', faction:'贼', baseHp:6, gender:'男', rarity:'史诗', ability:'斩',
         tags:['人类','白胡子海贼团','能力者']},
       {name:'斯库亚德', portrait:'assets/generals/squard.jpg', alias:'大涡蜘蛛', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'斩',

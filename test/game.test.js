@@ -875,8 +875,8 @@ test('三人残局可标记两名反贼，两人仍能对船长用杀，整组�
   for (const t of rest) t.alive=false;
   p.hp=2;
   q.role=r.role='反';
-  // 隔离随机选将带来的【反射】，这里只测试寂静的连续选人和攻击范围。
-  for (const t of [q,r]) t.skills=t.skills.filter(skill=>skill!=='反射');
+  // 使用基础攻击范围为 1 的普通角色，隔离【反射】和【头目】等随机技能。
+  for (const t of [q,r]) t.skills=[];
   assert.deepEqual(g.silenceGroups(p),[[q],[q,r],[r]]);
   exhaust(g.offerSilence(p),req=>bot(g,req));
   assert.deepEqual(g.silence.group,[p,q,r]);
@@ -890,6 +890,7 @@ test('单挑可发动寂静，双方互相可选且互见，下一回合开始�
   const g=expansion('主'), [p,q,...rest]=g.players;
   for (const t of rest) t.alive=false;
   q.role='反';
+  q.skills=[]; // 单挑双方均按基础攻击范围 1 验证寂静。
   p.hp=1;
   const pending=g.offerSilence(p), req=pending.next().value;
   assert.equal(req.title,'寂静');
