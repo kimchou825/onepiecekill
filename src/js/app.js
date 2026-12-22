@@ -900,7 +900,7 @@
       token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name,hero) {
-    let text=hero?.skillTexts?.[name] || hero?.leaderSkills?.[name] || skills[name];
+    let text=hero?.leaderSkills?.[name] || skills[name];
     if (name==='夺果' && hero?.skills.includes('火拳')) {
       text=text.replace('，然后你获得技能“火拳”，并修改“夺果”，增加选项③','').replace('※③','③');
     }

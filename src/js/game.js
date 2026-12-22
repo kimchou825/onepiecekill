@@ -28,6 +28,7 @@ const ZhuLu = (() => {
   const skills = {
     震震:'锁定技，当你使用【杀】对其他角色造成的非属性伤害值大于1时，你可以对另一名角色造成1点伤害（受伤角色到该角色的距离须为1，且不能选择你自己）。',
     饮酒:'你可以将一张♠手牌当【酒】使用。',
+    屹立:'锁定技，当你受到伤害时，若你不是此伤害原本的指定对象，则你免疫此伤害。自己的回合结束时，若你的体力值大于1，则失去一点体力并摸两张牌。',
     震慑:'锁定技，你的手牌上限永远为4。',
     父爱:'船长技，当你进入濒死状态时，你可以令一名其他含“白胡子海贼团”标签的角色回复一点体力。当其他含“白胡子海贼团”标签的角色进入濒死状态时，你可以失去一点体力，令其回复一点体力。',
     援兄:'当你于回合外获得手牌后，你于当前回合受到的伤害-1。若此回合你没有受到伤害，回合结束时，你可以将你手牌的一半（向下取整）交给一名其他角色。若此时对方体力值为全场最低，其回复一点体力。若此时你的手牌数为全场最少，你摸一张牌。',
@@ -325,12 +326,8 @@ const ZhuLu = (() => {
     name:'爱德华·纽盖特', alias:'白胡子', portrait:'assets/generals/newgate.jpg',
     pack:'答案回答', faction:'贼', baseHp:6, gender:'男',
     tags:['人类','白胡子海贼团','能力者'], ability:'斩', rarity:'史诗',
-    skills:['震震','饮酒','不屈','震慑','父爱'],
-    skillTexts:{不屈:'锁定技，当你受到伤害时，若你不是此伤害原本的指定对象，则你免疫此伤害。自己的回合结束时，若你的体力值大于1，则失去一点体力并摸两张牌。'}
+    skills:['震震','饮酒','屹立','震慑','父爱']
   });
-  // 白胡子和费舍尔·泰格的【不屈】仅同名。
-  const newgateDefiance = p => p.skills.includes('不屈') && !!p.skillTexts?.不屈;
-  const tigerDefiance = p => p.skills.includes('不屈') && !p.skillTexts?.不屈;
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -2055,7 +2052,7 @@ const ZhuLu = (() => {
     }
 
     *usePeach(p, target) {
-      const defiant = target.hp<=0 && tigerDefiance(target);
+      const defiant = target.hp<=0 && target.skills.includes('不屈');
       if (defiant && p.tags.includes('人类')) {
         yield this.event(`不屈 · ${p.name}使用的【桃】对${target.name}无效`,target,null,{kind:'status',label:'无效'});
         return;
@@ -2658,10 +2655,10 @@ const ZhuLu = (() => {
       for (const rescuer of this.order(this.active)) {
         // Stored cards are checked individually by canRescue, including during rest.
         if (!this.canTarget(rescuer,p,null,rescuer.cargo.length>0 || rescuer.fortress.length>0 || goldAvailable(rescuer))) continue;
-        if (tigerDefiance(p) && rescuer.tags.includes('人类')) continue;
+        if (p.skills.includes('不屈') && rescuer.tags.includes('人类')) continue;
         while (p.hp <= 0 && rescuer.alive) {
           const reason = `${p.name} 濒死，还需 ${1-p.hp} 点回复`+
-            (tigerDefiance(p) ? '。不屈 · 非人类使用【桃】回复量 +1' : '');
+            (p.skills.includes('不屈') ? '。不屈 · 非人类使用【桃】回复量 +1' : '');
           const context={rescue:true};
           const aid = yield* this.reply(rescuer,'药',reason,p,context);
           if (!aid) break;
@@ -3214,8 +3211,8 @@ const ZhuLu = (() => {
       // A transfer continues the same damage. A chained hit is a separate event.
       if (n>0 && !options.transferred) yield* this.indignation(source,p);
       if (!p.alive || this.winner) return false;
-      if (newgateDefiance(p) && (!original || options.redirected || options.splash)) {
-        yield this.event(p.name+' 因【不屈】免受间接伤害',p,null,{kind:'status',label:'免疫'});
+      if (p.skills.includes('屹立') && (!original || options.redirected || options.splash)) {
+        yield this.event(p.name+' 因【屹立】免受间接伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
       if (element==='雷' && p.skills.includes('橡胶')) {
@@ -4355,9 +4352,9 @@ const ZhuLu = (() => {
       this.phase = '结束';
       if (p.alive && !this.winner) yield* this.offerBinding(p);
       if (p.alive && !this.winner) yield* this.settleSurgery(p);
-      if (p.alive && !this.winner && p.hp>1 && newgateDefiance(p)) {
-        yield* this.loseHp(p,1,'不屈');
-        if (p.alive && !this.winner) yield* this.drawCards(p,2,'不屈');
+      if (p.alive && !this.winner && p.hp>1 && p.skills.includes('屹立')) {
+        yield* this.loseHp(p,1,'屹立');
+        if (p.alive && !this.winner) yield* this.drawCards(p,2,'屹立');
       }
       if (p.rumble==='怪物' && !p.darkWaterSkills && p.alive && !this.winner) {
         if (p.hand.length) yield* this.drop(p,p.hand.slice(),{message:p.name+' 因怪物弃置所有手牌'});

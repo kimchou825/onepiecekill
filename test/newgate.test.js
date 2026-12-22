@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,bot}=require('../src/js/game');
+const {Game,bot,generals,skills}=require('../src/js/game');
 
 const general='爱德华·纽盖特';
 const card=(name='攻',suit='♥')=>({name,suit,rank:'7'});
@@ -27,13 +27,16 @@ function run(stream,answer=()=>null) {
   return s.value;
 }
 
-test('答案回答白胡子基础体力 6，船长 7，使用独立的不屈说明',()=>{
+test('答案回答白胡子基础体力 6，船长 7，使用独立的屹立说明',()=>{
   const [,p]=table();
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.ability,p.hp,p.max,p.rarity],
     [general,'白胡子','答案回答','贼','斩',6,6,'史诗']);
   assert.deepEqual(p.tags,['人类','白胡子海贼团','能力者']);
-  assert.deepEqual(p.skills,['震震','饮酒','不屈','震慑','父爱']);
-  assert.match(p.skillTexts.不屈,/免疫/);
+  assert.deepEqual(p.skills,['震震','饮酒','屹立','震慑','父爱']);
+  assert.match(skills.屹立,/免疫/);
+  assert.deepEqual(generals.filter(h=>h.skills.includes('不屈')).map(h=>h.name),['费舍尔·泰格']);
+  assert.deepEqual(generals.filter(h=>h.skills.includes('屹立')).map(h=>h.name),[general]);
+  assert.match(skills.不屈,/濒死/);
   assert.equal(table('主')[1].hp,7);
 });
 
@@ -81,7 +84,7 @@ test('震震按实际非属性杀伤害判断，刺杀可发动，受伤者阵�
   }
 });
 
-test('不屈免疫铁索传导、转移与溅射，直接伤害和体力流失照常结算',()=>{
+test('屹立免疫铁索传导、转移与溅射，直接伤害和体力流失照常结算',()=>{
   const [g,p,t,q]=table();
   t.linked=p.linked=true;
   run(g.damage(t,q,1,'火'));
@@ -91,6 +94,7 @@ test('不屈免疫铁索传导、转移与溅射，直接伤害和体力流失�
     assert.equal(run(g.damage(p,q,1,'普通',{[flag]:true})),false);
   }
   assert.equal(p.hp,6);
+  assert.ok(g.log.some(e=>e.text.includes('【屹立】免受间接伤害')));
   run(g.mass(t,'伏兵',[],[p,q]));
   assert.equal(p.hp,5);
   t.hand=[card()];
@@ -106,7 +110,7 @@ test('不屈免疫铁索传导、转移与溅射，直接伤害和体力流失�
   assert.equal(p.hp,2);
 });
 
-test('艾斯求援转给白胡子的杀、决斗及群体牌都被不屈免疫，求援按未造成伤害结算',()=>{
+test('艾斯求援转给白胡子的杀、决斗及群体牌都被屹立免疫，求援按未造成伤害结算',()=>{
   for (const name of ['攻','单挑','箭雨']) {
     const [g,p,ace,a]=table();
     ace.skills=['求援'];
@@ -121,7 +125,7 @@ test('艾斯求援转给白胡子的杀、决斗及群体牌都被不屈免疫�
   }
 });
 
-test('震慑先弃至四张，不屈再失去体力并摸二，体力为一或跳过回合不触发',()=>{
+test('震慑先弃至四张，屹立再失去体力并摸二，体力为一或跳过回合不触发',()=>{
   for (const hp of [1,2,7]) {
     const [g,p]=table('主');
     p.hp=hp;
