@@ -2290,11 +2290,11 @@
         tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
-      {name:'荒牧', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
+      {name:'荒牧', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
         tags:['海军','大将','人类','能力者']},
-      {name:'宾兹', faction:'军', baseHp:4, gender:'男', ability:'特',
+      {name:'宾兹', alias:'茂盛忍者', faction:'军', baseHp:4, gender:'男', ability:'特',
         tags:['FILM','新生海军','人类','能力者']},
-      {name:'巴伦大男爵&莉莉康乃馨', faction:'民', baseHp:4, ability:'射/特',
+      {name:'巴伦大男爵&莉莉康乃馨', alias:'永恒的狂欢', faction:'民', baseHp:4, ability:'射/特',
         tags:['FILM','狂欢岛','人类','植物']}
     ]}
   ];
