@@ -2291,7 +2291,7 @@
       {name:'贝克慕斯【月狮】', portrait:'assets/generals/pekoms_sulong.jpg', alias:'神秘慕斯', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
         tags:['BIG MOM海贼团','毛茸茸公国','毛皮族','能力者']},
       {name:'贝波【月狮】', portrait:'assets/generals/bepo_sulong.jpg', alias:'贝宝', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
-        tags:['心脏海贼团','毛茸茸公国','毛皮族']},
+        tags:['心脏海贼团','毛皮族']},
       {name:'犬岚【月狮】', portrait:'assets/generals/inuarashi_sulong.jpg', alias:'白昼之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
         tags:['毛茸茸公国','赤鞘九侠','毛皮族']},
       {name:'猫蝮蛇【月狮】', portrait:'assets/generals/nekomamushi_sulong.jpg', alias:'黑夜之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',

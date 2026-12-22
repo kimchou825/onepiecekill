@@ -87,7 +87,7 @@
 
 ## 贝波【月狮】
 
-贝宝 · 男 · 稀有 · 心脏海贼团 / 毛茸茸公国 / 毛皮族 · [查看插画](../../assets/generals/bepo_sulong.jpg)
+贝宝 · 男 · 稀有 · 心脏海贼团 / 毛皮族 · [查看插画](../../assets/generals/bepo_sulong.jpg)
 
 <a id="inuarashi-sulong"></a>
 
