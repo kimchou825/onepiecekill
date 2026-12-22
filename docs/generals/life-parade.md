@@ -63,7 +63,7 @@
 
 ## 传次郎【狂死郎】
 
-睡眠狂死郎 · 男 · 史诗 · 和之国 / 赤鞘九侠 / 人类 · [查看插画](../../assets/generals/kyoshiro.jpg)
+睡眠狂死郎 · 男 · 史诗 · 和之国 / 人类 · [查看插画](../../assets/generals/kyoshiro.jpg)
 
 <a id="orochi"></a>
 
