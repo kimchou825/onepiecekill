@@ -51,7 +51,7 @@ const ZhuLu = (() => {
     背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张【杀】，若此【杀】命中，你可以获得其区域内的一张牌。',
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
-    龙爪:'当你使用【杀】造成伤害后，若对方装备区里有装备，则你可以弃置其装备区里的一张牌，然后令其摸一张牌。',
+    龙爪:'当你使用【杀】造成伤害后，你可以令该角色摸一张牌。若其装备区里有装备，你可以在其摸牌前弃置其中一张牌。',
     夺果:'每名角色的回合限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
     火拳:'锁定技，你的普通【杀】视为【火杀】，你使用非转化的【火杀】时无视对方防具且伤害+1，此【火杀】没有距离限制。',
     橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃置一张牌，获得此【杀】。',
@@ -4497,13 +4497,14 @@ const ZhuLu = (() => {
     }
 
     *dragonClaw(p,target) {
-      if (!target.gear.length) return;
-      const canTake=this.active===p && this.phase==='出牌' && !this.fruitTarget;
+      const canTake=this.active===p && this.phase==='出牌' && (!this.skipPlay || this.extraPlay) &&
+        !this.fruitTarget && p.skills.includes('夺果') && !target.skills.includes('存金');
       const [best]=removals(this,p,target,target.gear,0);
-      const worth=best.score>0 && (canTake || threat(this,p,target)<0 || best.score>2);
-      if (!(yield* this.confirm(p,'龙爪','弃置'+target.name+'装备区里的一张牌，然后令其摸一张牌？',worth))) return;
+      const worth=canTake || threat(this,p,target)<0 || best?.score>2;
+      const reason='令'+target.name+'摸一张牌？'+(target.gear.length ? '摸牌前可先弃置其一张装备牌。' : '');
+      if (!(yield* this.confirm(p,'龙爪',reason,worth))) return;
       yield this.event(p.name+' 对'+target.name+'发动【龙爪】',target);
-      if (!(yield* this.take(p,target,'龙爪'))) return;
+      if (target.gear.length) yield* this.take(p,target,'龙爪',true);
       if (target.alive && !this.winner) yield* this.drawCards(target,1,'龙爪');
     }
 

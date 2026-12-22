@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,generals}=require('../src/js/game');
+const {Game,generals,bot}=require('../src/js/game');
 const card=(name,suit='♥',rank='7')=>({name,suit,rank});
 function table(fist=false) {
   const g=new Game({general:'萨博',role:'忠',random:()=>.42});
@@ -78,7 +78,7 @@ test('龙爪选择一件装备弃置，保留手牌，对方的补牌可立即�
   assert.ok(!generals.find(h=>h.name==='萨博').skills.includes('火拳'));
 });
 
-test('杀被闪避、非杀伤害和对方无装备均不弹出龙爪',()=>{
+test('杀被闪避或非杀伤害不触发龙爪',()=>{
   const [g,p,t]=table();
   t.gear=[card('藤甲')];
   t.hand=[card('闪')];
@@ -90,9 +90,60 @@ test('杀被闪避、非杀伤害和对方无装备均不弹出龙爪',()=>{
   run(g.play(p,p.hand[0],[t]),answer);
   assert.equal(t.hp,5);
   run(g.damage(t,p),answer);
-  t.gear=[]; t.hand=[card('酒')]; t.delays=[card('围城')];
-  run(g.damage(t,p,1,'普通',{slash:true}),answer);
-  assert.equal(t.hand.length,1);
+});
+
+test('龙爪命中无装备目标，可直接令其摸牌并发动夺果，不能动判定牌',()=>{
+  const [g,p,t]=table();
+  const delay=card('围城'),wine=card('酒');
+  t.delays=[delay]; g.pile=[wine]; p.hand=[card('攻')];
+  run(g.play(p,p.hand[0],[t]),s=>{
+    if (s.title==='龙爪') return '发动';
+    if (s.type==='take') {
+      assert.equal(s.name,'夺果');
+      assert.deepEqual(s.visible,[]);
+      assert.deepEqual(t.hand,[wine]);
+    }
+    return pick(s,'①');
+  });
+  assert.ok(p.drank && p.skills.includes('火拳'));
+  assert.deepEqual(t.delays,[delay]);
+  assert.equal(g.fruitTarget,t);
+});
+
+test('发动龙爪可保留装备，仍然摸牌，本回合已经夺果则不能再发动夺果',()=>{
+  const [g,p,t,other]=table();
+  const gear=card('折戟'),draw=card('闪');
+  g.fruitTarget=other; t.gear=[gear]; g.pile=[draw];
+  let offered=false;
+  run(g.damage(t,p,1,'普通',{slash:true}),s=>{
+    if (s.title==='龙爪') return '发动';
+    assert.notEqual(s.title,'夺果');
+    if (s.type==='take') {
+      assert.equal(s.name,'龙爪');
+      assert.ok(s.optional);
+      assert.equal(t.hand.length,0);
+      offered=true;
+      return false;
+    }
+  });
+  assert.ok(offered);
+  assert.deepEqual(t.gear,[gear]);
+  assert.deepEqual(t.hand,[draw]);
+  assert.equal(g.fruitTarget,other);
+});
+
+test('人机可借龙爪向无装备敌人发动夺果，限次用尽后不再白送牌',()=>{
+  const [g,p,t]=table();
+  p.role='反'; g.lord=t;
+  const wine=card('酒'),left=card('闪');
+  g.pile=[left,wine];
+  const hit=()=>run(g.damage(t,p,1,'普通',{slash:true}),s=>bot(g,s));
+  hit();
+  assert.equal(g.fruitTarget,t);
+  assert.ok(p.drank);
+  hit();
+  assert.deepEqual(t.hand,[]);
+  assert.deepEqual(g.pile,[left]);
 });
 
 test('龙爪可选暗装，不得弃手牌或判定牌',()=>{

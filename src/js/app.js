@@ -1457,9 +1457,10 @@
     choices.push(...visible.map((c,i)=>cardOption(multi ? 'option' : 'take',multi ? handCount+i : i,c,
       target.gear.includes(c) ? equippedCaption(c) : '判定区')));
     const hint = (handCount ? '手牌按原顺序编号。' : '') + (name==='夺粮' ? '取牌时不公开牌面。' : '');
-    const reason = multi ? '可选至多两张牌，再交还等量手牌。' : `选择要${action}的牌。`;
+    const reason = name==='龙爪' ? '可先弃置一张装备牌。无论是否弃置，对方均摸一张牌。' :
+      multi ? '可选至多两张牌，再交还等量手牌。' : `选择要${action}的牌。`;
     cardDialog(cardName(name)+' · '+tableText(target.name),reason+hint,choices,
-      step.optional ? '<button class="skip-card" data-take="stop">不取牌</button>' : '',false,
+      step.optional ? '<button class="skip-card" data-take="stop">'+(name==='龙爪' ? '不弃装备' : '不取牌')+'</button>' : '',false,
       multi ? [...backs,...visible] : null);
   }
   function prediction(p) {
