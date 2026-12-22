@@ -4,11 +4,11 @@
 
 ## 扩展包
 
-点击包名查看全包资料，点击武将名直达个人条目。当前可选 **38 名**，另有 **13 名**即将推出。
+点击包名查看全包资料，点击武将名直达个人条目。当前可选 **38 名**，另有 **14 名**即将推出。
 
 | 扩展包 | 武将 |
 | --- | --- |
-| [幻](phantom.md) | [光月御田](phantom.md#oden)、[马歇尔·D·蒂奇](phantom.md#teach) |
+| [幻](phantom.md) | [光月御田](phantom.md#oden)、[马歇尔·D·蒂奇](phantom.md#teach)、[偎取](phantom.md#kumadori)（即将推出） |
 | [燃烧生命](burning-life.md) | [唐吉诃德·罗西南迪](burning-life.md#rosinante)、[文斯莫克·索拉](burning-life.md#sora)、[佩德洛](burning-life.md#pedro)、[波特卡斯·D·露玖](burning-life.md#rouge)、[贝尔梅尔](burning-life.md#bellemere)、[希鲁鲁克](burning-life.md#hiriluk)、[乙姬](burning-life.md#otohime)、[蒙布朗·诺兰度](burning-life.md#noland)、[费舍尔·泰格](burning-life.md#tiger)、[霜月康家](burning-life.md#yasuie) |
 | [异世之旅](otherworld-journey.md) | [夏洛特·布蕾](otherworld-journey.md#brulee)、[夏洛特·蒙多尔](otherworld-journey.md#mont-dor)、[田中先生](otherworld-journey.md#tanaka)、[佩罗娜](otherworld-journey.md#perona)、[布鲁诺](otherworld-journey.md#blueno)、[布鲁克](otherworld-journey.md#brook)、[卡彭·贝基](otherworld-journey.md#bege)、[特拉法尔加·罗](otherworld-journey.md#law)、[赛尼奥尔·皮克](otherworld-journey.md#senor-pink)、[光月时](otherworld-journey.md#toki) |
 | [生命游行](life-parade.md)（即将推出） | [布鲁克【灵魂之王】](life-parade.md#soul-king)、[小紫](life-parade.md#komurasaki)、[南子](life-parade.md#toko)、[传次郎【狂死郎】](life-parade.md#kyoshiro)、[黑炭大蛇](life-parade.md#orochi)、[加洛特【月狮】](life-parade.md#carrot-sulong)、[贝克慕斯【月狮】](life-parade.md#pekoms-sulong)、[贝波【月狮】](life-parade.md#bepo-sulong)、[犬岚【月狮】](life-parade.md#inuarashi-sulong)、[猫蝮蛇【月狮】](life-parade.md#nekomamushi-sulong) |

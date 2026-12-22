@@ -2267,6 +2267,10 @@
 
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
+    {name:'幻',heroes:[
+      {name:'偎取', alias:'雄狮', faction:'幻', baseHp:4, gender:'男', ability:'打',
+        tags:['人类','CP'], keywords:['幻·偎取','4.10']}
+    ]},
     {name:'生命游行',after:'异世之旅',heroes:[
       {name:'布鲁克【灵魂之王】', portrait:'assets/generals/soul_king.jpg', alias:'灵魂之王', faction:'贼', baseHp:3, initialHp:2, gender:'男', rarity:'稀有', ability:'斩',
         tags:['草帽一伙','人类','能力者']},
@@ -2302,7 +2306,7 @@
     const pack = previewPacks.find(p=>p.name===name);
     const active = generals.filter(h=>h.pack===name);
     const upcoming = (pack?.heroes || []).map(h=>({
-      ...h,pack:name,preview:true,skills:[],keywords:[pack.type,h.portrait ? '' : '立绘暂无']
+      ...h,pack:name,preview:true,skills:[],keywords:[...(h.keywords || []),pack.type,h.portrait ? '' : '立绘暂无']
     }));
     return {name,type:pack?.type,preview:!active.length,heroes:active.concat(upcoming)};
   });
