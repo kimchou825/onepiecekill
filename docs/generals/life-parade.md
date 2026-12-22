@@ -21,61 +21,61 @@
 
 ## 布鲁克【灵魂之王】
 
-灵魂之王 · 男 · 稀有 · 草帽一伙 / 人类 / 能力者 · 立绘暂无
+灵魂之王 · 男 · 稀有 · 草帽一伙 / 人类 / 能力者 · [查看插画](../../assets/generals/soul_king.jpg)
 
 <a id="komurasaki"></a>
 
 ## 小紫
 
-花魁小紫 · 女 · 史诗 · 和之国 / 人类 · 立绘暂无
+花魁小紫 · 女 · 史诗 · 和之国 / 人类 · [查看插画](../../assets/generals/komurasaki.jpg)
 
 <a id="toko"></a>
 
 ## 南子
 
-见习游女 · 女 · 普通 · 和之国 / 人类 / SMILE / 能力者 · 立绘暂无
+见习游女 · 女 · 普通 · 和之国 / 人类 / SMILE / 能力者 · [查看插画](../../assets/generals/toko.jpg)
 
 <a id="kyoshiro"></a>
 
 ## 传次郎【狂死郎】
 
-睡眠狂死郎 · 男 · 史诗 · 和之国 / 赤鞘九侠 / 人类 · 立绘暂无
+睡眠狂死郎 · 男 · 史诗 · 和之国 / 赤鞘九侠 / 人类 · [查看插画](../../assets/generals/kyoshiro.jpg)
 
 <a id="orochi"></a>
 
 ## 黑炭大蛇
 
-黑炭将军 · 男 · 稀有 · 和之国 / 黑炭家 / 大蛇 / 人类 / 能力者 · 立绘暂无
+黑炭将军 · 男 · 稀有 · 和之国 / 黑炭家 / 大蛇 / 人类 / 能力者 · [查看插画](../../assets/generals/orochi.jpg)
 
 <a id="carrot-sulong"></a>
 
 ## 加洛特【月狮】
 
-王之鸟 · 女 · 稀有 · 毛茸茸公国 / 火枪队 / 毛皮族 · 立绘暂无
+王之鸟 · 女 · 稀有 · 毛茸茸公国 / 火枪队 / 毛皮族 · [查看插画](../../assets/generals/carrot_sulong.jpg)
 
 <a id="pekoms-sulong"></a>
 
 ## 贝克慕斯【月狮】
 
-神秘慕斯 · 男 · 稀有 · BIG MOM海贼团 / 毛茸茸公国 / 毛皮族 / 能力者 · 立绘暂无
+神秘慕斯 · 男 · 稀有 · BIG MOM海贼团 / 毛茸茸公国 / 毛皮族 / 能力者 · [查看插画](../../assets/generals/pekoms_sulong.jpg)
 
 <a id="bepo-sulong"></a>
 
 ## 贝波【月狮】
 
-贝宝 · 男 · 稀有 · 心脏海贼团 / 毛茸茸公国 / 毛皮族 · 立绘暂无
+贝宝 · 男 · 稀有 · 心脏海贼团 / 毛茸茸公国 / 毛皮族 · [查看插画](../../assets/generals/bepo_sulong.jpg)
 
 <a id="inuarashi-sulong"></a>
 
 ## 犬岚【月狮】
 
-— · 男 · 史诗 · 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · 立绘暂无
+白昼之王 · 男 · 史诗 · 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · [查看插画](../../assets/generals/inuarashi_sulong.jpg)
 
 <a id="nekomamushi-sulong"></a>
 
 ## 猫蝮蛇【月狮】
 
-— · 男 · 史诗 · 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · 立绘暂无
+黑夜之王 · 男 · 史诗 · 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · [查看插画](../../assets/generals/nekomamushi_sulong.jpg)
 
 ---
 
