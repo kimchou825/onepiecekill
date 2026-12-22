@@ -510,7 +510,7 @@
   function clearArt() {
     for (const url of art.values()) URL.revokeObjectURL(url);
     art.clear();
-    render();
+    if (!gameBoard.hidden) render();
   }
   async function importArt(input) {
     const files = Array.from(input.files);
@@ -541,7 +541,7 @@
       art.set(name,url);
       accepted++;
     }
-    render();
+    if (!gameBoard.hidden) render();
     status.textContent = `本次读取 ${accepted} 张，跳过 ${files.length-accepted} 张。已配置 ${art.size} 种牌图。`;
     input.value = '';
     input.disabled = false;
@@ -1578,7 +1578,7 @@
       ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
-  function catalog(pack = '') {
+  function catalog(pack = '',backToRules) {
     const byPack = key => deck.filter(c => !key || c.pack === key);
     const subset = byPack(pack);
     const tabs = ['', '标准', '军争', '用间'].map(key =>
@@ -1597,11 +1597,16 @@
     }).join('');
     modal('牌库 · 共 '+deck.length+' 张',`
       <div class="library-head">
+        ${backToRules ? '<button id="back-rules">‹ 返回规则</button>' : ''}
         <div class="packs">${tabs}</div>
         <input id="filter" type="search" placeholder="按牌名检索，如刺杀、顺手牵羊" aria-label="检索牌名">
       </div>
       <div class="entries">${rows}</div>
       <p id="empty-search" hidden>没有匹配的牌，请换个名称或牌包。</p>`);
+    if (backToRules) $('back-rules').onclick=backToRules;
+    for (const button of panel.querySelectorAll('[data-pack]')) {
+      button.onclick=()=>catalog(button.dataset.pack,backToRules);
+    }
     $('filter').oninput = () => {
       const query = $('filter').value.trim();
       const rows = [...panel.querySelectorAll('.entry')];
@@ -1609,43 +1614,175 @@
       $('empty-search').hidden = rows.some(row => !row.hidden);
     };
   }
-  function showRules() {
-    modal('八人身份场',`
-      ${reportSettings()}
-      <p>你与七名电脑玩家同桌。船长身份公开，其余身份在阵亡时揭晓。船长在武将基础体力上加 1。军、贼、民、革、政、幻是势力，和胜利身份相互独立。常规模式随机分配身份，四选一选将。自定义模式默认随机入座，也可手动指定座位、身份和武将。出牌阶段可点选发光的限定技，再选择目标发动，每个限定技每局只能发动一次。</p>
-      <h3>身份与胜利条件</h3>
-      <p>仅船长能发动领袖技。</p>
-      ${Object.entries(roles).map(([r,def])=>`<div class="goal">${counts(identities.filter(x=>x===r).length,r)}<span>${def.goal}</span></div>`).join('')}
-      <h3>回合流程</h3>
-      <p>每人起手四张，船长先行，按逆时针顺序行动。每回合依次准备、判定、摸两张牌、出牌、弃牌、结束。即使没有牌可出，也要点「结束回合」才进入弃牌阶段。托管出牌完毕会交还操作权。手牌上限通常等于当前体力，【脚力】令本回合手牌上限 +3，【怪物】令本回合手牌上限为 0，【震慑】将手牌上限固定为 3。</p>
-      <p>每回合通常可攻击一次。距离按存活座位间的较短路径计算，基础攻击范围为 1，可通过装备改变。延时锦囊后放先判，武将牌下方的标记从左到右依次判定。每次判定从牌堆顶翻一张牌。牌堆用完后自动洗回弃牌。</p>
-      <p>牌堆第一次用完时，所有实体【桃】立即改为可当普通【杀】或【闪】，直到本局结束，不能再回血或救援。【鼓舞】和【服毒】转化的【桃】仍可回血。【自陨】后，手牌和存牌中的【桃】仍只能当【闪】。</p>
-      <p>体力降至 0 或以下时依次求救，回复至 1 即可存活。击败反贼摸三张牌，船长击败忠臣须弃掉全部手牌和装备。</p>
-      <p>多目标锦囊逐人结算【无懈可击】。「本次放弃」只跳过当前询问。「跳过其他人」只跳过这张锦囊对其他角色的无懈和反无懈询问，不消耗手牌。轮到你自己时照常询问。</p>
-      <h3>装备区</h3>
-      <p>通常最多装备五件，武器、防具、进攻船（−1）、防御船（+1）、宝具各一件。【头目】仅允许武器叠加，各武器范围减 1 后取最长，最低为 0。未装备武器时基础范围为 1。【坦克】再按每张【坚城】存牌增加 1 点攻击范围。两艘船可以同时生效。进攻船使你到别人的距离减 1，防御船使别人到你的距离加 1。</p>
-      <p>通常只替换同栏装备。【七星宝刀】会清空其余装备和判定区。点武将查看五栏装备和各自的牌效。</p>
-      <p>选中【杀】时，能抵挡此牌的可见防具会标出「×」，该角色不可选。看不见的防具不影响选人，结算时仍生效。【仁王盾】挡黑色杀，【藤甲】挡普通杀和刺杀。【青釭剑】忽略防具。装备【朱雀羽扇】时，可先点「转火杀」再选目标。</p>
-      <h3>混合牌库</h3>
-      <p>标准 108 张（含 4 张 EX）、军争 53 张（含木牛流马）、用间 52 张。共 ${deck.length} 张。点击牌堆可按来源查找牌名、点数和效果。</p>
-      <p>选中带「赠」的手牌后点「赠予」，选一名其他角色并确认。装备会直接穿戴。想暗送时，先选【信鸽】点「装备」，再选要送的手牌，点「信鸽」、选人并确认。每个出牌阶段限一次，无需「赠」标记。</p>
-      <p>装备木牛流马后，点选手牌，再点「木牛流马」。确认存牌后可转移宝具。带「木牛」标记的存牌可直接使用或打出，不计入手牌数。存牌公开弃置时，每张【毒】令当时的装备者失去 1 点体力。</p>
-      <p>刚摸到毒时可安全转交，公开弃置或赠予毒会损失体力。希鲁鲁克仅在出牌阶段可对自己用毒，公开使用先失去体力。【寂静】下暗中赠予或弃置毒不失去体力。刺杀被闪避后，仍有手牌的目标须再弃一张手牌才能躲过。</p>
-      <h3>操作</h3>
-      <p>点击武将可查看技能、标签和状态。点「？」或已标记的身份可快速改判或清除，只有自己能看到。选好手牌后，点击高亮武将会选中目标，再次点击可取消。手机点手牌时会同时显示牌效，再点一次取消选择。选牌弹窗中点牌预览，点「确认选择」才提交。轻点弃牌堆展开列表。所有展示的明牌均可长按查看牌效，松手不会选牌。电脑上悬停牌面查看牌效，悬停武将查看技能。右下角可切换 ${speeds.map(n=>n+'×').join('、')} 倍速。打开记录、回放或规则会暂停对局。回放中可逐步查看本局操作，点记录或拖动进度条可跳转，关闭后继续当前对局。</p>
-      <p>选择其他角色的手牌时，牌背按对方手中的顺序编号，点第几张就选第几张。装备区和判定区展示牌面，受【寂静】影响的暗牌仍按技能规则显示。</p>
-      <p>使用【借刀杀人】时，先点武器对你可见的其他角色，再点其攻击范围内的角色。确认两人后出牌，重选第一人会清空第二人。</p>
-      <p>摸到【毒】时，可先看身份，点亮起的武将再点「转交」，也可直接「保留」。技能选人时，点「？」再选「查看武将」可查看详情。点弹窗外的空白处可暂时收起提示，点「继续」返回。</p>
-      <button class="secondary wide" data-catalog>查看全部牌效</button>
-      <h3>自备牌图</h3>
-      <p>按牌名给图片命名，例如「顺手牵羊.png」或「杀.png」。可多选 PNG、JPG、WebP。仅在本页使用，刷新后清空。</p>
-      <input hidden id="art-files" type="file" accept="image/png,image/jpeg,image/webp" multiple>
-      <div class="art-actions">
-        <button class="secondary wide" data-art>导入牌图</button>
-        <button class="secondary wide" id="art-clear" ${art.size ? '' : 'disabled'}>清空牌图</button>
-      </div>
-      <p id="art-status" role="status">已配置 ${art.size} 种牌图。</p>
-    `);
+  function showRules(chapter=0, query='', scroll=0) {
+    const topic = (title,...lines) => `<article><h3>${title}</h3>${lines.map(line=>`<p>${skillInline(line)}</p>`).join('')}</article>`;
+    const chapters = [
+      ['身份胜负', `
+        <article><h3>身份与胜利条件</h3>
+          <p>你与 7 名人机同桌。船长开局亮明身份，其他角色阵亡时公开身份。</p>
+          ${Object.entries(roles).map(([r,def])=>`<div class="goal">
+            <span>${badge(r)}<b>${def.name}</b>${identities.filter(x=>x===r).length} 人</span><span>${def.goal}</span>
+          </div>`).join('')}
+        </article>
+        ${topic('选将与入座',
+          '<b>常规模式</b>　先随机分配身份，再从四名候选武将中选一名。卡下的梯度对应你本局的身份。',
+          '<b>自定义模式</b>　一号位固定为船长。可逐席指定身份与武将。想带着喜欢的武将随机入座，先选「我的武将」，系统会从尚未指定武将的座位中抽取一席。')}
+        ${topic('击杀奖惩与平局',
+          '击败反贼摸 3 张牌。船长击败忠臣，须弃掉全部手牌和装备。',
+          '需要摸牌时，牌堆和弃牌堆都已空才判平局。刚好摸完最后一张仍能继续游戏。')}
+      `],
+      ['回合流程', `
+        ${topic('起手与顺序',
+          '每人起手 4 张牌。武将牌上的 3/4 表示初始体力 3、上限 4。船长的初始体力和上限各加 1。船长先行动，之后按逆时针顺序轮流行动。')}
+        <article><h3>一个回合的六个阶段</h3>
+          <ol class="rule-phases">
+            <li><b>准备</b>按提示处理回合开始时的技能。</li>
+            <li><b>判定</b>从左到右结算武将牌下方的延时锦囊。</li>
+            <li><b>摸牌</b>通常从牌堆顶摸 2 张牌。</li>
+            <li><b>出牌</b>使用手牌或发动技能。每个出牌阶段通常限用一张【杀】。</li>
+            <li><b>弃牌</b>点「结束回合」，按提示弃至手牌上限。即使无牌可出也要点。</li>
+            <li><b>结束</b>结算结束阶段的技能与回合结束时的效果。</li>
+          </ol>
+        </article>
+        ${topic('手牌上限',
+          '通常等于当前体力。【震慑】固定为 3，【脚力】令本回合上限 +3。【怪物】先失去 1 点体力，若濒死先求救，存活后按上限 0 弃牌。')}
+      `],
+      ['出牌响应', `
+        ${topic('选牌与目标',
+          '点手牌，选择高亮目标，再点「出牌」。再次点已选的牌或目标可取消。需要响应时，选亮起的牌点「打出」，或点「放弃」。',
+          '【借刀杀人】先选武器对你可见的角色，再选其攻击范围内的目标。重选第一人会清空第二人。')}
+        ${topic('杀、闪与酒',
+          '【杀】通常造成 1 点伤害，用【闪】抵消。闪避【刺杀】后若还有手牌，须再弃一张手牌，否则仍会被命中。',
+          '【酒】令本回合下一张【杀】伤害 +1，通常每回合限用一次。自己濒死时也可用【酒】自救。')}
+        ${topic('濒死与救援',
+          '体力降至 0 或以下时依次求救。可用【桃】救人，回复到至少 1 点体力才脱离濒死。例如体力为 −1 时还需回复 2 点。')}
+        ${topic('多目标锦囊与无懈可击',
+          '多目标锦囊逐人结算。【无懈可击】只抵消锦囊对当前目标的效果，也可抵消上一张【无懈可击】。',
+          '「本次放弃」只跳过本次询问。「跳过其他人」不消耗手牌，跳过这张锦囊对其他人的无懈和反无懈询问。轮到你时仍会询问。')}
+      `],
+      ['判定状态', `
+        <article><h3>判定区 · 后放先判</h3>
+          <p>看武将牌下方，从左到右依次判定，最左边的牌先判。每次从牌堆顶翻一张牌。看不到牌面的暗牌标为「暗」。</p>
+          ${['落雷','断粮','围城'].map((key,i)=>`<div class="rule-delay"><span>${['雷','兵','乐'][i]}</span>
+            <div><b>${cardName(key)}</b>　${cards[key].text}</div></div>`).join('')}
+        </article>
+        ${topic('连环与属性伤害',
+          '武将牌上出现交叉铁链表示连环。受到火焰或雷电伤害时解除连环，并向其他连环角色传导伤害。普通伤害和体力流失不会传导。',
+          '【铁索连环】可切换一至两名角色的连环状态，也可不选目标，重铸换一张牌。')}
+        ${topic('翻面与休整',
+          '翻面不会中断当前回合。下次轮到该角色时，若仍背面朝上，就翻回正面并跳过该回合。',
+          '休整持续到自己的下一回合开始，期间仍算存活，照常计算距离。不能使用或打出手牌，也不会成为其他角色使用手牌或技能的目标。')}
+      `],
+      ['距离装备', `
+        ${topic('距离与攻击范围',
+          '沿两个方向数存活座位，取较短的距离。相邻为 1，中间隔一名存活角色为 2。基础攻击范围为 1。',
+          '武器改变攻击范围，船只改变距离。距离为 2 时，范围为 2 的武器能让【杀】够到目标，但【兵粮寸断】仍要求距离为 1。')}
+        ${topic('五个装备栏',
+          '武器、防具、进攻船、防御船、宝具通常各限一件。进攻船使你到别人的距离 −1，防御船使别人到你的距离 +1。两艘船可以同时生效。',
+          '通常只替换同栏装备。【七星宝刀】还会清空其余装备和判定区。点武将可查各栏牌效。')}
+        ${topic('为什么目标显示「×」？',
+          '可见防具能抵挡当前的【杀】时，目标不可选。暗置防具在结算时仍会生效。',
+          '【仁王盾】挡黑色的【杀】，【藤甲】挡普通【杀】和【刺杀】。【青釭剑】忽略防具。装备【朱雀羽扇】后可先点「转火杀」再选人。')}
+        ${topic('贝基的多把武器',
+          '【头目】只允许武器叠加。各武器范围减 1 后取最大值，最低为 0，空手时为 1。【坦克】再按每张【坚城】存牌增加 1 点攻击范围。')}
+      `],
+      ['技能标签', `
+        ${topic('势力、身份与标签',
+          '军、贼、民、革、政、幻是武将势力，胜负由本局身份决定。点武将牌查看当前标签，图鉴展示初始标签。',
+          '技能写“标签含”时按关键词判断。斯库亚德的“白胡子海贼团旗下”符合【父爱】，“原天龙人奴隶”符合【除烙】。')}
+        ${topic('技能何时发动',
+          '<b>领袖技、船长技</b>　只有本局船长能发动。每个<b>限定技</b>每局只能发动一次。出牌阶段可点发光的技能，再按提示选择目标。',
+          '<b>锁定技</b>　系统自动处理触发条件，写有“可以”的部分仍由你选择。',
+          '“每回合限一次”在额外出牌阶段不重置。“出牌阶段限一次”在新的出牌阶段可以再用。')}
+        ${topic('哪些牌可以选',
+          '“手牌”只指手牌区。“一名角色的牌”包括手牌和装备。“一名角色区域内的牌”还包括判定区的牌。',
+          '【木牛流马】【坚城】【存金】中的存牌不计入手牌数，不能代替要求弃置的手牌。')}
+        ${topic('对局中会变化的标签',
+          '乔巴未变形时按动物结算，【人兽】兼有人类和动物标签。萨博首次通过【夺果】选项①获得【火拳】后才有“能力者”标签。')}
+      `],
+      ['牌库赠予', `
+        ${topic('混合牌库 · 共 '+deck.length+' 张',
+          '标准 108 张（含 4 张 EX）、军争 53 张（含【木牛流马】）、用间 52 张。点牌堆可按来源查牌名、花色、点数和效果，点弃牌堆可查看弃牌。')}
+        ${topic('牌堆耗尽后，桃还能救人吗？',
+          '首次取走牌堆最后一张牌时，所有实体【桃】立即改作普通【杀】或【闪】，不能再回血或救人。轮次旁会显示「桃→杀/闪」。继续摸牌时会洗回弃牌，【桃】的原效果本局不再恢复。',
+          '【鼓舞】和【服毒】转化的【桃】仍可回血。发动【自陨】后，手牌和存牌中的【桃】仍只能当【闪】。')}
+        ${topic('赠予与信鸽',
+          '选带「赠」的手牌，点「赠予」，选人并确认。装备直接进入对方装备区。',
+          '装备【信鸽】后，选一张手牌，点「信鸽」再选人确认。每个出牌阶段可暗送一次，无需「赠」标记。')}
+        ${topic('毒与转交',
+          '起手或摸到【毒】时，可点亮起的武将再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌时，每张【毒】令你失去 1 点体力。',
+          '用【信鸽】暗送【毒】，或在【寂静】下暗中赠予或弃置【毒】，均不失去体力。希鲁鲁克出牌阶段可对自己使用【毒】发动【服毒】，视为对一名角色使用【桃】。公开使用【毒】先失去体力。')}
+        ${topic('木牛流马与存牌',
+          '装备后选手牌，点「木牛流马」暗存，再决定是否将宝具连同存牌移给别人。存牌可使用或打出。每公开弃置一张存牌中的【毒】，当时的装备者失去 1 点体力。')}
+      `],
+      ['操作设置', `
+        ${topic('查看牌效与武将',
+          '电脑悬停，手机长按明牌可查牌效，松手不会选牌。手机轻点手牌会同时选中并显示牌效。选牌弹窗中点牌预览，点「确认选择」提交。',
+          '点武将查看技能、标签和状态。点「？」或已标记的身份可修改、清除推测，仅自己可见。技能选人时，点「？」再选「查看武将」可查详情。')}
+        ${topic('取牌与暗牌',
+          '他人手牌按原顺序显示牌背，点第几张就选第几张。装备和判定牌通常公开，【寂静】等技能暗置的牌按技能规则显示。')}
+        ${topic('托管、暂停与回放',
+          '右下角可切换 '+speeds.map(n=>n+'×').join('、')+' 倍速或开启托管。托管出牌完毕后，由你结束回合。',
+          '点弹窗外空白处暂收操作提示，点「继续」恢复。打开记录、回放或规则会暂停对局。回放可逐步查看，也可点记录或拖动进度条跳转。刷新或新开一局会清空当前对局和回放。')}
+        <article><h3>自备牌图</h3>
+          <p>用牌名命名图片，如「顺手牵羊.png」。可多选 PNG、JPG、WebP，仅在本页生效，刷新后清空。</p>
+          <input hidden id="art-files" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+          <div class="art-actions">
+            <button class="secondary wide" data-art>导入牌图</button>
+            <button class="secondary wide" id="art-clear" ${art.size ? '' : 'disabled'}>清空牌图</button>
+          </div>
+          <p id="art-status" role="status">已配置 ${art.size} 种牌图。</p>
+        </article>
+        ${reportSettings()}
+      `]
+    ];
+    modal('八人身份场 · 规则',`
+      <div class="rulebook">
+        <div class="rule-tools">
+          <input type="search" id="rule-search" aria-label="搜索全部规则" placeholder="搜索规则，如濒死">
+          <button data-catalog>${icon('cards')}查看全部牌效</button>
+        </div>
+        <div class="rule-index" role="group" aria-label="规则目录">
+          ${chapters.map(([label],i)=>`<button aria-controls="rule-pages"><span aria-hidden="true">${'一二三四五六七八'[i]}</span>${label}</button>`).join('')}
+        </div>
+        <div id="rule-pages" tabindex="0" role="region" aria-label="规则正文">
+          <div id="rule-result" role="status"></div>
+          ${chapters.map(([label,body])=>`<section aria-label="${label}">${body}</section>`).join('')}
+        </div>
+      </div>`);
+    const search=$('rule-search'), pages=$('rule-pages');
+    const buttons=panel.querySelectorAll('.rule-index button');
+    const sections=pages.querySelectorAll(':scope > section');
+    function filterRules() {
+      const term=search.value.trim().toLowerCase();
+      let matches=0;
+      sections.forEach((section,i)=>{
+        const active=!term && chapter===i;
+        buttons[i].setAttribute('aria-pressed',active);
+        const whole=term && chapters[i][0].includes(term);
+        let visible=false;
+        for (const item of section.children) {
+          item.hidden=!!term && !whole && !item.textContent.toLowerCase().includes(term);
+          if (!item.hidden) { visible=true; matches++; }
+        }
+        section.hidden=term ? !visible : !active;
+      });
+      $('rule-result').textContent=!term ? '' : matches ? '找到 '+matches+' 条相关规则' : '没有找到相关规则。查找单张牌请点「查看全部牌效」。';
+      pages.scrollTop=0;
+    }
+    buttons.forEach((button,i)=>button.onclick=()=>{
+      chapter=i;
+      search.value='';
+      filterRules();
+    });
+    search.oninput=filterRules;
+    search.value=query;
+    filterRules();
+    pages.scrollTop=scroll;
+    panel.querySelector('[data-catalog]').onclick=()=>{
+      const top=pages.scrollTop;
+      catalog('',()=>showRules(chapter,search.value,top));
+    };
   }
   function reviewCard(id,timeName,delaySkill) {
     const c = delaySkill ? {...deck[id],name:'围城',gift:false,delaySkill,delayCost:deck[id]} : timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
@@ -1972,7 +2109,6 @@
     }
     if ('replay' in data) return showReplay();
     if ('new' in data) showNew();
-    if ('catalog' in data) catalog();
     if ('art' in data) {
       const input = $('art-files');
       input.onchange = () => importArt(input);
@@ -1987,7 +2123,6 @@
       setMark(data);
       close();
     }
-    if ('pack' in data) catalog(data.pack);
     if ('begin' in data) {
       panel.close();
       beginSeats(step);
@@ -2052,7 +2187,7 @@
     renderAudio();
     tone('select');
   };
-  $('rules').onclick = showRules;
+  $('rules').onclick = ()=>showRules();
   $('new').onclick = ()=>showNew();
   $('close').onclick = close;
   $('draw').onclick = () => catalog();
@@ -2734,7 +2869,7 @@
   $('open-stats').onclick = ()=>openLobby('stats');
   $('back-home').onclick = $('go-home').onclick = ()=>openLobby();
   $('switch-page').onclick = ()=>openLobby(page==='library'?'stats':'library');
-  $('home-rules').onclick = showRules;
+  $('home-rules').onclick = ()=>showRules();
   archive.onclick = e=>{
     const btn = e.target.closest('button');
     if (btn?.dataset.preview) {
