@@ -345,7 +345,8 @@
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
+      p.soulMarks && '魂'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatment?.target === p && '医'].filter(Boolean);
@@ -650,6 +651,7 @@
     const label = game.extraPlay ? '额外出牌' : '出牌阶段';
     if (!selected.length && me.resting) return ['休整','下回合开始前不能使用或打出手牌'];
     if (!selected.length && game.negative===me) return ['消极','此阶段不能使用或打出手牌'];
+    if (!selected.length && game.astral(me)) return ['出窍','手牌对他人无效，使用或打出红色手牌可解除'];
     if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时先失去 1 点体力，再按上限 0 弃牌'];
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
@@ -700,6 +702,10 @@
       if (choice.reason && pigeon && !game.sent) return [cardName(c.name),choice.reason+'，可用信鸽暗送'];
     }
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
+    if (game.astral(me) && game.fromHand(me,c,mode) &&
+        (targets.some(t=>t!==me) || cards[c.name].replyWith || ['分粮','休整'].includes(c.name))) {
+      return ['出窍','将取消其他目标'+(['♥','♦'].includes(game.suit(me,c)) ? '，随后解除出窍' : '，保留出窍')];
+    }
     if (mode==='朱雀羽扇') return ['朱雀羽扇',targets.length ? '火杀 · '+targets[0].name : '以火杀选择目标'];
     if (choice.victims) {
       const [holder,victim] = targets;
@@ -946,7 +952,7 @@
     if (h.derived.length===1) {
       const [skill]=h.derived;
       if (listed.includes(skill)) return current;
-      const origin={火拳:'夺果',屠心:'永生',故友:'欺君',奋起:'悔意'}[skill];
+      const origin={火拳:'夺果',屠心:'永生',故友:'欺君',奋起:'悔意',出窍:'黄泉'}[skill];
       return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>
         <section class="skill-copy"><b>${skill}</b>${skillText(skill,h)}</section></details>`;
     }
@@ -2271,9 +2277,7 @@
       {name:'偎取', alias:'雄狮', faction:'幻', baseHp:4, gender:'男', ability:'打',
         tags:['人类','CP'], keywords:['幻·偎取','4.10']}
     ]},
-    {name:'生命游行',after:'异世之旅',heroes:[
-      {name:'布鲁克【灵魂之王】', portrait:'assets/generals/soul_king.jpg', alias:'灵魂之王', faction:'贼', baseHp:3, initialHp:2, gender:'男', rarity:'稀有', ability:'斩',
-        tags:['草帽一伙','人类','能力者']},
+    {name:'生命游行',heroes:[
       {name:'小紫', portrait:'assets/generals/komurasaki.jpg', alias:'花魁小紫', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
         tags:['和之国','人类']},
       {name:'南子', portrait:'assets/generals/toko.jpg', alias:'见习游女', faction:'民', baseHp:4, gender:'女', rarity:'普通', ability:'知',

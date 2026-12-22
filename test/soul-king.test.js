@@ -1,0 +1,194 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot,generals}=require('../src/js/game');
+
+const general='布鲁克【灵魂之王】';
+const card=(name='攻',suit='♥')=>({name,suit,rank:'7'});
+function table(role='忠') {
+  const g=new Game({general,role,random:()=>.42});
+  for (const p of g.players) {
+    p.hand=[];
+    if (!p.id) continue;
+    p.skills=[];
+    p.tags=[];
+    p.max=p.hp=4;
+  }
+  g.active=g.players[0];
+  g.phase='出牌';
+  g.pile=Array.from({length:30},()=>card());
+  return [g,...g.players];
+}
+function run(stream,answer=()=>null) {
+  let step=stream.next(),n=0;
+  while (!step.done) {
+    assert.ok(++n<300);
+    step=stream.next(step.value.type==='event' ? null : answer(step.value));
+  }
+  return step.value;
+}
+const first=r=>r.options[0];
+
+test('灵魂之王与鼻歌分列，黄泉首次濒死自动发动，只补到三张',()=>{
+  assert.ok(generals.some(h=>h.name==='布鲁克' && h.skills.includes('乐师')));
+  for (const role of ['忠','主']) {
+    const [g,p,q]=table(role);
+    assert.deepEqual([p.pack,p.alias,p.ability,p.skills,p.derived],['生命游行','灵魂之王','斩',['黄泉','魂汲'],['出窍']]);
+    assert.deepEqual([p.hp,p.max],role==='主'?[3,4]:[2,3]);
+    p.hand=[card(),card()];
+    run(g.damage(p,q,p.hp),()=>assert.fail('黄泉无需确认'));
+    assert.deepEqual([p.hp,p.max,p.hand.length,p.astral,p.used.has('黄泉')],[1,role==='主'?5:4,3,false,true]);
+    assert.ok(p.skills.includes('出窍'));
+    run(g.loseHp(p,1,'测试'));
+    assert.equal(p.alive,false);
+  }
+  assert.deepEqual(generals.find(h=>h.name===general).skills,['黄泉','魂汲']);
+});
+
+test('黄泉在负体力只回一点，保留超过三张的手牌，再用桃自救获得魂',()=>{
+  const [g,p]=table();
+  p.hp=-1;
+  p.hand=[card(),card(),card(),card(),card('药')];
+  run(g.dying(p,null),r=>{
+    assert.deepEqual([r.need,p.hp,p.max,p.hand.length,p.skills.includes('出窍')],['药',0,4,5,true]);
+    return first(r);
+  });
+  assert.deepEqual([p.hp,p.hand.length,p.soulMarks,p.spirits],[1,4,1,0]);
+});
+
+test('魂汲只认使用桃，不把桃作杀或闪算进去，消极的灵独立',()=>{
+  const [g,p,q]=table();
+  p.spirits=1;
+  p.hand=[card('药'),card('药'),card('药')];
+  run(g.play(p,p.hand[0],[]));
+  g.peachesChanged=true;
+  run(g.reply(p,'闪','',q),first);
+  run(g.play(p,p.hand[0],[q]));
+  assert.deepEqual([p.soulMarks,p.spirits,p.hp,q.hp],[1,1,3,3]);
+});
+
+test('魂汲判黑按来源加成后的数值失去体力，跳过幽灵、白银狮子和连环，触发屠宰',()=>{
+  const [g,p,q,t]=table();
+  q.skills=['幽灵'];
+  q.gear=[card('白银狮子')];
+  q.linked=t.linked=true;
+  t.skills=['屠宰'];
+  p.soulMarks=1;
+  p.inspired=1;
+  g.pile.push(card('闪','♣'));
+  const dealt=run(g.damage(q,p,1,'火'),r=>bot(g,r));
+  assert.equal(dealt,false);
+  assert.deepEqual([p.hp,p.soulMarks,p.inspired,q.hp,q.spirits,t.hp,t.hand.length],[3,0,0,2,0,4,1]);
+  assert.ok(q.linked && t.linked);
+  assert.equal(g.hurtThisTurn.has(q),false);
+});
+
+test('放弃魂汲保留魂，判红消耗魂且伤害照常结算',()=>{
+  const [g,p,q]=table();
+  p.soulMarks=1;
+  run(g.damage(q,p,1));
+  assert.equal(p.soulMarks,1);
+  q.gear=[card('白银狮子')];
+  run(g.damage(q,p,2),first);
+  assert.deepEqual([p.hp,p.soulMarks,q.hp],[2,0,2]);
+});
+
+test('出窍先指定后改标记，首张黑杀正常命中，之后红杀消耗次数但取消目标',()=>{
+  const [g,p,q]=table();
+  g.gainSkill(p,'出窍');
+  p.hand=[card('攻','♠'),card()];
+  run(g.play(p,p.hand[0],[q]));
+  assert.deepEqual([q.hp,p.astral],[3,true]);
+  g.attacks=0;
+  assert.ok(g.plan(p,p.hand[0]).targets.includes(q));
+  run(g.play(p,p.hand[0],[q]));
+  assert.deepEqual([q.hp,p.astral,g.attacks,p.hand.length,g.discard.length],[3,false,1,0,2]);
+});
+
+test('出窍挡住对方手牌和群体牌、手牌救援和借刀出杀，存牌和技能仍可生效',()=>{
+  const [g,p,q,t]=table();
+  g.gainSkill(p,'出窍');
+  p.astral=true;
+  g.active=q;
+  q.hand=[card('攻'),card('药'),card('伏兵')];
+  assert.ok(!g.plan(q,q.hand[0]).targets.includes(p));
+  assert.throws(()=>run(g.play(q,q.hand[0],[p])),/不能指定/);
+  assert.equal(g.canRescue(q,q.hand[1],p),false);
+  assert.equal(run(g.forcedStrike(q,p,'借刀'),first),null);
+  run(g.play(q,q.hand[2],[]));
+  assert.deepEqual([p.hp,t.hp],[2,3]);
+  q.cargo=[card('药'),card()];
+  assert.ok(g.canRescue(q,q.cargo[0],p));
+  assert.ok(g.plan(q,q.cargo[1]).targets.includes(p));
+  run(g.play(q,q.cargo[1],[p]));
+  assert.equal(p.hp,1);
+  q.skills=['服毒'];
+  q.hand=[card('毒','♣')];
+  assert.ok(g.plan(q,q.hand[0]).targets.includes(p));
+  run(g.play(q,q.hand[0],[p]));
+  assert.equal(p.hp,2);
+});
+
+test('出窍响应、重铸和存牌分开判定，红色手牌自用仍然生效',()=>{
+  const [g,p,q]=table();
+  g.gainSkill(p,'出窍');
+  p.hand=[card('攻','♣'),card('闪'),card('连营','♣'),card('药')];
+  run(g.reply(p,'攻','决斗',q),first);
+  assert.ok(p.astral);
+  p.cargo=[card('闪')];
+  run(g.reply(p,'闪','',q),r=>r.options.at(-1));
+  assert.ok(p.astral);
+  run(g.reply(p,'闪','',q),first);
+  assert.ok(!p.astral);
+  run(g.play(p,p.hand[0],[]));
+  assert.ok(!p.astral);
+  p.cargo=[card('攻','♠')];
+  run(g.play(p,p.cargo[0],[q]));
+  assert.ok(p.astral);
+  run(g.play(p,p.hand[0],[]));
+  assert.deepEqual([p.hp,p.astral,p.soulMarks],[3,false,1]);
+});
+
+test('出窍时群体锦囊只保留自身，铁索连环取消其他目标但不变成重铸',()=>{
+  const [g,p,q]=table();
+  g.gainSkill(p,'出窍');
+  p.astral=true;
+  p.hand=[card('连营','♠'),card('休整')];
+  q.hp=2;
+  run(g.play(p,p.hand[0],[q]));
+  assert.deepEqual([q.linked,p.hand.length,p.astral],[false,1,true]);
+  run(g.play(p,p.hand[0],[]));
+  assert.deepEqual([q.hp,p.hp,p.astral],[2,3,false]);
+});
+
+test('黄泉兼具限定技与锁定技，坦克压制期间不能触发，获救后仍可发动',()=>{
+  const [g,p,,bege]=table();
+  bege.skills=['坦克'];
+  p.hand=[card('药')];
+  run(g.damage(p,bege,2),first);
+  assert.deepEqual([p.hp,p.max,p.used.has('黄泉'),p.soulMarks],[1,3,false,0]);
+  run(g.loseHp(p,1,'测试'));
+  assert.deepEqual([p.hp,p.max,p.used.has('黄泉')],[1,4,true]);
+});
+
+test('出窍时用红桃救别人先取消目标并解除出窍，第二张桃才能救回，两张都获得魂',()=>{
+  const [g,p,q]=table();
+  g.gainSkill(p,'出窍');
+  p.astral=true;
+  p.hand=[card('药'),card('药')];
+  q.hp=0;
+  run(g.dying(q,null),first);
+  assert.deepEqual([q.hp,p.astral,p.soulMarks,p.hand.length,g.discard.length],[1,false,2,0,2]);
+});
+
+test('人机出窍时优先对自己用红色桃，避免把手牌杀浪费在取消的目标上',()=>{
+  const [g,p,q]=table('主');
+  g.gainSkill(p,'出窍');
+  p.astral=true;
+  q.support=-4;
+  p.hand=[card('攻','♣')];
+  assert.equal(bot(g,{type:'play',p}),null);
+  const peach=card('药');
+  p.hand.push(peach);
+  assert.deepEqual(bot(g,{type:'play',p}),{card:peach,targets:[]});
+});
