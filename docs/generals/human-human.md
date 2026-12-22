@@ -200,4 +200,4 @@
 
 ---
 
-[返回本包目录](#人人果实) · [全部扩展包](README.md#扩展包) · [下一包 · 囚徒困境](prisoners-dilemma.md)
+[返回本包目录](#人人果实) · [上一包 · 生命游行](life-parade.md) · [全部扩展包](README.md#扩展包) · [下一包 · 囚徒困境](prisoners-dilemma.md)

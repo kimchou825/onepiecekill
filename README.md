@@ -1,12 +1,18 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.1 正式版](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [武将图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.1 更新公告](docs/releases/v2.1.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [武将图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。当前版本有 **39 名可选武将**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **9 个扩展包、39 名可选武将和 13 名预告武将**，标准、军争、用间三个牌包共 **213 张牌**。
 
 [![第一轮出牌阶段，玩家使用五档路飞担任船长，选中【雷杀】并将乙姬指定为目标](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
+
+## v2.1 新内容
+
+[答案回答](docs/generals/answers.md)的六名武将全部开放，[生命游行](docs/generals/life-parade.md)首位可选武将为布鲁克【灵魂之王】。想试新联动，可以让白胡子担任船长，带上斯库亚德体验【父爱】，或让艾斯【少年】和达旦同场配合【指梦】。
+
+[查阅技能、标签和修复明细](docs/releases/v2.1.md) · [下载 v2.1 离线包](https://github.com/kimchou825/onepiecekill/archive/592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d.zip)
 
 ## 第一局怎么玩
 
@@ -33,22 +39,27 @@
 | 反贼 | 4 | 击败船长，防止内奸成为唯一幸存者。 |
 | 内奸 | 1 | 淘汰其他角色，最后与船长单挑并取胜。 |
 
-武将的势力与身份相互独立。比如上图中路飞的势力是「贼」，本局身份却是「船长」。只有船长可以发动领袖技。每个限定技每局只能发动一次。
+武将的势力与身份相互独立。比如上图中路飞的势力是「贼」，本局身份却是「船长」。只有船长可以发动领袖技和船长技。每个限定技每局只能发动一次。
 
 ## 武将与扩展包
 
 [幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)（即将推出）
 
-在「角色图鉴」中可以按武将名、技能或标签搜索，查看技能问答、调整记录和分身份梯度。想试某名武将，打开详情后点「自定义模式选用」。
+在「角色图鉴」中可以按武将名、技能或标签搜索，也能同时筛选势力和标签。已开放的武将可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 
 **梯度榜和我的胜率为什么不同？** 梯度榜来自[模拟对局](docs/generals/README.md)，「对局数据分析」默认统计本机和已同步的个人战绩。玩家汇总和匿名上传目前暂停。详见[计分规则与数据说明](docs/stats.md)。
 
 ## 离线游玩
 
-- **正式版 v2.1**　从 [v2.1 发布页](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) 下载离线包，解压后用浏览器打开 `onepiecekill-v2.1.html`。本版开放「答案回答」全员和布鲁克【灵魂之王】，共 39 名可选武将。
-- **最新源码**　[下载主分支 ZIP](https://github.com/kimchou825/onepiecekill/archive/refs/heads/main.zip)，完整解压后用浏览器打开根目录的 `index.html`。保留同目录下的 `src` 和 `assets` 文件夹。
-- **历史版本 v2.0**　[下载 v2.0 离线包](https://github.com/kimchou825/onepiecekill/archive/72e3c3e57c10d2f577d155b99ffe6124ea7843f6.zip)，解压后打开 `onepiecekill-v2.0.html`。本版包含 32 名可选武将。
-- **首发版 v1.0**　从 [v1.0 发布页](https://github.com/kimchou825/onepiecekill/releases/tag/v1.0) 点「下载 v1.0 离线包」，解压后打开 `onepiecekill-v1.0.html`。首发版包含 15 名可选武将。
+下载下表中的 ZIP，完整解压后用浏览器打开对应的 HTML 文件。每个正式版都已内嵌插画、字体和脚本。GitHub 发布页底部的 Source code 是源码包。
+
+| 正式版公告 | 离线包 | 打开文件 | 可选武将 |
+| --- | --- | --- | ---: |
+| [v2.1](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d.zip) | `onepiecekill-v2.1.html` | 39 |
+| [v2.0](https://github.com/kimchou825/onepiecekill/releases/tag/v2.0) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/72e3c3e57c10d2f577d155b99ffe6124ea7843f6.zip) | `onepiecekill-v2.0.html` | 32 |
+| [v1.0](https://github.com/kimchou825/onepiecekill/releases/tag/v1.0) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/9435baf97e52fd72ac1f8f4c0c4f9cf322f4f6d9.zip) | `onepiecekill-v1.0.html` | 15 |
+
+想体验最新改动，也可以[下载主分支源码](https://github.com/kimchou825/onepiecekill/archive/refs/heads/main.zip)。完整解压后打开根目录的 `index.html`，保留同目录下的 `src` 和 `assets` 文件夹。
 
 ## 本地开发
 

@@ -39,7 +39,7 @@ git diff --check
 ## 维护武将资料
 
 - **新增预告**　在 [app.js](../src/js/app.js) 的 `previewPacks` 中填写资料，在[武将图鉴](generals/README.md#扩展包)和对应扩展包中标明「即将推出」。预告武将不进入对局名单。
-- **开放选用**　在 [game.js](../src/js/game.js) 中实现武将和技能，移除对应预告，补齐测试、图鉴索引和扩展包文档。检查入口页中的名单与开放状态。
+- **开放选用**　在 [game.js](../src/js/game.js) 中实现武将和技能，移除对应预告，补齐测试、图鉴索引和扩展包文档。检查入口页中的名单与开放状态。改名时同步检查 [stats.js](../src/js/stats.js) 中的旧名合并规则和[后台名单](community.md#改名与预告)。
 - **调整技能或属性**　同步修改扩展包中的原文、相关问答和测试。按[项目约定](../AGENTS.md#武将调整记录)在 [hero-history.js](../src/js/hero-history.js) 中记录调整，按北京时间合并同一武将当天的改动。
 - **更换立绘**　更新 [assets/generals](../assets/generals/) 下的图片。若文件名变化，还需更新武将配置和文档中的插画链接。即使同名替换也要运行版本脚本。
 
@@ -54,6 +54,12 @@ git diff --check
 >
 > **A**　只加 1。【脚力】暂时替换【兽类】，下次轮到乔巴时恢复。
 ```
+
+### 更新参考梯度
+
+五张榜单和模拟条件记录在 [hero-history.js](../src/js/hero-history.js)。更新时核对综合榜与四个身份榜的武将名单、[首页](../index.html)显示的局数，以及[图鉴中的采样版本和分档说明](generals/README.md#参考梯度)。若采样后又改了技能，在公告中说明哪些调整尚未反映到榜单。
+
+[forecast.js](../scripts/forecast.js) 专门统计诺兰度【大话】随机指定目标时的首位阵亡情况，不生成梯度榜。
 
 ## 打包离线版
 
@@ -83,3 +89,18 @@ node scripts/build.js
 GitHub Pages 从 `main` 分支的根目录自动发布游戏。保留根目录的 `.nojekyll`，页面资源使用相对路径，以便在 `/onepiecekill/` 子路径下访问。
 
 Netlify 单独托管战绩接口。只改文档、界面或立绘通常会跳过后台构建。修改战绩校验、汇总逻辑或后台依赖时，参阅[自动发布范围](community.md#自动发布范围)。
+
+### 正式版核对清单
+
+1. **确定范围。** 以正式版标签为准。回查 v2.1 时使用 `git log --oneline v2.0..v2.1` 和 `git diff v2.0 v2.1 -- src docs`。按最终效果整理新增武将、预告、技能、标签、界面、人机和修复，区分预告与可选名单。
+2. **核对入口。** 检查首页标题、版本角标、[项目首页](../README.md)、[文档导航](README.md)、[图鉴](generals/README.md)与各扩展包的开放状态。运行[生成脚本和完整测试](#修改与测试)，确认对局、梯度、图鉴问答与离线包。
+3. **核对下载。** 从对应版本源码构建单文件。正式版 ZIP 链接固定到 `offline` 分支上该版的提交，避免后续更新改变旧版下载内容。源码标签对应 `main` 上的版本提交。两者指向不同的文件树。
+4. **同步公告。** [v2.1 公告正文](releases/v2.1.md)与 [GitHub Release](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) 保持一致，一级标题对应发布页标题。修订公告后核对下载地址、版本标签和线上部署。
+
+以 v2.1 为例，在该标签的干净工作区完成构建后，以下两个 Git 对象编号应一致。第二条查询需要本地已获取该版离线提交。
+
+```bash
+node scripts/build.js /tmp/onepiecekill-v2.1.html
+git hash-object /tmp/onepiecekill-v2.1.html
+git rev-parse 592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d:onepiecekill-v2.1.html
+```

@@ -345,4 +345,4 @@
 
 ---
 
-[返回本包目录](#燃烧生命) · [全部扩展包](README.md#扩展包) · [下一包 · 异世之旅](otherworld-journey.md)
+[返回本包目录](#燃烧生命) · [上一包 · 幻](phantom.md) · [全部扩展包](README.md#扩展包) · [下一包 · 异世之旅](otherworld-journey.md)
