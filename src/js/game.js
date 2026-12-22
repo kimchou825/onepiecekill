@@ -31,7 +31,7 @@ const ZhuLu = (() => {
     慈爱:'出牌阶段限一次，你可以将三张手牌分别赠予三名其他角色各一张。若如此做，本回合你的攻击范围变为3。',
     英雄:'锁定技，当你令自己或一名其他角色脱离濒死状态时，你和这名角色各摸一张牌。若其有“海军”标签，则你可以再摸一张牌。',
     托付:'回合开始时，若场上存在其他体力值为1的角色，你可以失去一点体力或弃置两张手牌，令这名角色与另一名角色分别获得“托”与“付”标记。直到你的下个回合开始前，当有“托”标记的角色下次受到伤害时，将此伤害转移给拥有“付”标记的角色，且视为你令拥有“托”标记的角色脱离了一次濒死状态。',
-    铁拳:'锁定技，你可以将两张手牌当作无属性的【杀】使用。你造成的无属性【杀】伤害+1。你计算与其他角色的距离-1。',
+    铁拳:'锁定技，你可以将两张手牌当作无属性的【杀】使用，你造成的无属性【杀】伤害+1。',
     蒙士:'其他角色的出牌阶段限一次，其可以交给你一张牌并选择一名在你攻击范围内的角色，然后你弃置一张牌，视为对其选择的角色使用一张【杀】。若此【杀】命中，则你与其各摸一张牌。',
     悔意:'回合开始时，若你在本局游戏已经通过【蒙士】造成过伤害，则你可以失去【蒙士】，然后获得【奋起】。',
     奋起:'锁定技，当你造成伤害时，你失去一点体力，然后此伤害+1。',
@@ -602,7 +602,7 @@ const ZhuLu = (() => {
       return Math.max(1, Math.min(diff, alive.length - diff)
         + (shuttle ? 0 : shipCount(q,'防御船'))
         - (q.skills.includes('穿梭') ? 0 : shipCount(p,'进攻船'))
-        - Number(shuttle) - Number(sourceSkills.includes('铁拳'))
+        - Number(shuttle)
         - Number(sourceSkills.includes('人兽') || sourceSkills.includes('兽类'))
         + Number(q.skills.includes('兽类')) + Number(q.skills.includes('脚力')));
     }
@@ -3176,12 +3176,9 @@ const ZhuLu = (() => {
       if (this.slashBlocker(p,t,'普通',null,true) && !has(p,'朱雀羽扇')) return;
       const pool=[...p.hand,...p.gear];
       if (!pool.length) return;
-      const price=c=>p.gear.includes(c) ? loss(this,p,p,c) :
-        this.handPoison(p,c) && !this.hasSilence(p) && !this.quietPlay ? 10 : value(this,p,c);
-      const best=pool.slice().sort((a,b)=>price(a)-price(b))[0];
-      const worth=threat(this,p,t)>0 && price(best)<=(t.hp<=1 ? 8 : 5);
+      const best=backstabCost(this,p,t,pool);
       const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用【杀】？';
-      if (!(yield* this.confirm(p,'背刺',prompt,worth))) return;
+      if (!(yield* this.confirm(p,'背刺',prompt,!!best))) return;
       const cost=yield* this.choose(p,'背刺','弃置一张手牌或装备牌，对'+t.name+'使用【杀】。',pool,best,true);
       if (!cost) return;
       // Reserve the target before the discard can trigger another gain (卷卷).
@@ -5386,6 +5383,44 @@ const ZhuLu = (() => {
     return pool.filter(c=>priority(c)>0).sort((a,b)=>priority(b)-priority(a))[0] || null;
   }
 
+  // A missed Slash still seals abilities. Evaluate the turn left to disrupt
+  // separately from the chance to hit, using only public information.
+  function backstabCost(g,p,t,pool) {
+    if (threat(g,p,t)<=0) return null;
+    const captain=t===g.lord;
+    const finishing=t.hp<=(g.hasWine(p) ? 2 : 1);
+    const seal=p.skills.includes('暗水') && t.tags.includes('能力者') && !t.darkWaterSkills;
+    const acting=t===g.active && ['准备','判定','摸牌','出牌'].includes(g.phase);
+    const exposed=t.hand.length<=2;
+    const known=captain || Math.abs(t.support)>=1.5 || g.living.length===2;
+    if (!known && (p.role!=='内' || g.living.length>4)) return null;
+    const valuable=t.gear.some(c=>!c.writing && loss(g,p,t,c)>=5);
+    const guarded=g.visibleEffect(t,'八卦阵',p) && !has(p,'青釭剑');
+    // A known threat with an ordinary hand is worth a spare Slash. When an
+    // active ability user is drawing up, even 八卦阵 can't undo the seal.
+    const hitBudget=3+Number(exposed)+Number(valuable)+Number(captain || finishing)
+      -Number(t.hand.length>=4)-2*Number(guarded);
+    const sealBudget=seal ? (acting ? 5 : 3) : 0;
+    const budget=Math.max(hitBudget,sealBudget);
+    const needsWeapon=g.visibleEffect(t,'藤甲',p);
+    const price=c=>{
+      if (p.gear.includes(c)) {
+        // Keep the very weapon needed to pierce armor or cover distant seats.
+        if (needsWeapon && ['青釭剑','朱雀羽扇'].includes(c.name)) return Infinity;
+        const cost=loss(g,p,p,c);
+        if (cost>0 && (cards[c.name].slot==='武器' || cards[c.name].slot==='防御船')) return cost+3;
+        return cost;
+      }
+      if (g.handPoison(p,c)) return g.hasSilence(p) || g.quietPlay ? 0 : Infinity;
+      if (c.name==='药' || (c.name==='酒' && p.hp<=2)) return Infinity;
+      if (c.name==='闪') return p.hand.some(x=>x!==c && x.name==='闪') ? 3 : Infinity;
+      if (c.name==='整军') return 6;
+      return value(g,p,c);
+    };
+    const best=pool.slice().sort((a,b)=>price(a)-price(b))[0];
+    return price(best)<=budget ? best : null;
+  }
+
   function takeInCards(g,p,owner) {
     // Infer allies only from public actions. A lone renegade has no permanent allies.
     if (p.role==='内' || threat(g,p,owner)>=0 || (owner!==g.lord && Math.abs(owner.support)<2)) return [];
@@ -5471,6 +5506,49 @@ const ZhuLu = (() => {
     return targets.slice().sort((a,b)=>score(b)-score(a))[0];
   }
 
+  // Designation uses the old 出窍 state. Look for useful follow-ups before
+  // committing to a color, without revealing another player's cards.
+  function soulTempo(g,p,enemies) {
+    let strike=false,pressure=false,urgent=false;
+    // A red weapon can both remove the mark and put a new target in range.
+    const reach=g.astral(p) ? Math.max(range(p),...p.hand.filter(c=>red(c) &&
+      cards[c.name].slot==='武器' && !g.blockedHand(p,c)).map(c=>weaponRange(p,c))) : range(p);
+    for (const c of p.hand) {
+      const mode=g.fanMode(p,c),name=g.playName(p,c,mode);
+      const def=cards[name];
+      if (!def.attack && !def.target && !def.replyWith) continue;
+      if (name==='解毒' || name==='连营') continue;
+      const plan=g.plan(p,c,mode,{reach});
+      if (plan.reason) continue;
+      const opponents=def.replyWith ? g.massTargets(p,name,[],false,true) : plan.targets;
+      if (!opponents.some(enemies)) continue;
+      pressure=true;
+      if (def.attack) strike=true;
+      if ((def.attack || name==='单挑') && opponents.some(t=>enemies(t) && t.hp<=1)) urgent=true;
+    }
+    return {strike,pressure,urgent};
+  }
+
+  function soulPriority(g,p,tempo,card,name,score) {
+    if (!score || name==='连营') return score;
+    const dark=black(g.suit(p,card)),def=cards[name];
+    // Black wine switches off a hand Slash before it can be aimed.
+    if (name==='酒' && dark && !p.cargo.some(c=>cards[g.playName(p,c)].attack)) return 0;
+    if (g.astral(p)) {
+      if (dark || !p.hand.includes(card)) return score;
+      // Stay protected when a minor self play would only expose us.
+      if (name==='药' || name==='解毒' || name==='休整' && p.hp<p.max) return score;
+      if (!tempo.pressure && name!=='整军' && p.hand.length<=g.handLimit(p)) return 0;
+      if (p.hp===1 && !tempo.urgent && !tempo.strike && name!=='整军') return 0;
+      return score+2;
+    }
+    if (dark && tempo.pressure && (def.slot || name==='落雷')) return 0.5;
+    if (def.attack && dark && p.hp<=2) return score+1.5;
+    if (def.attack && !dark && tempo.urgent) return score+3;
+    if (!dark && (def.replyWith || (def.target && name!=='解毒'))) return score+4;
+    return score;
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
@@ -5494,7 +5572,15 @@ const ZhuLu = (() => {
         if (shouldBlock === request.cancelled) return null;
       }
       if (g.astral(p) && other!==p && (request.forced || request.rescue)) {
-        return options.find(c=>!g.fromHand(p,c)) || null;
+        const stored=options.find(c=>!g.fromHand(p,c));
+        if (stored) return stored;
+        // The first red Peach only clears the mark. Rescue can then be repeated.
+        if (request.rescue && other===g.lord && options.length>=2-other.hp) return options.find(red) || null;
+        return null;
+      }
+      if (p.skills.includes('出窍') && !request.rescue && !request.forced && options.length>1) {
+        const dark=options.find(c=>black(g.suit(p,c)));
+        if (dark && (g.active!==p || p.hp<=2)) return dark;
       }
       if (g.wineSkill(p) && (request.need==='酒' || (request.need==='药' && other===p))) {
         return options.find(c=>c.name==='酒') || cheap(g,p,options.filter(c=>c.name!=='毒' || g.quietPlay && g.hasSilence(p))) || null;
@@ -5612,6 +5698,7 @@ const ZhuLu = (() => {
     let best = null, high = 0;
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
     const available = playable(p);
+    const tempo=p.skills.includes('出窍') && soulTempo(g,p,enemies);
     const rescue = g.ransomDue && available.find(c=>g.canSelfRescue(p,c));
     for (const card of available) {
       if (card === rescue) continue;
@@ -5655,9 +5742,10 @@ const ZhuLu = (() => {
       if (plan.reason) continue;
       const name = g.playName(p,card,mode);
       const def = cards[name];
-      // During 出窍, retain external attacks and use a red self-targeted card to return.
+      // While marked, hand cards can still affect self, and recasting never changes the mark.
       if (g.astral(p) && g.fromHand(p,card,mode)) {
         if (def.replyWith || (plan.min && !plan.targets.includes(p))) continue;
+        if (name==='休整' && p.hp===p.max) continue;
         plan.targets=plan.targets.filter(t=>t===p);
       }
       // Recasting an isolated chain redraws itself, as can a short reshuffle.
@@ -5674,7 +5762,8 @@ const ZhuLu = (() => {
       if (['拆营','夺粮','互市'].includes(name)) {
         const choice=removalTarget(g,p,plan.targets,name==='互市' ? 2 : 1);
         if (choice) {
-          const score=(name==='夺粮' ? 6 : 4)+choice.score*0.6;
+          const base=(name==='夺粮' ? 6 : 4)+choice.score*0.6;
+          const score=tempo ? soulPriority(g,p,tempo,card,name,base) : base;
           if (score>high) {
             high=score;
             best={card,targets:[choice.target]};
@@ -5738,6 +5827,7 @@ const ZhuLu = (() => {
         score = { 整军: 10, 药: 9, 围城: 2, 断粮: 2,
           解毒: 9, 分粮: 2, 借势: 4, 火计: 5, 索贡: 6, 易装: 1, 落雷: 1 }[name] || 0;
       }
+      if (tempo) score=soulPriority(g,p,tempo,card,name,score);
       if (score > high) {
         best = mode ? { card, targets, mode } : { card, targets };
         high = score;

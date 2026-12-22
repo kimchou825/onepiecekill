@@ -223,3 +223,73 @@ test('魂汲红桃无懈、借刀出杀算使用，决斗打出、重铸、存�
   run(g.play(p,p.cargo[0],[]));
   assert.equal(p.soulMarks,2);
 });
+
+test('出窍人机先用红色锦囊再用黑杀，避免先喝黑酒或装备黑牌锁住输出',()=>{
+  const [g,p,t]=table('主');
+  g.gainSkill(p,'出窍');
+  t.support=-4;
+  const weapon=card('青釭剑','♠'),wine=card('酒','♣'),slash=card('攻','♣'),delay=card('围城');
+  p.hand=[weapon,wine,slash,delay];
+  for (const expected of [delay,slash,weapon]) {
+    const play=bot(g,{type:'play',p});
+    assert.equal(play.card,expected);
+    run(g.play(p,play.card,play.targets,play.mode));
+  }
+  assert.equal(t.hp,3);
+  assert.ok(p.astral);
+  assert.deepEqual(p.hand,[wine]);
+});
+
+test('出窍人机无需进攻时保留保护，有合法黑杀时先用红装备再进攻',()=>{
+  const [g,p,t]=table('主');
+  g.gainSkill(p,'出窍');
+  t.support=-4;
+  p.astral=true;
+  p.hp=2;
+  const bow=card('麒麟弓'),slash=card('攻','♣');
+  p.hand=[bow];
+  assert.equal(bot(g,{type:'play',p}),null);
+  p.hand.push(slash);
+  for (const expected of [bow,slash]) {
+    const play=bot(g,{type:'play',p});
+    assert.equal(play.card,expected);
+    run(g.play(p,play.card,play.targets,play.mode));
+  }
+  assert.equal(t.hp,3);
+  assert.ok(p.astral);
+});
+
+test('出窍人机优先用黑色牌响应，救船长时有足够的桃才先解除出窍',()=>{
+  const [g,p,t]=table();
+  g.gainSkill(p,'出窍');
+  g.active=t;
+  p.hand=[card(),card('攻','♠')];
+  run(g.reply(p,'攻','决斗',t),r=>bot(g,r));
+  assert.equal(p.astral,true);
+  g.lord.hp=0;
+  p.hand=[card('药')];
+  assert.equal(bot(g,{type:'reply',p,other:g.lord,options:p.hand,need:'药',rescue:true}),null);
+  p.hand.push(card('药'));
+  run(g.dying(g.lord,t),r=>bot(g,r));
+  assert.equal(g.lord.hp,1);
+  assert.equal(p.astral,false);
+  assert.equal(p.hand.length,0);
+});
+
+test('出窍人机能预判红色武器解锁远处目标，未解除前不向他人浪费手牌',()=>{
+  const [g,p,,enemy]=table('主');
+  g.gainSkill(p,'出窍');
+  p.astral=true;
+  p.hp=2;
+  for (const t of g.players.slice(1)) t.support=t===enemy ? -3 : 3;
+  const bow=card('麒麟弓'),slash=card('攻','♠');
+  p.hand=[slash,bow];
+  assert.ok(!g.inAttackRange(p,enemy));
+  const equip=bot(g,{type:'play',p});
+  assert.equal(equip.card,bow);
+  run(g.play(p,equip.card,equip.targets));
+  assert.equal(p.astral,false);
+  const attack=bot(g,{type:'play',p});
+  assert.equal(attack.card,slash);
+  assert.deepEqual(attack.targets,[enemy]);
+});

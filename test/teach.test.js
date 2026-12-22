@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,skills}=require('../src/js/game');
+const {Game,skills,bot}=require('../src/js/game');
 const name='马歇尔·D·蒂奇';
 const card=(name='攻',suit='♥')=>({name,suit,rank:'8'});
 
@@ -234,4 +234,79 @@ test('夺果结算中被背刺封技，新获得的火拳直到回合结束才�
   assert.deepEqual(sabo.skills,[]);
   g.resetTurn();
   assert.deepEqual(sabo.skills,['夺果','火拳']);
+});
+
+test('人机背刺根据公开行动判断敌友，放过身份未明者，保留本轮机会',()=>{
+  const [g,p,t]=setup();
+  p.hand=[card()];
+  t.role='反';
+  run(g.drawCards(t,1),r=>bot(g,r));
+  assert.equal(t.backstabRound,undefined);
+  t.support=3;
+  run(g.drawCards(t,1),r=>bot(g,r));
+  assert.equal(t.backstabRound,undefined);
+  t.support=-3;
+  run(g.drawCards(t,1),r=>bot(g,r));
+  assert.equal(t.backstabRound,g.round);
+  assert.equal(t.hp,3);
+});
+
+test('人机留牌等敌方能力者行动时背刺，未命中也能封技',()=>{
+  const [g,p,t]=setup();
+  p.hand=[card('驳令')];
+  t.tags.push('能力者');
+  t.skills=['幽灵'];
+  t.support=-3;
+  t.hand=[card('闪'),card(),card()];
+  run(g.drawCards(t,1),r=>bot(g,r));
+  assert.equal(t.backstabRound,undefined);
+  g.active=t;
+  run(g.drawCards(t,1),r=>bot(g,r));
+  assert.equal(t.backstabRound,g.round);
+  assert.deepEqual(t.skills,[]);
+  assert.equal(t.hp,4);
+});
+
+test('背刺不透视手牌，优先弃负面装备，保留救命牌、最后的闪和破藤甲的武器',()=>{
+  const [g,p,t]=setup();
+  t.support=-3;
+  t.hp=1;
+  t.gear=[card('藤甲')];
+  const sword=card('青釭剑');
+  p.gear=[sword];
+  p.hp=1;
+  p.hand=[card('闪'),card('药'),card('酒'),card('毒')];
+  for (const c of [card('闪'),card()]) {
+    t.hand=[c];
+    run(g.offerBackstab(t),r=>bot(g,r));
+    assert.equal(t.backstabRound,undefined);
+  }
+  const bad=card('驽马');
+  p.gear.push(bad);
+  t.hand=[card('闪')];
+  run(g.offerBackstab(t),r=>bot(g,r));
+  assert.equal(t.backstabRound,g.round);
+  assert.deepEqual(p.gear,[sword]);
+  assert.ok(g.discard.includes(bad));
+});
+
+test('背刺判断只参考明置防具，八卦阵会降低命中预期，但不影响行动中封技',()=>{
+  for (const hidden of [false,true]) {
+    const [g,p,t]=setup();
+    t.support=-3;
+    t.gear=[card('八卦阵')];
+    t.hand=[card(),card(),card()];
+    p.hand=[card()];
+    if (hidden) g.concealed.set(t.gear[0],[t]);
+    run(g.offerBackstab(t),r=>r.title==='八卦阵'?null:bot(g,r));
+    assert.equal(t.backstabRound,hidden ? g.round : undefined);
+    if (hidden) continue;
+    t.hand.length=1;
+    p.hand=[card('驳令')];
+    t.tags.push('能力者');
+    t.skills=['幽灵'];
+    g.active=t;
+    run(g.offerBackstab(t),r=>r.title==='八卦阵'?null:bot(g,r));
+    assert.equal(t.backstabRound,g.round);
+  }
 });

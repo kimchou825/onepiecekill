@@ -30,16 +30,18 @@ function run(stream,answer=()=>null) {
 }
 const first=req=>req.options[0];
 
-test('卡普属于答案回答，铁拳只缩短自己到其他角色的距离',()=>{
+test('卡普属于答案回答，铁拳不再修正距离，坐骑仍正常生效',()=>{
   const [g,p,a,b,c]=table();
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.hp,p.max,p.ability,p.rarity],
     [general,'铁拳','答案回答','军',4,4,'打','史诗']);
   assert.deepEqual(p.tags,['人类','海军']);
   assert.deepEqual(p.skills,['英雄','托付','铁拳']);
-  assert.deepEqual([range(p),g.distance(p,a),g.distance(p,b),g.distance(b,p),g.distance(p,c)],[1,1,1,2,2]);
-  assert.ok(g.inAttackRange(p,b));
+  assert.deepEqual([range(p),g.distance(p,a),g.distance(p,b),g.distance(b,p),g.distance(p,c)],[1,1,2,2,3]);
+  assert.ok(!g.inAttackRange(p,b));
   assert.ok(!g.inAttackRange(p,c));
   assert.ok(!g.inAttackRange(b,p));
+  p.gear.push(card('赤兔'));
+  assert.ok(g.inAttackRange(p,b));
   b.gear.push(card('爪黄飞电'));
   assert.equal(g.distance(p,b),2);
 });
@@ -158,7 +160,7 @@ test('托付在卡普下回合开始时清除，翻面跳过也会清除，阵�
 });
 
 test('铁拳可以用任意两张手牌出杀，受次数、距离和防具限制',()=>{
-  const [g,p,,t,far]=table();
+  const [g,p,t,far]=table();
   const a=card('闪','♠'),b=card('酒','♣'),c=card('闪');
   p.hand=[a,b,c];
   t.gear=[card('仁王盾')];

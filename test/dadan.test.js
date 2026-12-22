@@ -31,13 +31,15 @@ function run(stream,answer=()=>null) {
 }
 
 test('达旦加入答案回答，和卡普共用铁拳',()=>{
-  const [g,p,,t]=table();
+  const [g,p,t,far]=table();
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.hp,p.max,p.gender,p.ability,p.rarity],
     [general,'山贼','答案回答','民',3,3,'女','打','史诗']);
   assert.deepEqual(p.tags,['人类','哥亚王国']);
   assert.deepEqual(p.skills,['收容','铁拳','慈爱']);
   assert.equal(g.distance(p,t),1);
   p.hand=[card(),card('酒')];
+  assert.equal(g.distance(p,far),2);
+  assert.ok(!g.plan(p,p.hand[0],'铁拳').targets.includes(far));
   run(g.play(p,p.hand[0],[t],'铁拳'));
   assert.deepEqual([p.hand.length,t.hp,g.attacks],[0,2,1]);
 });
@@ -178,7 +180,8 @@ test('慈爱各赠予一张，战象拦截、装备替换和公开毒都按赠�
   assert.deepEqual([p.hand,a.hand,b.gear,c.hand],[[],[],[armor],[poison]]);
   assert.equal(p.hp,2);
   assert.equal(range(p),3);
-  assert.equal(g.distance(p,far),3);
+  assert.equal(g.distance(p,far),4);
+  assert.ok(!g.inAttackRange(p,far));
   p.hand=[card(),card(),card()];
   assert.deepEqual(g.skillTargets(p,'慈爱'),[]);
   g.resetTurn();
@@ -246,7 +249,7 @@ test('达旦人机能用慈爱补足射程，留住最后一张杀或两张铁�
     const [g,p,,,enemy]=table();
     for (const q of g.players.slice(1)) q.support=q===enemy ? -4 : 3;
     p.hand=[card('驳令'),card('驳令'),card('驳令'),...(fist ? [card('驳令'),card('驳令')] : [card('攻')])];
-    assert.equal(g.distance(p,enemy),2);
+    assert.equal(g.distance(p,enemy),3);
     assert.equal(bot(g,{type:'play',p}).skill,'慈爱');
     run(g.activate(p,'慈爱',p),r=>bot(g,r));
     assert.equal(range(p),3);
