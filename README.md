@@ -4,7 +4,7 @@
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **9 个扩展包、40 名可选武将和 12 名预告武将**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **10 个扩展包、40 名可选武将和 13 名预告武将**，标准、军争、用间三个牌包共 **213 张牌**。
 
 [![第一轮出牌阶段，玩家使用五档路飞担任船长，选中【雷杀】并将乙姬指定为目标](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
@@ -43,7 +43,7 @@
 
 ## 武将与扩展包
 
-[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)（即将推出）
+[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)（即将推出）
 
 在「角色图鉴」中可以按武将名、技能或标签搜索，也能同时筛选势力和标签。已开放的武将可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 

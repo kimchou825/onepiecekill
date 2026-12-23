@@ -170,4 +170,4 @@
 
 ---
 
-[返回本包目录](#生命游行) · [上一包 · 异世之旅](otherworld-journey.md) · [全部扩展包](README.md#扩展包) · [下一包 · 人人果实](human-human.md)
+[返回本包目录](#生命游行) · [上一包 · 异世之旅](otherworld-journey.md) · [全部扩展包](README.md#扩展包) · [下一包 · 噩梦降临](nightmare.md)
