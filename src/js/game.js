@@ -28,6 +28,10 @@ const ZhuLu = (() => {
   };
   const skills = {
     魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数不大于体力上限，则其失去一点体力。',
+    好色:'锁定技，你对女性角色造成的伤害+1，女性角色对你造成的伤害+1。',
+    八岐:'锁定技，当你使用或打出牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效。',
+    大蛇:'锁定技，手牌数比你小的玩家对你造成的伤害+1。',
+    黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“大蛇”。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
     卧薪:'每回合限一次，出牌阶段，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
     狂死:'每回合限一次，出牌阶段，你可以将一张手牌交给攻击范围内的任意一名玩家视为对其使用一张【杀】，此【杀】无次数限制。当其他玩家需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
@@ -387,6 +391,12 @@ const ZhuLu = (() => {
     pack:'生命游行', faction:'民', baseHp:4, gender:'男',
     tags:['和之国','人类'], ability:'斩', rarity:'史诗',
     skills:['附身','卧薪','伪装'], derived:['狂死']
+  });
+  generals.push({
+    name:'黑炭大蛇', alias:'黑炭将军', portrait:'assets/generals/orochi.jpg',
+    pack:'生命游行', faction:'民', baseHp:8, gender:'男',
+    tags:['和之国','黑炭家','大蛇','人类','能力者'], ability:'知', rarity:'稀有',
+    skills:['好色','八岐','大蛇','黑炭']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
@@ -1674,6 +1684,22 @@ const ZhuLu = (() => {
       yield* this.giveCard(giver,active,card,'供金');
     }
 
+    refreshKurozumi() {
+      const p=this.lord;
+      // Update the permanent list even inside temporary skill suppression.
+      const skills=p.darkWaterSkills || p.tankSkills || p.skills;
+      if (!p.alive || !skills.includes('黑炭')) return;
+      const protectedByClan=this.players.some(t=>t!==p && t.alive && t.tags.includes('黑炭家'));
+      if (protectedByClan===!!p.clanProtected) return;
+      p.clanProtected=protectedByClan;
+      const next=skills.filter(s=>s!=='大蛇');
+      if (!protectedByClan) next.splice(next.indexOf('黑炭'),0,'大蛇');
+      if (p.darkWaterSkills) p.darkWaterSkills=next;
+      else if (p.tankSkills) p.tankSkills=next;
+      else p.skills=next;
+      this.record(p.name+' 因【黑炭】'+(protectedByClan?'失去':'恢复')+'【大蛇】');
+    }
+
     *awakenKyoshiro(p) {
       if (p!==this.active || this.phase!=='出牌' || (this.skipPlay && !this.extraPlay) ||
           !p.alive || this.winner || p.hp!==1 || !p.skills.includes('附身') || p.used.has('附身')) return;
@@ -1681,6 +1707,7 @@ const ZhuLu = (() => {
       p.max--;
       this.gainSkill(p,'狂死');
       if (!p.tags.includes('黑炭家')) p.tags.push('黑炭家');
+      this.refreshKurozumi();
       yield this.event(p.name+' 发动【附身】，体力上限 −1，获得【狂死】和“黑炭家”标签',p,null,{kind:'status',label:'觉醒'});
     }
 
@@ -1938,6 +1965,15 @@ const ZhuLu = (() => {
       if (!soul) yield* this.offerScroll([c]);
       if (!soul && p.skills.includes('乐师')) yield* this.musician(p,suit);
       return success ? ok : c;
+    }
+
+    *yamataFails(p) {
+      if (!p.skills.includes('八岐')) return false;
+      // Decide on the final judgment, before taking it with 卷卷 can start another effect.
+      if (!this.pile.length && !this.discard.length) return false;
+      const failed=!(yield* this.judge(p,'八岐',c=>point(c)>=2*p.hp));
+      if (failed) yield this.event(p.name+' 因【八岐】令此牌无效',p,null,{kind:'status',label:'无效'});
+      return failed;
     }
 
     *musician(p,suit) {
@@ -2424,7 +2460,7 @@ const ZhuLu = (() => {
         if (guard.skills.includes('狂死')) {
           const pool=this.transferable(guard);
           const best=pool.slice().sort(byTransfer(this,guard,target))[0];
-          const help=best && threat(this,guard,target)<0 &&
+          const help=best && threat(this,guard,target)<0 && !(target.skills.includes('八岐') && target.hp*2>13) &&
             transferCost(this,guard,target,best)<=(target.hp===1 ? 9 : 5);
           const gift=yield* this.choose(guard,'狂死','交给'+target.name+'一张手牌或装备区的牌，视为其使用一张【闪】。',
             pool,help ? best : null,true);
@@ -2433,7 +2469,7 @@ const ZhuLu = (() => {
           if (!target.alive || this.winner) return false;
           this.signal(guard,target,true);
           yield this.event(target.name+' 因【狂死】视为使用「闪」',target,null,{kind:'dodge'});
-          return true;
+          return !(yield* this.yamataFails(target));
         }
         if (!guard.skills.includes('护航')) continue;
         if (!target.gear.some(c => isShip(c) && !this.isHidden(c,guard))) continue;
@@ -2496,6 +2532,7 @@ const ZhuLu = (() => {
           if (!(yield* this.confirm(p,'八卦阵',reason+'。'+prompt))) continue;
           const label=this.isHidden(diagram) ? '暗置装备' : '八卦阵';
           if (yield* this.judge(p,label,red)) {
+            if (yield* this.yamataFails(p)) continue;
             yield this.event(p.name+' 借'+label+'避开攻击',p,null,{kind:'dodge'});
             return true;
           }
@@ -2570,6 +2607,15 @@ const ZhuLu = (() => {
           const action = context.escort ? '发动护航，替'+other.name+'打出' : use ? '使用' : '打出';
           const pending = use && !choice.writing && p===this.active && this.matchesBuddha(p,choice);
           yield this.event(`${p.name} ${choice.timeCost?'以【时间】':choice.writing?'以【文书】':''}${action}「${label}」`,p,choice,cue);
+          // Forced attacks are judged in attackTargets. Other responses must be judged before discard.
+          if (!context.resolveSlash && (yield* this.yamataFails(p))) {
+            if (context.rescue) {
+              context.cancelledTargets=true;
+              return choice;
+            }
+            if (!choice.writing) yield* this.discardCards([this.physical(choice)]);
+            return false;
+          }
           context.cancelledTargets=yield* this.cardTraits(p,choice,fromHand,use,context.forced || context.rescue ? [other] : []);
           if (!context.rescue && !context.resolveSlash && !pending && !choice.writing) yield* this.discardCards([this.physical(choice)]);
           if (use && !choice.writing) yield* this.triggerCooking(p,choice);
@@ -2597,7 +2643,10 @@ const ZhuLu = (() => {
           if (!first) continue;
           const partners=context.forced ? this.spearPartners(p,first,other) : usable.filter(c=>c!==first);
           const virtual=yield* this.pairedSlash(p,first,context.forced ? other : null,partners,mode);
-          if (virtual && p.alive && !this.winner) yield* this.cardTraits(p,virtual,false,false,[]);
+          if (virtual && p.alive && !this.winner) {
+            if (!context.resolveSlash && (yield* this.yamataFails(p))) return false;
+            yield* this.cardTraits(p,virtual,false,false,[]);
+          }
           return p.alive && !this.winner ? virtual : false;
         }
       }
@@ -3115,6 +3164,7 @@ const ZhuLu = (() => {
       p.resting = false;
       p.entrusted = false;
       p.alive = false;
+      if (p.tags.includes('黑炭家')) this.refreshKurozumi();
       // The disguise only affects the public reveal and the killer's reward.
       if (p.skills.includes('伪装')) p.deathRole='内';
       // Capture the final blow before death effects and victory can end the turn.
@@ -3587,6 +3637,10 @@ const ZhuLu = (() => {
       const poison = n>0 && original && source?.skills.includes('残生') ? source.poisonMarks : 0;
       const power = n>0 && source && original ?
         Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物' && !source.tankMuted && !source.darkWaterSkills) : 0;
+      if (n>0 && original && p.gender==='女' && source?.skills.includes('好色')) {
+        n++;
+        this.record(source.name+' 因【好色】对'+p.name+'造成的伤害 +1');
+      }
       const outgoing=n>0 && original && source?.skills.includes('硬汉') ? source.toughCount : 0;
       const allegiance=n>0 && original && source && source!==p && source.skills.includes('假投') &&
         sameAllegiance(source,p);
@@ -3648,6 +3702,14 @@ const ZhuLu = (() => {
         return false;
       }
       if (n>0 && p.skills.includes('硬汉')) n+=p.toughCount;
+      if (n>0 && source?.gender==='女' && p.skills.includes('好色')) {
+        n++;
+        this.record(p.name+' 因【好色】受到的伤害 +1');
+      }
+      if (n>0 && source && source.hand.length<p.hand.length && p.skills.includes('大蛇')) {
+        n++;
+        this.record(p.name+' 因【大蛇】受到的伤害 +1');
+      }
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
       if (!options.ignore && element==='火') n+=p.gear.filter(c=>c.name==='藤甲').length;
@@ -4222,6 +4284,11 @@ const ZhuLu = (() => {
     }
 
     *attackTargets(p,targets,name,n,card,unanswerable=false,exempt=[],stored=false,use={}) {
+      // Forced and skill-generated attacks enter here directly. A normal play was judged before target effects.
+      if (!use.fromPlay && (yield* this.yamataFails(p))) {
+        if (use.material) yield* this.discardCards([use.material]);
+        return false;
+      }
       if (name==='攻' && p.skills.includes('火拳')) name='炎攻';
       const enhanced=!use.converted && this.nativeFire(p,use.material);
       if (enhanced) {
@@ -4541,13 +4608,13 @@ const ZhuLu = (() => {
         if (!virtual) yield* this.discardCards([this.physical(card)]);
         return;
       }
-      if (cancelled && !recipients.length) {
+      if ((cancelled && !recipients.length) || (!recast && (yield* this.yamataFails(p)))) {
         if (def.attack) {
           if (!freeUse) this.attacks++;
           this.attackPower(p);
         }
         if (name==='酒' && !freeUse) p.drank=true;
-        yield* this.discardCards([this.physical(card)]);
+        if (!virtual) yield* this.discardCards([this.physical(card)]);
         return;
       }
       const unanswerable = !recast && !virtual && (yield* this.applyBuddha(p,card));
@@ -4577,7 +4644,7 @@ const ZhuLu = (() => {
       if (def.attack) {
         if (!freeUse) this.attacks++;
         const n = this.attackPower(p);
-        const use={material:virtual ? null : this.physical(card),converted:fire};
+        const use={fromPlay:true,material:virtual ? null : this.physical(card),converted:fire};
         yield* this.attackTargets(p,targets,name,n,card,unanswerable,exempt,stored,use);
         return;
       } else if (recast) {
@@ -4684,6 +4751,7 @@ const ZhuLu = (() => {
       }
       p.faction=source?.faction ?? '';
       p.tags=source ? source.tags.slice() : [];
+      this.refreshKurozumi();
       const change=source ? '变为'+p.faction+'势力，特征为'+p.tags.join('、') : '失去势力和所有特征';
       yield this.event(p.name+' 因【假投】'+change,p);
       if (p!==this.lord && this.lord.skills.includes('匪帮')) yield* this.trimFortress(this.lord);
@@ -4952,6 +5020,7 @@ const ZhuLu = (() => {
 
     *playMatch() {
       this.phase='开局';
+      this.refreshKurozumi();
       const brook=this.living.find(t=>t.skills.includes('灵魂'));
       if (brook) {
         const c=this.top();
@@ -5024,6 +5093,7 @@ const ZhuLu = (() => {
         case '围城': return Number(suit==='♥');
         case '断粮': return Number(suit==='♣');
         case '落雷': return suit==='♠' && +c.rank>=2 && +c.rank<=9 ? -1 : 0;
+        case '八岐': return Number(point(c)>=2*p.hp);
         case '魂汲': case '幽灵': return Number(!red);
         case '灵魂': return p.souls.some(s=>s.suit===c.suit) ? 0 : 1;
         case '庸医': return ({'♥':3,'♦':2,'♣':1,'♠':0})[suit];
@@ -5732,6 +5802,7 @@ const ZhuLu = (() => {
     if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
+      if (p.skills.includes('八岐') && p.hp*2>13 && !request.borrowed) return null;
       const friendly = threat(g,p,other) < 0;
       if ((request.escort || request.need === '药') && !friendly) return null;
       if (request.borrowed && (friendly || g.claimableWeapons(p,p).every(c=>loss(g,p,p,c)<0))) return null;
@@ -5892,6 +5963,7 @@ const ZhuLu = (() => {
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
     const available = playable(p);
     const tempo=p.skills.includes('出窍') && soulTempo(g,p,enemies);
+    const guaranteedFail=p.skills.includes('八岐') && p.hp*2>13;
     const rescue = g.ransomDue && available.find(c=>g.canSelfRescue(p,c));
     for (const card of available) {
       if (card === rescue) continue;
@@ -5943,6 +6015,14 @@ const ZhuLu = (() => {
       }
       // Recasting an isolated chain redraws itself, as can a short reshuffle.
       const canRecast=name==='连营' && !plan.min && !g.recastCards.has(card) && (g.pile.length || g.discard.length);
+      if (guaranteedFail) {
+        // Recast is not a use. Keep useful cards for when a judgment can succeed.
+        if (canRecast && high<6) {
+          best={card,targets:[]};
+          high=6;
+        }
+        continue;
+      }
       // 烹刑 resolves even before a healing card takes effect. Recast instead if possible.
       if (p.cooking.length && (name==='藤甲' || cookingRisk(g,p,card)>=p.hp)) {
         if (canRecast && high<6) {
@@ -6053,7 +6133,7 @@ const ZhuLu = (() => {
         if (target) return {card,targets:[target],mode:pairSkill};
       }
     }
-    if (!best && has(p,'丈八蛇矛') && p.hand.length >= 2 && g.canAttackAgain(p)) {
+    if (!best && !guaranteedFail && has(p,'丈八蛇矛') && p.hand.length >= 2 && g.canAttackAgain(p)) {
       const card = cheap(g,p,p.hand);
       const target = g.plan(p,card,'丈八蛇矛').targets.find(enemies);
       if (target && p.hand.filter(c => value(g,p,c)<6).length >= 2) {

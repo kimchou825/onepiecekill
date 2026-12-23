@@ -40,8 +40,6 @@ const HeroProfiles = (() => {
         tags:['人类','CP'], keywords:['幻·偎取','4.10']}
     ]},
     {name:'生命游行',heroes:[
-      {name:'黑炭大蛇', portrait:'assets/generals/orochi.jpg', alias:'黑炭将军', faction:'民', baseHp:8, gender:'男', rarity:'稀有', ability:'知',
-        tags:['和之国','黑炭家','大蛇','人类','能力者']},
       {name:'加洛特【月狮】', portrait:'assets/generals/carrot_sulong.jpg', alias:'王之鸟', faction:'民', baseHp:3, gender:'女', rarity:'稀有', ability:'特',
         tags:['毛茸茸公国','火枪队','毛皮族']},
       {name:'贝克慕斯【月狮】', portrait:'assets/generals/pekoms_sulong.jpg', alias:'神秘慕斯', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',

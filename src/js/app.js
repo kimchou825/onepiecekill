@@ -667,6 +667,8 @@
     }
     if (!selected.length && step.remaining) return [label,`本阶段结束后还有 ${step.remaining} 个额外出牌阶段`];
     if (!selected.length) {
+      if (me.skills.includes('八岐')) return ['八岐',me.hp*2>13
+        ? '当前体力下，使用或打出的牌均无效' : '判定点数达到 '+(me.hp*2)+'，牌才生效'];
       const pigeon = me.hand.length && game.visibleEffect(me,'信鸽',me) && !game.sent;
       return [label,pigeon ? '选手牌后点「信鸽」可暗送一张' : '请选择要使用的手牌'];
     }
@@ -941,6 +943,7 @@
       ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${name==='黑炭' && h.clanProtected ? '<small>已失去【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
       ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
