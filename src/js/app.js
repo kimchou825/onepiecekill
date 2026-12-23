@@ -232,6 +232,7 @@
   }
 
   const seatNumber = p => (p.id - game.lord.id + game.players.length) % game.players.length + 1;
+  const shownRole = p => game.winner ? p.role : p.deathRole || p.role;
   const revealed = p => p === me || p === game.lord || !p.alive || !!game.winner;
 
   // Keep both ends of a long name distinguishable even on a small seat.
@@ -391,7 +392,7 @@
   }
 
   function general(p, detail = false) {
-    const role = revealed(p) ? p.role : marks[p.id] || '?';
+    const role = revealed(p) ? shownRole(p) : marks[p.id] || '?';
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
@@ -430,7 +431,7 @@
       targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const indicators=seatMarks(p), delays=delayNames(p);
-    const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[p.role].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
+    const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
@@ -614,6 +615,7 @@
       解放:`已选 ${count} 人 · 可摸 ${game.liberationCount(targets)} 张牌`,
       消极:'选择一名其他角色，交给其一枚“灵”',
       炸弹:'判定为红色，可选攻击范围内一人受到 1 点火焰伤害',
+      魅惑:'选择一名男性角色，交给他一张手牌',
       供金:'选择攻击范围内一名有牌的其他角色',
       缚身:'失去 1 点体力，对本回合受过伤害的一人使用【乐不思蜀】',
       书室:'选择有手牌的其他角色拼点',
@@ -791,7 +793,7 @@
     if (!inspectingTop && !inspectingHarvest && !hoverTarget && !cardPress?.pileTarget && !playable(me).includes(previewCard)) hideTip();
     TableMotion.clear();
     $('roles').innerHTML = Object.keys(roles).map(r => counts(
-      identities.filter(role => role === r).length - game.players.filter(p => !p.alive && p.role === r).length, r
+      Math.max(0,identities.filter(role => role === r).length - game.players.filter(p => !p.alive && shownRole(p) === r).length), r
     )).join('');
     $('round').textContent = '第 ' + game.round + ' 轮';
     $('draw-count').textContent = game.pile.length;
@@ -806,11 +808,11 @@
     const shared=step.type==='play' && myTurn() ? ['蒙士','收容'].filter(name=>game.sharedOwner(me,name)) : [];
     const abilities=[...me.skills,...shared];
     $('skills').innerHTML = me.alive ? abilities.filter(name =>
-      shared.includes(name) || name==='慈爱' ||
+      shared.includes(name) || name==='慈爱' || name==='魅惑' ||
       (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书','时间'].includes(name) || (!['解放','永生'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
-      const tag = shared.includes(name) || name==='慈爱' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
+      const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
         phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
@@ -1532,7 +1534,7 @@
       <div class="profile">
         ${general(p,true)}
         <div class="bio">
-          <h3>${hidden ? '身份未明' : roles[p.role].name}</h3>
+          <h3>${hidden ? '身份未明' : roles[shownRole(p)].name}</h3>
           <dl>
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
@@ -1569,7 +1571,7 @@
       ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
       ${skillSheet(p)}
       ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`
-      : `<p>${roles[p.role].goal}</p>`}
+      : `<p>${roles[shownRole(p)].goal}</p>`}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.openDoor===p ? '<p>门门 · 本回合使用手牌无距离限制。</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
@@ -1629,6 +1631,7 @@
           '<b>自定义模式</b>　一号位固定为船长。可逐席指定身份与武将。想带着喜欢的武将随机入座，先选「我的武将」，系统会从尚未指定武将的座位中抽取一席。')}
         ${topic('击杀奖惩与平局',
           '击败反贼摸 3 张牌。船长击败忠臣，须弃掉全部手牌和装备。',
+          '小紫的【伪装】生效时，阵亡亮明内奸，击杀者改为弃置 3 张牌。胜负、计分和胜率仍按真实身份结算。',
           '需要摸牌时，牌堆和弃牌堆都已空才判平局。刚好摸完最后一张仍能继续游戏。')}
       `],
       ['回合流程', `
@@ -2414,8 +2417,6 @@
         tags:['人类','CP'], keywords:['幻·偎取','4.10']}
     ]},
     {name:'生命游行',heroes:[
-      {name:'小紫', portrait:'assets/generals/komurasaki.jpg', alias:'花魁小紫', faction:'民', baseHp:3, gender:'女', rarity:'史诗', ability:'知',
-        tags:['和之国','人类']},
       {name:'南子', portrait:'assets/generals/toko.jpg', alias:'见习游女', faction:'民', baseHp:4, gender:'女', rarity:'普通', ability:'知',
         tags:['和之国','人类','SMILE']},
       {name:'狂死郎', portrait:'assets/generals/kyoshiro.jpg', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
