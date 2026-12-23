@@ -38,7 +38,8 @@ git diff --check
 
 ## 维护武将资料
 
-- **新增预告**　在 [app.js](../src/js/app.js) 的 `previewPacks` 中填写资料，在[武将图鉴](generals/README.md#扩展包)和对应扩展包中标明「即将推出」。预告武将不进入对局名单。
+- **核对霸气**　按[新增武将约定](../AGENTS.md#新增武将)逐个版本核查，在 [hero-profiles.js](../src/js/hero-profiles.js) 的 `haki` 中登记。测试会检查全部可选和预告武将的完整名称与「见武霸」顺序。只有展示资料变化时，无需改动对局规则。
+- **新增预告**　在 [hero-profiles.js](../src/js/hero-profiles.js) 的 `previewPacks` 中填写资料，在[武将图鉴](generals/README.md#扩展包)和对应扩展包中标明「即将推出」。预告武将不进入对局名单。
 - **开放选用**　在 [game.js](../src/js/game.js) 中实现武将和技能，移除对应预告，补齐测试、图鉴索引和扩展包文档。检查入口页中的名单与开放状态。改名时同步检查 [stats.js](../src/js/stats.js) 中的旧名合并规则和[后台名单](community.md#改名与预告)。
 - **调整技能或属性**　同步修改扩展包中的原文、相关问答和测试。按[项目约定](../AGENTS.md#武将调整记录)在 [hero-history.js](../src/js/hero-history.js) 中记录调整，按北京时间合并同一武将当天的改动。
 - **更换立绘**　更新 [assets/generals](../assets/generals/) 下的图片。若文件名变化，还需更新武将配置和文档中的插画链接。即使同名替换也要运行版本脚本。
@@ -77,6 +78,7 @@ node scripts/build.js
 | --- | --- |
 | 页面与布局 | [index.html](../index.html) · [style.css](../src/css/style.css) |
 | 选将、牌桌交互、提示与节奏 | [app.js](../src/js/app.js) · [motion.js](../src/js/motion.js)（指示线、飞牌与结算动画） |
+| 武将预告与霸气 | [hero-profiles.js](../src/js/hero-profiles.js) |
 | 武将、回合、响应与人机策略 | [game.js](../src/js/game.js) · [hero-history.js](../src/js/hero-history.js)（调整记录与梯度） |
 | 牌库与牌效 | [deck.js](../src/js/deck.js) 中的 `name` 是内部标识，`label` 是显示牌名。 |
 | 个人战绩、CSV 与设备同步 | [stats.js](../src/js/stats.js) · [sync.js](../src/js/sync.js) |

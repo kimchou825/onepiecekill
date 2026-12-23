@@ -2,6 +2,7 @@
 
 (() => {
   const { Game, bot, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
+  const {haki,previewPacks} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   function portraitSrc({portrait}) {
@@ -990,12 +991,27 @@
         `<div><dt>${label}</dt><dd data-tier="${rank}">${rank}</dd></div>`).join('')}</dl>`;
     return `<section class="hero-tiers"><b>参考梯度</b>${body}</section>`;
   }
+  const hakiTypes = {
+    见: {name:'见闻色',symbol:'haki-sight'},
+    武: {name:'武装色',symbol:'haki-armor'},
+    霸: {name:'霸王色',symbol:'haki-king'}
+  };
+  function hakiBadges(name) {
+    const marks=haki[name];
+    if (!marks) return '';
+    return `<span class="haki-badges">${[...marks].map(mark=>{
+      const type=hakiTypes[mark];
+      return `<span class="haki-seal" role="img" aria-label="${type.name}霸气" title="${type.name}霸气">${icon(type.symbol)}${mark}</span>`;
+    }).join('')}</span>`;
+  }
   function heroHeader(h,library=false) {
+    const badges=hakiBadges(h.name);
     return `<header class="hero-title ${faction[h.faction]}">
       ${portraitButton(h)}
       <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
+        ${badges ? '<div class="hero-haki">霸气'+badges+'</div>' : ''}
       </div></header>
       ${heroTags(h,library)}${library ? heroTiers(h.name) : ''}`;
   }
@@ -1523,6 +1539,7 @@
   quickMark.onclose=()=>schedule();
 
   function showPlayer(p) {
+    const badges=hakiBadges(p.name);
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
@@ -1538,6 +1555,7 @@
           <h3>${hidden ? '身份未明' : roles[shownRole(p)].name}</h3>
           <dl>
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
+            ${badges ? '<dt class="haki-label">霸气</dt><dd>'+badges+'</dd>' : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
@@ -1722,7 +1740,7 @@
       ['操作设置', `
         ${topic('查看牌效与武将',
           '电脑悬停，手机长按明牌可查牌效，松手不会选牌。手机轻点手牌会同时选中并显示牌效。选牌弹窗中点牌预览，点「确认选择」提交。',
-          '点武将查看技能、标签和状态。点「？」或已标记的身份可修改、清除推测，仅自己可见。技能选人时，点「？」再选「查看武将」可查详情。')}
+          '点武将立绘查看技能、标签和状态。「见」「武」「霸」分别代表见闻色、武装色和霸王色霸气。点「？」或已标记的身份可修改、清除推测，仅自己可见。技能选人时，点「？」再选「查看武将」可查详情。')}
         ${topic('取牌与暗牌',
           '他人手牌按原顺序显示牌背，点第几张就选第几张。装备和判定牌通常公开，【寂静】等技能暗置的牌按技能规则显示。')}
         ${topic('托管、暂停与回放',
@@ -2411,43 +2429,6 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
-  // A partially released pack lists its playable heroes first, then its previews.
-  const previewPacks = [
-    {name:'幻',heroes:[
-      {name:'偎取', alias:'雄狮', faction:'幻', baseHp:4, gender:'男', ability:'打',
-        tags:['人类','CP'], keywords:['幻·偎取','4.10']}
-    ]},
-    {name:'生命游行',heroes:[
-      {name:'南子', portrait:'assets/generals/toko.jpg', alias:'见习游女', faction:'民', baseHp:4, gender:'女', rarity:'普通', ability:'知',
-        tags:['和之国','人类','SMILE']},
-      {name:'狂死郎', portrait:'assets/generals/kyoshiro.jpg', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
-        tags:['和之国','人类']},
-      {name:'黑炭大蛇', portrait:'assets/generals/orochi.jpg', alias:'黑炭将军', faction:'民', baseHp:8, gender:'男', rarity:'稀有', ability:'知',
-        tags:['和之国','黑炭家','大蛇','人类','能力者']},
-      {name:'加洛特【月狮】', portrait:'assets/generals/carrot_sulong.jpg', alias:'王之鸟', faction:'民', baseHp:3, gender:'女', rarity:'稀有', ability:'特',
-        tags:['毛茸茸公国','火枪队','毛皮族']},
-      {name:'贝克慕斯【月狮】', portrait:'assets/generals/pekoms_sulong.jpg', alias:'神秘慕斯', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
-        tags:['毛皮族','能力者']},
-      {name:'贝波【月狮】', portrait:'assets/generals/bepo_sulong.jpg', alias:'贝宝', faction:'贼', baseHp:4, gender:'男', rarity:'稀有', ability:'打',
-        tags:['心脏海贼团','毛皮族']},
-      {name:'犬岚【月狮】', portrait:'assets/generals/inuarashi_sulong.jpg', alias:'白昼之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
-        tags:['毛茸茸公国','赤鞘九侠','毛皮族']},
-      {name:'猫蝮蛇【月狮】', portrait:'assets/generals/nekomamushi_sulong.jpg', alias:'黑夜之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
-        tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
-    ]},
-    {name:'噩梦降临',after:'生命游行',heroes:[
-      {name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', faction:'政', baseHp:3, gender:'男',
-        tags:['五老星','天龙人','深深海契约','人类','能力者']}
-    ]},
-    {name:'永恒青绿',after:'答案回答',heroes:[
-      {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
-        tags:['海军','大将','人类','能力者']},
-      {name:'宾兹', portrait:'assets/generals/binz.jpg', alias:'茂盛忍者', faction:'军', baseHp:4, gender:'男', ability:'特',
-        tags:['FILM','新生海军','人类','能力者'], keywords:['宾滋']},
-      {name:'巴伦大男爵&莉莉康乃馨', alias:'永恒的狂欢', faction:'贼', baseHp:4, ability:'射/特',
-        tags:['FILM','狂欢岛','原红箭海贼团','人类','植物']}
-    ]}
-  ];
   const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{
     const pack = previewPacks.find(p=>p.name===name);
     const active = generals.filter(h=>h.pack===name);
@@ -2485,7 +2466,8 @@
     const cards = Array.from(groups.querySelectorAll('button'),button=>{
       const h = libraryHeroes.get(button.dataset.hero || button.dataset.preview);
       const status = h.preview ? '即将推出 可选角色预告' : '';
-      const keywords = [h.name,h.alias,h.pack,h.ability,status,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags];
+      const powers = [...(haki[h.name] || '')].map(mark=>hakiTypes[mark].name+'霸气');
+      const keywords = [h.name,h.alias,h.pack,h.ability,status,...powers,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags];
       return {button,grid:button.parentElement,h,text:keywords.join(' ').toLowerCase()};
     });
     const filter = ()=>{

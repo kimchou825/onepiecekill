@@ -1513,6 +1513,29 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   .hero-title i { padding:4px; font-size:14px; }
   .hero-meta .hero-life { font-size:15px; }
 }
+.hero-haki {
+  display:flex; align-items:center; gap:10px; margin-top:7px;
+  font:600 14px/1.2 var(--serif); color:var(--umber);
+}
+.haki-badges {
+  display:inline-flex; gap:4px; vertical-align:middle;
+  font-size:20px; line-height:1;
+}
+.haki-seal {
+  position:relative; isolation:isolate; display:grid; place-items:center;
+  width:1.8em; height:1.8em; font:700 1em/1 var(--serif);
+  color:#fff3cf; text-shadow:0 1px 2px #170f06;
+  filter:drop-shadow(0 1px 1px #40210055);
+}
+.haki-seal svg { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+.bio .haki-label { display:flex; align-items:center; }
+@media (max-height:560px), (max-width:430px) {
+  .hero-haki { margin-top:4px; gap:6px; font-size:13px; }
+  .haki-badges { gap:2px; font-size:17px; }
+}
+@media (max-width:350px) {
+  .bio .haki-badges { font-size:15px; }
+}
 .traits { flex-wrap:wrap; margin:12px 0; }
 .traits span,.traits strong {
   font: 13px/1.3 sans-serif; color:#704320; background:#b9823820;

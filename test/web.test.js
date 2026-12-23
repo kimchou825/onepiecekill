@@ -8,7 +8,7 @@ const { versionAssets } = require('../scripts/versions');
 test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const files = [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))(?:\?[^"]*)?"/g)].map(m => m[1]);
-  assert.deepEqual(files,['src/css/style.css',...['deck','game','motion','stats','sync','community','hero-history','hero-qa','app'].map(name=>'src/js/'+name+'.js')]);
+  assert.deepEqual(files,['src/css/style.css',...['deck','game','motion','stats','sync','community','hero-profiles','hero-history','hero-qa','app'].map(name=>'src/js/'+name+'.js')]);
   assert.match(html,/name="rules-version" content="[a-f0-9]{12}"/);
   assert.equal(versionAssets(html),html,'请运行 node scripts/versions.js 更新首页资源版本');
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
@@ -31,9 +31,28 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   const html = fs.readFileSync(path.join(cwd,'game.html'),'utf8');
   assert.equal(/<script src=|<link rel="stylesheet"|url\("\.\.\//.test(html),false);
   assert.doesNotMatch(html,/assets\/generals\//,'图鉴与对局立绘均应内嵌');
-  assert.equal(html.split('<script>').length-1,9);
+  assert.equal(html.split('<script>').length-1,10);
   assert.ok(html.includes('url("data:image/webp;base64,'));
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
+});
+
+test('每个可选和预告武将都按版本登记霸气，未确认的留空',()=>{
+  const {generals}=require('../src/js/game');
+  const {haki,previewPacks}=require('../src/js/hero-profiles');
+  const names=generals.concat(previewPacks.flatMap(pack=>pack.heroes)).map(h=>h.name);
+  assert.deepEqual(Object.keys(haki).sort(),names.sort(),'请核对新增或改名武将的霸气，按完整武将名登记');
+  for (const [name,marks] of Object.entries(haki)) assert.match(marks,/^见?武?霸?$/,name);
+});
+
+test('霸气按剧情时期区分艾斯和路飞，预告武将可有不连续的两色',()=>{
+  const {haki}=require('../src/js/hero-profiles');
+  assert.equal(haki['波特卡斯·D·艾斯'],'见武霸');
+  assert.equal(haki['艾斯【少年】'],'霸');
+  assert.equal(haki['蒙奇·D·路飞'],'霸');
+  assert.equal(haki['蒙奇·D·路飞【顶上战争】'],'霸');
+  assert.equal(haki['蒙奇·D·路飞【五档】'],'见武霸');
+  assert.equal(haki['杰伊戈路西亚·萨坦圣'],'见霸');
+  assert.equal(haki['乙姬'],'见');
 });
 
 test('图鉴问答与扩展包文档一致，按武将及其技能或衍生技分组',()=>{

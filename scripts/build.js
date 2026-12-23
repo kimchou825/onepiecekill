@@ -19,7 +19,7 @@ function inlineScript(_, file) {
   if (path.basename(file) === 'app.js') {
     code = code.replace(/assets\/cards\/[a-z0-9_]+\.png/g, file => data(file,'image/png'));
   }
-  if (['game.js','app.js'].includes(path.basename(file))) {
+  if (['game.js','hero-profiles.js','app.js'].includes(path.basename(file))) {
     code = code.replace(/assets\/generals\/[^"'\\\s]+\.(jpe?g|png|webp)/gi, (file, ext) => {
       const kind = ext.toLowerCase();
       const mime = kind === 'png' ? 'image/png' : kind === 'webp' ? 'image/webp' : 'image/jpeg';
