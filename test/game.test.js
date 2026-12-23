@@ -790,7 +790,7 @@ function expansion(role = '忠') {
   return g;
 }
 
-test('扩展包、势力、人物标签和能力随选将入局，船长加一点体力', () => {
+test('扩展包、势力、人物标签和能力随所选角色入局，船长加一点体力', () => {
   const {generals,factions} = require('../src/js/game');
   assert.deepEqual(factions,['军','贼','民','革','政','幻']);
   assert.ok(generals.every(h=>h.pack && factions.includes(h.faction)));
@@ -807,7 +807,7 @@ test('扩展包、势力、人物标签和能力随选将入局，船长加一�
   assert.equal(expansion('主').lord.max,5);
 });
 
-test('每名武将都配置性别并在选将后带入对局', () => {
+test('每名角色的性别配置均带入对局', () => {
   const {generals} = require('../src/js/game');
   for (const hero of generals) {
     assert.ok(['男','女'].includes(hero.gender),hero.name);
@@ -1040,7 +1040,7 @@ test('静的牌面按观看者隔离，换装、弃牌、失去标记后仍暗�
   g.silence={owner:outside,group:[p,q]};
   const armor=card('白银狮子'), other=card('藤甲'), cost=card('药');
   p.hand.push(armor,other,cost);
-  p.hp=p.max-1; // 随机武将的初始体力可能低于上限。
+  p.hp=p.max-1; // 随机角色的初始体力可能低于上限。
   for (const c of [armor,other]) {
     exhaust(g.play(p,c,[]),e=>{
       assert.ok(!e.card);
@@ -1621,7 +1621,7 @@ function supportGame() {
     t.hand=[];
     if (t.id!==0) {
       t.skills=[];
-      t.hp=t.max; // 鼓舞用例默认其他座位满体力，隔离随机选到的非满血武将。
+      t.hp=t.max; // 鼓舞用例默认其他座位满体力，隔离随机选到的非满血角色。
     }
   }
   g.active=g.players[1];
@@ -1629,7 +1629,7 @@ function supportGame() {
   return g;
 }
 
-test('燃烧生命新增民势力知系武将，鼓舞将自己的酒视为桃，可连续回复和救援他人', () => {
+test('燃烧生命新增民势力知系角色，鼓舞将自己的酒视为桃，可连续回复和救援他人', () => {
   const g=supportGame(),[p,q]=g.players;
   assert.deepEqual([p.name,p.pack,p.faction,p.max,p.ability,p.gender],['文斯莫克·索拉','燃烧生命','民',4,'知','女']);
   assert.equal(p.portrait,'assets/generals/sora.jpg');
@@ -2169,7 +2169,7 @@ function shelterGame() {
   return g;
 }
 
-test('燃烧生命的露玖资料与立绘随选将入局，时标记按局独立',()=>{
+test('燃烧生命的露玖资料与立绘随所选角色入局，时标记按局独立',()=>{
   const p=shelterGame().players[0];
   assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
     ['温慈母亲','燃烧生命','民',4,'女','知','稀有']);
@@ -3708,7 +3708,7 @@ test('大话人机按公开座次、体力、防御和首死记录加权，既�
   assert.ok(frail>seats[1] && frail<1000);
   q.skills=['感化'];
   assert.ok(sample()[1]<frail);
-  q.name='新武将';
+  q.name='有首死记录的角色';
   g.forecastHistory=new Map([[q.name,{predictions:20,first:15}]]);
   assert.ok(sample()[1]>frail);
   g.forecastHistory.get(q.name).first=0;

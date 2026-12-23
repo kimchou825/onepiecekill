@@ -8,7 +8,7 @@ import game from '../src/js/game.js';
 import {parseRoster,rosterCache} from '../netlify/roster.mjs';
 
 const publicRoster='https://raw.githubusercontent.com/kimchou825/onepiecekill/main/src/data/generals.json';
-const manifest={active:[...game.generals.map(h=>h.name),'新武将'],retired:['旧武将']};
+const manifest={active:[...game.generals.map(h=>h.name),'新角色'],retired:['旧角色']};
 
 const url='https://example.netlify.app/api/matches';
 const root='https://api.github.com/repos/kimchou825/onepiecekill-stats';
@@ -56,7 +56,7 @@ function repo(t,{privateRepo=true}={}) {
   return {files,secret,counts:()=>({writes,conflicts})};
 }
 
-test('校验来源、方法、字段、长度、身份和武将，非法请求不访问仓库',async t=>{
+test('校验来源、方法、字段、长度、身份和角色，非法请求不访问仓库',async t=>{
   const mock=t.mock.method(globalThis,'fetch',()=>assert.fail());
   assert.equal((await submit(row,'GET')).status,405);
   assert.equal((await submit(row,'OPTIONS')).headers.get('Access-Control-Allow-Origin'),origin);
@@ -246,7 +246,7 @@ test('旧客户端重试不再写入，保留新战绩的零分、得分与击�
 });
 
 const boardURL='https://example.netlify.app/api/leaderboard?version='+row.version;
-test('无需玩家授权即可查看汇总，只返回武将统计，不读写个人战绩',async t=>{
+test('无需玩家授权即可查看汇总，只返回角色统计，不读写个人战绩',async t=>{
   const db=repo(t);
   const publicRead=()=>leaderboard(new Request(boardURL));
   assert.equal((await (await publicRead()).json()).periods[0].count,0);
@@ -311,20 +311,20 @@ test('公开榜单拒绝无效参数、写请求、非私有仓库，网络错�
   await assert.rejects(Community.leaderboard(url,row.version,undefined,async()=>Response.json({periods:{}})));
 });
 
-test('GitHub 新武将无需打包进函数即可上报和排行，旧名仅兼容历史战绩',async t=>{
+test('GitHub 新角色无需打包进函数即可上报和排行，旧名仅兼容历史战绩',async t=>{
   const db=repo(t);
   const replace=name=>({...row,version:'123456781234',
     seats:[[name,...row.seats[0].slice(1)],...row.seats.slice(1)]});
-  const old={...replace('旧武将'),time:1,id:row.id.slice(0,-1)+'5'};
+  const old={...replace('旧角色'),time:1,id:row.id.slice(0,-1)+'5'};
   db.files.set('a.json',{type:'file',sha:'old',encoding:'base64',content:Buffer.from(JSON.stringify({
     format:'canghai-community-v1',matches:[old]})).toString('base64')});
-  assert.equal((await submit(replace('未知武将'))).status,400);
-  assert.equal((await submit(replace('旧武将'))).status,400);
+  assert.equal((await submit(replace('未知角色'))).status,400);
+  assert.equal((await submit(replace('旧角色'))).status,400);
   assert.ok(globalThis.fetch.mock.calls.every(c=>c.arguments[0].startsWith(publicRoster)));
-  assert.equal((await submit(replace('新武将'))).status,204);
+  assert.equal((await submit(replace('新角色'))).status,204);
   const stats=await Community.leaderboard(url,old.version,undefined,path=>leaderboard(new Request(path)));
   assert.equal(stats[0].count,2);
-  for (const name of ['新武将','旧武将']) assert.equal(stats[0].all.get(name).all.games,1);
+  for (const name of ['新角色','旧角色']) assert.equal(stats[0].all.get(name).all.games,1);
   assert.equal(db.counts().writes,1);
   assert.equal(globalThis.fetch.mock.calls.filter(c=>c.arguments[0].startsWith(publicRoster)).length,1);
 });
@@ -338,22 +338,22 @@ test('名单并发读取合并，新版本立即刷新，短暂断网沿用上�
   },()=>now);
   const [a,b]=await Promise.all([read('v1'),read('v1')]);
   assert.equal(a,b);
-  assert.equal(a.active.has('新武将'),false);
+  assert.equal(a.active.has('新角色'),false);
   now+=5000;
   assert.equal(await read('v1'),a);
   assert.equal(calls,1);
-  assert.ok((await read('v2')).active.has('新武将'));
+  assert.ok((await read('v2')).active.has('新角色'));
   assert.equal(calls,2);
   now+=61000;
   const cached=await read('v2');
-  assert.ok(cached.stale && cached.active.has('新武将'));
+  assert.ok(cached.stale && cached.active.has('新角色'));
   now+=900000;
   await assert.rejects(read('v2'),/offline/);
   await assert.rejects(rosterCache(async()=>{throw Error('offline');})(),/offline/);
 });
 
 test('拒绝损坏的名单，未能核对的新名字返回可重试错误，不写入战绩',async t=>{
-  for (const active of [[],manifest.active.slice(0,7),...['','重复',null,'旧武将','<p>'].map(name=>
+  for (const active of [[],manifest.active.slice(0,7),...['','重复',null,'旧角色','<p>'].map(name=>
     [...manifest.active,name,name==='重复'?name:'其他'])]) {
     assert.throws(()=>parseRoster({...manifest,active}));
   }

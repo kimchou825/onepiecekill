@@ -225,7 +225,7 @@ test('背刺先获得八卦阵，对方不能再用它判闪',()=>{
   assert.equal(t.hp,3);
 });
 
-test('背刺从手牌原始位置拿牌，不能选择武将牌上的牌',()=>{
+test('背刺从手牌原始位置拿牌，不能选择角色牌上的牌',()=>{
   const [g,p,t]=setup();
   p.hand=[card()];
   const first=card('酒'),second=card('药'),stored=card('攻');

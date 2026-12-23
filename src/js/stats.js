@@ -168,7 +168,7 @@ const MatchStats = (() => {
   function csv(ranking,byHero,roleNames) {
     const categories = Object.keys(roleNames);
     const columns = labels => categories.flatMap(r=>labels.map(col=>roleNames[r]+col));
-    const header = ['排名','武将',...columns(['出场','胜场','胜率']),...columns(['场均得分','场均击杀','场均样本'])];
+    const header = ['排名','角色',...columns(['出场','胜场','胜率']),...columns(['场均得分','场均击杀','场均样本'])];
     const rows = ranking.map(({hero},i)=>[i+1,hero.name,...categories.flatMap(r=>{
       const {games,wins} = byHero.get(hero.name)[r];
       return [games,wins,games ? (wins/games*100).toFixed(2)+'%' : ''];

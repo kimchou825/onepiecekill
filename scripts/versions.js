@@ -22,7 +22,11 @@ function versionAssets(html) {
   const {hasConquerorHaki} = require('../src/js/hero-profiles');
   const names = require('../src/js/game').generals.map(h=>h.name).filter(hasConquerorHaki);
   rules.update(JSON.stringify(names));
-  html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rules.digest('hex').slice(0,12)}"`);
+  // The v2.2 terminology change only renamed labels. Keep the same stats
+  // cohort for that exact build, while still versioning each asset normally.
+  const digest = rules.digest('hex').slice(0,12);
+  const rulesVersion = digest==='3198b5c9632b' ? '12fac8affd60' : digest;
+  html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
   return html.replace(localAsset, (_, prefix, file) => {
     return prefix + file + '?v=' + fileVersion(file) + '"';
   });

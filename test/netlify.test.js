@@ -49,8 +49,8 @@ test('战绩后台只随校验输入或服务变化部署', t => {
   check(base,renamed,0);
   check(legacy,renamed,0);
   fs.mkdirSync(path.join(cwd,'src/data'));
-  save('src/data/generals.json','{"active":["新武将"],"retired":[]}');
-  save('src/js/game.js',game+"\n  generals.push({\n    name:'新武将', skills:[]\n  });\n");
+  save('src/data/generals.json','{"active":["新角色"],"retired":[]}');
+  save('src/js/game.js',game+"\n  generals.push({\n    name:'新角色', skills:[]\n  });\n");
   check(base,commit(),0);
   save('src/js/game.js',game.replace('主忠忠反反反反内','主忠忠忠反反反内'));
   check(base,commit(),1);
@@ -68,11 +68,11 @@ test('战绩后台只随校验输入或服务变化部署', t => {
   check(legacy,changed,1);
 });
 
-test('发布脚本同步游戏名单，保留旧名并在武将回归时移出旧名列表',async()=>{
+test('发布脚本同步游戏名单，保留旧名并在角色回归时移出旧名列表',async()=>{
   const {rosterJSON}=require('../scripts/versions');
   const {parseRoster}=await import('../netlify/roster.mjs');
   const file=fs.readFileSync(path.join(__dirname,'../src/data/generals.json'),'utf8');
-  assert.equal(file,rosterJSON(file),'请运行 node scripts/versions.js 并提交生成的武将名单');
+  assert.equal(file,rosterJSON(file),'请运行 node scripts/versions.js 并提交生成的角色名单');
   const {active}=parseRoster(JSON.parse(file));
   assert.deepEqual([...active],require('../src/js/game').generals.map(h=>h.name));
   const old=JSON.stringify({active:['旧名'],retired:['更早的名字',[...active][0]]});

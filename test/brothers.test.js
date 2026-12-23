@@ -37,7 +37,7 @@ test('兄弟团圆三连立绘从左到右为艾斯、萨博、路飞',()=>{
   ]);
 });
 
-test('兄弟团圆路飞和五档路飞分别选将，普通身份四血，船长五血',()=>{
+test('兄弟团圆路飞和五档路飞可分别选用，普通身份四血，船长五血',()=>{
   const [,p]=table('忠');
   assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.ability,p.rarity,p.hp,p.max],
     [name,'兄弟团圆','草帽小子','贼','打','稀有',4,4]);

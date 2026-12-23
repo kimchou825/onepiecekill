@@ -11,7 +11,7 @@ function randomSource(seed) {
 }
 const blank = () => identities.map((_,i)=>({role:i?'随机':'主',general:'随机'}));
 
-test('常规模式按八个身份名额随机抽取，四选一不重复，开局保留身份和所选武将',()=>{
+test('常规模式按八个身份名额随机抽取，四选一不重复，开局保留身份和所选角色',()=>{
   const original = generals.slice();
   const seen = new Set();
   for (const [i,expected] of identities.entries()) {
@@ -53,7 +53,7 @@ test('自定义八席按船长起顺序入座，任意座位都能由玩家控�
   }
 });
 
-test('自定义只指定部分武将及身份，随机补位保留最后一席指定的武将及身份',()=>{
+test('自定义只指定部分角色及身份，随机补位保留最后一席指定的角色及身份',()=>{
   const lineup = blank();
   lineup[0].general = '乙姬';
   lineup[5] = {role:'内',general:'托尼·托尼·乔巴'};
@@ -78,7 +78,7 @@ test('自定义只指定部分武将及身份，随机补位保留最后一席�
   assert.deepEqual(lineup,original);
 });
 
-test('自定义拒绝重复武将、身份超额和非法座次',()=>{
+test('自定义拒绝重复角色、身份超额和非法座次',()=>{
   const lineup = blank();
   const create = ()=>new Game({lineup,human:1});
   assert.throws(()=>new Game({lineup,human:8}),/座次/);
@@ -92,7 +92,7 @@ test('自定义拒绝重复武将、身份超额和非法座次',()=>{
   }
   lineup.forEach((seat,i)=>{ seat.role = identities[i]; });
   lineup[0].general = lineup[7].general = '乙姬';
-  assert.throws(create,/武将/);
-  lineup[7].general = '不存在的武将';
-  assert.throws(create,/武将/);
+  assert.throws(create,/角色/);
+  lineup[7].general = '不存在的角色';
+  assert.throws(create,/角色/);
 });

@@ -195,7 +195,7 @@ test('常规和自定义按开局方式记录，旧局计入综合，最近对�
   assert.deepEqual(log.select(records,'current','regular'),[regular]);
 });
 
-test('GitHub 在两台设备之间同步自定义对局，按武将和身份合并胜率，不重复统计旧局或常规局',async()=>{
+test('GitHub 在两台设备之间同步自定义对局，按角色和身份合并胜率，不重复统计旧局或常规局',async()=>{
   const a=storage(),b=storage(),phone=journal(()=>a,'v1'),pc=journal(()=>b,'v1');
   const remote=cloud();
   phone.save({...match('主忠'),mode:'custom'});

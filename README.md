@@ -1,10 +1,10 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.2 更新公告](docs/releases/v2.2.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [武将图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.2 更新公告](docs/releases/v2.2.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **10 个扩展包、40 名可选武将和 13 名预告武将**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **10 个扩展包、40 名可选角色和 13 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
 [![第一轮出牌阶段，玩家使用五档路飞担任船长，选中【雷杀】并将乙姬指定为目标](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
@@ -16,14 +16,14 @@
 
 ## 第一局怎么玩
 
-点「开始游戏」，按想玩的方式选将。
+点「开始游戏」，选择模式和角色。
 
-- **常规模式**　随机分配身份，从 4 名候选武将中选 1 名。每张卡下方都标有该武将在当前身份的参考梯度。
-- **自定义模式**　可逐席指定身份和武将，一号位固定为船长。想用喜欢的武将随机入座，先选「我的武将」，系统会从未指定武将的座位中抽取一席。
+- **常规模式**　随机分配身份，从 4 名候选角色中选 1 名。每张卡下方都标有该角色在当前身份的参考梯度。
+- **自定义模式**　可逐席指定身份和角色，一号位固定为船长。想用喜欢的角色随机入座，先选「我的角色」，系统会从未指定角色的座位中抽取一席。
 
 船长先行动，之后按逆时针顺序轮流行动。
 
-1. **看牌。** 电脑悬停、手机长按明牌可查看牌效。点武将牌可查看技能、装备和状态。
+1. **看牌。** 电脑悬停、手机长按明牌可查看牌效。点角色牌可查看技能、装备和状态。
 2. **出牌。** 点手牌，按提示选择高亮目标，再点「出牌」。如上图，点已选的乙姬可取消选择，再点布鲁克就能改换目标。
 3. **结束回合。** 即使无牌可出，也要点「结束回合」，再按提示弃牌。
 4. **响应其他玩家。** 需要响应时，选亮起的牌点「打出」，或点「放弃」。点对手的「？」可标记你猜测的身份，只有自己能看到。
@@ -39,13 +39,13 @@
 | 反贼 | 4 | 击败船长，防止内奸成为唯一幸存者。 |
 | 内奸 | 1 | 淘汰其他角色，最后与船长单挑并取胜。 |
 
-武将的势力与身份相互独立。比如上图中路飞的势力是「贼」，本局身份却是「船长」。只有船长可以发动领袖技和船长技。每个限定技每局只能发动一次。
+角色的势力与身份相互独立。比如上图中路飞的势力是「贼」，本局身份却是「船长」。只有船长可以发动领袖技和船长技。每个限定技每局只能发动一次。
 
-## 武将与扩展包
+## 角色与扩展包
 
 [幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)（即将推出）
 
-在「角色图鉴」中可以按武将名、技能或标签搜索，网页版还可同时筛选势力、能力、标签和霸气。已开放的武将可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
+在「角色图鉴」中可以按角色名、技能或标签搜索，网页版还可同时筛选势力、能力、标签和霸气。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 
 **梯度榜和我的胜率为什么不同？** 梯度榜来自[模拟对局](docs/generals/README.md)，「对局数据分析」默认统计本机和已同步的个人战绩。玩家汇总和匿名上传目前暂停。详见[计分规则与数据说明](docs/stats.md)。
 
@@ -53,7 +53,7 @@
 
 下载下表中的 ZIP，完整解压后用浏览器打开对应的 HTML 文件。每个正式版都已内嵌插画、字体和脚本。GitHub 发布页底部的 Source code 是源码包。
 
-| 正式版公告 | 离线包 | 打开文件 | 可选武将 |
+| 正式版公告 | 离线包 | 打开文件 | 可选角色 |
 | --- | --- | --- | ---: |
 | [v2.2](https://github.com/kimchou825/onepiecekill/releases/tag/v2.2) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/7fbbc0c282fbcc335a05190d52209beba9a0f9d4.zip) | `onepiecekill-v2.2.html` | 40 |
 | [v2.1](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d.zip) | `onepiecekill-v2.1.html` | 39 |
@@ -67,7 +67,7 @@
 前端无需安装依赖或编译。使用 Node.js 20 或更高版本，在仓库根目录运行以下命令。
 
 ```bash
-node scripts/versions.js  # 更新武将名单、图鉴问答和静态资源版本
+node scripts/versions.js  # 更新角色名单、图鉴问答和静态资源版本
 node --test               # 运行全部测试
 git diff --check          # 检查改动中的空白字符
 node scripts/build.js     # 将当前版本打包成单文件「沧海争锋.html」

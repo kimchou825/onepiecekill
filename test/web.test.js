@@ -36,15 +36,15 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 
-test('每个可选和预告武将都按版本登记霸气，未确认的留空',()=>{
+test('每个可选和预告角色都按版本登记霸气，未确认的留空',()=>{
   const {generals}=require('../src/js/game');
   const {haki,previewPacks}=require('../src/js/hero-profiles');
   const names=generals.concat(previewPacks.flatMap(pack=>pack.heroes)).map(h=>h.name);
-  assert.deepEqual(Object.keys(haki).sort(),names.sort(),'请核对新增或改名武将的霸气，按完整武将名登记');
+  assert.deepEqual(Object.keys(haki).sort(),names.sort(),'请核对新增或改名角色的霸气，按完整角色名登记');
   for (const [name,marks] of Object.entries(haki)) assert.match(marks,/^见?武?霸?$/,name);
 });
 
-test('霸气按剧情时期区分艾斯和路飞，预告武将可有不连续的两色',()=>{
+test('霸气按剧情时期区分艾斯和路飞，预告角色可有不连续的两色',()=>{
   const {haki}=require('../src/js/hero-profiles');
   assert.equal(haki['波特卡斯·D·艾斯'],'见武霸');
   assert.equal(haki['艾斯【少年】'],'霸');
@@ -55,7 +55,7 @@ test('霸气按剧情时期区分艾斯和路飞，预告武将可有不连续�
   assert.equal(haki['乙姬'],'见');
 });
 
-test('图鉴问答与扩展包文档一致，按武将及其技能或衍生技分组',()=>{
+test('图鉴问答与扩展包文档一致，按角色及其技能或衍生技分组',()=>{
   const {generals}=require('../src/js/game');
   const {heroQuestions,qaScript}=require('../scripts/hero-qa');
   assert.equal(fs.readFileSync(path.join(__dirname,'../src/js/hero-qa.js'),'utf8'),qaScript(),
@@ -75,7 +75,7 @@ test('图鉴问答与扩展包文档一致，按武将及其技能或衍生技�
   }
 });
 
-test('图鉴综合与四身份梯度榜分别分档，每名在榜武将均有立绘且只出现一次',()=>{
+test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有立绘且只出现一次',()=>{
   const {tiers} = require('../src/js/hero-history');
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
@@ -89,7 +89,7 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜武将均有�
   }
 });
 
-test('图鉴和常规选将按指定身份查询梯度，未上榜时显示待评',()=>{
+test('图鉴和常规模式的角色选择页按指定身份查询梯度，未上榜时显示待评',()=>{
   const {tiers,tierFor}=require('../src/js/hero-history');
   const {roles,generals}=require('../src/js/game');
   for (const role of ['all',...Object.keys(roles)]) {
@@ -136,7 +136,7 @@ test('图鉴调整记录按日期倒序，角色、分类和内容有效且不�
   }
 });
 
-test('同日按武将总体评价排序，筛选保留整条记录',()=>{
+test('同日按角色总体评价排序，筛选保留整条记录',()=>{
   const {select,types}=require('../src/js/hero-history');
   const all=select();
   for (const [i,entry] of all.entries()) {
@@ -173,7 +173,7 @@ test('同日按武将总体评价排序，筛选保留整条记录',()=>{
   assert.equal(select(hero,'Bug 修复').find(c=>c.date==='2026-12-18').items.length,1);
 });
 
-test('各武将的调整按自身技能顺序展示，希鲁鲁克对照当天初版与最终版',()=>{
+test('各角色的调整按自身技能顺序展示，希鲁鲁克对照当天初版与最终版',()=>{
   const {select}=require('../src/js/hero-history');
   const {generals,skills}=require('../src/js/game');
   for (const {hero,items} of select()) {

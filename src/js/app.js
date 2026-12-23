@@ -310,7 +310,7 @@
     const old = game.visibleGear(p,key);
     return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
   }
-  // 仅在牌桌文案中缩写已知武将名，保留技能、卡牌的【】和战绩中的完整名称。
+  // 仅在牌桌文案中缩写已知角色名，保留技能、卡牌的【】和战绩中的完整名称。
   const tableNames = generals.filter(h=>h.name.endsWith('】'))
     .map(({name})=>[name,name.replace(/【[^【】]+】$/u,'')]);
   function tableText(text) {
@@ -634,7 +634,7 @@
       自陨:seatRequest.skill ? `火杀 ${me.hp-1} 次，可支援一人，再受 ${me.hp-1} 点火伤，上限变为 1` : '可选一名其他角色增加体力上限并回复体力'
     };
     if (promptCard) {
-      const action = count ? '转交给'+targets[0].name : me.skills.includes('服毒') ? '保留可用于服毒，或点武将转交' : '点高亮武将安全转交，或保留';
+      const action = count ? '转交给'+targets[0].name : me.skills.includes('服毒') ? '保留可用于服毒，或点角色转交' : '点高亮角色安全转交，或保留';
       return [title,`${promptCard.suit}${promptCard.rank} · ${action}`];
     }
     return [title,hints[title] || reason];
@@ -1009,7 +1009,7 @@
     const badges=hakiBadges(h.name);
     return `<header class="hero-title ${faction[h.faction]}">
       ${portraitButton(h)}
-      <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击武将选用</small>' : ''}
+      <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击角色选用</small>' : ''}
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
         ${badges ? '<div class="hero-haki">霸气'+badges+'</div>' : ''}
@@ -1018,8 +1018,8 @@
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
-    $('brief').innerHTML = h ? heroHeader(h)+(skillSheet(h) || '<p>这名武将没有个人技能。</p>') :
-      '<div class="random-brief"><h3>随机武将</h3><p>开局时分配，武将不重复。</p></div>';
+    $('brief').innerHTML = h ? heroHeader(h)+(skillSheet(h) || '<p>这名角色没有个人技能。</p>') :
+      '<div class="random-brief"><h3>随机角色</h3><p>开局时分配，角色不重复。</p></div>';
     $('brief').scrollTop = 0;
   }
   function heroChoice(h,{library=false,role}={}) {
@@ -1074,7 +1074,7 @@
       <div class="roster">
         <div class="draft-role">${badge(draft.role)}<b>你的身份 · ${roles[draft.role].name}</b><small>随机分配</small></div>
         <p id="role-goal">${roles[draft.role].goal}</p>
-        <div class="pack-bar"><b>选择武将</b><small>随机四选一 · ${roleNames[draft.role]}参考梯度</small></div>
+        <div class="pack-bar"><b>选择角色</b><small>随机四选一 · ${roleNames[draft.role]}参考梯度</small></div>
         <div class="hero-picker">${draft.choices.map(h=>heroChoice(h,{role:draft.role})).join('')}</div>
       </div>
       <div id="brief"></div>`;
@@ -1109,7 +1109,7 @@
     const hero = generals.find(h=>h.name===general);
     return `<button data-edit-seat="${key}" aria-label="${label}，${general}" ${disabled?'disabled':''}>
       ${hero?.portrait ? `<img src="${portraitSrc(hero)}" alt="">` : '<i>?</i>'}
-      <span>${hero?.name || '随机选将'}</span>${disabled?'':icon('chevron')}
+      <span>${hero?.name || '随机角色'}</span>${disabled?'':icon('chevron')}
     </button>`;
   }
 
@@ -1119,9 +1119,9 @@
     const reserved = human===null && playerGeneral!=='随机';
     const last = reserved && free.length===1 ? free[0] : null;
     const controlled = human ?? last;
-    const hint = !free.length ? '八席已选满，清空一席武将后可单独选将。'
-      : !reserved ? '可先选武将，开局再抽座位。'
-      : last!==null ? `仅剩${seatLabel(last)}，已为你保留。` : `开局从未选将的 ${free.length} 个座位中随机入座。`;
+    const hint = !free.length ? '八席已选满。将一席改为「随机角色」后即可单独选择。'
+      : !reserved ? '可先选择角色，开局再抽座位。'
+      : last!==null ? `仅剩${seatLabel(last)}，已为你保留。` : `开局从未指定角色的 ${free.length} 个座位中随机入座。`;
     const seatOptions = lineup.map(({role},i)=>
       `<option value="${i}" ${i===human?'selected':''}>${seatLabel(i)} · ${roles[role]?.name || '随机'}</option>`).join('');
     const remaining = identities.slice();
@@ -1133,10 +1133,10 @@
       <button id="reset-seats">重置阵容</button>
       </div>
       ${human===null ? `<div class="seat-row player-pick">
-        <strong>我的武将</strong>${pickButton('player',playerGeneral,'我的武将',!free.length)}
+        <strong>我的角色</strong>${pickButton('player',playerGeneral,'我的角色',!free.length)}
         <small>${hint}</small>
       </div>` : ''}
-      <div class="seat-grid seat-labels"><span>座位</span><span>身份</span><span>武将 · 点击选将</span></div>
+      <div class="seat-grid seat-labels"><span>座位</span><span>身份</span><span>角色 · 点击选择</span></div>
       ${lineup.map(({role},i)=>{
         const options = ['随机','忠','反','内'].map(r=>
           `<option value="${r}" ${r===role?'selected':r!=='随机' && !remaining.includes(r)?'disabled':''}>${roles[r]?.name || '随机'}</option>`).join('');
@@ -1144,10 +1144,10 @@
           <span>${seatLabel(i)}${controlled===null?'':`<small>${i===controlled?'我':'人机'}</small>`}</span>
           ${i ? `<select data-seat-role="${i}" aria-label="${seatLabel(i)}身份">${options}</select>`
               : `<strong>${badge('主')}船长</strong>`}
-          ${pickButton(i,i===last ? playerGeneral : seatGeneral(i),seatLabel(i)+'选将',i===last)}
+          ${pickButton(i,i===last ? playerGeneral : seatGeneral(i),seatLabel(i)+'选择角色',i===last)}
         </div>`;
       }).join('')}
-      <small>一号位固定为船长。${human===null && !reserved?'开局时从八席中等概率抽取你的座位。':''}未指定的身份和武将随机分配，武将不重复。</small>`;
+      <small>一号位固定为船长。${human===null && !reserved?'开局时从八席中等概率抽取你的座位。':''}未指定的身份和角色随机分配，角色不重复。</small>`;
     $('human-seat').onchange = e=>{
       human = e.target.value==='random' ? null : Number(e.target.value);
       showSeats();
@@ -1171,10 +1171,10 @@
     const role = personal ? '随机' : lineup[i].role;
     const taken = new Set(lineup.flatMap((_,j)=>j===i ? [] : [seatGeneral(j)]));
     if (!personal && human===null) taken.add(playerGeneral);
-    const title = personal ? '我的武将 · 随机座位' : seatLabel(i)+' · '+(human===null?'选将':i===human?'我的武将':'人机选将');
+    const title = personal ? '我的角色 · 随机座位' : seatLabel(i)+' · '+(human===null?'选择角色':i===human?'我的角色':'人机角色');
     modal(title,`<div class="setup seat-picker">
       <div class="roster">
-        <div class="pack-bar"><b>${roles[role]?.name || '随机身份'}</b><button data-hero="随机">随机选将</button></div>
+        <div class="pack-bar"><b>${roles[role]?.name || '随机身份'}</b><button data-hero="随机">随机角色</button></div>
         ${packs.map(pack => {
           const heroes = generals.filter(h => h.pack === pack && !taken.has(h.name));
           if (!heroes.length) return '';
@@ -1187,7 +1187,7 @@
       <div id="brief"></div>
     </div>
     <div class="launch"><button data-back-seats="${key}">返回阵容</button>
-      <button class="primary" data-confirm-seat>确认选将</button></div>`);
+      <button class="primary" data-confirm-seat>确认选择</button></div>`);
     setupPicker(general,role);
     panel.querySelector('[data-back-seats]').onclick = close;
     panel.querySelector('[data-confirm-seat]').onclick = ()=>{
@@ -1522,7 +1522,7 @@
     hideTip();
     const rect=anchor.getBoundingClientRect();
     quickMark.innerHTML=`<div class="mark-heading"><strong id="mark-title">${seatNumber(p)}号位 · 推测身份</strong>
-      <button data-details="${p.id}">查看武将</button></div>${markChoices(p)}`;
+      <button data-details="${p.id}">查看角色</button></div>${markChoices(p)}`;
     quickMark.showModal();
     const w=quickMark.offsetWidth, h=quickMark.offsetHeight;
     const left=Math.min(innerWidth-w-10,Math.max(10,rect.left+rect.width/2-w/2));
@@ -1582,7 +1582,7 @@
       ${p.faceDown ? '<p><b>背面朝上</b> · 若轮到该角色时仍为背面，翻回正面并跳过该回合。</p>' : ''}
       ${declarationInfo(p)}
       ${gearPanel(p)}
-      ${p.darkWaterSkills ? '<p>暗水 · 所有武将技能失效，直到本回合结束。</p>' : ''}
+      ${p.darkWaterSkills ? '<p>暗水 · 所有角色技能失效，直到本回合结束。</p>' : ''}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 所有【桃】和【酒】均视为【闪】，包括木牛流马存牌。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
       ${game.negative===p ? '<p>消极 · 此出牌阶段不能使用或打出手牌。</p>' : ''}
@@ -1647,9 +1647,9 @@
             <span>${badge(r)}<b>${def.name}</b>${identities.filter(x=>x===r).length} 人</span><span>${def.goal}</span>
           </div>`).join('')}
         </article>
-        ${topic('选将与入座',
-          '<b>常规模式</b>　先随机分配身份，再从四名候选武将中选一名。卡下的梯度对应你本局的身份。',
-          '<b>自定义模式</b>　一号位固定为船长。可逐席指定身份与武将。想带着喜欢的武将随机入座，先选「我的武将」，系统会从尚未指定武将的座位中抽取一席。')}
+        ${topic('选择角色与入座',
+          '<b>常规模式</b>　先随机分配身份，再从四名候选角色中选一名。卡下的梯度对应你本局的身份。',
+          '<b>自定义模式</b>　一号位固定为船长。可逐席指定身份与角色。想带着喜欢的角色随机入座，先选「我的角色」，系统会从尚未指定角色的座位中抽取一席。')}
         ${topic('击杀奖惩与平局',
           '击败反贼摸 3 张牌。船长击败忠臣，须弃掉全部手牌和装备。',
           '小紫的【伪装】生效时，阵亡亮明内奸，击杀者改为弃置 3 张牌。胜负、计分和胜率仍按真实身份结算。',
@@ -1657,11 +1657,11 @@
       `],
       ['回合流程', `
         ${topic('起手与顺序',
-          '每人起手 4 张牌。武将牌上的 3/4 表示初始体力 3、上限 4。船长的初始体力和上限各加 1。船长先行动，之后按逆时针顺序轮流行动。')}
+          '每人起手 4 张牌。角色牌上的 3/4 表示初始体力 3、上限 4。船长的初始体力和上限各加 1。船长先行动，之后按逆时针顺序轮流行动。')}
         <article><h3>一个回合的六个阶段</h3>
           <ol class="rule-phases">
             <li><b>准备</b>按提示处理回合开始时的技能。</li>
-            <li><b>判定</b>从左到右结算武将牌下方的延时锦囊。</li>
+            <li><b>判定</b>从左到右结算角色牌下方的延时锦囊。</li>
             <li><b>摸牌</b>通常从牌堆顶摸 2 张牌。</li>
             <li><b>出牌</b>使用手牌或发动技能。每个出牌阶段通常限用一张【杀】。</li>
             <li><b>弃牌</b>点「结束回合」，按提示弃至手牌上限。即使无牌可出也要点。</li>
@@ -1686,12 +1686,12 @@
       `],
       ['判定状态', `
         <article><h3>判定区 · 后放先判</h3>
-          <p>看武将牌下方，从左到右依次判定，最左边的牌先判。每次从牌堆顶翻一张牌。看不到牌面的暗牌标为「暗」。</p>
+          <p>看角色牌下方，从左到右依次判定，最左边的牌先判。每次从牌堆顶翻一张牌。看不到牌面的暗牌标为「暗」。</p>
           ${['落雷','断粮','围城'].map((key,i)=>`<div class="rule-delay"><span>${['雷','兵','乐'][i]}</span>
             <div><b>${cardName(key)}</b>　${cards[key].text}</div></div>`).join('')}
         </article>
         ${topic('连环与属性伤害',
-          '武将牌上出现交叉铁链表示连环。受到火焰或雷电伤害时解除连环，并向其他连环角色传导伤害。普通伤害和体力流失不会传导。',
+          '角色牌上出现交叉铁链表示连环。受到火焰或雷电伤害时解除连环，并向其他连环角色传导伤害。普通伤害和体力流失不会传导。',
           '【铁索连环】可切换一至两名角色的连环状态，也可不选目标，重铸换一张牌。')}
         ${topic('翻面与休整',
           '翻面不会中断当前回合。下次轮到该角色时，若仍背面朝上，就翻回正面并跳过该回合。',
@@ -1703,7 +1703,7 @@
           '武器改变攻击范围，船只改变距离。距离为 2 时，范围为 2 的武器能让【杀】够到目标，但【兵粮寸断】仍要求距离为 1。')}
         ${topic('五个装备栏',
           '武器、防具、进攻船、防御船、宝具通常各限一件。进攻船使你到别人的距离 −1，防御船使别人到你的距离 +1。两艘船可以同时生效。',
-          '通常只替换同栏装备。【七星宝刀】还会清空其余装备和判定区。点武将可查各栏牌效。')}
+          '通常只替换同栏装备。【七星宝刀】还会清空其余装备和判定区。点角色可查各栏牌效。')}
         ${topic('为什么目标显示「×」？',
           '可见防具能抵挡当前的【杀】时，目标不可选。暗置防具在结算时仍会生效。',
           '【仁王盾】挡黑色的【杀】，【藤甲】挡普通【杀】和【刺杀】。【青釭剑】忽略防具。装备【朱雀羽扇】后可先点「转火杀」再选人。')}
@@ -1712,7 +1712,7 @@
       `],
       ['技能标签', `
         ${topic('势力、身份与标签',
-          '军、贼、民、革、政、幻是武将势力，胜负由本局身份决定。点武将牌查看当前标签，图鉴展示初始标签。',
+          '军、贼、民、革、政、幻是角色势力，胜负由本局身份决定。点角色牌查看当前标签，图鉴展示初始标签。',
           '技能写“标签含”时按关键词判断。斯库亚德的“白胡子海贼团旗下”符合【父爱】，“原天龙人奴隶”符合【除烙】。')}
         ${topic('技能何时发动',
           '<b>领袖技、船长技</b>　只有本局船长能发动。每个<b>限定技</b>每局只能发动一次。出牌阶段可点发光的技能，再按提示选择目标。',
@@ -1734,15 +1734,15 @@
           '选带「赠」的手牌，点「赠予」，选人并确认。装备直接进入对方装备区。',
           '装备【信鸽】后，选一张手牌，点「信鸽」再选人确认。每个出牌阶段可暗送一次，无需「赠」标记。')}
         ${topic('毒与转交',
-          '起手或摸到【毒】时，可点亮起的武将再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌时，每张【毒】令你失去 1 点体力。',
+          '起手或摸到【毒】时，可点亮起的角色再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌时，每张【毒】令你失去 1 点体力。',
           '用【信鸽】暗送【毒】，或在【寂静】下暗中赠予或弃置【毒】，均不失去体力。希鲁鲁克出牌阶段可对自己使用【毒】发动【服毒】，视为对一名角色使用【桃】。公开使用【毒】先失去体力。')}
         ${topic('木牛流马与存牌',
           '装备后选手牌，点「木牛流马」暗存，再决定是否将宝具连同存牌移给别人。存牌可使用或打出。每公开弃置一张存牌中的【毒】，当时的装备者失去 1 点体力。')}
       `],
       ['操作设置', `
-        ${topic('查看牌效与武将',
+        ${topic('查看牌效与角色',
           '电脑悬停，手机长按明牌可查牌效，松手不会选牌。手机轻点手牌会同时选中并显示牌效。选牌弹窗中点牌预览，点「确认选择」提交。',
-          '点武将立绘查看技能、标签和状态。「见」「武」「霸」分别代表见闻色、武装色和霸王色霸气。带「霸」的角色不会因【霸王】翻面。点「？」或已标记的身份可修改、清除推测，仅自己可见。技能选人时，点「？」再选「查看武将」可查详情。')}
+          '点角色立绘查看技能、标签和状态。「见」「武」「霸」分别代表见闻色、武装色和霸王色霸气。带「霸」的角色不会因【霸王】翻面。点「？」或已标记的身份可修改、清除推测，仅自己可见。技能选人时，点「？」再选「查看角色」可查详情。')}
         ${topic('取牌与暗牌',
           '他人手牌按原顺序显示牌背，点第几张就选第几张。装备和判定牌通常公开，【寂静】等技能暗置的牌按技能规则显示。')}
         ${topic('托管、暂停与回放',
@@ -2395,7 +2395,7 @@
 
   function showHeroInfo(hero,label,html,filterable=false) {
     hideTip();
-    $('changes-title').textContent = (hero ? hero+' · ' : '武将')+label;
+    $('changes-title').textContent = (hero ? hero+' · ' : '角色')+label;
     $('close-changes').setAttribute('aria-label','关闭'+label);
     changesView.style.minHeight = '';
     changesView.querySelector('.change-filters').hidden = !filterable;
@@ -2444,7 +2444,7 @@
   function showLibrary() {
     const tags = [...new Set([...libraryHeroes.values()].flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     archive.innerHTML = `<div class="shelf-tools">
-      <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
+      <input id="hero-search" type="search" placeholder="搜索角色、技能或标签" aria-label="搜索角色、技能或标签">
       <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
         ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select>
       <select id="ability-filter" aria-label="能力"><option value="">全部能力</option>
@@ -2456,7 +2456,7 @@
         <option value="见武霸">三色齐全</option>
         <option value="any">已标霸气</option><option value="none">未标霸气</option>
       </select></div>
-      <button id="open-changes">${icon('history')}武将调整记录
+      <button id="open-changes">${icon('history')}角色调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       <div id="hero-packs">
       ${libraryPacks.map(({name,heroes,preview,type})=>`<details open class="hero-pack${heroes.some(h=>h.preview) ? ' pack-preview' : ''}">
@@ -2498,7 +2498,7 @@
         (!camp.value || h.faction===camp.value) && (!tag.value || h.tags.includes(tag.value)) &&
         (!ability.value || h.ability?.split('/').includes(ability.value)));
       results.querySelector('.hero-picker').replaceChildren(...matches.map(c=>c.button));
-      results.querySelector('[role="status"]').textContent = `共 ${matches.length} 名武将`;
+      results.querySelector('[role="status"]').textContent = `共 ${matches.length} 名角色`;
       $('no-heroes').hidden = matches.length>0;
     };
     $('open-changes').onclick = ()=>showChanges();
@@ -2565,8 +2565,8 @@
     if (!endpoint) return '';
     return `<details class="report-settings">
       <summary><span data-report-label>${reportLabel()}</span> · 设置</summary>
-      <label><input type="checkbox" data-report-enabled ${sharing.enabled()?'checked':''}>参与武将平衡统计</label>
-      <small>结算后，通过 Netlify 将随机对局编号、规则版本、胜方和每席的武将、身份、得分和击杀数发送到开发者的私有仓库。公开榜单仅展示汇总统计。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
+      <label><input type="checkbox" data-report-enabled ${sharing.enabled()?'checked':''}>参与角色平衡统计</label>
+      <small>结算后，通过 Netlify 将随机对局编号、规则版本、胜方和每席的角色、身份、得分和击杀数发送到开发者的私有仓库。公开榜单仅展示汇总统计。关闭后清空待上传记录，已上传的保留。个人战绩照常记录。</small>
       <span role="status" data-report-status></span>
     </details>`;
   }
@@ -2632,7 +2632,7 @@
       ${syncToken ? `<p>进入数据页和对局结算时自动合并。离线时先在本机保存，联网后补传。</p>
         <p>${remembering?'已在此设备记住连接。':'仅本次打开页面期间有效。'}</p>
         <div class="result-links"><button data-disconnect>断开并忘记</button><button data-sync-run>立即同步</button></div>` :
-        `<p>手机和电脑使用同一个 GitHub 账号。连接后会把本机全部已结算战绩与该账号的私有仓库双向合并，包含时间、版本、胜方和各座位的武将、身份、得分和击杀数。</p>
+        `<p>手机和电脑使用同一个 GitHub 账号。连接后会把本机全部已结算战绩与该账号的私有仓库双向合并，包含时间、版本、胜方和各座位的角色、身份、得分和击杀数。</p>
         <ol>
           <li>首次使用时<a href="https://github.com/new?name=onepiecekill-stats&amp;visibility=private" target="_blank" rel="noopener noreferrer">创建仓库</a>，取名 <b>onepiecekill-stats</b>，选 Private 并添加 README。</li>
           <li>为本设备<a href="https://github.com/settings/personal-access-tokens/new?name=Canghai-Sync&amp;contents=write" rel="noopener noreferrer" target="_blank">创建细粒度令牌</a>。选 Only select repositories，只选该战绩仓库，将 Contents 设为 Read and write。</li>
@@ -2730,7 +2730,7 @@
     const options = (key,items)=>Object.entries(items).map(([value,label])=>
       `<option value="${value}" ${String(filters[key])===value?'selected':''}>${label}</option>`).join('');
     archive.innerHTML = `<div class="report-top">
-      <strong>${endpoint ? '武将排行榜' : '个人战绩'}</strong><span>已选 <b id="match-count"></b> 局</span>
+      <strong>${endpoint ? '角色排行榜' : '个人战绩'}</strong><span>已选 <b id="match-count"></b> 局</span>
       <button id="save-report">导出 CSV</button></div>
       ${endpoint?`<div class="report-source" role="group" aria-label="战绩来源">
         <button id="personal" aria-pressed="${!shared}">个人战绩</button>
@@ -2752,7 +2752,7 @@
         </div>
       </details>
       <div class="rank-tabs">${rankButtons()}</div>
-      <div class="rank-head"><span>排名</span><span>武将</span><span class="stat-count">出场</span><span class="stat-count">胜场</span>
+      <div class="rank-head"><span>排名</span><span>角色</span><span class="stat-count">出场</span><span class="stat-count">胜场</span>
         <button data-sort="rate">胜率</button><button data-sort="score">场均<wbr>得分</button><button data-sort="kills">场均<wbr>击杀</button></div>
       <div id="leaders" aria-live="polite"></div>
       ${warning?`<p class="save-warning">${warning}</p>`:''}
@@ -2765,7 +2765,7 @@
         <p>平局计入场次，所有人均不计胜，得 0 分，保留实际击杀数。</p>
         <p>其余情况基础分为 0。分出胜负时，落败方也有击杀加分。击杀数包括误杀其他角色，自身死亡和无来源死亡不计击杀。</p>
       </details>
-      <p class="report-note">导出包含榜上武将的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
+      <p class="report-note">导出包含榜上角色的四种身份战绩。选择「当前规则版」可排除规则或牌库文件更新前的对局。</p>
       ${shared?'<p class="report-note">最近对局按接收时间选取，含托管对局。数据由客户端提交，供平衡调整参考。</p>':
         '<p class="report-note">「全部模式」包含常规、自定义和旧版未标注的对局。托管对局归入我的座位。清除站点数据会清空本机记录。</p>'}
       ${manageSync ? `<div class="sync-bar"><button id="open-sync"><svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9M9 14l3-3 3 3m-3-3v10"/></svg>GitHub 同步</button>
@@ -2826,8 +2826,8 @@
         <span class="rate">${percent({games,wins})}<i style="--rate:${100*wins/games}%"></i></span>
         <span>${mean(entry,'score')}</span><span>${mean(entry,'kills')}</span>
         </button>`).join('') :
-        `<div class="no-games">${icon('history')}<strong>${hasRecords?'暂无符合条件的武将':'还没有已结算的对局'}</strong>
-          <p>${hasRecords?'可切换身份或调整筛选条件。':shared?'还没有收到玩家战绩。':'完成第一局后，八名武将的战绩将在这里显示。'}</p>
+        `<div class="no-games">${icon('history')}<strong>${hasRecords?'暂无符合条件的角色':'还没有已结算的对局'}</strong>
+          <p>${hasRecords?'可切换身份或调整筛选条件。':shared?'还没有收到玩家战绩。':'完成第一局后，八名角色的战绩将在这里显示。'}</p>
           <button class="secondary" data-play>${ongoing()?'继续游戏':'开始游戏'}</button></div>`;
     };
     for (const btn of archive.querySelectorAll('[data-sort]')) btn.onclick = ()=>{
