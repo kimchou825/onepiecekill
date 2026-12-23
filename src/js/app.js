@@ -2436,8 +2436,8 @@
         tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
     ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
-      {name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', faction:'政', baseHp:2, gender:'男',
-        tags:['五老星','天龙人','深海契约','人类','能力者']}
+      {name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', faction:'政', baseHp:3, gender:'男',
+        tags:['五老星','天龙人','深深海契约','人类','能力者']}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
       {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
