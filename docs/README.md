@@ -4,6 +4,7 @@
 
 ## 版本与下载
 
+- **v2.3**　[南子、狂死郎和黑炭大蛇](releases/v2.3.md#生命游行新增三名角色) · [图鉴与梯度榜](releases/v2.3.md#图鉴与梯度榜) · [人机调整](releases/v2.3.md#人机调整) · [离线下载](releases/v2.3.md#离线游玩)
 - **v2.2**　[新角色小紫](releases/v2.2.md#新武将小紫) · [角色调整](releases/v2.2.md#武将调整) · [图鉴与梯度榜](releases/v2.2.md#图鉴与梯度榜) · [规则、人机与修复](releases/v2.2.md#规则手册人机与问题修复) · [网页更新](releases/v2.2.md#发布后网页更新) · [离线下载](releases/v2.2.md#离线游玩)
 - **v2.1**　[新增角色与玩法](releases/v2.1.md#新增武将与玩法) · [技能结算](releases/v2.1.md#武将调整与结算) · [势力、称号与标签](releases/v2.1.md#势力称号与标签) · [图鉴与修复](releases/v2.1.md#图鉴选将与修复)
 - **历史公告**　[v2.0](https://github.com/kimchou825/onepiecekill/releases/tag/v2.0) · [v1.0](https://github.com/kimchou825/onepiecekill/releases/tag/v1.0)

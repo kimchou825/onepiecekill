@@ -1,6 +1,6 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.2 更新公告](docs/releases/v2.2.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.3 更新公告](docs/releases/v2.3.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
@@ -8,13 +8,13 @@
 
 [![第一轮出牌阶段，玩家使用五档路飞担任船长，选中【雷杀】并将乙姬指定为目标](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
-**网页版更新**　[南子](docs/generals/life-parade.md#toko)、[狂死郎](docs/generals/life-parade.md#kyoshiro)和[黑炭大蛇](docs/generals/life-parade.md#orochi)已开放选用。v2.2 原版离线包仍为 40 名可选角色。
+## v2.3 新内容
 
-## v2.2 新内容
+「生命游行」新增 [南子](docs/generals/life-parade.md#toko)、[狂死郎](docs/generals/life-parade.md#kyoshiro)和[黑炭大蛇](docs/generals/life-parade.md#orochi)。南子能用梅花手牌突破距离和次数限制。狂死郎觉醒后获得「黑炭家」标签，若黑炭大蛇担任船长，就会同时失去【八岐】和【大蛇】。
 
-[小紫](docs/generals/life-parade.md#komurasaki)开放选用。她阵亡时会亮出内奸身份，最终胜负和得分仍看真实身份。蒂奇的【背刺】现在能在对手出【闪】前拿牌，战国开局带 1 点护甲，希鲁鲁克救人和顶上战争路飞翻面的规则也有调整。
+角色图鉴支持按能力筛选。综合榜和四张身份榜已按 40,000 局人机模拟更新，覆盖全部 43 名可选角色。
 
-[查看 v2.2 更新公告](docs/releases/v2.2.md) · [查看最新梯度榜](docs/tier-report.md) · [下载 v2.2 离线包](https://github.com/kimchou825/onepiecekill/archive/7fbbc0c282fbcc335a05190d52209beba9a0f9d4.zip)
+[查看 v2.3 更新公告](docs/releases/v2.3.md) · [查看最新梯度榜](docs/tier-report.md) · [下载 v2.3 离线包](https://github.com/kimchou825/onepiecekill/archive/482f013de7553c4030c5e7616e37b742d78240a4.zip)
 
 ## 第一局怎么玩
 
@@ -57,6 +57,7 @@
 
 | 正式版公告 | 离线包 | 打开文件 | 可选角色 |
 | --- | --- | --- | ---: |
+| [v2.3](https://github.com/kimchou825/onepiecekill/releases/tag/v2.3) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/482f013de7553c4030c5e7616e37b742d78240a4.zip) | `onepiecekill-v2.3.html` | 43 |
 | [v2.2](https://github.com/kimchou825/onepiecekill/releases/tag/v2.2) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/7fbbc0c282fbcc335a05190d52209beba9a0f9d4.zip) | `onepiecekill-v2.2.html` | 40 |
 | [v2.1](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d.zip) | `onepiecekill-v2.1.html` | 39 |
 | [v2.0](https://github.com/kimchou825/onepiecekill/releases/tag/v2.0) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/72e3c3e57c10d2f577d155b99ffe6124ea7843f6.zip) | `onepiecekill-v2.0.html` | 32 |
