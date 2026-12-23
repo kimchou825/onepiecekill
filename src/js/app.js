@@ -810,7 +810,7 @@
     const abilities=[...me.skills,...shared];
     $('skills').innerHTML = me.alive ? abilities.filter(name =>
       shared.includes(name) || name==='慈爱' || name==='魅惑' ||
-      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书','时间'].includes(name) || (!['解放','永生'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
+      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书','时间'].includes(name) || (!['解放','永生','霸王'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
@@ -1740,7 +1740,7 @@
       ['操作设置', `
         ${topic('查看牌效与武将',
           '电脑悬停，手机长按明牌可查牌效，松手不会选牌。手机轻点手牌会同时选中并显示牌效。选牌弹窗中点牌预览，点「确认选择」提交。',
-          '点武将立绘查看技能、标签和状态。「见」「武」「霸」分别代表见闻色、武装色和霸王色霸气。点「？」或已标记的身份可修改、清除推测，仅自己可见。技能选人时，点「？」再选「查看武将」可查详情。')}
+          '点武将立绘查看技能、标签和状态。「见」「武」「霸」分别代表见闻色、武装色和霸王色霸气。带「霸」的角色不会因【霸王】翻面。点「？」或已标记的身份可修改、清除推测，仅自己可见。技能选人时，点「？」再选「查看武将」可查详情。')}
         ${topic('取牌与暗牌',
           '他人手牌按原顺序显示牌背，点第几张就选第几张。装备和判定牌通常公开，【寂静】等技能暗置的牌按技能规则显示。')}
         ${topic('托管、暂停与回放',

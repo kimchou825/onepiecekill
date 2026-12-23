@@ -1,6 +1,6 @@
 'use strict';
 
-// 图鉴专用资料，不参与技能判定和战绩规则版本计算。
+// 图鉴与对局共用同一份霸气资料，【霸王】按完整武将名判断翻面范围。
 const HeroProfiles = (() => {
   // 按武将版本核对。空串表示暂未确认，新增武将须逐名登记。
   const haki = {
@@ -71,7 +71,8 @@ const HeroProfiles = (() => {
     ]}
   ];
 
-  return {haki,previewPacks};
+  const hasConquerorHaki = name => !!haki[name]?.includes('霸');
+  return {haki,previewPacks,hasConquerorHaki};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;

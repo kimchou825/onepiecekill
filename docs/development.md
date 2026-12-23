@@ -34,11 +34,11 @@ git diff --check
 | --- | --- |
 | [src/data/generals.json](../src/data/generals.json) | 游戏中可选的武将进入 `active`，改名或移除的旧名保留在 `retired`，供后台核对历史战绩。 |
 | [src/js/hero-qa.js](../src/js/hero-qa.js) | [问答脚本](../scripts/hero-qa.js)读取扩展包文档中的问答，按武将和技能分组。 |
-| [index.html](../index.html) 中的版本信息 | 脚本、样式和武将立绘各自按内容更新缓存版本。战绩筛选使用的规则版本只取决于 `game.js` 和 `deck.js` 的内容。 |
+| [index.html](../index.html) 中的版本信息 | 脚本、样式和武将立绘各自按内容更新缓存版本。战绩筛选使用的规则版本取决于 `game.js`、`deck.js` 及可选武将中的霸王色名单。 |
 
 ## 维护武将资料
 
-- **核对霸气**　按[新增武将约定](../AGENTS.md#新增武将)逐个版本核查，在 [hero-profiles.js](../src/js/hero-profiles.js) 的 `haki` 中登记。测试会检查全部可选和预告武将的完整名称与「见武霸」顺序。只有展示资料变化时，无需改动对局规则。
+- **核对霸气**　按[新增武将约定](../AGENTS.md#新增武将)逐个版本核查，在 [hero-profiles.js](../src/js/hero-profiles.js) 的 `haki` 中登记。测试会检查全部可选和预告武将的完整名称与「见武霸」顺序。【霸王】按「霸」徽章判断翻面范围，见闻色、武装色及预告武将的霸气不影响规则版本。
 - **新增预告**　在 [hero-profiles.js](../src/js/hero-profiles.js) 的 `previewPacks` 中填写资料，在[武将图鉴](generals/README.md#扩展包)和对应扩展包中标明「即将推出」。预告武将不进入对局名单。
 - **开放选用**　在 [game.js](../src/js/game.js) 中实现武将和技能，移除对应预告，补齐测试、图鉴索引和扩展包文档。检查入口页中的名单与开放状态。改名时同步检查 [stats.js](../src/js/stats.js) 中的旧名合并规则和[后台名单](community.md#改名与预告)。
 - **调整技能或属性**　同步修改扩展包中的原文、相关问答和测试。按[项目约定](../AGENTS.md#武将调整记录)在 [hero-history.js](../src/js/hero-history.js) 中记录调整，按北京时间合并同一武将当天的改动。

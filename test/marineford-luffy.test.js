@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,bot,generals}=require('../src/js/game');
+const {Game,bot,generals,skills}=require('../src/js/game');
 
 const name='蒙奇·D·路飞【顶上战争】';
 const card=(name='攻')=>({name,rank:'7',suit:'♥'});
@@ -35,6 +35,7 @@ test('答案回答路飞保留独立立绘、技能和战绩名，船长加一�
     [name,'草帽小子','答案回答','贼',4,4,'史诗','打']);
   assert.deepEqual(p.tags,['超新星','人类','草帽一伙','能力者']);
   assert.deepEqual(p.skills,['援兄','霸王']);
+  assert.match(skills.霸王,/^限定技/);
   assert.equal(table('主')[1].hp,5);
   const versions=generals.filter(t=>t.name.startsWith('蒙奇·D·路飞'));
   assert.equal(new Set(versions.map(t=>t.portrait)).size,3);
@@ -133,7 +134,7 @@ function rescue(r) {
 }
 
 test('霸王可弃手牌和装备，救援优先于求桃，翻面可翻回并遵守佛陀和休整',()=>{
-  const [g,p,a,t,b,c,d]=table();
+  const [g,p,a,t,b,c,d,whitebeard]=table();
   p.hand=[card()];p.gear=[card('青釭剑')];
   t.hp=1;
   b.faceDown=true;
@@ -149,7 +150,9 @@ test('霸王可弃手牌和装备，救援优先于求桃，翻面可翻回并�
   assert.ok(a.faceDown && !b.faceDown && !c.faceDown && !d.faceDown);
   assert.equal(g.discard.length,2);
   assert.equal(g.hurtThisTurn.has(p),false);
-  assert.equal(g.log.filter(e=>e.text.includes('霸王') && e.text.includes('翻面')).length,4);
+  assert.equal(whitebeard.name,'爱德华·纽盖特');
+  assert.equal(whitebeard.faceDown,false);
+  assert.equal(g.log.filter(e=>e.text.includes('霸王') && e.text.includes('翻面')).length,3);
 });
 
 test('霸王仅对其他角色发动，背面朝上或牌数不足不可用，正面朝上可放弃',()=>{
@@ -174,6 +177,7 @@ test('霸王仅对其他角色发动，背面朝上或牌数不足不可用，�
     return r.need==='药' ? r.options[0] : null;
   });
   assert.deepEqual(steps,['霸王','药']);
+  assert.ok(!p.used.has('霸王'));
   assert.equal(p.hp,4);
   assert.equal(t.hp,1);
   assert.ok(!a.faceDown);
@@ -201,16 +205,49 @@ test('霸王只回复一点，负体力仍需救援，布蕾可使有镜角色�
   assert.equal(t.hp,1);
 });
 
-test('霸王没有回合次数上限，第二次翻面会把第一次翻过去的角色翻回来',()=>{
-  const [g,p,a,t]=table();
+test('霸王全局限一次，下一回合即使有足够手牌也不能再救另一人',()=>{
+  const [g,p,a,t,b]=table();
   p.hand=Array.from({length:4},()=>card());
-  for (let i=0;i<2;i++) {
-    t.hp=0;
-    run(g.dying(t,a),rescue);
-    assert.equal(a.faceDown,i===0);
-    assert.equal(t.hp,1);
-  }
-  assert.equal(p.hp,2);
+  t.hp=0;
+  run(g.dying(t,a),rescue);
+  assert.ok(p.used.has('霸王') && a.faceDown);
+  assert.equal(t.hp,1);
+  const no=()=>assert.fail('不应再次询问霸王');
+  b.hp=0;
+  run(g.offerConqueror(b),no);
+  g.resetTurn();
+  run(g.offerConqueror(b),no);
+  assert.deepEqual([p.hp,p.hand.length,b.hp,a.faceDown],[3,2,0,true]);
+});
+
+test('霸王可救有霸王色的角色，其他带霸徽章者无论正反面都保持朝向',()=>{
+  const [g,p,a,t,b,c,d]=table();
+  p.hand=[card(),card()];
+  t.name='艾斯【少年】';
+  t.hp=0;
+  a.name='蒙奇·D·路飞';
+  b.name='蒙奇·D·卡普';
+  b.faceDown=true;
+  c.name='马歇尔·D·蒂奇';
+  d.name='蒙奇·D·路飞【五档】';
+  run(g.dying(t,a),rescue);
+  assert.equal(t.hp,1);
+  assert.deepEqual([t,a,b,c,d].map(x=>x.faceDown),[false,false,true,true,false]);
+});
+
+test('霸王先排除霸王色，只有一个翻面目标时不询问反射',()=>{
+  const [g,p,mirror,t,...others]=table();
+  p.hand=[card(),card()];
+  t.hp=0;
+  mirror.skills=['镜世','反射'];
+  mirror.mirror=true;
+  const names=['光月御田','波特卡斯·D·艾斯','蒙奇·D·卡普','爱德华·纽盖特','蒙奇·D·路飞'];
+  others.forEach((x,i)=>x.name=names[i]);
+  run(g.offerConqueror(t),r=>{
+    assert.notEqual(r.title,'反射');
+    return rescue(r);
+  });
+  assert.ok(mirror.faceDown && others.every(x=>!x.faceDown));
 });
 
 test('援兄重复获牌不叠加，每次伤害均减一，回合结束清除',()=>{
@@ -234,6 +271,9 @@ test('霸王选择弃牌时取消不扣体力、不救援、不翻面',()=>{
   run(g.offerConqueror(t),r=>r.type==='multi'?null:'发动');
   assert.deepEqual([p.hp,p.hand.length,t.hp,a.faceDown],[4,2,0,false]);
   assert.equal(g.discard.length,0);
+  assert.ok(!p.used.has('霸王'));
+  run(g.offerConqueror(t),rescue);
+  assert.ok(p.used.has('霸王') && t.hp===1);
 });
 
 test('霸王一血先弃两张，路飞因此阵亡后仍救人和翻面',()=>{

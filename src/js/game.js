@@ -45,7 +45,7 @@ const ZhuLu = (() => {
     震慑:'锁定技，你的手牌上限永远为3。',
     父爱:'船长技，当你进入濒死状态时，你可以令一名标签含“白胡子海贼团”的其他角色回复一点体力。当标签含“白胡子海贼团”的其他角色进入濒死状态时，你可以失去一点体力，令其回复一点体力。',
     援兄:'当你于回合外获得手牌后，你于当前回合受到的伤害-1。若此回合你没有受到伤害，回合结束时，你可以将你手牌的一半（向下取整）交给一名其他角色。若此时对方体力值为全场最低，其回复一点体力。若此时你的手牌数为全场最少，你摸一张牌。',
-    霸王:'锁定技，当场上有其他角色陷入濒死状态时，若你此时正面朝上，你可以弃置两张牌并失去一点体力，然后令其回复一点体力。若如此做，你令场上除该角色和你以外的所有角色翻面。',
+    霸王:'限定技，当场上有其他角色陷入濒死状态时，若你此时正面朝上，你可以弃置两张牌并失去一点体力，然后令其回复一点体力。若如此做，你令场上除该角色和你以外的所有没有“霸王色”的角色翻面。',
     指梦:'出牌阶段开始时，你可以声明一个点数，其他角色可以各弃置一张点数与声明点数相同的手牌，然后摸一张牌。若有人如此做，你视为使用一张【酒】。若恰好有两名角色如此做，你可以弃置一张牌，令你和这两名角色各摸一张牌。',
     存金:'锁定技，你于自己的摸牌阶段外获得的手牌须正面朝上置于武将牌上。每回合限一次，你可以将其中一张牌当作【酒】使用，或如手牌般使用或打出。',
     侠盗:'每回合限一次，当其他角色于其回合外获得手牌时，你可以弃置一张牌，视为对其使用一张无距离限制的【顺手牵羊】。',
@@ -380,6 +380,7 @@ const ZhuLu = (() => {
   const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
   const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人','动物']);
   const species = p => p.tags.find(tag=>speciesTags.has(tag));
+  const { hasConquerorHaki } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const equipmentSlots = Object.freeze(['武器','防具','进攻船','防御船','宝具']);
   const isShip = c => ['进攻船','防御船'].includes(cards[c.name].slot);
@@ -2887,7 +2888,7 @@ const ZhuLu = (() => {
 
     *offerConqueror(target) {
       if (this.winner || target.resting || !target.alive || target.hp>0) return;
-      const p=this.living.find(t=>t!==target && t.skills.includes('霸王'));
+      const p=this.living.find(t=>t!==target && t.skills.includes('霸王') && !t.used.has('霸王'));
       if (!p || p.hp<=0 || p.faceDown) return;
       const pool=[...p.hand,...p.gear];
       if (pool.length<2) return;
@@ -2896,11 +2897,12 @@ const ZhuLu = (() => {
       const safe=p.hp>1 || (keep && !suggested.includes(keep));
       const worth=threat(this,p,target)<0 && (target.hp===0 || target===this.lord) &&
         (safe || (p.role==='忠' && target===this.lord));
-      const prompt=target.name+'濒死。是否弃置两张牌，再失去 1 点体力，令其回复 1 点体力，再令除你和其以外的所有角色翻面？';
+      const prompt=target.name+'濒死。是否发动限定技【霸王】，弃置两张牌并失去 1 点体力，令其回复 1 点体力？除你和该角色外，所有没有“霸王色”的角色将翻面。';
       if (!(yield* this.confirm(p,'霸王',prompt,worth))) return;
       const pay=yield* this.chooseMany(p,'霸王','弃置两张手牌或装备牌，再失去 1 点体力，救援'+target.name+'。',
         pool,2,suggested,true);
       if (pay.length!==2) return;
+      p.used.add('霸王');
       yield* this.drop(p,pay,{message:p.name+' 发动【霸王】，弃置两张牌'});
       // Resolve nested dying first. Once paid, the rescue survives the rescuer's death.
       if (p.alive && !this.winner) yield* this.loseHp(p,1,'霸王');
@@ -2908,7 +2910,7 @@ const ZhuLu = (() => {
       this.signal(p,target,true);
       yield* this.heal(target,p,target.name+' 因【霸王】回复 1 点体力');
       if (this.winner) return;
-      const seats=this.skillRecipients(p,this.order(this.active)).filter(t=>t!==p && t!==target);
+      const seats=this.skillRecipients(p,this.order(this.active)).filter(t=>t!==p && t!==target && !hasConquerorHaki(t.name));
       const exempt=yield* this.reflected(p,'霸王',seats,t=>t.faceDown);
       for (const t of seats) {
         if (!exempt.includes(t)) yield* this.flipBySkill(t,'霸王');

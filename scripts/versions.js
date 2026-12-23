@@ -16,9 +16,12 @@ function versionAssets(html) {
     if (/^[a-z0-9_-]+\.(jpe?g|png|webp)$/i.test(name)) portraits[name] = fileVersion('assets/generals/'+name);
   }
   html = html.replace(/(id="portrait-versions">)[^<]*/, (_, prefix) => prefix + JSON.stringify(portraits));
-  // Only the rules and deck determine comparability across UI releases.
+  // Of the profile data, only playable heroes’ 霸王色 affects game rules.
   const rules = createHash('sha256');
   for (const file of ['src/js/game.js','src/js/deck.js']) rules.update(fs.readFileSync(path.join(root,file)));
+  const {hasConquerorHaki} = require('../src/js/hero-profiles');
+  const names = require('../src/js/game').generals.map(h=>h.name).filter(hasConquerorHaki);
+  rules.update(JSON.stringify(names));
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rules.digest('hex').slice(0,12)}"`);
   return html.replace(localAsset, (_, prefix, file) => {
     return prefix + file + '?v=' + fileVersion(file) + '"';
