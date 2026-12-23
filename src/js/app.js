@@ -2448,7 +2448,12 @@
       <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
         ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select>
       <select id="tag-filter" aria-label="标签"><option value="">全部标签</option>
-        ${tags.map(tag=>`<option>${tag}</option>`).join('')}</select></div>
+        ${tags.map(tag=>`<option>${tag}</option>`).join('')}</select>
+      <select id="haki-filter" aria-label="霸气"><option value="">全部霸气</option>
+        ${Object.entries(hakiTypes).map(([mark,type])=>`<option value="${mark}">${type.name}</option>`).join('')}
+        <option value="见武霸">三色齐全</option>
+        <option value="any">已标霸气</option><option value="none">未标霸气</option>
+      </select></div>
       <button id="open-changes">${icon('history')}武将调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       <div id="hero-packs">
@@ -2460,36 +2465,42 @@
       <div id="hero-results" hidden>
         <div class="result-tools"><span role="status"></span><button id="clear-filters">清空条件</button></div>
         <div class="hero-picker pack-preview"></div>
-        <p id="no-heroes" hidden>未找到匹配的角色，请调整关键词、势力或标签。</p>
+        <p id="no-heroes" hidden>未找到匹配的角色，请调整关键词或筛选条件。</p>
       </div>`;
-    const search = $('hero-search'), camp = $('faction-filter'), tag = $('tag-filter');
+    const search = $('hero-search'), camp = $('faction-filter'), tag = $('tag-filter'), power = $('haki-filter');
     const groups = $('hero-packs'), results = $('hero-results');
     // Reuse cards across views and keep each pack's expanded state.
     const cards = Array.from(groups.querySelectorAll('button'),button=>{
       const h = libraryHeroes.get(button.dataset.hero || button.dataset.preview);
       const status = h.preview ? '即将推出 可选角色预告' : '';
-      const powers = [...(haki[h.name] || '')].map(mark=>hakiTypes[mark].name+'霸气');
+      const marks = haki[h.name] || '';
+      const powers = [...marks].map(mark=>hakiTypes[mark].name+'霸气');
       const keywords = [h.name,h.alias,h.pack,h.ability,status,...powers,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags];
-      return {button,grid:button.parentElement,h,text:keywords.join(' ').toLowerCase()};
+      return {button,grid:button.parentElement,h,marks,text:keywords.join(' ').toLowerCase()};
     });
+    const matchesHaki = marks=>{
+      if (power.value==='any') return !!marks;
+      if (power.value==='none') return !marks;
+      return !power.value || marks.includes(power.value);
+    };
     const filter = ()=>{
       const query = search.value.trim().toLowerCase();
-      groups.hidden = !!(query || camp.value || tag.value);
+      groups.hidden = !!(query || camp.value || tag.value || power.value);
       results.hidden = !groups.hidden;
       if (results.hidden) {
         for (const {grid,button} of cards) grid.append(button);
         return;
       }
-      const matches = cards.filter(({h,text})=>text.includes(query) &&
+      const matches = cards.filter(({h,marks,text})=>text.includes(query) && matchesHaki(marks) &&
         (!camp.value || h.faction===camp.value) && (!tag.value || h.tags.includes(tag.value)));
       results.querySelector('.hero-picker').replaceChildren(...matches.map(c=>c.button));
       results.querySelector('[role="status"]').textContent = `共 ${matches.length} 名武将`;
       $('no-heroes').hidden = matches.length>0;
     };
     $('open-changes').onclick = ()=>showChanges();
-    search.oninput = camp.onchange = tag.onchange = filter;
+    search.oninput = camp.onchange = tag.onchange = power.onchange = filter;
     $('clear-filters').onclick = ()=>{
-      search.value = camp.value = tag.value = '';
+      search.value = camp.value = tag.value = power.value = '';
       filter();
     };
   }
