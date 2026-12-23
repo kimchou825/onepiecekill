@@ -50,7 +50,7 @@ const ZhuLu = (() => {
     侠盗:'每回合限一次，当其他角色于其回合外获得手牌时，你可以弃置一张牌，视为对其使用一张无距离限制的【顺手牵羊】。',
     暗水:'锁定技，当你使用【杀】指定目标后，若对方有“能力者”标签，令其所有技能失效直至回合结束，当你受到【杀】的伤害时，若伤害来源的属性为“特”且与你的距离为1，则此【杀】伤害-1。',
     不眠:'锁定技，你不能成为【乐不思蜀】、【兵粮寸断】的目标。',
-    背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张【杀】，若此【杀】命中，你可以获得其区域内的一张牌。',
+    背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张【杀】，并获得其区域内的一张牌。',
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，你可以令该角色摸一张牌。若其装备区里有装备，你可以在其摸牌前弃置其中一张牌。',
@@ -3256,7 +3256,7 @@ const ZhuLu = (() => {
       const pool=[...p.hand,...p.gear];
       if (!pool.length) return;
       const best=backstabCost(this,p,t,pool);
-      const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用【杀】？';
+      const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用【杀】并在其响应前获得其区域内的一张牌？';
       if (!(yield* this.confirm(p,'背刺',prompt,!!best))) return;
       const cost=yield* this.choose(p,'背刺','弃置一张手牌或装备牌，对'+t.name+'使用【杀】。',pool,best,true);
       if (!cost) return;
@@ -3266,16 +3266,6 @@ const ZhuLu = (() => {
       if (this.winner || !p.alive || !this.canTarget(p,t,'攻')) return;
       yield this.event(p.name+' 因【背刺】对'+t.name+'使用「杀」',t,null,attackCue(p,[t],'攻'));
       yield* this.attackTargets(p,[t],'攻',this.attackPower(p),{name:'攻',backstab:true});
-    }
-
-    *backstabLoot(p,t) {
-      if (!p.alive || !t.alive || this.winner) return;
-      const visible=[...t.gear,...t.delays].filter(c=>!c.writing);
-      if (!t.hand.length && !visible.length) return;
-      const best=removals(this,p,t,visible,t.hand.length)[0];
-      if (yield* this.confirm(p,'背刺','【杀】命中，是否获得'+t.name+'区域内的一张牌？',best.score>0)) {
-        yield* this.take(p,t,'背刺');
-      }
     }
 
     *offerFruit(p,t) {
@@ -4043,10 +4033,6 @@ const ZhuLu = (() => {
         if (card.misledBy.alive && !this.winner) yield* this.drawCards(card.misledBy,1,'蒙士');
         if (!q.alive || this.winner) return;
       }
-      if (card?.backstab) {
-        yield* this.backstabLoot(p,q);
-        if (!q.alive || this.winner) return;
-      }
       if (has(p,'古锭刀') && !q.hand.length) n++;
       const dealt = yield* this.damage(q,p,n,element,{ignore,ice:has(p,'寒冰剑'),bow:has(p,'麒麟弓'),slash:true,redirected,misled:!!card?.misledBy,soleCard:soleTarget && name});
       if (!dealt) return;
@@ -4183,6 +4169,11 @@ const ZhuLu = (() => {
           t.skills=[];
           yield this.event(p.name+' 发动【暗水】，'+t.name+'的所有技能失效直到本回合结束',t,null,{kind:'status',label:'暗水'});
         }
+      }
+      if (card?.backstab) {
+        const target=targets[0];
+        yield* this.take(p,target,'背刺');
+        if (!target.alive || this.winner) return false;
       }
       const appeal=targets.length===1 && !exempt.includes(targets[0]) &&
         (yield* this.offerAppeal(targets[0],p,name));

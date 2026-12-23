@@ -153,7 +153,7 @@ test('背刺能在自己或他人回合发动，每轮每人一次，拒绝不�
   assert.equal(t.hp,2);
 });
 
-test('背刺弃装备，命中先取判定牌，再由藏子防止伤害',()=>{
+test('背刺弃装备，先取判定牌，再由藏子防止伤害',()=>{
   const [g,p,t]=setup();
   const cost=card('青釭剑'),delay=card('围城'),gear=card('诸葛连弩');
   p.gear=[cost]; t.gear=[gear]; t.delays=[delay]; t.skills=['藏子'];
@@ -173,21 +173,56 @@ test('背刺弃装备，命中先取判定牌，再由藏子防止伤害',()=>{
   assert.ok(g.discard.includes(cost) && g.discard.includes(delay));
 });
 
-test('背刺触发暗水，闪避时不能拿牌，空手无装备不能发动',()=>{
+test('背刺先触发暗水再取牌，随后被闪避也保留所获的牌，空手无装备不能发动',()=>{
   const [g,p,t]=setup();
   t.tags.push('能力者'); t.skills=['感化'];
   run(g.drawCards(t,1),noStab);
-  p.hand=[card()]; t.hand=[card('闪')];
-  let asks=0;
+  const dodge=card('闪'),gain=card('酒');
+  p.hand=[card()]; t.hand=[dodge]; g.pile.push(gain);
+  const order=[];
   run(g.drawCards(t,1),req=>{
-    if(req.title==='背刺' && req.options[0]==='发动') asks++;
-    if(req.need==='闪') {assert.deepEqual(t.skills,[]);return t.hand[0];}
-    assert.notEqual(req.type,'take');
+    if(req.type==='take') {
+      assert.deepEqual(t.skills,[]);
+      assert.equal(req.optional,false);
+      order.push('取牌');
+      return {handIndex:1};
+    }
+    if(req.need==='闪') {
+      assert.deepEqual(p.hand,[gain]);
+      order.push('闪');
+      return dodge;
+    }
     return stab(req);
   });
-  assert.equal(asks,1);
-  assert.deepEqual([p.hand.length,t.hp],[0,4]);
+  assert.deepEqual(order,['取牌','闪']);
+  assert.deepEqual(p.hand,[gain]);
+  assert.equal(t.hp,4);
   assert.equal(t.backstabRound,g.round);
+});
+
+test('背刺拿走唯一的闪后无法再出闪，命中也不重复拿牌',()=>{
+  const [g,p,t]=setup();
+  const dodge=card('闪'),gain=card('酒');
+  p.hand=[card()]; t.hand=[dodge]; g.pile.push(gain);
+  run(g.drawCards(t,1),req=>{
+    assert.notEqual(req.need,'闪');
+    return stab(req);
+  });
+  assert.deepEqual(p.hand,[dodge]);
+  assert.deepEqual(t.hand,[gain]);
+  assert.equal(t.hp,3);
+});
+
+test('背刺先获得八卦阵，对方不能再用它判闪',()=>{
+  const [g,p,t]=setup();
+  const shield=card('八卦阵');
+  p.hand=[card()]; t.gear=[shield];
+  run(g.drawCards(t,1),req=>{
+    assert.notEqual(req.title,'八卦阵');
+    return req.type==='take' ? shield : stab(req);
+  });
+  assert.deepEqual(p.hand,[shield]);
+  assert.equal(t.hp,3);
 });
 
 test('背刺从手牌原始位置拿牌，不能选择武将牌上的牌',()=>{
@@ -223,10 +258,9 @@ test('推心置腹取牌被插入背刺后，按尚有的手牌数交还',()=>{
 test('夺果结算中被背刺封技，新获得的火拳直到回合结束才生效',()=>{
   const [g,p,sabo,t]=setup();
   g.active=sabo; sabo.tags.push('能力者'); sabo.skills=['夺果'];
-  p.hand=[card()]; t.hand=[card('酒')];
+  p.hand=[card()]; sabo.hand=[card()]; t.hand=[card('酒')];
   run(g.offerFruit(sabo,t),req=>{
     if(req.type==='take') return {handIndex:0};
-    if(req.title==='背刺' && req.reason?.includes('命中')) return null;
     if(req.title==='夺果' || req.title==='背刺') return req.options[0];
     return null;
   });
@@ -234,6 +268,17 @@ test('夺果结算中被背刺封技，新获得的火拳直到回合结束才�
   assert.deepEqual(sabo.skills,[]);
   g.resetTurn();
   assert.deepEqual(sabo.skills,['夺果','火拳']);
+});
+
+test('背刺取走夺果刚获得的牌，萨博不能用该牌获得火拳',()=>{
+  const [g,p,sabo,t]=setup();
+  g.active=sabo; sabo.tags.push('能力者'); sabo.skills=['夺果'];
+  const wine=card('酒');
+  p.hand=[card()]; t.hand=[wine];
+  run(g.offerFruit(sabo,t),req=>req.title==='夺果' ? req.options[0] : stab(req));
+  assert.deepEqual(p.hand,[wine]);
+  g.resetTurn();
+  assert.deepEqual(sabo.skills,['夺果']);
 });
 
 test('人机背刺根据公开行动判断敌友，放过身份未明者，保留本轮机会',()=>{
