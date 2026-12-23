@@ -48,18 +48,19 @@ test('小紫保留隐藏身份的标签，魅惑只选男性，取消不消耗�
   assert.ok(g.skillTargets(p,'魅惑').includes(t));
 });
 
-test('魅惑可交回原牌和装备，按回赠后的手牌与上限比较，手牌仍不足时流失体力',()=>{
+test('魅惑可交回原牌和装备，按回赠后的手牌与上限比较，刚好等于上限仍流失体力',()=>{
   for (const enough of [true,false]) {
     const [g,p,t]=table();
     p.hp=1;
     const gift=card(),weapon=card('青釭剑'),delay=card('断粮');
-    t.gear=[weapon];t.delays=[delay];p.hand=[gift,card()];
+    t.gear=[weapon];t.delays=[delay];p.hand=[gift,card(),card()];
     run(g.activate(p,'魅惑',t),s=>{
       if (s.p===p) return gift;
       assert.deepEqual(s.options,[gift,weapon]);
+      assert.match(s.reason,/至少 2 张/);
       return enough ? [gift,weapon] : [gift];
     });
-    assert.equal(p.hand.length,enough ? 3 : 2);
+    assert.equal(p.hand.length,enough ? 4 : 3);
     assert.equal(t.hp,enough ? 5 : 4);
     assert.ok(!g.hurtThisTurn.has(t));
     assert.deepEqual(t.delays,[delay]);
@@ -67,11 +68,50 @@ test('魅惑可交回原牌和装备，按回赠后的手牌与上限比较，�
   }
 });
 
-test('魅惑初次交牌后已达上限，拒绝回赠不失去体力',()=>{
-  const [g,p,t]=table();
-  p.hand=[card(),card(),card(),card()];
-  run(g.activate(p,'魅惑',t),s=>s.p===p ? s.options[0] : null);
-  assert.equal(t.hp,5);
+test('魅惑拒绝回赠时仅手牌数超过上限才安全，船长按 4 点上限计算',()=>{
+  for (const role of ['反','主']) for (const extra of [0,1]) {
+    const [g,p,t]=table(role);
+    assert.equal(p.max,role==='主' ? 4 : 3);
+    p.hand=Array.from({length:p.max+1+extra},()=>card());
+    run(g.activate(p,'魅惑',t),s=>s.p===p ? s.options[0] : null);
+    assert.equal(p.hand.length,p.max+extra);
+    assert.equal(t.hp,extra ? 5 : 4);
+  }
+});
+
+test('花魁先摸牌，仅有刚摸到的一张时也能保留或弃置，放弃后本回合不再触发',()=>{
+  for (const keep of [true,false]) {
+    const [g,p]=table();
+    const wine=card('酒','♣'),drawn=g.pile.at(-1);
+    p.hand=[wine];
+    let prompts=0;
+    run(g.play(p,wine,[]),s=>{
+      prompts++;
+      assert.equal(s.title,'花魁');
+      assert.ok(s.optional);
+      assert.deepEqual(s.options,[drawn]);
+      return keep ? null : [drawn];
+    });
+    assert.equal(prompts,1);
+    assert.deepEqual(p.hand,keep ? [drawn] : []);
+    assert.equal(g.discard.includes(drawn),!keep);
+    const second=card('酒','♣');
+    p.hand.push(second);
+    run(g.play(p,second,[]),()=>assert.fail('本回合不能再次询问'));
+    assert.equal(g.pile.length,19);
+  }
+});
+
+test('花魁人机保留有用手牌，装备折戟时优先弃掉折戟',()=>{
+  for (const equipped of [false,true]) {
+    const [g,p]=table();
+    const wine=card('酒','♣'),weapon=card('折戟');
+    p.hand=[wine,card('闪')];
+    if (equipped) p.gear=[weapon];
+    run(g.play(p,wine,[]),s=>bot(g,s));
+    assert.equal(p.hand.length,2);
+    assert.equal(g.discard.includes(weapon),equipped);
+  }
 });
 
 test('花魁无视距离和次数，梅花杀与酒不占额度，首次使用可弃装备，额外出牌阶段不重置',()=>{
@@ -135,6 +175,7 @@ test('伪装只改变亮明身份与击杀奖惩，反贼阵亡无摸牌奖励�
     killer.gear=[weapon];killer.hand=[card(),card(),keep];killer.delays=[delay];
     const log=run(g.die(p,killer),s=>{
       assert.equal(s.title,'伪装');
+      assert.equal(s.optional,false);
       assert.equal(s.count,3);
       return [weapon,...killer.hand.slice(0,2)];
     });
@@ -183,8 +224,8 @@ test('人机优先向缺少回赠资源的男性敌人发动魅惑，目标能�
   const move=bot(g,{type:'play',p});
   assert.equal(move.skill,'魅惑');
   assert.equal(move.target,t);
-  t.hand=[card('攻')];
+  t.hand=[card('攻'),card('闪')];
   run(g.activate(p,move.skill,t),s=>bot(g,s));
   assert.equal(t.hp,1);
-  assert.equal(p.hand.length,3);
+  assert.equal(p.hand.length,4);
 });

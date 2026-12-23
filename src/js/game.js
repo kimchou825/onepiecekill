@@ -28,8 +28,8 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
   };
   const skills = {
-    魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数少于体力上限，则其失去一点体力。',
-    花魁:'锁定技，你使用♣手牌没有距离和次数限制。每回合你首次使用♣手牌时，你摸一张牌，然后弃置一张牌。',
+    魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数不大于体力上限，则其失去一点体力。',
+    花魁:'锁定技，你使用♣手牌没有距离和次数限制。每回合你首次使用♣手牌时，你摸一张牌，然后你可以弃置一张牌。',
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
     收容:'其他角色的出牌阶段限一次，其可以交给你至多三张手牌，然后其可以摸等量的牌。你的手牌视为任意点数（拼点时除外）。',
     慈爱:'出牌阶段限一次，你可以将三张手牌分别赠予三名其他角色各一张。若如此做，本回合你的攻击范围变为3。',
@@ -1484,10 +1484,10 @@ const ZhuLu = (() => {
       yield* this.giveCard(p,t,give,'魅惑');
       if (!p.alive || !t.alive || this.winner) return;
       const pool=this.transferable(t);
-      const need=Math.max(0,p.max-p.hand.length);
+      const need=Math.max(0,p.max+1-p.hand.length);
       if (pool.length) {
-        const reason='可交给'+p.name+'至少一张手牌或装备牌。'+(need ?
-          '还差 '+need+' 张手牌达到其体力上限，若结算时仍不足，你失去 1 点体力。' : '其手牌已达到体力上限。');
+        const reason='你可以交给'+p.name+'手牌或装备牌。'+(need ?
+          '需交回至少 '+need+' 张使其手牌数超过体力上限，否则你失去 1 点体力。' : '其手牌数已超过体力上限。');
         const back=yield* this.chooseMany(t,'魅惑',reason,pool,pool.length,charmReturn(this,t,p,pool,need),true,1);
         if (back.length) {
           // Move the whole batch before any equipment loss or hand-gain triggers.
@@ -1503,7 +1503,7 @@ const ZhuLu = (() => {
           }
         }
       }
-      if (p.alive && t.alive && !this.winner && p.hand.length<p.max) yield* this.loseHp(t,1,'魅惑');
+      if (p.alive && t.alive && !this.winner && p.hand.length<=p.max) yield* this.loseHp(t,1,'魅惑');
     }
 
     sharedOwner(giver,skill) {
@@ -2384,11 +2384,13 @@ const ZhuLu = (() => {
       }
       return false;
     }
-    *discardForSkill(p,skill,n) {
+    *discardForSkill(p,skill,n,optional=false) {
       const pool=[...p.hand,...p.gear];
       if (!p.alive || this.winner || !pool.length) return;
-      const chosen=pool.length<=n ? pool : yield* this.chooseMany(p,skill,
-        '弃置 '+n+' 张牌，可选手牌或装备牌。',pool,n,pool.slice().sort(byCost(this,p)).slice(0,n));
+      const chosen=!optional && pool.length<=n ? pool : yield* this.chooseMany(p,skill,
+        (optional ? '你可以' : '')+'弃置 '+n+' 张牌，可选手牌或装备牌。',pool,n,
+        optional ? null : pool.slice().sort(byCost(this,p)).slice(0,n),optional);
+      if (!chosen.length) return;
       yield* this.drop(p,chosen,{message:p.name+' 因【'+skill+'】弃置 '+chosen.length+' 张牌'});
     }
 
@@ -2397,7 +2399,7 @@ const ZhuLu = (() => {
       if (use && !p.oiranUsed && this.oiranCard(p,card,fromHand)) {
         p.oiranUsed=true;
         yield* this.drawCards(p,1,'花魁');
-        yield* this.discardForSkill(p,'花魁',1);
+        yield* this.discardForSkill(p,'花魁',1,true);
       }
       if (use && fromHand && p.skills.includes('魂汲') && this.suit(p,card)==='♥') {
         p.soulMarks++;
@@ -5627,6 +5629,18 @@ const ZhuLu = (() => {
     return score;
   }
 
+  function oiranDiscard(g,p) {
+    const bad=p.gear.filter(c=>loss(g,p,p,c)<0);
+    if (bad.length) return [cheap(g,p,bad)];
+    // Keep a card to give away and preserve useful attacks and tricks.
+    if (g.active!==p || g.phase!=='出牌' || p.hand.length<2 || p.hand.length>p.max+1 ||
+        !g.skillTargets(p,'魅惑').some(t=>threat(g,p,t)>0)) return null;
+    const keep=['整军','夺粮','拆营','单挑','围城','伏兵'];
+    const spare=p.hand.filter(c=>value(g,p,c)<=1 && !cards[c.name].attack && !keep.includes(c.name));
+    const cost=cheap(g,p,spare);
+    return cost && p.hand.some(c=>c!==cost && value(g,p,c)<=3) ? [cost] : null;
+  }
+
   function charmReturn(g,t,p,pool,need) {
     const sorted=pool.slice().sort(byTransfer(g,t,p));
     const ally=threat(g,t,p)<0;
@@ -5641,6 +5655,7 @@ const ZhuLu = (() => {
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
+    if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
       const friendly = threat(g,p,other) < 0;
@@ -5958,8 +5973,8 @@ const ZhuLu = (() => {
       }
     }
     if (!best && p.skills.includes('魅惑')) {
-      const candidates=g.skillTargets(p,'魅惑').filter(t=>threat(g,p,t)>0 && p.hand.length<=p.max);
-      const deficit=p.max-p.hand.length; // The recipient can return the original gift.
+      const candidates=g.skillTargets(p,'魅惑').filter(t=>threat(g,p,t)>0 && p.hand.length<=p.max+1);
+      const deficit=p.max+1-p.hand.length; // The recipient can return the original gift.
       const priority=t=>threat(g,p,t)+(t.hp===1 ? 5 : 0)+(t.hand.length+t.gear.length<deficit ? 3 : 0);
       const target=candidates.sort((a,b)=>priority(b)-priority(a))[0];
       if (target && p.hand.some(c=>transferCost(g,p,target,c)<=(target.hp===1 ? 5 : 3))) return {skill:'魅惑',target};

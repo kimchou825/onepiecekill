@@ -1261,9 +1261,10 @@
   }
   function showMulti() {
     const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : me.fortress.includes(c) ? '坚城' : ''));
+    const decline=step.title==='花魁' ? '不弃牌' : '取消';
     modal(step.title,`${cardHeading(step.reason)}
       <div class="share-cards">${choices.join('')}</div>
-      <div class="share-actions">${step.optional ? '<button data-decline>取消</button>' : ''}<button data-confirm></button></div>`,true);
+      <div class="share-actions">${step.optional ? `<button data-decline>${decline}</button>` : ''}<button data-confirm></button></div>`,true);
     bindMulti(step.options,step.min,step.count);
   }
   // Keep indices across a minimized dialog, including anonymous hand backs.
