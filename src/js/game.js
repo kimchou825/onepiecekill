@@ -28,6 +28,9 @@ const ZhuLu = (() => {
   };
   const skills = {
     魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数不大于体力上限，则其失去一点体力。',
+    附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
+    卧薪:'每回合限一次，出牌阶段，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
+    狂死:'每回合限一次，出牌阶段，你可以将一张手牌交给攻击范围内的任意一名玩家视为对其使用一张【杀】，此【杀】无次数限制。当其他玩家需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
     花童:'锁定技，你使用花色的♣的手牌没有距离和次数的限制。',
     花魁:'锁定技，你使用♣手牌没有距离和次数限制。每回合你首次使用♣手牌时，你摸一张牌，然后你可以弃置一张牌。',
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
@@ -379,6 +382,12 @@ const ZhuLu = (() => {
     pack:'生命游行', faction:'民', baseHp:4, gender:'女',
     tags:['和之国','SMILE','人类'], ability:'知', rarity:'普通', skills:['爆笑','花童']
   });
+  generals.push({
+    name:'狂死郎', alias:'睡眠狂死郎', portrait:'assets/generals/kyoshiro.jpg',
+    pack:'生命游行', faction:'民', baseHp:4, gender:'男',
+    tags:['和之国','人类'], ability:'斩', rarity:'史诗',
+    skills:['附身','卧薪','伪装'], derived:['狂死']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -592,6 +601,8 @@ const ZhuLu = (() => {
       this.strawHatIn = false;
       this.rubberSources = new Set();
       this.laughed = false;
+      this.enduring = null;
+      this.frenzyUsed = false;
       this.disarmLost = false;
       this.wanoHit = false;
       this.smileHp = null;
@@ -944,6 +955,11 @@ const ZhuLu = (() => {
         if (skill==='重量' && p.hand.length+p.gear.length<2) return [];
         if (skill==='蓝波' || this.neighbors(p).some(t=>skill==='重量' || t.hand.length || t.gear.length)) return [p];
       }
+      if (skill==='卧薪' && !this.enduring) return [p];
+      if (skill==='狂死' && !this.frenzyUsed && p.hand.length) {
+        return this.living.filter(t=>t!==p && this.inAttackRange(p,t) && this.canTarget(p,t,'攻') &&
+          (!this.slashBlocker(p,t,'普通',null,true) || has(p,'朱雀羽扇')));
+      }
       if (skill === '爆笑' && !this.laughed) return [p];
       if (skill === '赎女') return [p];
       return [];
@@ -968,6 +984,14 @@ const ZhuLu = (() => {
       }
       if (skill==='消极' || skill==='炸弹') return yield* this.spendSpirit(p,skill,target);
       if (phaseSkills.includes(skill)) return yield* this.useFormSkill(p,skill);
+      if (skill==='卧薪') {
+        yield* this.loseHp(p,1,skill);
+        if (!p.alive || this.winner) return;
+        yield* this.drawCards(p,2,skill);
+        this.enduring=p;
+        return;
+      }
+      if (skill==='狂死') return yield* this.frenzy(p,target);
       if (skill === '爆笑') return yield* this.laugh(p);
       if (skill === '夺刀') return yield* this.disarm(p,target);
       if (skill === '书室') return yield* this.study(p,target);
@@ -1650,6 +1674,27 @@ const ZhuLu = (() => {
       yield* this.giveCard(giver,active,card,'供金');
     }
 
+    *awakenKyoshiro(p) {
+      if (p!==this.active || this.phase!=='出牌' || (this.skipPlay && !this.extraPlay) ||
+          !p.alive || this.winner || p.hp!==1 || !p.skills.includes('附身') || p.used.has('附身')) return;
+      p.used.add('附身');
+      p.max--;
+      this.gainSkill(p,'狂死');
+      if (!p.tags.includes('黑炭家')) p.tags.push('黑炭家');
+      yield this.event(p.name+' 发动【附身】，体力上限 −1，获得【狂死】和“黑炭家”标签',p,null,{kind:'status',label:'觉醒'});
+    }
+
+    *frenzy(p,t) {
+      const gift=yield* this.choose(p,'狂死','交给'+t.name+'一张手牌，视为对其使用一张不计次数的【杀】。',
+        p.hand.slice(),frenzyGift(this,p,t),true);
+      if (!gift) return;
+      this.frenzyUsed=true;
+      yield* this.giveCard(p,t,gift,'狂死');
+      if (!p.alive || this.winner || !this.canTarget(p,t,'攻')) return;
+      yield this.event(p.name+' 因【狂死】对'+t.name+'使用「杀」',t,null,attackCue(p,[t],'攻'));
+      yield* this.attackTargets(p,[t],'攻',this.attackPower(p),{name:'攻'});
+    }
+
     *laugh(p) {
       this.laughed=true;
       yield* this.loseHp(p,1,'爆笑');
@@ -2263,6 +2308,7 @@ const ZhuLu = (() => {
       const dying=p.hp<=0;
       p.hp = Math.min(p.max,p.hp+amount);
       yield this.event(text,p,card,cue);
+      yield* this.awakenKyoshiro(p);
       if (dying && p.hp>0) yield* this.heroRescue(source,p);
       if (this.active === p || !p.skills.includes('鼓舞') || !source?.alive || source.resting || this.winner) return;
       const who = source === p ? '自己' : source.name;
@@ -2374,7 +2420,22 @@ const ZhuLu = (() => {
 
     *escort(target) {
       for (const guard of this.order(target)) {
-        if (target.resting || guard === target || !guard.skills.includes('护航')) continue;
+        if (target.resting || guard===target) continue;
+        if (guard.skills.includes('狂死')) {
+          const pool=this.transferable(guard);
+          const best=pool.slice().sort(byTransfer(this,guard,target))[0];
+          const help=best && threat(this,guard,target)<0 &&
+            transferCost(this,guard,target,best)<=(target.hp===1 ? 9 : 5);
+          const gift=yield* this.choose(guard,'狂死','交给'+target.name+'一张手牌或装备区的牌，视为其使用一张【闪】。',
+            pool,help ? best : null,true);
+          if (!gift) continue;
+          yield* this.giveCard(guard,target,gift,'狂死');
+          if (!target.alive || this.winner) return false;
+          this.signal(guard,target,true);
+          yield this.event(target.name+' 因【狂死】视为使用「闪」',target,null,{kind:'dodge'});
+          return true;
+        }
+        if (!guard.skills.includes('护航')) continue;
         if (!target.gear.some(c => isShip(c) && !this.isHidden(c,guard))) continue;
         const dodge = yield* this.reply(guard,'闪',`护航 · 可替${target.name}打出【闪】`,target,{escort:true});
         if (!dodge) continue;
@@ -2443,7 +2504,7 @@ const ZhuLu = (() => {
       if (!p.alive || this.winner) return false;
       if (need === '闪' && !context.escort) {
         const dodge = yield* this.escort(p);
-        if (dodge) return dodge;
+        if (dodge || !p.alive || this.winner) return dodge;
       }
       if ((context.forced || context.rescue) && p!==other && this.astral(p)) {
         reason+='。出窍中，手牌对该角色无效，红色手牌在取消目标后解除出窍。';
@@ -3660,6 +3721,7 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,
         absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed});
       if (p.hp <= 0) yield* this.dying(p,source);
+      yield* this.awakenKyoshiro(p);
       if (nearby && source.alive && !this.winner) yield* this.quake(source,p,nearby);
       if (p.fortress.length) yield* this.trimFortress(p);
       if (shattered && !this.winner) {
@@ -3713,6 +3775,7 @@ const ZhuLu = (() => {
       p.hp -= amount;
       yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,{kind:'loss',amount});
       if (p.hp <= 0) yield* this.dying(p,null);
+      yield* this.awakenKyoshiro(p);
       if (p.fortress.length) yield* this.trimFortress(p);
       if (!this.winner) {
         const surgeon=this.living.find(t=>t.skills.includes('屠宰'));
@@ -4578,6 +4641,7 @@ const ZhuLu = (() => {
     }
 
     handLimit(p) {
+      if (this.enduring===p) return Infinity;
       if (p.rumble==='怪物' && !p.darkWaterSkills) return 0;
       return p.skills.includes('震慑') ? 3 : p.hp + (p.skills.includes('脚力') ? 3 : 0);
     }
@@ -4681,6 +4745,7 @@ const ZhuLu = (() => {
         }
       } finally {
         p.kindnessRange=0;
+        this.enduring=null;
         this.brotherGuard=null;
         this.restoreDarkWater();
         this.buddhaSeals = [];
@@ -4803,6 +4868,7 @@ const ZhuLu = (() => {
       this.sent=this.stored=false;
       this.phaseUsed.clear();
       yield* this.offerSilence(p);
+      yield* this.awakenKyoshiro(p);
       if (p.skills.includes('笑颜')) {
         if (p.hp<p.max) yield* this.heal(p,p,p.name+' 发动【笑颜】，回复至体力上限',null,{kind:'recover'},p.max-p.hp);
         if (p.hand.length<p.max) yield* this.drawCards(p,p.max-p.hand.length,'笑颜');
@@ -5168,6 +5234,12 @@ const ZhuLu = (() => {
   }
 
   const byTransfer = (g,p,t) => (a,b)=>transferCost(g,p,t,a)-transferCost(g,p,t,b);
+
+  function frenzyGift(g,p,t) {
+    // The recipient can immediately dodge with the gift. Keep rescues for ourselves.
+    return p.hand.filter(c=>g.cageName(t,c,true)!=='攻' &&
+      !['闪','药','酒'].includes(c.name)).sort(byTransfer(g,p,t))[0] || null;
+  }
 
   function validTargets(plan,targets) {
     if (!plan || plan.reason || targets.length < plan.min || targets.length > plan.max ||
@@ -5770,6 +5842,20 @@ const ZhuLu = (() => {
         if (stake.name==='毒' || point(stake)<(weapon(p) ? 10 : 7) || value(g,p,stake)>7) continue;
         const score=t=>loss(g,p,t,preferredWeapon(g,p,t))*(threat(g,p,t)<0 ? -1 : 1);
         const target=targets.filter(t=>score(t)>0).sort((a,b)=>score(b)-score(a))[0];
+        if (target) return {skill,target};
+        continue;
+      }
+      if (skill==='卧薪') {
+        const ready=p.hp>=3 || (p.hp===2 && !p.used.has('附身') &&
+          (p.hand.some(c=>g.canSelfRescue(p,c)) || p.hand.some(c=>c.name==='闪') && p.role!=='主'));
+        if (ready && g.skillTargets(p,skill).length) return {skill,target:p};
+        continue;
+      }
+      if (skill==='狂死') {
+        const targets=g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0 && frenzyGift(g,p,t) &&
+          !t.skills.includes('援兄') && !t.skills.includes('毛皮'));
+        const score=t=>threat(g,p,t)+(t.hp===1 ? 4 : 0)-t.hand.length*.3;
+        const target=targets.sort((a,b)=>score(b)-score(a))[0];
         if (target) return {skill,target};
         continue;
       }

@@ -346,7 +346,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
+    const effects = [game.enduring===p && '卧薪', game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
       p.soulMarks && '魂'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
@@ -618,6 +618,7 @@
       消极:'选择一名其他角色，交给其一枚“灵”',
       炸弹:'判定为红色，可选攻击范围内一人受到 1 点火焰伤害',
       魅惑:'选择一名男性角色，交给他一张手牌',
+      狂死:'选择攻击范围内的一名其他角色，交给其一张手牌并对其出杀',
       供金:'选择攻击范围内一名有牌的其他角色',
       缚身:'失去 1 点体力，对本回合受过伤害的一人使用【乐不思蜀】',
       书室:'选择有手牌的其他角色拼点',
@@ -811,7 +812,7 @@
     const abilities=[...me.skills,...shared];
     $('skills').innerHTML = me.alive ? abilities.filter(name =>
       shared.includes(name) || name==='慈爱' || name==='魅惑' ||
-      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','书室','文书','时间'].includes(name) || (!['解放','永生','霸王'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
+      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','书室','文书','时间'].includes(name) || (!['解放','永生','霸王'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
@@ -825,6 +826,8 @@
         name==='时间' ? (game.phaseUsed.has(name) ? '已用' : cardName(me.lastHandName) || '待用牌') :
         name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
+        name==='卧薪' ? (game.enduring===me ? '已用' : ready ? '可用' : '每回合') :
+        name==='狂死' ? (game.frenzyUsed ? '已用' : '交牌') :
         name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
@@ -956,7 +959,7 @@
     if (h.derived.length===1) {
       const [skill]=h.derived;
       if (listed.includes(skill)) return current;
-      const origin={火拳:'夺果',屠心:'永生',故友:'欺君',奋起:'悔意',出窍:'黄泉'}[skill];
+      const origin={火拳:'夺果',屠心:'永生',故友:'欺君',奋起:'悔意',出窍:'黄泉',狂死:'附身'}[skill];
       return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>
         <section class="skill-copy"><b>${skill}</b>${skillText(skill,h)}</section></details>`;
     }
@@ -1248,7 +1251,7 @@
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
     if (['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
-    if (name === '赎女' || name === '爆笑' || name === '炸弹') {
+    if (name === '赎女' || name === '爆笑' || name === '卧薪' || name === '炸弹') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
@@ -1652,7 +1655,7 @@
           '<b>自定义模式</b>　一号位固定为船长。可逐席指定身份与角色。想带着喜欢的角色随机入座，先选「我的角色」，系统会从尚未指定角色的座位中抽取一席。')}
         ${topic('击杀奖惩与平局',
           '击败反贼摸 3 张牌。船长击败忠臣，须弃掉全部手牌和装备。',
-          '小紫的【伪装】生效时，阵亡亮明内奸，击杀者改为弃置 3 张牌。胜负、计分和胜率仍按真实身份结算。',
+          '小紫或狂死郎的【伪装】生效时，阵亡亮明内奸，击杀者改为弃置 3 张牌。胜负、计分和胜率仍按真实身份结算。',
           '需要摸牌时，牌堆和弃牌堆都已空才判平局。刚好摸完最后一张仍能继续游戏。')}
       `],
       ['回合流程', `
