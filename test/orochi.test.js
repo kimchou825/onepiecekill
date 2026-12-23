@@ -29,13 +29,13 @@ function run(gen,answer=()=>null) {
 }
 const first=s=>s.options[0];
 
-test('黑炭大蛇按生命游行预告登场，保留大蛇标签和独立的同名技能',()=>{
+test('黑炭大蛇的四项技能、标签和初始体力',()=>{
   const [,p]=table();
   assert.deepEqual([p.alias,p.pack,p.faction,p.hp,p.max,p.gender,p.rarity,p.ability],
     ['黑炭将军','生命游行','民',8,8,'男','稀有','知']);
-  assert.deepEqual(p.tags,['和之国','黑炭家','大蛇','人类','能力者']);
+  assert.deepEqual(p.tags,['和之国','黑炭家','人类','能力者']);
   assert.deepEqual(p.skills,['好色','八岐','大蛇','黑炭']);
-  assert.equal(skills.八岐,'锁定技，当你使用或打出牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效。');
+  assert.equal(skills.八岐,'锁定技，当你使用牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效，然后你获得此判定牌。');
   assert.equal(haki[name],'');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(t=>t.name===name)));
   assert.equal(table('主')[1].hp,9);
@@ -50,7 +50,8 @@ test('八岐按判定点数严格小于当前体力的两倍判断，杀无效�
     p.hand=[slash];g.pile.push(judge);
     run(g.play(p,slash,[t]));
     assert.equal(t.hp,pass ? 2 : 4);
-    assert.deepEqual(g.discard,[judge,slash]);
+    assert.deepEqual(g.discard,pass ? [judge,slash] : [slash]);
+    assert.deepEqual(p.hand,pass ? [] : [judge]);
     assert.equal(g.attacks,1);
     assert.ok(!g.hasWine(p));
   }
@@ -81,19 +82,38 @@ test('八岐令酒、桃、装备、延时和群体锦囊整张无效，重铸�
   assert.ok(p.hand.length===1 && q.gear.includes(gift));
 });
 
-test('八岐对打出的杀、闪和使用的无懈可击均生效，响应牌只入堆一次',()=>{
+test('八岐只获得忍术改判后的最终判定牌，卷卷不能从弃牌堆拿走它',()=>{
+  const [g,p,t]=table();
+  t.skills=['忍术','卷卷'];
+  t.hand=[card()];
+  p.hp=6;
+  const initial=card('整军','K'),final=card('药','4'),slash=card();
+  g.pile.push(final,initial);
+  p.hand=[slash];
+  const offered=[];
+  run(g.play(p,slash,[t]),r=>{
+    if (r.title==='忍术') return final;
+    if (r.title==='卷卷') offered.push(...r.options);
+    return null;
+  });
+  assert.deepEqual(p.hand,[final]);
+  assert.deepEqual(g.discard,[initial,slash]);
+  assert.deepEqual(offered,[initial,slash]);
+});
+
+test('打出杀、闪不判定，使用无懈可击判定失败时拿回判定牌',()=>{
   for(const need of ['攻','闪','驳令']) {
     const [g,p,t]=table();
-    const reply=card(need);
+    const reply=card(need),judge=g.pile.at(-1);
     p.hand=[reply];
-    assert.equal(run(g.reply(p,need,'',t),first),false);
-    assert.equal(p.hand.length,0);
-    assert.equal(g.discard.length,2);
-    assert.equal(g.discard.at(-1),reply);
+    assert.equal(!!run(g.reply(p,need,'',t),first),need!=='驳令');
+    assert.deepEqual(p.hand,need==='驳令' ? [judge] : []);
+    assert.equal(g.pile.length,need==='驳令' ? 19 : 20);
+    assert.deepEqual(g.discard,[reply]);
     p.hp=3;
     p.hand=[card(need)];
     assert.ok(run(g.reply(p,need,'',t),first));
-    assert.equal(g.discard.length,4);
+    assert.equal(g.discard.length,need==='驳令' ? 3 : 2);
   }
 });
 
@@ -105,79 +125,83 @@ test('八岐与救援逐张判定，濒死自救时当前体力为零',()=>{
   g.pile.push(card('攻','Q'),card('攻','J'));
   run(g.dying(t,null),first);
   assert.equal(t.hp,1);
-  assert.equal(p.hand.length,0);
+  assert.deepEqual(p.hand,[card('攻','J')]);
   assert.deepEqual(g.discard.filter(c=>c.name==='药'),[a,b]);
   p.hp=0;p.hand=[card('酒')];g.pile.push(card('攻','A'));
   run(g.dying(p,null),first);
   assert.equal(p.hp,1);
 });
 
-test('虚拟闪、丈八打出的杀、借刀用杀和技能虚拟杀都要过八岐，不重复判定或弃置',()=>{
+test('八卦阵和丈八打出牌无需过八岐，借刀、技能杀和狂死视为使用的闪仍判定',()=>{
   const [g,p,t]=table();
   p.gear=[card('八卦阵')];
   g.pile.push(card('攻','2','♥'));
-  assert.equal(run(g.reply(p,'闪','',t),first),false);
-  assert.equal(g.discard.length,2);
+  assert.ok(run(g.reply(p,'闪','',t),first));
+  assert.equal(g.discard.length,1);
   p.gear=[card('丈八蛇矛')];
   p.hand=[card('整军'),card('围城')];
-  assert.equal(run(g.reply(p,'攻','',t),first),false);
-  assert.equal(g.discard.length,5);
+  assert.ok(run(g.reply(p,'攻','',t),first));
+  assert.equal(g.discard.length,3);
   p.hand=[card()];
   assert.equal(run(g.forcedStrike(p,t,'借刀杀人',{borrowed:true}),first),false);
-  assert.equal(g.discard.length,7);
+  assert.equal(g.discard.length,4);
+  assert.equal(p.hand.length,1);
   run(g.attackTargets(p,[t],'攻',1,{name:'攻'}));
-  assert.equal(g.discard.length,8);
+  assert.equal(p.hand.length,2);
   assert.equal(t.hp,4);
   t.skills=['狂死'];t.hand=[card('整军')];
   p.gear=[];
   assert.equal(run(g.reply(p,'闪','',t),first),false);
-  assert.equal(g.discard.length,9);
-  assert.equal(p.hand[0].name,'整军');
+  assert.equal(g.discard.length,4);
+  assert.deepEqual(p.hand.map(c=>c.name),['攻','攻','整军','攻']);
 });
 
-test('好色双向加伤，与大蛇叠加，手牌相等、无来源和体力流失不触发大蛇',()=>{
+test('大蛇手牌上限跟随体力上限，手牌差不再加伤，好色仍双向生效',()=>{
   const [g,p,t]=table();
+  p.hand=[card()];
+  run(g.damage(p,t));
+  assert.equal(p.hp,7);
   t.gender='女';
   run(g.damage(t,p));
   assert.equal(t.hp,2);
   run(g.damage(p,t));
-  assert.equal(p.hp,6);
-  p.hand=[card()];
-  run(g.damage(p,t));
-  assert.equal(p.hp,3);
-  run(g.damage(p,null));
-  run(g.loseHp(p,1,'测试'));
-  assert.equal(p.hp,1);
+  assert.equal(p.hp,5);
+  assert.equal(g.handLimit(p),8);
+  p.max++;
+  assert.equal(g.handLimit(p),9);
 });
 
-test('大蛇按出牌后真实手牌数判断，白银狮子最后限伤，暗水同时封掉八岐、好色和大蛇',()=>{
+test('白银狮子限伤，暗水同时封掉八岐、好色和大蛇',()=>{
   const [g,p,t]=table();
   g.active=t;
   t.gender='女';
   p.hand=[card('闪')];t.hand=[card()];
   run(g.play(t,t.hand[0],[p]));
-  assert.equal(p.hp,5);
+  assert.equal(p.hp,6);
   p.gear=[card('白银狮子')];
   run(g.damage(p,t));
-  assert.equal(p.hp,4);
+  assert.equal(p.hp,5);
   p.gear=[];t.skills=['暗水'];
   run(g.attackTargets(t,[p],'攻',1,card()),first);
-  assert.equal(p.hp,4);
+  assert.equal(p.hp,5);
   assert.equal(g.pile.length,20);
   run(g.damage(p,t));
-  assert.equal(p.hp,3);
+  assert.equal(p.hp,4);
+  assert.equal(g.handLimit(p),4);
 });
 
-test('船长黑炭随狂死郎觉醒、假投和阵亡动态生效，不修改原始技能或大蛇标签',()=>{
+test('船长黑炭随狂死郎觉醒、假投和阵亡动态生效，同时失去和恢复八岐与大蛇',()=>{
   const [g,p,q,t]=table('主');
   g.active=q;
   q.skills=['附身'];q.hp=1;
   assert.ok(p.skills.includes('大蛇'));
   run(g.playPhase(q));
-  assert.ok(!p.skills.includes('大蛇') && p.tags.includes('大蛇'));
+  assert.deepEqual(p.skills,['好色','黑炭']);
+  assert.equal(run(g.yamataFails(p)),false);
   p.hand=[card()];
   run(g.damage(p,q));
   assert.equal(p.hp,8);
+  assert.equal(g.handLimit(p),8);
   t.skills=['假投'];
   run(g.offerDefection(t,q),first);
   assert.ok(t.tags.includes('黑炭家'));
@@ -185,7 +209,38 @@ test('船长黑炭随狂死郎觉醒、假投和阵亡动态生效，不修改�
   assert.ok(!p.skills.includes('大蛇'));
   run(g.offerDefection(t,null),first);
   assert.deepEqual(p.skills,['好色','八岐','大蛇','黑炭']);
+  assert.equal(g.handLimit(p),9);
   assert.ok(generals.find(h=>h.name===name).skills.includes('大蛇'));
+});
+
+test('技能被暂时封锁时黑炭更新待恢复的技能列表',()=>{
+  for (const field of ['darkWaterSkills','tankSkills']) {
+    const [g,p,q]=table('主');
+    p[field]=p.skills;
+    p.skills=[];
+    q.tags=['黑炭家'];
+    g.refreshKurozumi();
+    assert.deepEqual(p.skills,[]);
+    assert.deepEqual(p[field],['好色','黑炭']);
+    q.alive=false;
+    g.refreshKurozumi();
+    assert.deepEqual(p[field],['好色','八岐','大蛇','黑炭']);
+  }
+});
+
+test('人机用高血量必定失败的装备换牌，同回合不反复使用洗回的同一张牌',()=>{
+  const [g,p]=table();
+  const equip=card('青釭剑'),draw=card('整军');
+  p.hand=[draw,equip];
+  const next=()=>bot(g,{type:'play',p});
+  assert.equal(next().card,equip);
+  g.pile.push(card('闪'));
+  run(g.play(p,equip,[]));
+  assert.equal(p.hand.at(-1).name,'闪');
+  p.hand.push(g.discard.pop());
+  assert.equal(next(),null);
+  g.resetTurn();
+  assert.equal(next().card,equip);
 });
 
 test('非船长保留大蛇，八岐必败时人机会保留普通牌并优先重铸铁索',()=>{
@@ -201,7 +256,7 @@ test('非船长保留大蛇，八岐必败时人机会保留普通牌并优先�
   assert.deepEqual(bot(g,{type:'play',p}),{card:p.hand[2],targets:[]});
 });
 
-test('大蛇留闪卖血只吃安全伤害，考虑酒杀、女性、手牌差、藤甲和连环',()=>{
+test('大蛇留闪卖血只吃安全伤害，考虑酒杀、女性、藤甲和连环',()=>{
   const [g,p,q]=table();
   const dodge=card('闪');
   p.hand=[dodge];
@@ -215,8 +270,6 @@ test('大蛇留闪卖血只吃安全伤害，考虑酒杀、女性、手牌差�
   p.hp=5;
   assert.equal(reply(),null);
   q.hand=[];
-  assert.equal(reply(),dodge);
-  p.skills=p.skills.filter(s=>s!=='大蛇');
   assert.equal(reply(),null);
   p.gear=[card('藤甲')];
   assert.equal(reply(1,'火'),dodge);
@@ -243,14 +296,15 @@ test('大蛇对决斗可以留杀，借刀杀人和救援照常决策，被封�
 
 test('大蛇高血量攒牌，弃牌保留过牌、群攻和救援，降血后优先爆发',()=>{
   const [g,p]=table('主');
-  p.hp=5;
+  p.hp=7;
   const draw=card('整军'),mass=card('箭雨'),peach=card('药'),wine=card('酒'),slash=card();
   p.hand=[draw,mass,peach,wine,slash];
   const next=()=>bot(g,{type:'play',p});
-  assert.equal(next(),null);
+  assert.equal(next().card,slash);
   assert.deepEqual(new Set(bot(g,{type:'discard',p,count:2})),new Set([wine,slash]));
-  p.hp=3;
+  p.hp=4;
   assert.equal(next().card,draw);
+  p.hp=3;
   p.hand=[mass,peach,wine,slash];
   assert.equal(next().card,mass);
   p.hand=[peach];
@@ -292,7 +346,7 @@ test('大蛇反贼有斩杀机会提前出手，忠臣保留对低血量船长�
   }
 });
 
-test('实际结算会传递杀的伤害量，大蛇四血留闪吃普通杀，遇酒杀尝试过判',()=>{
+test('实际结算会传递杀的伤害量，大蛇四血留闪吃普通杀，遇酒杀直接出闪',()=>{
   for (const power of [1,2]) {
     const [g,p,q]=table();
     p.hp=4;

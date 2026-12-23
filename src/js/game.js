@@ -29,9 +29,9 @@ const ZhuLu = (() => {
   const skills = {
     魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数不大于体力上限，则其失去一点体力。',
     好色:'锁定技，你对女性角色造成的伤害+1，女性角色对你造成的伤害+1。',
-    八岐:'锁定技，当你使用或打出牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效。',
-    大蛇:'锁定技，手牌数比你小的玩家对你造成的伤害+1。',
-    黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“大蛇”。',
+    八岐:'锁定技，当你使用牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效，然后你获得此判定牌。',
+    大蛇:'锁定技，你的手牌上限等于你的体力上限。',
+    黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“八岐”，“大蛇”。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
     卧薪:'每回合限一次，出牌阶段，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
     狂死:'每回合限一次，出牌阶段，你可以将一张手牌交给攻击范围内的任意一名玩家视为对其使用一张【杀】，此【杀】无次数限制。当其他玩家需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
@@ -395,7 +395,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'黑炭大蛇', alias:'黑炭将军', portrait:'assets/generals/orochi.jpg',
     pack:'生命游行', faction:'民', baseHp:8, gender:'男',
-    tags:['和之国','黑炭家','大蛇','人类','能力者'], ability:'知', rarity:'稀有',
+    tags:['和之国','黑炭家','人类','能力者'], ability:'知', rarity:'稀有',
     skills:['好色','八岐','大蛇','黑炭']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
@@ -596,6 +596,7 @@ const ZhuLu = (() => {
       this.attacks = 0;
       this.wineTargets = new Set();
       this.recastCards = new Set();
+      this.yamataSpent = new Set();
       this.tributePartners = new Set();
       this.ghostSuppressed=null;
       this.negative=null;
@@ -1692,12 +1693,12 @@ const ZhuLu = (() => {
       const protectedByClan=this.players.some(t=>t!==p && t.alive && t.tags.includes('黑炭家'));
       if (protectedByClan===!!p.clanProtected) return;
       p.clanProtected=protectedByClan;
-      const next=skills.filter(s=>s!=='大蛇');
-      if (!protectedByClan) next.splice(next.indexOf('黑炭'),0,'大蛇');
+      const next=skills.filter(s=>s!=='大蛇' && s!=='八岐');
+      if (!protectedByClan) next.splice(next.indexOf('好色')+1,0,'八岐','大蛇');
       if (p.darkWaterSkills) p.darkWaterSkills=next;
       else if (p.tankSkills) p.tankSkills=next;
       else p.skills=next;
-      this.record(p.name+' 因【黑炭】'+(protectedByClan?'失去':'恢复')+'【大蛇】');
+      this.record(p.name+' 因【黑炭】'+(protectedByClan?'失去':'恢复')+'【八岐】【大蛇】');
     }
 
     *awakenKyoshiro(p) {
@@ -1953,27 +1954,32 @@ const ZhuLu = (() => {
         }
       }
       if (soul) p.souls.push(c);
-      else this.discard.push(c);
       const suit = this.suit(p,c);
       const ok = success?.(suit===c.suit ? c : {...c,suit});
+      // Reserve the final judgment for 八岐 before 卷卷 can claim discarded cards.
+      const refund=reason==='八岐' && !ok && p.alive && !this.winner;
+      if (!soul && !refund) this.discard.push(c);
       const hidden = this.isHidden(c);
       const result = hidden ? '暗牌' : c.suit+c.rank+(suit===c.suit ? '' : '（失感视为♥）');
       const label = hidden || this.isHidden(delay) ? '暗牌' : cardName(this.equipmentName(p,reason));
       const outcome = success && !hidden ? (ok ? '，通过' : '，未通过') : '';
       yield this.event(`${p.name} 的${label}判定为 ${result}${outcome}。`,p,hidden ? null : c,
         {kind:'judge',label});
-      if (!soul) yield* this.offerScroll([c]);
+      if (refund) {
+        yield this.event(p.name+' 因【八岐】令此牌无效',p,null,{kind:'status',label:'无效'});
+        this.concealed.delete(c);
+        p.hand.push(c);
+        yield this.event(p.name+' 因【八岐】获得判定牌',p,null,moveCue(null,p));
+        yield* this.afterHandGain(p,[c]);
+      } else if (!soul) yield* this.offerScroll([c]);
       if (!soul && p.skills.includes('乐师')) yield* this.musician(p,suit);
       return success ? ok : c;
     }
 
     *yamataFails(p) {
       if (!p.skills.includes('八岐')) return false;
-      // Decide on the final judgment, before taking it with 卷卷 can start another effect.
       if (!this.pile.length && !this.discard.length) return false;
-      const failed=!(yield* this.judge(p,'八岐',c=>point(c)>=2*p.hp));
-      if (failed) yield this.event(p.name+' 因【八岐】令此牌无效',p,null,{kind:'status',label:'无效'});
-      return failed;
+      return !(yield* this.judge(p,'八岐',c=>point(c)>=2*p.hp));
     }
 
     *musician(p,suit) {
@@ -2534,7 +2540,6 @@ const ZhuLu = (() => {
           if (!(yield* this.confirm(p,'八卦阵',reason+'。'+prompt))) continue;
           const label=this.isHidden(diagram) ? '暗置装备' : '八卦阵';
           if (yield* this.judge(p,label,red)) {
-            if (yield* this.yamataFails(p)) continue;
             yield this.event(p.name+' 借'+label+'避开攻击',p,null,{kind:'dodge'});
             return true;
           }
@@ -2609,8 +2614,8 @@ const ZhuLu = (() => {
           const action = context.escort ? '发动护航，替'+other.name+'打出' : use ? '使用' : '打出';
           const pending = use && !choice.writing && p===this.active && this.matchesBuddha(p,choice);
           yield this.event(`${p.name} ${choice.timeCost?'以【时间】':choice.writing?'以【文书】':''}${action}「${label}」`,p,choice,cue);
-          // Forced attacks are judged in attackTargets. Other responses must be judged before discard.
-          if (!context.resolveSlash && (yield* this.yamataFails(p))) {
+          // Forced attacks are judged in attackTargets. A mere response is not a use.
+          if (use && !context.resolveSlash && (yield* this.yamataFails(p))) {
             if (context.rescue) {
               context.cancelledTargets=true;
               return choice;
@@ -2640,14 +2645,14 @@ const ZhuLu = (() => {
           const usable=p.hand.filter(c=>!this.blockedHand(p,c) &&
             (!context.forced || this.spearPartners(p,c,other).length));
           if (usable.length<2) continue;
-          const save=p.skills.includes('八岐') && (p.hp>=7 || orochiTakeHit(p,other,need,context));
+          const save=p.skills.includes('八岐') && ((p.hp>=7 && context.forced) || orochiTakeHit(p,other,need,context));
           const suggested=save || (context.borrowed && threat(this,p,other)<0) ? null : cheap(this,p,usable);
           const first=yield* this.choose(p,mode,reason+'。可选两张手牌代替杀，先选第一张。',usable,suggested,true);
           if (!first) continue;
           const partners=context.forced ? this.spearPartners(p,first,other) : usable.filter(c=>c!==first);
           const virtual=yield* this.pairedSlash(p,first,context.forced ? other : null,partners,mode);
           if (virtual && p.alive && !this.winner) {
-            if (!context.resolveSlash && (yield* this.yamataFails(p))) return false;
+            if (context.forced && !context.resolveSlash && (yield* this.yamataFails(p))) return false;
             yield* this.cardTraits(p,virtual,false,false,[]);
           }
           return p.alive && !this.winner ? virtual : false;
@@ -3709,10 +3714,6 @@ const ZhuLu = (() => {
         n++;
         this.record(p.name+' 因【好色】受到的伤害 +1');
       }
-      if (n>0 && source && source.hand.length<p.hand.length && p.skills.includes('大蛇')) {
-        n++;
-        this.record(p.name+' 因【大蛇】受到的伤害 +1');
-      }
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
       if (!options.ignore && element==='火') n+=p.gear.filter(c=>c.name==='藤甲').length;
@@ -4613,6 +4614,8 @@ const ZhuLu = (() => {
         return;
       }
       if ((cancelled && !recipients.length) || (!recast && (yield* this.yamataFails(p)))) {
+        // Don't let the bot loop on the same physical cards after a short reshuffle.
+        if (!virtual && p.skills.includes('八岐')) this.yamataSpent.add(this.physical(card));
         if (def.attack) {
           if (!freeUse) this.attacks++;
           this.attackPower(p);
@@ -4712,6 +4715,7 @@ const ZhuLu = (() => {
     }
 
     handLimit(p) {
+      if (p.skills.includes('大蛇')) return p.max;
       if (this.enduring===p) return Infinity;
       if (p.rumble==='怪物' && !p.darkWaterSkills) return 0;
       return p.skills.includes('震慑') ? 3 : p.hp + (p.skills.includes('脚力') ? 3 : 0);
@@ -5873,7 +5877,6 @@ const ZhuLu = (() => {
     if (p.linked && (element==='火' || element==='雷' || (slashPower && other.skills.includes('黑枪')))) return false;
     let damage=(slashPower || 1)+(other.inspired || 0);
     if (p.skills.includes('好色') && other.gender==='女') damage++;
-    if (p.skills.includes('大蛇') && other.hand.length<p.hand.length) damage++;
     if (other.skills.includes('残生')) damage+=other.poisonMarks;
     if (other.skills.includes('硬汉')) damage+=other.toughCount;
     if (other.skills.includes('腕力') || other.rumble==='怪物') damage++;
@@ -5893,7 +5896,7 @@ const ZhuLu = (() => {
     if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
-      if (p.skills.includes('八岐') && p.hp*2>13 && !request.borrowed) return null;
+      if (p.skills.includes('八岐') && p.hp*2>13 && replyIsUse(request.need,request) && !request.borrowed) return null;
       if (p.skills.includes('八岐') && orochiTakeHit(p,other,request.need,request)) return null;
       const friendly = threat(g,p,other) < 0;
       if ((request.escort || request.need === '药') && !friendly) return null;
@@ -6063,7 +6066,6 @@ const ZhuLu = (() => {
     const orochi=p.skills.includes('八岐');
     const guaranteedFail=orochi && p.hp*2>13;
     const rush=orochi && p.role==='反' && g.lord.hp<=2;
-    const banking=orochi && !rush && p.hp>=4 && p.hand.length<=g.handLimit(p);
     // 赠予 bypasses 八岐. A public gift can reach the burst window without waiting for a hit.
     const safeGift=!orochi || p.hp-g.doseCost(p)>=3;
     if (orochi && enemy && safeGift) {
@@ -6072,7 +6074,7 @@ const ZhuLu = (() => {
     }
     const rescue = g.ransomDue && available.find(c=>g.canSelfRescue(p,c));
     for (const card of available) {
-      if (card === rescue) continue;
+      if (card === rescue || (orochi && g.yamataSpent.has(card))) continue;
       if (enemy && safeGift && g.handPoison(p,card) && has(p,'信鸽') && !g.sent) {
         return {card,targets:[enemy],mode:'信鸽'};
       }
@@ -6115,7 +6117,12 @@ const ZhuLu = (() => {
       // Recasting an isolated chain redraws itself, as can a short reshuffle.
       const canRecast=name==='连营' && !plan.min && !g.recastCards.has(card) && (g.pile.length || g.discard.length);
       if (guaranteedFail) {
-        // Recast is not a use. Keep useful cards for when a judgment can succeed.
+        // Cycle spare equipment, slashes and low priority tricks while failure is guaranteed.
+        if ((def.slot || def.attack || ['易装','落雷','围城','断粮','分粮','火计','休整'].includes(name)) &&
+          g.pile.length>1 && high<2 && !plan.victims && !plan.healing && plan.targets.length>=plan.min) {
+          high=2;
+          best={card,targets:plan.targets.slice(0,plan.min)};
+        }
         if (canRecast && high<6) {
           best={card,targets:[]};
           high=6;
@@ -6128,7 +6135,6 @@ const ZhuLu = (() => {
         const aidLord=p.role==='忠' && g.lord.hp<=2 && plan.targets.includes(g.lord);
         if (name==='解毒' && aidLord) return {card,targets:[g.lord]};
         if ((name==='休整' || name==='解毒') && (p.hp>1 || available.some(c=>g.canSelfRescue(p,c)))) continue;
-        if (banking && !canRecast) continue;
         if (!rush && p.hp>=5 && p.hand.length<=p.hp+2 && (def.replyWith || name==='整军')) continue;
       }
       // 烹刑 resolves even before a healing card takes effect. Recast instead if possible.
@@ -6267,7 +6273,7 @@ const ZhuLu = (() => {
         if (target) return {card,targets:[target],mode:pairSkill};
       }
     }
-    if (!best && !guaranteedFail && !banking && has(p,'丈八蛇矛') && p.hand.length >= 2 && g.canAttackAgain(p)) {
+    if (!best && !guaranteedFail && has(p,'丈八蛇矛') && p.hand.length >= 2 && g.canAttackAgain(p)) {
       const card = cheap(g,p,p.hand);
       const target = g.plan(p,card,'丈八蛇矛').targets.find(enemies);
       if (target && p.hand.filter(c => value(g,p,c)<6).length >= 2) {
