@@ -185,6 +185,25 @@ test('御庭仅船长对有任一指定特征的角色使用桃，自己须两�
   }
 });
 
+test('黑炭大蛇的图鉴标签可触发御庭，假投复制大蛇后福禄寿不再满足自身条件',()=>{
+  const lineup=['福禄寿','黑炭大蛇','南子','随机','随机','随机','随机','随机']
+    .map((general,i)=>({general,role:i===0 ? '主' : '随机'}));
+  const g=new Game({lineup,human:0,random:()=>.32});
+  const [p,orochi,toko]=g.players;
+  g.active=p;
+  g.phase='出牌';
+  g.pile=[card(),card()];
+  const copy=source=>run(g.offerDefection(p,source),req=>req.options[0]);
+  copy(toko);
+  orochi.hp=0;
+  run(g.usePeach(p,orochi));
+  assert.equal(orochi.hp,2);
+  copy(orochi);
+  assert.ok(p.tags.includes('大蛇'));
+  run(g.usePeach(p,orochi));
+  assert.equal(orochi.hp,3);
+});
+
 test('愚忠按当前势力比较，保留判定牌并触发忍术，假投改势力后再判定',()=>{
   const [g,p,ninja,t]=setup();
   ninja.skills=['忍术'];

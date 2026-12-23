@@ -33,7 +33,7 @@ test('黑炭大蛇的四项技能、标签和初始体力',()=>{
   const [,p]=table();
   assert.deepEqual([p.alias,p.pack,p.faction,p.hp,p.max,p.gender,p.rarity,p.ability],
     ['黑炭将军','生命游行','民',8,8,'男','稀有','知']);
-  assert.deepEqual(p.tags,['和之国','黑炭家','人类','能力者']);
+  assert.deepEqual(p.tags,['和之国','黑炭家','大蛇','人类','能力者']);
   assert.deepEqual(p.skills,['好色','八岐','大蛇','黑炭']);
   assert.equal(skills.八岐,'锁定技，当你使用牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效，然后你获得此判定牌。');
   assert.equal(haki[name],'');

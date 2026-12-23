@@ -395,7 +395,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'黑炭大蛇', alias:'黑炭将军', portrait:'assets/generals/orochi.jpg',
     pack:'生命游行', faction:'民', baseHp:8, gender:'男',
-    tags:['和之国','黑炭家','人类','能力者'], ability:'知', rarity:'稀有',
+    tags:['和之国','黑炭家','大蛇','人类','能力者'], ability:'知', rarity:'稀有',
     skills:['好色','八岐','大蛇','黑炭']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
