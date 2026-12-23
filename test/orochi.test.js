@@ -200,3 +200,108 @@ test('非船长保留大蛇，八岐必败时人机会保留普通牌并优先�
   p.hand.push(card('连营'));
   assert.deepEqual(bot(g,{type:'play',p}),{card:p.hand[2],targets:[]});
 });
+
+test('大蛇留闪卖血只吃安全伤害，考虑酒杀、女性、手牌差、藤甲和连环',()=>{
+  const [g,p,q]=table();
+  const dodge=card('闪');
+  p.hand=[dodge];
+  q.hand=[card()];
+  const reply=(slashPower=1,element='普通')=>bot(g,{type:'reply',need:'闪',options:p.hand,p,other:q,slashPower,element});
+  p.hp=4;
+  assert.equal(reply(),null);
+  assert.equal(reply(2),dodge);
+  q.gender='女';
+  assert.equal(reply(),dodge);
+  p.hp=5;
+  assert.equal(reply(),null);
+  q.hand=[];
+  assert.equal(reply(),dodge);
+  p.skills=p.skills.filter(s=>s!=='大蛇');
+  assert.equal(reply(),null);
+  p.gear=[card('藤甲')];
+  assert.equal(reply(1,'火'),dodge);
+  p.gear=[];
+  p.linked=true;
+  assert.equal(reply(1,'雷'),dodge);
+  p.hp=3;
+  assert.equal(reply(),dodge);
+});
+
+test('大蛇对决斗可以留杀，借刀杀人和救援照常决策，被封技能不主动卖血',()=>{
+  const [g,p]=table('反');
+  p.hp=5;
+  const slash=card(),peach=card('药');
+  p.hand=[slash,peach];
+  p.gear=[card('青釭剑')];
+  const response={type:'reply',p,other:g.lord,need:'攻',options:[slash]};
+  assert.equal(bot(g,response),null);
+  assert.equal(bot(g,{...response,forced:true,borrowed:true}),slash);
+  assert.equal(bot(g,{...response,other:p,need:'药',rescue:true,options:[peach]}),peach);
+  p.skills=[];
+  assert.equal(bot(g,response),slash);
+});
+
+test('大蛇高血量攒牌，弃牌保留过牌、群攻和救援，降血后优先爆发',()=>{
+  const [g,p]=table('主');
+  p.hp=5;
+  const draw=card('整军'),mass=card('箭雨'),peach=card('药'),wine=card('酒'),slash=card();
+  p.hand=[draw,mass,peach,wine,slash];
+  const next=()=>bot(g,{type:'play',p});
+  assert.equal(next(),null);
+  assert.deepEqual(new Set(bot(g,{type:'discard',p,count:2})),new Set([wine,slash]));
+  p.hp=3;
+  assert.equal(next().card,draw);
+  p.hand=[mass,peach,wine,slash];
+  assert.equal(next().card,mass);
+  p.hand=[peach];
+  assert.equal(next(),null);
+  p.hp=1;
+  p.hand=[card('解毒')];
+  assert.equal(next().card,p.hand[0]);
+});
+
+test('大蛇用赠予毒控制血量，考虑引蜂衣，三血不继续主动扣血',()=>{
+  const [g,p]=table('反');
+  const poison={...card('毒'),gift:true};
+  p.hp=5;
+  p.hand=[poison];
+  run(g.offerPoison(p,p.hand.slice()),r=>bot(g,r));
+  assert.deepEqual(p.hand,[poison]);
+  const next=()=>bot(g,{type:'play',p});
+  assert.deepEqual(next(),{card:poison,mode:'赠予',targets:[g.lord]});
+  p.hp=4;
+  p.gear=[card('引蜂衣')];
+  assert.equal(next(),null);
+  p.gear=[];
+  const {card:c,mode,targets}=next();
+  run(g.play(p,c,targets,mode),r=>bot(g,r));
+  assert.equal(p.hp,3);
+  p.hand=[{...poison}];
+  assert.equal(next(),null);
+});
+
+test('大蛇反贼有斩杀机会提前出手，忠臣保留对低血量船长的救援',()=>{
+  for (const role of ['反','忠']) {
+    const [g,p]=table(role);
+    p.hp=5;
+    g.lord.hp=2;
+    p.hand=[card(role==='反'?'箭雨':'解毒')];
+    const action=bot(g,{type:'play',p});
+    assert.equal(action.card,p.hand[0]);
+    if (role==='忠') assert.deepEqual(action.targets,[g.lord]);
+  }
+});
+
+test('实际结算会传递杀的伤害量，大蛇四血留闪吃普通杀，遇酒杀尝试过判',()=>{
+  for (const power of [1,2]) {
+    const [g,p,q]=table();
+    p.hp=4;
+    p.hand=[card('闪')];
+    q.hand=[card()];
+    g.active=q;
+    g.pile.push(card('攻','K'));
+    run(g.strike(q,p,'攻',power,card()),r=>bot(g,r));
+    assert.equal(p.hp,power===1 ? 3 : 4);
+    assert.equal(p.hand.length,power===1 ? 1 : 0);
+  }
+});

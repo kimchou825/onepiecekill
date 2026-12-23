@@ -2100,7 +2100,8 @@ const ZhuLu = (() => {
         const keep = p.skills.includes('服毒') && !p.poisonMarks && p.hp>this.poisonCost(p)+2 &&
           (p.role==='反' || p.hand.length===1 || playable(p).some(c=>attack(c) || cards[c.name].replyWith || c.name==='单挑')) &&
           !p.hand.some(c=>c!==card && c.name==='毒');
-        const enemy = keep ? null : others.slice().sort((a,b) => threat(this,p,b)-threat(this,p,a))[0];
+        const bank=p.skills.includes('八岐') && card.gift && p.hp>=5;
+        const enemy = keep || bank ? null : others.slice().sort((a,b) => threat(this,p,b)-threat(this,p,a))[0];
         const q = yield* this.choose(p,'摸到毒',cardLabel(card)+' · 现在转交不损失体力，或放弃转交并保留此牌。',others,enemy,true,card);
         if (q) {
           q.hand.push(remove(p.hand,card));
@@ -2639,7 +2640,8 @@ const ZhuLu = (() => {
           const usable=p.hand.filter(c=>!this.blockedHand(p,c) &&
             (!context.forced || this.spearPartners(p,c,other).length));
           if (usable.length<2) continue;
-          const suggested=context.borrowed && threat(this,p,other)<0 ? null : cheap(this,p,usable);
+          const save=p.skills.includes('八岐') && (p.hp>=7 || orochiTakeHit(p,other,need,context));
+          const suggested=save || (context.borrowed && threat(this,p,other)<0) ? null : cheap(this,p,usable);
           const first=yield* this.choose(p,mode,reason+'。可选两张手牌代替杀，先选第一张。',usable,suggested,true);
           if (!first) continue;
           const partners=context.forced ? this.spearPartners(p,first,other) : usable.filter(c=>c!==first);
@@ -4127,7 +4129,8 @@ const ZhuLu = (() => {
       let dodged = !unanswerable;
       for (let i=1; dodged && i<=dodges; i++) {
         const progress=dodges>1 ? '，秋水 · 请打出第 '+i+'/'+dodges+' 张【闪】' : '';
-        dodged = yield* this.reply(q,'闪',`${p.name} 对你使用「${cardName(name)}」`+progress,p,{ignore});
+        dodged = yield* this.reply(q,'闪',`${p.name} 对你使用「${cardName(name)}」`+progress,p,
+          {ignore,slashPower:n,element:this.quietFor(q) ? null : element});
         if (!q.alive || this.winner) return;
       }
       if (dodged && name === '刺攻' && q.hand.length) {
@@ -5236,7 +5239,10 @@ const ZhuLu = (() => {
   function harvestValue(g,viewer,t,c) {
     const cage=g.cageName(t,c,true);
     if (cage) return cage==='攻' ? 6 : 2;
-    if (c.name==='毒') return harvestPoisonValue(g,viewer,t);
+    if (c.name==='毒') {
+      if (viewer===t && t.skills.includes('八岐') && c.gift && t.hp>=5) return 6.5;
+      return harvestPoisonValue(g,viewer,t);
+    }
     if (c.name==='整军') return 7;
     if (viewer!==t && cards[c.name].slot) {
       return gearPower(t,c)>0 ? Math.max(0,equipGain(g,viewer,t,c)*.75) : 0;
@@ -5848,6 +5854,38 @@ const ZhuLu = (() => {
     return {card,targets:[p]};
   }
 
+  // Bank draw, area damage and one rescue for the turn 八岐 becomes reliable.
+  function orochiDiscard(g,p,count) {
+    const rescue=p.hand.find(c=>g.canSelfRescue(p,c));
+    const keep=c=>{
+      if (c===rescue) return 14;
+      if (cards[c.name].replyWith || c.name==='整军') return 10;
+      if (['夺粮','单挑','拆营'].includes(c.name)) return 7;
+      return value(g,p,c);
+    };
+    return p.hand.slice().sort((a,b)=>keep(a)-keep(b)).slice(0,count);
+  }
+
+  // Only pass on a defensive response when the visible hit leaves at least three HP.
+  function orochiTakeHit(p,other,need,{forced,escort,slashPower,element,ignore}) {
+    if (p.hp<4 || !other || forced || escort || (need!=='闪' && need!=='攻')) return false;
+    if (slashPower && !element) return false;
+    if (p.linked && (element==='火' || element==='雷' || (slashPower && other.skills.includes('黑枪')))) return false;
+    let damage=(slashPower || 1)+(other.inspired || 0);
+    if (p.skills.includes('好色') && other.gender==='女') damage++;
+    if (p.skills.includes('大蛇') && other.hand.length<p.hand.length) damage++;
+    if (other.skills.includes('残生')) damage+=other.poisonMarks;
+    if (other.skills.includes('硬汉')) damage+=other.toughCount;
+    if (other.skills.includes('腕力') || other.rumble==='怪物') damage++;
+    if (other.skills.includes('奋起')) damage++;
+    if (other.skills.includes('假投') && sameAllegiance(other,p)) damage++;
+    if (slashPower && other.skills.includes('铁拳') && element==='普通') damage++;
+    if (!ignore && element==='火' && has(p,'藤甲')) damage++;
+    if (!slashPower && has(p,'引蜂衣')) damage++;
+    if (!ignore && has(p,'白银狮子')) damage=1;
+    return p.hp-damage>=3;
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
@@ -5856,6 +5894,7 @@ const ZhuLu = (() => {
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
       if (p.skills.includes('八岐') && p.hp*2>13 && !request.borrowed) return null;
+      if (p.skills.includes('八岐') && orochiTakeHit(p,other,request.need,request)) return null;
       const friendly = threat(g,p,other) < 0;
       if ((request.escort || request.need === '药') && !friendly) return null;
       if (request.borrowed && (friendly || g.claimableWeapons(p,p).every(c=>loss(g,p,p,c)<0))) return null;
@@ -5899,6 +5938,7 @@ const ZhuLu = (() => {
         options.find(c=>!p.writtenNames.has(c.name)) || (safeToRepeat(g,p) ? options[0] : null);
     }
     if (type === 'discard') {
+      if (p.skills.includes('八岐')) return orochiDiscard(g,p,request.count);
       return p.hand.slice().sort(byCost(g,p)).slice(0,request.count);
     }
     if (type === 'take') return takeCards(g,request);
@@ -6020,11 +6060,20 @@ const ZhuLu = (() => {
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
     const available = playable(p);
     const tempo=p.skills.includes('出窍') && soulTempo(g,p,enemies);
-    const guaranteedFail=p.skills.includes('八岐') && p.hp*2>13;
+    const orochi=p.skills.includes('八岐');
+    const guaranteedFail=orochi && p.hp*2>13;
+    const rush=orochi && p.role==='反' && g.lord.hp<=2;
+    const banking=orochi && !rush && p.hp>=4 && p.hand.length<=g.handLimit(p);
+    // 赠予 bypasses 八岐. A public gift can reach the burst window without waiting for a hit.
+    const safeGift=!orochi || p.hp-g.doseCost(p)>=3;
+    if (orochi && enemy && safeGift) {
+      const poison=p.hand.find(c=>c.gift && g.handPoison(p,c));
+      if (poison) return {card:poison,targets:[enemy],mode:'赠予'};
+    }
     const rescue = g.ransomDue && available.find(c=>g.canSelfRescue(p,c));
     for (const card of available) {
       if (card === rescue) continue;
-      if (enemy && g.handPoison(p,card) && has(p,'信鸽') && !g.sent) {
+      if (enemy && safeGift && g.handPoison(p,card) && has(p,'信鸽') && !g.sent) {
         return {card,targets:[enemy],mode:'信鸽'};
       }
       // 信鸽 transfers to hand. A teammate can use a spare upgrade even
@@ -6073,6 +6122,15 @@ const ZhuLu = (() => {
         }
         continue;
       }
+      if (orochi) {
+        // Dying self-rescue always passes. Healing first lowers every subsequent pass chance.
+        if (name==='药') continue;
+        const aidLord=p.role==='忠' && g.lord.hp<=2 && plan.targets.includes(g.lord);
+        if (name==='解毒' && aidLord) return {card,targets:[g.lord]};
+        if ((name==='休整' || name==='解毒') && (p.hp>1 || available.some(c=>g.canSelfRescue(p,c)))) continue;
+        if (banking && !canRecast) continue;
+        if (!rush && p.hp>=5 && p.hand.length<=p.hp+2 && (def.replyWith || name==='整军')) continue;
+      }
       // 烹刑 resolves even before a healing card takes effect. Recast instead if possible.
       if (p.cooking.length && (name==='藤甲' || cookingRisk(g,p,card)>=p.hp)) {
         if (canRecast && high<6) {
@@ -6081,7 +6139,9 @@ const ZhuLu = (() => {
         }
         continue;
       }
-      const priority = t => threat(g,p,t) + (4-t.hp) * 0.45 - t.hand.length * 0.1;
+      const bonusTarget=orochi && p.skills.includes('好色') && (def.attack || name==='单挑' || name==='火计');
+      const priority = t => threat(g,p,t) + (4-t.hp) * 0.45 - t.hand.length * 0.1 +
+        (bonusTarget && t.gender==='女' && !g.visibleEffect(t,'白银狮子',p) ? 2 : 0);
       if (['拆营','夺粮','互市'].includes(name)) {
         const choice=removalTarget(g,p,plan.targets,name==='互市' ? 2 : 1);
         if (choice) {
@@ -6161,6 +6221,14 @@ const ZhuLu = (() => {
         if ((name==='药' || name==='解毒') && p.poisonMarks && p.hp>p.poisonMarks+1) score=1;
         if (name==='酒' && p.hp<=p.poisonMarks+1 && !available.some(c=>c.name==='药' && g.canSelfRescue(p,c))) continue;
       }
+      if (orochi) {
+        if (def.replyWith && score>0) {
+          const group=g.massTargets(p,name,[],storedCard(p,card),g.fromHand(p,card,mode));
+          if (p.role==='忠' && group.includes(g.lord) && g.lord.hp<=2) continue;
+          score=8;
+        }
+        if (name==='酒' && p.hp<=2 && !available.some(c=>c!==card && g.canSelfRescue(p,c))) continue;
+      }
       if (tempo) score=soulPriority(g,p,tempo,card,name,score);
       if (score > high) {
         best = mode ? { card, targets, mode } : { card, targets };
@@ -6199,7 +6267,7 @@ const ZhuLu = (() => {
         if (target) return {card,targets:[target],mode:pairSkill};
       }
     }
-    if (!best && !guaranteedFail && has(p,'丈八蛇矛') && p.hand.length >= 2 && g.canAttackAgain(p)) {
+    if (!best && !guaranteedFail && !banking && has(p,'丈八蛇矛') && p.hand.length >= 2 && g.canAttackAgain(p)) {
       const card = cheap(g,p,p.hand);
       const target = g.plan(p,card,'丈八蛇矛').targets.find(enemies);
       if (target && p.hand.filter(c => value(g,p,c)<6).length >= 2) {
