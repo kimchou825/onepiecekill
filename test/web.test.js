@@ -203,8 +203,14 @@ test('12 月 19 日体力上限对照使用可绘制的勾玉数，技能调整�
     const entry=day.find(c=>c.hero===hero);
     assert.equal(entry.type,to>from?'加强':'削弱');
     assert.deepEqual(entry.items[0].comparison,{name:'体力上限',before:String(from),after:String(to)});
-    assert.equal(generals.find(h=>h.name===hero).baseHp,to);
+    const latest=select(hero).flatMap(c=>c.items).find(i=>i.comparison?.name==='体力上限');
+    assert.equal(generals.find(h=>h.name===hero).baseHp,Number(latest.comparison.after));
   }
+  const buddha=select('战国').find(c=>c.date==='2026-12-23');
+  const [hp,armor,skill]=buddha.items.map(i=>i.comparison);
+  assert.deepEqual(hp,{name:'体力上限',before:'4',after:'3'});
+  assert.deepEqual(armor,{name:'初始护甲',before:'0',after:'1'});
+  assert.equal(skill.after.replaceAll('**',''),skills.大佛);
   const luffy=day.find(c=>c.hero==='蒙奇·D·路飞【五档】');
   assert.equal(luffy.type,'削弱');
   assert.deepEqual(luffy.items[0].comparison,{name:'初始体力',before:'4/4',after:'3/4'});

@@ -392,6 +392,7 @@
     return `<span class="mark-rail" style="--marks:${items.length}" aria-hidden="true">${badges.join('')}</span>`;
   }
 
+  const armorLabel = n => n ? '，护甲 '+n+' 点' : '';
   function general(p, detail = false) {
     const role = revealed(p) ? shownRole(p) : marks[p.id] || '?';
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
@@ -405,7 +406,7 @@
         `<span class="turn-back${p.faceDown?' down':''}" aria-hidden="true">${icon('crest')}<span>翻面</span></span>` : ''}
       ${p.linked ? '<svg class="chain-mark" aria-hidden="true"><use href="#chain-mark"/></svg>' : ''}
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
-      <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}">${hp}</span>
+      <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}${armorLabel(p.armor)}">${hp}${('<i class="full">'+icon('armor')+'</i>').repeat(p.armor)}</span>
       <span class="flag">${icon('seal-rim')}<span>${p.faction || '无'}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
@@ -433,7 +434,7 @@
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
     const indicators=seatMarks(p), delays=delayNames(p);
     const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
-      p.alive ? '体力 '+p.hp+' / '+p.max : '阵亡','手牌 '+p.hand.length,gearSummary(p),
+      p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
@@ -970,10 +971,10 @@
   let selectedHero, selectedRole;
   function heroLife(h, captain=false) {
     const hp = h.initialHp ?? h.baseHp;
-    const label = `初始体力 ${hp} 点，体力上限 ${h.baseHp} 点`+(captain ? '，船长各增加 1 点' : '');
+    const label = `初始体力 ${hp} 点，体力上限 ${h.baseHp} 点`+(captain ? '，船长各增加 1 点' : '')+armorLabel(h.initialArmor);
     const jade = icon('vitality');
     const missing = hp<h.baseHp ? `<span class="unfilled">${jade.repeat(h.baseHp-hp)}</span>` : '';
-    return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(hp)}${missing}${captain ? '+'+jade : ''}</span>`;
+    return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(hp)}${missing}${captain ? '+'+jade : ''}${icon('armor').repeat(h.initialArmor || 0)}</span>`;
   }
   function portraitButton(h) {
     return h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
@@ -1557,6 +1558,7 @@
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             ${badges ? '<dt class="haki-label">霸气</dt><dd>'+badges+'</dd>' : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
+            ${p.initialArmor ? '<dt>护甲</dt><dd>'+p.armor+' 点</dd>' : ''}
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
@@ -1897,7 +1899,7 @@
     const wineHint=inHand && game.canBartend(me,c) ? '<span>'+game.wineSkill(me)+' · 可将此牌当【酒】使用'+(me.skills.includes('酒保')?'或打出':'')+'。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
     const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :
-      hint==='大佛' ? '<span>大佛 · 使用此牌时可选无法被响应或摸一张牌。</span>' :
+      hint==='大佛' ? '<span>大佛 · 使用此牌时，此牌无法被响应并令你摸一张牌。</span>' :
       hint==='禁用' ? '<span>大佛 · 本回合不能使用或打出此手牌，可以弃置。</span>' : '';
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;

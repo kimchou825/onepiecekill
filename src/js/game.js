@@ -12,7 +12,6 @@ const ZhuLu = (() => {
   const identities = [...'主忠忠反反反反内'];
   const skillOptions = {
     魂汲: ['回复一点体力。','将此次伤害改为体力流失。'],
-    大佛: ['该牌无法被响应。','摸一张牌。'],
     鼓舞: ['回复一点体力','摸2张牌','本回合下一次造成的伤害+1'],
     感化: ['取消此伤害，然后回复一点体力','取消此伤害，然后摸两张牌','失去一点体力','弃置两张手牌']
   };
@@ -111,7 +110,7 @@ const ZhuLu = (() => {
     夺刀: '出牌阶段，你可以选择一名装备了武器牌的角色进行拼点。若你赢，你获得其装备区的武器牌。若你没赢，你本回合失去此技能，且若你的装备区有武器牌，其获得该武器牌。',
     秋水: '锁定技，你装备区中装备的武器牌均视为【秋水】。',
     佛陀: '锁定技，你不会被翻面，被横置，你不能成为其他角色使用的非伤害性锦囊的目标。',
-    大佛: '出牌阶段开始时，你可以进行判定，在你的回合内，其他角色无法使用或打出和判定牌点数或花色相同的手牌，你使用和判定牌花色或点数相同的牌时，选择一项：',
+    大佛: '锁定技，出牌阶段开始时，进行判定，在你的回合内，其他角色无法使用或打出和判定牌点数或花色相同的手牌，当你使用和判定牌花色或点数相同的牌时，令此牌无法被响应并令你摸一张牌。',
     元帅: '领袖技，你的回合中，“贼”势力的角色不能使用【桃】。',
     变形: '游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，你的回合开始前，你可以随意变换上述三个技能。当你的技能改变时，你对应的种族标签发生变化。',
     蓝波: '出牌阶段限一次，你可以将一张牌放置于牌堆顶，在你的下个回合开始前，失去技能“变形”，然后根据此牌的点数，获得以下七个技能中的任意一个（“重量”，“跳跃”，“毛皮”，“腕力”，“头脑”，“鹿角”，“脚力”），并失去变形获得的衍生技。',
@@ -141,7 +140,7 @@ const ZhuLu = (() => {
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
     自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
-    庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记。若目标处于濒死状态，你将其体力回复至2点，代替此牌的基础回复。然后进行一次判定，\n若为♥，此次回复的体力值+1，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
+    庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，若此时为濒死状态，将体力恢复至2。然后进行一次判定，若为♥，此次回复的体力值+1，若为♦️，你获得一个“毒”标记，若为♣，回复体力的角色需弃置一张手牌，若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
     大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
@@ -214,7 +213,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'战国', alias:'大佛', portrait:'assets/generals/sengoku.jpg',
-    pack:'人人果实', faction:'军', baseHp:4, gender:'男',
+    pack:'人人果实', faction:'军', baseHp:3, initialArmor:1, gender:'男',
     tags:['海军','人类','能力者'], ability:'打', rarity:'史诗', skills:['佛陀','大佛','元帅']
   });
   generals.push({
@@ -502,6 +501,7 @@ const ZhuLu = (() => {
       this.players = seats.map((role, id) => ({
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), toughCount:0, slaughterMarks:0, spirits:0, soulMarks:0, astral:false, timeMarks:0, poisonMarks:0, hiddenMarks:0,
         hp: (names[id].initialHp ?? names[id].baseHp) + Number(role === '主'),
+        armor: names[id].initialArmor ?? 0,
         max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], cooking: [], books: [], souls: [], fortress: [], gold: [], writtenNames: new Set(), linked: false, faceDown:false, resting:false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
@@ -774,8 +774,6 @@ const ZhuLu = (() => {
     }
     *offerBuddha(p) {
       if (!p.skills.includes('大佛')) return;
-      const reason = '本回合内，其他角色不能使用或打出与判定牌同花色或同点数的手牌。你使用相符的牌时，可选无法被响应或摸一张牌。';
-      if (!(yield* this.confirm(p,'大佛',reason))) return;
       const c = yield* this.judge(p,'大佛');
       if (!c) return;
       // A second play phase can add a seal. A single use still triggers only once.
@@ -795,18 +793,10 @@ const ZhuLu = (() => {
     marshalBlocks(p) {
       return this.active===this.lord && this.lord.alive && this.lord.skills.includes('元帅') && p.faction==='贼';
     }
-    *buddhaChoice(p,card,name) {
-      if (p!==this.active || !this.matchesBuddha(p,card)) return false;
-      const options = skillOptions.大佛;
-      const strike = cards[name].attack || cards[name].replyWith || ['单挑','借势','驳令'].includes(name);
-      const choice = yield* this.choose(p,'大佛',`使用【${cardName(name)}】（${card.suit}${card.rank}），请选择一项。`,
-        options,strike ? options[0] : options[1]);
-      if (choice===options[1]) {
-        this.record(p.name+' 发动【大佛】，选择摸一张牌。');
-        yield* this.drawCards(p,1);
-        return false;
-      }
-      yield this.event(p.name+' 发动【大佛】，此牌无法被响应',p,null,{kind:'status',label:'大佛'});
+    *applyBuddha(p,card) {
+      if (p!==this.active || !p.skills.includes('大佛') || !this.matchesBuddha(p,card)) return false;
+      yield this.event(p.name+' 发动【大佛】，此牌无法被响应，摸一张牌',p,null,{kind:'status',label:'大佛'});
+      yield* this.drawCards(p,1,'大佛');
       return true;
     }
     *offerSilence(p) {
@@ -1795,8 +1785,8 @@ const ZhuLu = (() => {
         if (card.timeCost) entry.timeName = card.name;
         if (card.delayCost) entry.delaySkill = card.delaySkill;
       }
-      if (focus && (cue?.kind==='loss' || cue?.kind==='recover')) {
-        entry.health = focus.hp+' / '+focus.max;
+      if (focus && (cue?.kind==='loss' || cue?.kind==='recover' || cue?.absorbed)) {
+        entry.health = focus.hp+' / '+focus.max+(focus.initialArmor ? ' · 护甲 '+focus.armor : '');
       }
       if (discarded?.length) {
         // Only keep the faces visible at discard time. Never recheck a reshuffled card.
@@ -2518,7 +2508,7 @@ const ZhuLu = (() => {
           if (use && !choice.writing) yield* this.triggerCooking(p,choice);
           if ((bartend || choice.timeCost) && (choice.timeCost || choice).name==='毒' && !this.concealed.has(choice)) yield* this.poison(p,1);
           if (pending) {
-            context.unanswerable = yield* this.buddhaChoice(p,choice,played);
+            context.unanswerable = yield* this.applyBuddha(p,choice);
             if (!context.rescue && !context.resolveSlash) yield* this.discardCards([this.physical(choice)]);
           }
           if (fromHand) yield* this.offerFreedom(p);
@@ -3660,7 +3650,10 @@ const ZhuLu = (() => {
         source.skills.includes('震震') && this.living.filter(t=>t!==source && t!==p && this.distance(p,t)===1);
       const link = p.linked && element !== '普通';
       if (link) p.linked = false;
-      p.hp -= n;
+      // Armor offsets HP loss only. Damage triggers and chain propagation still use n.
+      const absorbed = Math.min(p.armor, n);
+      p.armor -= absorbed;
+      p.hp -= n - absorbed;
       if (n>0) {
         this.hurtThisTurn.add(p);
         if (source) this.dealtThisTurn.add(source);
@@ -3668,8 +3661,8 @@ const ZhuLu = (() => {
       }
       const shattered = n>0 && p.mirror && !p.skills.includes('镜世');
       if (shattered) p.mirror = false;
-      yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${shattered?'，失去「镜」':''}`,p,null,
-        { kind:'loss', amount:n });
+      yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,
+        absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed});
       if (p.hp <= 0) yield* this.dying(p,source);
       if (nearby && source.alive && !this.winner) yield* this.quake(source,p,nearby);
       if (p.fortress.length) yield* this.trimFortress(p);
@@ -4497,7 +4490,7 @@ const ZhuLu = (() => {
         yield* this.discardCards([this.physical(card)]);
         return;
       }
-      const unanswerable = !recast && !virtual && (yield* this.buddhaChoice(p,card,name));
+      const unanswerable = !recast && !virtual && (yield* this.applyBuddha(p,card));
       if (def.slot) {
         yield* this.equip(p,card);
         return;
