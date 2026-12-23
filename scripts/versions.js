@@ -22,10 +22,12 @@ function versionAssets(html) {
   const {hasConquerorHaki} = require('../src/js/hero-profiles');
   const names = require('../src/js/game').generals.map(h=>h.name).filter(hasConquerorHaki);
   rules.update(JSON.stringify(names));
-  // The v2.2 terminology change only renamed labels. Keep the same stats
-  // cohort for that exact build, while still versioning each asset normally.
+  // Keep terminology-only builds in the same stats cohort. Assets still use their own hashes.
   const digest = rules.digest('hex').slice(0,12);
-  const rulesVersion = digest==='3198b5c9632b' ? '12fac8affd60' : digest;
+  const rulesVersion = ({
+    '3198b5c9632b':'12fac8affd60', // v2.2 terminology
+    'af610340327c':'72b7a156b04e'  // v2.3 魂汲 marker
+  })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
   return html.replace(localAsset, (_, prefix, file) => {
     return prefix + file + '?v=' + fileVersion(file) + '"';

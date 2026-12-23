@@ -82,7 +82,7 @@ const ZhuLu = (() => {
     坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的玩家造成伤害时，令其所有锁定技无效。（X为你角色牌上牌的数量，Y为你原本的攻击距离）。',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你角色牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
     黄泉:'限定技，锁定技，当你进入濒死状态时，你回复一点体力并增加一点体力上限，然后你将手牌摸至3张并获得“出窍”。',
-    魂汲:'锁定技，当你使用♥手牌时，你获得一个“魂”标记。当你造成伤害时，若你有“魂”标记，你可以消耗一个“魂”标记进行一次判定，若结果为♠或♣，你选择一项：',
+    魂汲:'锁定技，当你使用♥手牌时，你获得一个“魄”标记。当你造成伤害时，若你有“魄”标记，你可以消耗一个“魄”标记进行一次判定，若结果为♠或♣，你选择一项：',
     出窍:'锁定技，当你使用或打出黑色牌时，你获得“出窍”标记。当你拥有“出窍”标记时，你不能成为其他玩家手牌的目标，当你使用手牌指定其他角色为目标时，取消之。当你使用或打出红色手牌时，标记取消。',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的角色牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的角色牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
     乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不记录使用次数的【杀】；\n♠，视为使用一张【酒】。',
@@ -2515,7 +2515,7 @@ const ZhuLu = (() => {
       }
       if (use && fromHand && p.skills.includes('魂汲') && this.suit(p,card)==='♥') {
         p.soulMarks++;
-        yield this.event(p.name+' 因【魂汲】获得一枚“魂”',p,null,{kind:'status',label:'魂 +1'});
+        yield this.event(p.name+' 因【魂汲】获得一枚“魄”',p,null,{kind:'status',label:'魄 +1'});
       }
       if (!p.skills.includes('出窍')) return false;
       const cancel=fromHand && p.astral && targets.some(t=>t!==p);
@@ -3666,13 +3666,13 @@ const ZhuLu = (() => {
         }
       };
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
-        const reason='消耗一枚“魂”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
+        const reason='消耗一枚“魄”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
         const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
           (p===this.active && p.skills.includes('笑颜')) || (n>1 && this.visibleEffect(p,'白银狮子',source));
         const wounded=source.hp<source.max;
         if (yield* this.confirm(source,'魂汲',reason,wounded || bypass)) {
           source.soulMarks--;
-          yield this.event(source.name+' 发动【魂汲】，消耗一枚“魂”',source,null,{kind:'status',label:'魂 −1'});
+          yield this.event(source.name+' 发动【魂汲】，消耗一枚“魄”',source,null,{kind:'status',label:'魄 −1'});
           if (yield* this.judge(source,'魂汲',c=>black(c.suit))) {
             if (this.winner || !p.alive) return false;
             const [recover,loss]=skillOptions.魂汲;

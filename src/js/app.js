@@ -348,7 +348,7 @@
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.enduring===p && '卧薪', game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
-      p.soulMarks && '魂'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatment?.target === p && '医'].filter(Boolean);
@@ -2449,19 +2449,26 @@
 
   function showLibrary() {
     const tags = [...new Set([...libraryHeroes.values()].flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+    const selector = (id,label,options)=>`
+      <label class="shelf-filter">
+        <select id="${id}-filter" aria-label="${label}"><option value="">全部${label}</option>${options}</select>
+        <span aria-hidden="true">${label}${icon('chevron')}</span>
+      </label>`;
+    const options = values=>values.map(value=>`<option>${value}</option>`).join('');
     archive.innerHTML = `<div class="shelf-tools">
-      <input id="hero-search" type="search" placeholder="搜索角色、技能或标签" aria-label="搜索角色、技能或标签">
-      <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
-        ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select>
-      <select id="ability-filter" aria-label="能力"><option value="">全部能力</option>
-        ${['打','斩','射','特','知'].map(a=>`<option>${a}</option>`).join('')}</select>
-      <select id="tag-filter" aria-label="标签"><option value="">全部标签</option>
-        ${tags.map(tag=>`<option>${tag}</option>`).join('')}</select>
-      <select id="haki-filter" aria-label="霸气"><option value="">全部霸气</option>
+      <div class="shelf-search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="hero-search" type="search" placeholder="搜索角色、技能或标签" aria-label="搜索角色、技能或标签">
+      </div>
+      ${selector('faction','势力',options(Object.keys(faction)))}
+      ${selector('ability','能力',options(['打','斩','射','特','知']))}
+      ${selector('tag','标签',options(tags))}
+      ${selector('haki','霸气',`
         ${Object.entries(hakiTypes).map(([mark,type])=>`<option value="${mark}">${type.name}</option>`).join('')}
         <option value="见武霸">三色齐全</option>
-        <option value="any">已标霸气</option><option value="none">未标霸气</option>
-      </select></div>
+        <option value="any">已标霸气</option><option value="none">未标霸气</option>`)}
+      </div>
+      <div class="active-filters"></div>
       <button id="open-changes">${icon('history')}角色调整记录
         <small>最近更新 ${HeroHistory.changes[0]?.date.replaceAll('-','.') || '—'}</small>${icon('chevron')}</button>
       <div id="hero-packs">
@@ -2478,6 +2485,18 @@
     const search = $('hero-search'), camp = $('faction-filter'), ability = $('ability-filter');
     const tag = $('tag-filter'), power = $('haki-filter'), filters = [camp,ability,tag,power];
     const groups = $('hero-packs'), results = $('hero-results');
+    const activeFilters = archive.querySelector('.active-filters');
+    const clearButtons = filters.map(select=>{
+      const button = document.createElement('button');
+      button.hidden = true;
+      button.onclick = ()=>{
+        select.value = '';
+        filter();
+        select.focus();
+      };
+      activeFilters.append(button);
+      return button;
+    });
     // Reuse cards across views and keep each pack's expanded state.
     const cards = Array.from(groups.querySelectorAll('button'),button=>{
       const h = libraryHeroes.get(button.dataset.hero || button.dataset.preview);
@@ -2494,6 +2513,16 @@
     };
     const filter = ()=>{
       const query = search.value.trim().toLowerCase();
+      filters.forEach((select,i)=>{
+        const button = clearButtons[i];
+        button.hidden = !select.value;
+        select.parentElement.classList.toggle('selected',!!select.value);
+        if (!button.hidden) {
+          const value = select.selectedOptions[0].text;
+          button.textContent = value;
+          button.setAttribute('aria-label','清除'+select.getAttribute('aria-label')+'筛选「'+value+'」');
+        }
+      });
       groups.hidden = !!query || filters.some(select=>select.value);
       results.hidden = !groups.hidden;
       if (results.hidden) {

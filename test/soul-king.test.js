@@ -45,7 +45,7 @@ test('灵魂之王与鼻歌分列，黄泉首次濒死自动发动，只补到�
   assert.deepEqual(generals.find(h=>h.name===general).skills,['黄泉','魂汲']);
 });
 
-test('黄泉在负体力只回一点，保留超过三张的手牌，再用桃自救获得魂',()=>{
+test('黄泉在负体力只回一点，保留超过三张的手牌，再用桃自救获得魄',()=>{
   const [g,p]=table();
   p.hp=-1;
   p.hand=[card(),card(),card(),card(),card('药')];
@@ -65,6 +65,7 @@ test('魂汲只统计使用的红桃手牌，红桃当杀算使用，当闪打�
   run(g.reply(p,'闪','',q),first);
   run(g.play(p,p.hand[0],[q]));
   assert.deepEqual([p.soulMarks,p.spirits,p.hp,q.hp],[2,1,4,3]);
+  assert.equal(g.log.filter(e=>e.text.includes('【魂汲】获得一枚“魄”')).length,2);
 });
 
 test('魂汲判黑按来源加成后的数值失去体力，跳过幽灵、白银狮子和连环，触发屠宰',()=>{
@@ -83,14 +84,18 @@ test('魂汲判黑按来源加成后的数值失去体力，跳过幽灵、白�
   assert.equal(g.hurtThisTurn.has(q),false);
 });
 
-test('放弃魂汲保留魂，判红消耗魂且伤害照常结算',()=>{
+test('放弃魂汲保留魄，判红消耗魄且伤害照常结算',()=>{
   const [g,p,q]=table();
   p.soulMarks=1;
-  run(g.damage(q,p,1));
+  run(g.damage(q,p,1),r=>{
+    assert.match(r.reason,/消耗一枚“魄”/);
+    return null;
+  });
   assert.equal(p.soulMarks,1);
   q.gear=[card('白银狮子')];
   run(g.damage(q,p,2),first);
   assert.deepEqual([p.hp,p.soulMarks,q.hp],[3,0,2]);
+  assert.ok(g.log.some(e=>e.text.includes('【魂汲】，消耗一枚“魄”')));
 });
 
 test('出窍先指定后改标记，首张黑杀正常命中，之后红杀消耗次数但取消目标',()=>{
@@ -171,7 +176,7 @@ test('黄泉兼具限定技与锁定技，坦克压制期间不能触发，获�
   assert.deepEqual([p.hp,p.max,p.used.has('黄泉')],[1,5,true]);
 });
 
-test('出窍时用红桃救别人先取消目标并解除出窍，第二张桃才能救回，两张都获得魂',()=>{
+test('出窍时用红桃救别人先取消目标并解除出窍，第二张桃才能救回，两张都获得魄',()=>{
   const [g,p,q]=table();
   g.gainSkill(p,'出窍');
   p.astral=true;
@@ -209,7 +214,7 @@ test('魂汲判黑选择回复时仍造成正常伤害，白银狮子与传导�
   assert.ok(g.hurtThisTurn.has(q));
 });
 
-test('魂汲红桃无懈、借刀出杀算使用，决斗打出、重铸、存牌和方块桃不产生魂',()=>{
+test('魂汲红桃无懈、借刀出杀算使用，决斗打出、重铸、存牌和方块桃不产生魄',()=>{
   const [g,p,q]=table();
   p.hand=[card('驳令'),card(),card(),card('连营'),card('药','♦')];
   run(g.reply(p,'驳令','',q),first);
