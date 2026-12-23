@@ -1,6 +1,6 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.1 更新公告](docs/releases/v2.1.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [武将图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.2 更新公告](docs/releases/v2.2.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [武将图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
@@ -8,11 +8,11 @@
 
 [![第一轮出牌阶段，玩家使用五档路飞担任船长，选中【雷杀】并将乙姬指定为目标](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
-## v2.1 新内容
+## v2.2 新内容
 
-[答案回答](docs/generals/answers.md)的六名武将全部开放，[生命游行](docs/generals/life-parade.md)首位可选武将为布鲁克【灵魂之王】。想试新联动，可以让白胡子担任船长，带上斯库亚德体验【父爱】，或让艾斯【少年】和达旦同场配合【指梦】。
+[小紫](docs/generals/life-parade.md#komurasaki)开放选用。她阵亡时会亮出内奸身份，最终胜负和得分仍看真实身份。蒂奇的【背刺】现在能在对手出【闪】前拿牌，战国开局带 1 点护甲，希鲁鲁克救人和顶上战争路飞翻面的规则也有调整。
 
-[查阅技能、标签和修复明细](docs/releases/v2.1.md) · [下载 v2.1 离线包](https://github.com/kimchou825/onepiecekill/archive/592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d.zip)
+[查看 v2.2 更新公告](docs/releases/v2.2.md) · [查看最新梯度榜](docs/tier-report.md) · [下载 v2.2 离线包](https://github.com/kimchou825/onepiecekill/archive/7fbbc0c282fbcc335a05190d52209beba9a0f9d4.zip)
 
 ## 第一局怎么玩
 
@@ -45,7 +45,7 @@
 
 [幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)（即将推出）
 
-在「角色图鉴」中可以按武将名、技能或标签搜索，也能同时筛选势力和标签。已开放的武将可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
+在「角色图鉴」中可以按武将名、技能或标签搜索，也能同时筛选势力、标签和霸气。已开放的武将可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 
 **梯度榜和我的胜率为什么不同？** 梯度榜来自[模拟对局](docs/generals/README.md)，「对局数据分析」默认统计本机和已同步的个人战绩。玩家汇总和匿名上传目前暂停。详见[计分规则与数据说明](docs/stats.md)。
 
@@ -55,6 +55,7 @@
 
 | 正式版公告 | 离线包 | 打开文件 | 可选武将 |
 | --- | --- | --- | ---: |
+| [v2.2](https://github.com/kimchou825/onepiecekill/releases/tag/v2.2) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/7fbbc0c282fbcc335a05190d52209beba9a0f9d4.zip) | `onepiecekill-v2.2.html` | 40 |
 | [v2.1](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d.zip) | `onepiecekill-v2.1.html` | 39 |
 | [v2.0](https://github.com/kimchou825/onepiecekill/releases/tag/v2.0) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/72e3c3e57c10d2f577d155b99ffe6124ea7843f6.zip) | `onepiecekill-v2.0.html` | 32 |
 | [v1.0](https://github.com/kimchou825/onepiecekill/releases/tag/v1.0) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/9435baf97e52fd72ac1f8f4c0c4f9cf322f4f6d9.zip) | `onepiecekill-v1.0.html` | 15 |

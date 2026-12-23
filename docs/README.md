@@ -4,6 +4,7 @@
 
 ## 版本与下载
 
+- **v2.2**　[新武将小紫](releases/v2.2.md#新武将小紫) · [武将调整](releases/v2.2.md#武将调整) · [图鉴与梯度榜](releases/v2.2.md#图鉴与梯度榜) · [离线下载](releases/v2.2.md#离线游玩)
 - **v2.1**　[新增武将与玩法](releases/v2.1.md#新增武将与玩法) · [技能结算](releases/v2.1.md#武将调整与结算) · [势力、称号与标签](releases/v2.1.md#势力称号与标签) · [图鉴与修复](releases/v2.1.md#图鉴选将与修复)
 - **历史公告**　[v2.0](https://github.com/kimchou825/onepiecekill/releases/tag/v2.0) · [v1.0](https://github.com/kimchou825/onepiecekill/releases/tag/v1.0)
 

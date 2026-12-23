@@ -94,15 +94,15 @@ Netlify 单独托管战绩接口。只改文档、界面或立绘通常会跳过
 
 ### 正式版核对清单
 
-1. **确定范围。** 以正式版标签为准。回查 v2.1 时使用 `git log --oneline v2.0..v2.1` 和 `git diff v2.0 v2.1 -- src docs`。按最终效果整理新增武将、预告、技能、标签、界面、人机和修复，区分预告与可选名单。
+1. **确定范围。** 以正式版标签为准。回查 v2.2 时使用 `git log --oneline v2.1..v2.2` 和 `git diff v2.1 v2.2 -- src docs`。按最终效果整理新增武将、预告、技能、标签、界面、人机和修复，区分预告与可选名单。
 2. **核对入口。** 检查首页标题、版本角标、[项目首页](../README.md)、[文档导航](README.md)、[图鉴](generals/README.md)与各扩展包的开放状态。运行[生成脚本和完整测试](#修改与测试)，确认对局、梯度、图鉴问答与离线包。
 3. **核对下载。** 从对应版本源码构建单文件。正式版 ZIP 链接固定到 `offline` 分支上该版的提交，避免后续更新改变旧版下载内容。源码标签对应 `main` 上的版本提交。两者指向不同的文件树。
-4. **同步公告。** [v2.1 公告正文](releases/v2.1.md)与 [GitHub Release](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) 保持一致，一级标题对应发布页标题。修订公告后核对下载地址、版本标签和线上部署。
+4. **同步公告。** [v2.2 公告正文](releases/v2.2.md)与 [GitHub Release](https://github.com/kimchou825/onepiecekill/releases/tag/v2.2) 保持一致，一级标题对应发布页标题。修订公告后核对下载地址、版本标签和线上部署。
 
-以 v2.1 为例，在该标签的干净工作区完成构建后，以下两个 Git 对象编号应一致。第二条查询需要本地已获取该版离线提交。
+以 v2.2 为例，在该标签的干净工作区完成构建后，以下两个 Git 对象编号应一致。第二条查询需要本地已获取该版离线提交。
 
 ```bash
-node scripts/build.js /tmp/onepiecekill-v2.1.html
-git hash-object /tmp/onepiecekill-v2.1.html
-git rev-parse 592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d:onepiecekill-v2.1.html
+node scripts/build.js /tmp/onepiecekill-v2.2.html
+git hash-object /tmp/onepiecekill-v2.2.html
+git rev-parse 7fbbc0c282fbcc335a05190d52209beba9a0f9d4:onepiecekill-v2.2.html
 ```
