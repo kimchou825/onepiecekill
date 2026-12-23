@@ -2436,14 +2436,14 @@
         tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
     ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
-      {name:'杰伊戈路西亚·萨坦圣', faction:'政', baseHp:2, gender:'男',
+      {name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', faction:'政', baseHp:2, gender:'男',
         tags:['五老星','天龙人','深海契约','人类','能力者']}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
       {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
         tags:['海军','大将','人类','能力者']},
-      {name:'宾兹', alias:'茂盛忍者', faction:'军', baseHp:4, gender:'男', ability:'特',
-        tags:['FILM','新生海军','人类','能力者']},
+      {name:'宾兹', portrait:'assets/generals/binz.jpg', alias:'茂盛忍者', faction:'军', baseHp:4, gender:'男', ability:'特',
+        tags:['FILM','新生海军','人类','能力者'], keywords:['宾滋']},
       {name:'巴伦大男爵&莉莉康乃馨', alias:'永恒的狂欢', faction:'贼', baseHp:4, ability:'射/特',
         tags:['FILM','狂欢岛','原红箭海贼团','人类','植物']}
     ]}
