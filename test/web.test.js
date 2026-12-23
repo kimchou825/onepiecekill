@@ -189,7 +189,9 @@ test('各武将的调整按自身技能顺序展示，希鲁鲁克对照当天�
   assert.match(comparisons.find(c=>c.name==='【服毒】').before,/【酒】/);
   const diagnosis=comparisons.find(c=>c.name==='【庸医】');
   assert.doesNotMatch(diagnosis.before,/刮骨疗毒|♦/);
-  assert.equal(diagnosis.after.replaceAll('**',''),skills.庸医);
+  const revision=select('希鲁鲁克','加强').find(c=>c.date==='2026-12-23').items[0].comparison;
+  assert.equal(diagnosis.after.replaceAll('**',''),revision.before.replaceAll('**',''));
+  assert.equal(revision.after.replaceAll('**',''),skills.庸医);
   assert.ok(select('乙姬','削弱')[0].items.some(i=>i.comparison?.after.includes('每回合限一次')));
 });
 

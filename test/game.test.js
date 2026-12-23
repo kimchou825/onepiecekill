@@ -3071,17 +3071,27 @@ test('庸医方块救人由希鲁鲁克获得标记，黑桃扣回复者的体�
   }
 });
 
-test('庸医救援他人判黑桃，先插入回复者的濒死结算，存活后才继续原来的桃',()=>{
-  const g=doctorGame('♠'),[p,q]=g.players;
-  p.hand=[card('药')]; q.hp=1; q.hand=[card('酒'),card('酒')];
-  const flow=[];
-  exhaust(g.damage(q,null),req=>{
-    if (req.cue?.kind==='loss'||req.cue?.kind==='recover') flow.push(q.hp);
-    if (req.type==='reply') return reply(req);
-  });
-  assert.deepEqual(flow,[0,-1,0,1,2]);
-  assert.equal(p.hp,p.max);
-  assert.equal(g.discard.length,4);
+test('庸医自救和救人都先减毒并回复至2，判定后不再重复计算桃的基础回复',()=>{
+  for (const self of [true,false]) for (const [suit,hp] of [['♥',3],['♦',2],['♣',2],['♠',1]]) {
+    const g=doctorGame(suit),[p,q]=g.players;
+    const target=self?p:q;
+    target.max=5; target.hp=1;
+    p.poisonMarks=1;
+    p.hand=[card('药')];
+    target.hand.push(card('闪'));
+    const flow=[];
+    exhaust(g.damage(target,null,3),req=>{
+      if (req.cue?.kind==='recover' || req.cue?.kind==='judge')
+        flow.push([req.cue.kind,target.hp,p.poisonMarks]);
+      if (req.type==='pick') assert.equal(req.p,target);
+      return reply(req);
+    });
+    const expected=[['recover',2,0],['judge',2,0]];
+    if (suit==='♥') expected.push(['recover',3,0]);
+    assert.deepEqual(flow,expected);
+    assert.ok(target.alive);
+    assert.deepEqual([target.hp,p.poisonMarks,target.hand.length],[hp,Number(suit==='♦'),Number(suit!=='♣')]);
+  }
 });
 
 test('庸医黑桃先失去体力，插入濒死救援，然后原桃继续回复',()=>{
@@ -3097,21 +3107,18 @@ test('庸医黑桃先失去体力，插入濒死救援，然后原桃继续回�
   assert.ok(p.alive);
 });
 
-test('濒死用桃再遇黑桃时，嵌套求救失败只阵亡一次，原桃不能复活',()=>{
-  const g=doctorGame('♠'),p=g.players[0];
-  p.hp=1; p.hand=[card('药')];
-  exhaust(g.damage(p,null),reply);
-  assert.ok(!p.alive);
-  assert.equal(g.log.filter(e=>e.text.includes('阵亡')).length,1);
-  assert.equal(g.discard.filter(c=>c.name==='药').length,1);
-});
-
-test('红桃救援负体力恢复至2，满体力上限为1的角色只恢复至1',()=>{
-  for(const max of [1,4]){
-    const g=doctorGame('♥'),[p,q]=g.players;
-    q.hp=1; q.max=max; p.hand=[card('药')];
-    exhaust(g.damage(q,null,4),reply);
-    assert.deepEqual([q.alive,q.hp],[true,Math.min(max,2)]);
+test('庸医濒死救援不超过体力上限，黑桃可令体力上限1的角色再次濒死',()=>{
+  for (const suit of ['♥','♠']) {
+    const g=doctorGame(suit),[p,q]=g.players;
+    q.hp=q.max=1; p.hand=[card('药')];
+    const flow=[];
+    exhaust(g.damage(q,null,4),req=>{
+      if (req.cue?.kind==='loss' || req.cue?.kind==='recover') flow.push(q.hp);
+      return reply(req);
+    });
+    assert.deepEqual(flow,suit==='♥'?[-3,1]:[-3,1,0]);
+    assert.equal(q.alive,suit==='♥');
+    assert.equal(g.discard.filter(c=>c.name==='药').length,1);
   }
 });
 

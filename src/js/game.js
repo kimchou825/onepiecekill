@@ -141,7 +141,7 @@ const ZhuLu = (() => {
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
     自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
-    庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，并进行一次判定，\n若为♥，此次回复的体力值+1，濒死状态使用时，将体力恢复至2，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
+    庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记。若目标处于濒死状态，你将其体力回复至2点，代替此牌的基础回复。然后进行一次判定，\n若为♥，此次回复的体力值+1，\n若为♦，你获得一个“毒”标记，\n若为♣，回复体力的角色需弃置一张手牌，\n若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
     大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
@@ -2310,15 +2310,24 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 因${skill}获得 1 枚「毒」，现有 ${p.poisonMarks} 枚`,p,null,{kind:'status',label:'毒 +1'});
     }
 
-    *diagnose(p) {
+    *diagnose(p,target) {
       if (!p.skills.includes('庸医')) return null;
       if (p.poisonMarks>0) {
         p.poisonMarks--;
         yield this.event(`${p.name} 因庸医失去 1 枚「毒」，现有 ${p.poisonMarks} 枚`,p,null,{kind:'status',label:'毒 −1'});
       }
+      // Dying targets get the card's base recovery before judgment, only once.
+      const rescued = target.alive && target.hp<=0;
+      if (rescued) {
+        const hp = Math.min(target.max,2);
+        const amount = hp-target.hp;
+        yield* this.heal(target,p,`${p.name} 发动【庸医】，将${target===p?'自己':target.name}的体力回复至 ${hp} 点`,
+          null,{kind:'recover',label:'+'+amount},amount);
+        if (this.winner) return;
+      }
       const suit = this.suit(p,yield* this.judge(p,'庸医'));
       if (suit==='♦') yield* this.gainPoisonMark(p,'庸医');
-      return suit;
+      return {suit,rescued};
     }
 
     *usePeach(p, target) {
@@ -2327,23 +2336,24 @@ const ZhuLu = (() => {
         yield this.event(`不屈 · ${p.name}使用的【桃】对${target.name}无效`,target,null,{kind:'status',label:'无效'});
         return;
       }
-      const suit = yield* this.diagnose(p);
+      const diagnosis = yield* this.diagnose(p,target);
       const court=p===this.lord && p.skills.includes('御庭') && !courtMember(p) && courtMember(target);
       if (court) yield this.event(p.name+' 发动【御庭】，此【桃】回复量 +1',target);
-      yield* this.recoverFromCard(p,target,suit,Number(defiant)+Number(court));
+      yield* this.recoverFromCard(p,target,diagnosis,Number(defiant)+Number(court));
     }
 
-    *recoverFromCard(p,target,suit,bonus=0) {
+    *recoverFromCard(p,target,diagnosis,bonus=0) {
+      const {suit,rescued} = diagnosis || {};
       // Finish any nested rescue before resuming the interrupted recovery.
       if (suit==='♠') yield* this.loseHp(target,1,'庸医');
       if (this.winner) return;
       const dying = target.hp <= 0;
-      const recovery = (suit==='♥' ? (dying ? 2-target.hp : 2) : 1) + bonus;
+      const recovery = (rescued ? 0 : 1) + Number(suit==='♥') + bonus;
       const amount = target.alive ? Math.min(target.max-target.hp,recovery) : 0;
       const message = dying ? `${p.name} 救援${p===target?'自己':target.name}，体力 +${amount}` :
         `${target.name} 回复 ${amount} 点体力`;
-      yield* this.heal(target,p,message,null,{kind:'recover',label:'+'+amount},amount);
-      if (suit==='♣' && amount>0 && target.alive && target.hand.length && !this.winner) {
+      if (amount>0) yield* this.heal(target,p,message,null,{kind:'recover',label:'+'+amount},amount);
+      if (suit==='♣' && (rescued || amount>0) && target.alive && target.hand.length && !this.winner) {
         const cost = yield* this.choose(target,'庸医','♣ 判定，请弃置一张手牌。',target.hand,cheap(this,target,target.hand));
         yield* this.drop(target,[cost],{message:target.name+' 因庸医弃置一张手牌'});
       }
@@ -4292,7 +4302,7 @@ const ZhuLu = (() => {
       if (yield* this.avoidCard(recipient,p,name)) return;
       if (q && !['拆营','夺粮','互市'].includes(name)) this.signal(p,q,['解毒','整军','易装'].includes(name));
       // 庸医 triggers on use. 无懈可击 only cancels the trick's effects on the target.
-      const diagnosis = name==='解毒' ? yield* this.diagnose(p) : null;
+      const diagnosis = name==='解毒' ? yield* this.diagnose(p,recipient) : null;
       if (!unanswerable && (yield* this.cancel(name,recipient,null,p,skipped))) return;
       switch (name) {
         case '整军':
