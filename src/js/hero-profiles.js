@@ -40,8 +40,6 @@ const HeroProfiles = (() => {
         tags:['人类','CP'], keywords:['幻·偎取','4.10']}
     ]},
     {name:'生命游行',heroes:[
-      {name:'南子', portrait:'assets/generals/toko.jpg', alias:'见习游女', faction:'民', baseHp:4, gender:'女', rarity:'普通', ability:'知',
-        tags:['和之国','人类','SMILE']},
       {name:'狂死郎', portrait:'assets/generals/kyoshiro.jpg', alias:'睡眠狂死郎', faction:'民', baseHp:4, gender:'男', rarity:'史诗', ability:'斩',
         tags:['和之国','人类']},
       {name:'黑炭大蛇', portrait:'assets/generals/orochi.jpg', alias:'黑炭将军', faction:'民', baseHp:8, gender:'男', rarity:'稀有', ability:'知',

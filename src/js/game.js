@@ -28,6 +28,7 @@ const ZhuLu = (() => {
   };
   const skills = {
     魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数不大于体力上限，则其失去一点体力。',
+    花童:'锁定技，你使用花色的♣的手牌没有距离和次数的限制。',
     花魁:'锁定技，你使用♣手牌没有距离和次数限制。每回合你首次使用♣手牌时，你摸一张牌，然后你可以弃置一张牌。',
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
     收容:'其他角色的出牌阶段限一次，其可以交给你至多三张手牌，然后其可以摸等量的牌。你的手牌视为任意点数（拼点时除外）。',
@@ -372,6 +373,11 @@ const ZhuLu = (() => {
     name:'小紫', alias:'花魁小紫', portrait:'assets/generals/komurasaki.jpg',
     pack:'生命游行', faction:'民', baseHp:3, gender:'女',
     tags:['和之国','人类'], ability:'知', rarity:'史诗', skills:['魅惑','花魁','伪装']
+  });
+  generals.push({
+    name:'南子', alias:'见习游女', portrait:'assets/generals/toko.jpg',
+    pack:'生命游行', faction:'民', baseHp:4, gender:'女',
+    tags:['和之国','SMILE','人类'], ability:'知', rarity:'普通', skills:['爆笑','花童']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
@@ -2036,13 +2042,13 @@ const ZhuLu = (() => {
       }
     }
 
-    oiranCard(p,card,fromHand) {
-      return fromHand && p.skills.includes('花魁') && this.suit(p,card)==='♣';
+    unrestrictedClub(p,card,fromHand) {
+      return fromHand && (p.skills.includes('花魁') || p.skills.includes('花童')) && this.suit(p,card)==='♣';
     }
 
     modes(p,c) {
       const modes = [];
-      if (!this.blockedHand(p,c) && this.fanMode(p,c) && (this.canAttackAgain(p) || this.oiranCard(p,c,p.hand.includes(c)))) modes.push('朱雀羽扇');
+      if (!this.blockedHand(p,c) && this.fanMode(p,c) && (this.canAttackAgain(p) || this.unrestrictedClub(p,c,p.hand.includes(c)))) modes.push('朱雀羽扇');
       if (!p.drank && goldAvailable(p) && p.gold.includes(c) && c.name!=='酒') modes.push('存金');
       if (storedCard(p,c)) return modes;
       if (!p.drank && this.canBartend(p,c)) modes.push(this.wineSkill(p));
@@ -2149,10 +2155,10 @@ const ZhuLu = (() => {
       const stored = storedCard(p,card);
       const fromHand = this.fromHand(p,card,mode);
       const canTarget = t=>this.canTarget(p,t,name,stored,fromHand);
-      const oiran=this.oiranCard(p,card,fromHand);
+      const freeClub=this.unrestrictedClub(p,card,fromHand);
       const jump = (p.skills.includes('跳跃') || (door && mode!=='丈八蛇矛')) && p.hand.includes(card);
       const enhanced=fruit!=='fire' && !mode && this.nativeFire(p,card);
-      const unlimited = q=>oiran || fruit==='use' || enhanced || mode==='垂击' || jump || this.unlimitedReach(p,q);
+      const unlimited = q=>freeClub || fruit==='use' || enhanced || mode==='垂击' || jump || this.unlimitedReach(p,q);
       // 毒 always targets its user. Choose the recipient of the virtual 桃 before committing.
       if (!mode && this.canDose(p,card)) {
         return {min:1,max:1,targets:this.living.filter(t=>this.canTarget(p,t))};
@@ -2165,7 +2171,7 @@ const ZhuLu = (() => {
       if (name === '药' || name === '酒') {
         const healing = name === '药' || this.wineAsPeach(p);
         if (healing && this.marshalBlocks(p)) return no('元帅 · 贼势力不能使用桃');
-        const wineUsed = !healing && !oiran && p.drank;
+        const wineUsed = !healing && !freeClub && p.drank;
         const self = this.canTarget(p,p) && (!healing || p.hp < p.max) && (!wineUsed || this.roomTarget(p,p));
         const targets = this.living.filter(t => t !== p && t !== this.active && t.skills.includes('鼓舞') &&
           (!healing || t.hp < t.max) && (!wineUsed || this.roomTarget(p,t)) && canTarget(t));
@@ -2173,7 +2179,7 @@ const ZhuLu = (() => {
         if (!self && !targets.length) return no('体力已满，可留作救援');
         return { min:self ? 0 : 1, max:targets.length ? 1 : 0, targets, healing };
       }
-      const attackUsed=def.attack && !oiran && fruit!=='fire' && !card.musician && this.attacks>=limit(p);
+      const attackUsed=def.attack && !freeClub && fruit!=='fire' && !card.musician && this.attacks>=limit(p);
       if (attackUsed && !this.canAttackAgain(p)) return no('本回合攻击次数已用完');
       if (name === '连营') return { min: (fruit || stored || card.freedom || card.writing || card.timeCost) ? 1 : 0, max: 2, targets: this.living.filter(canTarget) };
       if ((fruit || card.freedom || card.writing) && name==='休整' && !this.massTargets(p,name,[],stored,fromHand).length) return no('没有受伤的目标');
@@ -2397,7 +2403,7 @@ const ZhuLu = (() => {
 
     // Decide which targets are cancelled using the mark at designation, before changing it.
     *cardTraits(p,card,fromHand,use,targets) {
-      if (use && !p.oiranUsed && this.oiranCard(p,card,fromHand)) {
+      if (use && fromHand && !p.oiranUsed && p.skills.includes('花魁') && this.suit(p,card)==='♣') {
         p.oiranUsed=true;
         yield* this.drawCards(p,1,'花魁');
         yield* this.discardForSkill(p,'花魁',1,true);
@@ -4439,7 +4445,7 @@ const ZhuLu = (() => {
       const name = fire ? '炎攻' : converted ? '药' : this.playName(p,card,mode);
       const def = cards[name];
       // A mixed-target attack still uses the normal quota.
-      const freeUse = fire || this.oiranCard(p,card,fromHand) || (def.attack || name==='酒') && (q ? targets : [p]).every(t=>this.roomTarget(p,t));
+      const freeUse = fire || this.unrestrictedClub(p,card,fromHand) || (def.attack || name==='酒') && (q ? targets : [p]).every(t=>this.roomTarget(p,t));
       const recast = name==='连营' && !q;
       if ((this.blockedHand(p,material) && !(recast && (p.resting || this.negative===p))) || (name==='药' && this.marshalBlocks(p))) throw new Error('不能使用此牌');
       if (paired) {
