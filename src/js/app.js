@@ -2447,6 +2447,8 @@
       <input id="hero-search" type="search" placeholder="搜索武将、技能或标签" aria-label="搜索武将、技能或标签">
       <select id="faction-filter" aria-label="势力"><option value="">全部势力</option>
         ${Object.keys(faction).map(f=>`<option>${f}</option>`).join('')}</select>
+      <select id="ability-filter" aria-label="能力"><option value="">全部能力</option>
+        ${['打','斩','射','特','知'].map(a=>`<option>${a}</option>`).join('')}</select>
       <select id="tag-filter" aria-label="标签"><option value="">全部标签</option>
         ${tags.map(tag=>`<option>${tag}</option>`).join('')}</select>
       <select id="haki-filter" aria-label="霸气"><option value="">全部霸气</option>
@@ -2467,7 +2469,8 @@
         <div class="hero-picker pack-preview"></div>
         <p id="no-heroes" hidden>未找到匹配的角色，请调整关键词或筛选条件。</p>
       </div>`;
-    const search = $('hero-search'), camp = $('faction-filter'), tag = $('tag-filter'), power = $('haki-filter');
+    const search = $('hero-search'), camp = $('faction-filter'), ability = $('ability-filter');
+    const tag = $('tag-filter'), power = $('haki-filter'), filters = [camp,ability,tag,power];
     const groups = $('hero-packs'), results = $('hero-results');
     // Reuse cards across views and keep each pack's expanded state.
     const cards = Array.from(groups.querySelectorAll('button'),button=>{
@@ -2485,22 +2488,25 @@
     };
     const filter = ()=>{
       const query = search.value.trim().toLowerCase();
-      groups.hidden = !!(query || camp.value || tag.value || power.value);
+      groups.hidden = !!query || filters.some(select=>select.value);
       results.hidden = !groups.hidden;
       if (results.hidden) {
         for (const {grid,button} of cards) grid.append(button);
         return;
       }
       const matches = cards.filter(({h,marks,text})=>text.includes(query) && matchesHaki(marks) &&
-        (!camp.value || h.faction===camp.value) && (!tag.value || h.tags.includes(tag.value)));
+        (!camp.value || h.faction===camp.value) && (!tag.value || h.tags.includes(tag.value)) &&
+        (!ability.value || h.ability?.split('/').includes(ability.value)));
       results.querySelector('.hero-picker').replaceChildren(...matches.map(c=>c.button));
       results.querySelector('[role="status"]').textContent = `共 ${matches.length} 名武将`;
       $('no-heroes').hidden = matches.length>0;
     };
     $('open-changes').onclick = ()=>showChanges();
-    search.oninput = camp.onchange = tag.onchange = power.onchange = filter;
+    search.oninput = filter;
+    for (const select of filters) select.onchange = filter;
     $('clear-filters').onclick = ()=>{
-      search.value = camp.value = tag.value = power.value = '';
+      search.value = '';
+      for (const select of filters) select.value = '';
       filter();
     };
   }
