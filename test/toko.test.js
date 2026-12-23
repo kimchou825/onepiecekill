@@ -95,3 +95,34 @@ test('南子人机可发动爆笑，体力不足时保留体力',()=>{
   p.hp=1;
   assert.notEqual(bot(g,{type:'play',p})?.skill,'爆笑');
 });
+
+test('南子优先出能用的牌，三血不盲目爆笑，有桃或负面装备才值得换牌',()=>{
+  const [g,p]=setup();
+  const draw=card('整军');
+  p.hand=[draw];
+  const next=()=>bot(g,{type:'play',p});
+  assert.equal(next().card,draw);
+  p.hp=3;
+  p.hand=[card('闪')];
+  assert.equal(next(),null);
+  p.gear=[card('折戟')];
+  assert.equal(next().skill,'爆笑');
+  p.gear=[];
+  p.hp=p.max;
+  p.hand=[card('药'),card('闪'),card('闪')];
+  assert.equal(next().skill,'爆笑');
+  p.skills=['爆笑','失感','隐居'];
+  p.hp=3;
+  p.hand=[];
+  assert.equal(next().skill,'爆笑');
+});
+
+test('南子用完普通杀次数后，爆笑保留还能进攻的梅花杀和桃',()=>{
+  const [g,p]=setup();
+  g.attacks=1;
+  const normal=card('攻','♠'),club=card('攻'),heal=card('药'),bad=card('折戟');
+  p.hand=[normal,club,heal];
+  p.gear=[bad];
+  const costs=bot(g,{type:'multi',title:'爆笑',p,options:[...p.hand,bad],count:2});
+  assert.deepEqual(costs,[bad,normal]);
+});

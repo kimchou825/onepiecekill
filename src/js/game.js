@@ -2098,6 +2098,7 @@ const ZhuLu = (() => {
         if (!this.handPoison(p,card)) continue;
         const others = this.living.filter(q => q !== p && this.canTarget(p,q));
         const keep = p.skills.includes('服毒') && !p.poisonMarks && p.hp>this.poisonCost(p)+2 &&
+          (p.role==='反' || p.hand.length===1 || playable(p).some(c=>attack(c) || cards[c.name].replyWith || c.name==='单挑')) &&
           !p.hand.some(c=>c!==card && c.name==='毒');
         const enemy = keep ? null : others.slice().sort((a,b) => threat(this,p,b)-threat(this,p,a))[0];
         const q = yield* this.choose(p,'摸到毒',cardLabel(card)+' · 现在转交不损失体力，或放弃转交并保留此牌。',others,enemy,true,card);
@@ -5796,9 +5797,61 @@ const ZhuLu = (() => {
     return affordable.length ? affordable : null;
   }
 
+  // 花童 can turn a redraw into another attack even after the normal quota is spent.
+  function tokoLaugh(g,p,best) {
+    if (p.hp<3 || !g.skillTargets(p,'爆笑').length) return false;
+    const heal=playable(p).some(c=>c.name==='药' && g.canSelfRescue(p,c));
+    if (best) return heal && p.hp===p.max && best.card.name!=='整军';
+    if (heal || p.gear.some(c=>loss(g,p,p,c)<0)) return true;
+    if (p.hand.length>=p.hp-1) return false;
+    if (p.hp>=4) return true;
+    // At three HP only risk a final push against a wounded captain with a fallback.
+    return p.role==='反' && g.lord.hp<=2 && g.canTarget(p,g.lord) &&
+      p.hand.some(c=>g.asDodge(p,c) || c.name==='闪' || g.canSelfRescue(p,c));
+  }
+
+  function tokoDiscard(g,p,options) {
+    const keep=c=>{
+      if (!p.hand.includes(c)) return value(g,p,c);
+      const name=g.playName(p,c);
+      if (cards[name].attack && g.plan(p,c,g.fanMode(p,c)).targets.some(t=>threat(g,p,t)>0))
+        return g.suit(p,c)==='♣' ? 8 : 5;
+      if (['整军','夺粮','拆营','解毒'].includes(name)) return 6;
+      return value(g,p,c);
+    };
+    const costs=new Map(options.map(c=>[c,keep(c)]));
+    return options.slice().sort((a,b)=>costs.get(a)-costs.get(b)).slice(0,2);
+  }
+
+  // Only take on 残生 when the next play can exploit the bonus, or a teammate needs urgent help.
+  function doctorDose(g,p,available,best) {
+    const reserve=p.hp-g.doseCost(p);
+    if (p.poisonMarks || reserve<=2) return null;
+    const card=available.find(c=>g.canDose(p,c));
+    if (!card) return null;
+    const targets=g.plan(p,card).targets;
+    const urgent=targets.find(t=>t!==p && threat(g,p,t)<0 &&
+      (t.faceDown || (t===g.lord && t.hp===1 && t.hp<t.max)));
+    if (urgent && reserve>=4) return {card,targets:[urgent]};
+    if (!best || !targets.includes(p)) return null;
+    const name=g.playName(p,best.card,best.mode);
+    const exposed=t=>threat(g,p,t)>0 && !g.visibleEffect(t,'白银狮子',p);
+    if (cards[name].replyWith) {
+      const group=g.massTargets(p,name,[],storedCard(p,best.card),g.fromHand(p,best.card,best.mode));
+      if (group.filter(exposed).length<=group.filter(t=>threat(g,p,t)<0).length) return null;
+    } else {
+      const [t]=best.targets;
+      if (!t || !(cards[name].attack || name==='单挑') || !exposed(t)) return null;
+      if (t.hp===1 || (name==='单挑' && t.hand.length && !available.some(attack))) return null;
+      if (t.hand.length>1 && !g.hasWine(p) && (reserve===3 || p.role==='主' || p.role==='内')) return null;
+    }
+    return {card,targets:[p]};
+  }
+
   function bot(g, request) {
     const { p, type, options, other } = request;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
+    if (type==='multi' && request.title==='爆笑' && p.skills.includes('花童')) return tokoDiscard(g,p,options);
     if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
@@ -5830,6 +5883,10 @@ const ZhuLu = (() => {
       if (p.skills.includes('出窍') && !request.rescue && !request.forced && options.length>1) {
         const dark=options.find(c=>black(g.suit(p,c)));
         if (dark && (g.active!==p || p.hp<=2)) return dark;
+      }
+      if (request.rescue && other===p && p.skills.includes('庸医')) {
+        const peach=options.find(c=>c.name==='药');
+        if (peach) return peach;
       }
       if (g.wineSkill(p) && (request.need==='酒' || (request.need==='药' && other===p))) {
         return options.find(c=>c.name==='酒') || cheap(g,p,options.filter(c=>c.name!=='毒' || g.quietPlay && g.hasSilence(p))) || null;
@@ -5931,7 +5988,7 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill === '爆笑') {
-        if (p.hp>=3 && g.skillTargets(p,skill).length) return {skill,target:p};
+        if (!p.skills.includes('花童') && p.hp>=3 && g.skillTargets(p,skill).length) return {skill,target:p};
         continue;
       }
       if (skill === '赎女') {
@@ -5967,13 +6024,6 @@ const ZhuLu = (() => {
     const rescue = g.ransomDue && available.find(c=>g.canSelfRescue(p,c));
     for (const card of available) {
       if (card === rescue) continue;
-      if (g.canDose(p,card) && p.hp>g.doseCost(p)+p.poisonMarks+2) {
-        const allies = g.plan(p,card).targets.filter(t=>threat(g,p,t)<0);
-        const heal = allies.filter(t=>t.hp<t.max || t.linked || t.faceDown).sort((a,b)=>a.hp-b.hp)[0];
-        const attackReady = !p.poisonMarks && available.some(c=>cards[g.playName(p,c)].attack &&
-          g.plan(p,c,g.fanMode(p,c)).targets.some(enemies));
-        if (heal || attackReady) return {card,targets:[heal || p]};
-      }
       if (enemy && g.handPoison(p,card) && has(p,'信鸽') && !g.sent) {
         return {card,targets:[enemy],mode:'信鸽'};
       }
@@ -6100,11 +6150,27 @@ const ZhuLu = (() => {
         score = { 整军: 10, 药: 9, 围城: 2, 断粮: 2,
           解毒: 9, 分粮: 2, 借势: 4, 火计: 5, 索贡: 6, 易装: 1, 落雷: 1 }[name] || 0;
       }
+      if (p.skills.includes('庸医')) {
+        // A dying rescue restores to two. Save the last Peach and avoid clearing
+        // a damage bonus with medicine until the offensive play is over.
+        if (!p.poisonMarks) {
+          if (name==='药' && !targets.length &&
+              available.filter(c=>c.name==='药').length<=Math.max(1,g.handLimit(p))) continue;
+          if (name==='解毒' && targets[0]===p && p.hp>=3 && !p.hand.some(c=>c.name==='毒')) continue;
+        }
+        if ((name==='药' || name==='解毒') && p.poisonMarks && p.hp>p.poisonMarks+1) score=1;
+        if (name==='酒' && p.hp<=p.poisonMarks+1 && !available.some(c=>c.name==='药' && g.canSelfRescue(p,c))) continue;
+      }
       if (tempo) score=soulPriority(g,p,tempo,card,name,score);
       if (score > high) {
         best = mode ? { card, targets, mode } : { card, targets };
         high = score;
       }
+    }
+    if (p.skills.includes('花童') && tokoLaugh(g,p,best)) return {skill:'爆笑',target:p};
+    if (p.skills.includes('服毒')) {
+      const dose=doctorDose(g,p,available,best);
+      if (dose) return dose;
     }
     if (best && goldAvailable(p) && !p.drank && !g.hasWine(p) && !p.gold.includes(best.card) &&
         cards[g.playName(p,best.card,best.mode)].attack && g.canTarget(p,p)) {

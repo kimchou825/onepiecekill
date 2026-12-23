@@ -3326,6 +3326,61 @@ test('希鲁鲁克人机会保留毒并在合适时机发动，体力不足时�
   assert.equal(bot(g,{p,type:'play'}),null);
 });
 
+test('希鲁鲁克不为普通伤势空服毒，也不为白银狮子或一点体力的目标叠毒',()=>{
+  const g=doctorGame(),p=g.players[0];
+  const poison=card('毒'),slash=card('攻');
+  const next=()=>bot(g,{type:'play',p});
+  p.hp=4;
+  p.hand=[poison];
+  assert.equal(next(),null);
+  p.hp=5;
+  p.hand.push(slash);
+  const victim=g.plan(p,slash).targets.find(q=>q!==g.lord);
+  victim.support=-5;
+  victim.gear=[card('白银狮子')];
+  assert.equal(next().card,slash);
+  victim.gear=[];
+  victim.hp=1;
+  assert.equal(next().card,slash);
+  victim.hp=3;
+  assert.equal(next().card,poison);
+  p.poisonMarks=1;
+  assert.equal(next().card,slash);
+});
+
+test('希鲁鲁克先利用残生增伤再用桃减标记，危急时先治疗',()=>{
+  const g=doctorGame(),p=g.players[0];
+  const peach=card('药'),slash=card('攻');
+  const next=()=>bot(g,{type:'play',p});
+  p.hp=4;
+  p.poisonMarks=1;
+  p.hand=[peach,slash];
+  assert.equal(next().card,slash);
+  p.hp=2;
+  assert.equal(next().card,peach);
+  p.hand=[peach];
+  assert.equal(next().card,peach);
+  p.poisonMarks=0;
+  assert.equal(next(),null);
+  const wine=card('酒');
+  p.hp=0;
+  p.hand=[wine,peach];
+  assert.equal(bot(g,{type:'reply',p,options:p.hand,other:p,need:'药',rescue:true}),peach);
+});
+
+test('希鲁鲁克缺少进攻手段时转交毒，有余力优先复原翻面的友方船长',()=>{
+  const g=doctorGame(),p=g.players[0],poison=card('毒');
+  p.hand=[card('闪'),poison];
+  exhaust(g.offerPoison(p,[poison]),req=>bot(g,req));
+  assert.ok(!p.hand.includes(poison));
+  const another=card('毒');
+  p.hand=[another];
+  g.lord.faceDown=true;
+  assert.deepEqual(bot(g,{type:'play',p}),{card:another,targets:[g.lord]});
+  p.hp=3;
+  assert.equal(bot(g,{type:'play',p}),null);
+});
+
 test('酒不再触发服毒，普通自救不限次数，不判定也不增加毒',()=>{
   const g=doctorGame('♠'),p=g.players[0];
   p.hand=[card('酒'),card('酒'),card('酒')];
