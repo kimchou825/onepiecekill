@@ -91,7 +91,7 @@ test('瞭望不能少看或重复选牌，人机查看不向其他角色公开',
 });
 
 test('电气只给雷杀加目标，方天画戟叠加，普通杀仍受藤甲阻挡',()=>{
-  assert.equal(require('../src/js/game').skills.电气,'锁定技，你的雷【杀】可指定的目标数+1，你普通【杀】造成的所有伤害均视为雷电伤害。');
+  assert.equal(require('../src/js/game').skills.电气,'锁定技，你的雷【杀】可指定的目标数+1，你使用普通【杀】造成的所有伤害均视为雷电伤害。');
   const [g,p,q,r,s,t]=setup();
   const thunder=card('雷攻');
   p.hand=[thunder,card('攻'),card('炎攻'),card('刺攻')];
