@@ -33,9 +33,9 @@ const ZhuLu = (() => {
     大蛇:'锁定技，你的手牌上限等于你的体力上限。',
     黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“八岐”，“大蛇”。',
     仁义:'锁定技，其他玩家无法对你使用【借刀杀人】，当你使用【万箭齐发】或【南蛮入侵】时，可以选择一名其他玩家，取消其成为【万箭齐发】或【南蛮入侵】的目标。',
-    龟龟:'锁定技，你免疫属性伤害，当你受到伤害时，若伤害值大于1，则令此伤害值-1。',
+    龟龟:'锁定技，每回合各限一次，你免疫属性伤害，当你受到伤害时，若伤害值大于1，则令此伤害值-1。',
     瞭望:'出牌阶段每回合限一次，你可以选择查看一名其他玩家的X张手牌。（X为你的剩余体力值）。',
-    电气:'锁定技，你的雷【杀】可指定的目标数+1，你造成的所有伤害均视为雷电伤害。',
+    电气:'锁定技，你的雷【杀】可指定的目标数+1，你使用的普通【杀】造成的所有伤害均视为雷电伤害。',
     月狮:'回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
     月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，依次使用其中有合法目标的普通【杀】和雷【杀】。这些牌无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力并翻面，然后失去所有包含“月”字的技能。',
@@ -413,7 +413,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'贝克慕斯【月狮】', alias:'神秘慕斯', portrait:'assets/generals/pekoms_sulong.jpg',
-    pack:'生命游行', faction:'贼', baseHp:4, gender:'男',
+    pack:'生命游行', faction:'贼', baseHp:3, gender:'男',
     tags:['毛皮族','能力者'], ability:'打', rarity:'稀有',
     skills:['仁义','龟龟','月狮'], derived:['月神','月力']
   });
@@ -458,6 +458,8 @@ const ZhuLu = (() => {
   const point = c => ({A:1,J:11,Q:12,K:13}[c.rank] ?? Number(c.rank));
   const replyIsUse = (need,context) => context.forced || context.rescue || need==='驳令';
   const armor = p => slot(p,'防具')?.name;
+  const shellImmune = p => !p.shellImmuneUsed && p.skills.includes('龟龟');
+  const shellReduce = p => !p.shellReduceUsed && p.skills.includes('龟龟');
   const blackGun = (p,name) => name==='攻' && p?.skills.includes('黑枪');
   const blocksSlash = (protection,p,name,suit) =>
     (protection === '藤甲' && cards[name].attack==='普通' && !blackGun(p,name)) || (protection === '仁王盾' && black(suit));
@@ -612,6 +614,8 @@ const ZhuLu = (() => {
         p.reformUsed = false;
         p.appealUsed = false;
         p.shipDoctorUsed = false;
+        p.shellImmuneUsed = false;
+        p.shellReduceUsed = false;
         p.freedomUsed = false;
         p.writingUsed = false;
         p.lastHandName = null;
@@ -3682,7 +3686,7 @@ const ZhuLu = (() => {
     }
 
     damageElement(source,element,slash) {
-      if (source?.skills.includes('电气')) return '雷';
+      if (slash==='攻' && source?.skills.includes('电气')) return '雷';
       if (source && this.tankCrew(source)) return '火';
       // Keep the resolved card name separate from its damage type: 攻 and 刺攻 share 普通 damage.
       if (element==='普通' && blackGun(source,slash)) return '属性';
@@ -3763,7 +3767,7 @@ const ZhuLu = (() => {
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
         const reason='消耗一枚“魄”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
         const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
-          (p.skills.includes('龟龟') && (element!=='普通' || n>1)) ||
+          (element!=='普通' && shellImmune(p)) || (n>1 && shellReduce(p)) ||
           (p===this.active && p.skills.includes('笑颜')) || (n>1 && this.visibleEffect(p,'白银狮子',source));
         const wounded=source.hp<source.max;
         if (yield* this.confirm(source,'魂汲',reason,wounded || bypass)) {
@@ -3797,7 +3801,8 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 因【屹立】免受间接伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
-      if (element!=='普通' && p.skills.includes('龟龟')) {
+      if (element!=='普通' && shellImmune(p)) {
+        p.shellImmuneUsed=true;
         yield this.event(p.name+' 因【龟龟】免疫属性伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
@@ -3817,7 +3822,8 @@ const ZhuLu = (() => {
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
       if (!options.ignore && element==='火') n+=p.gear.filter(c=>c.name==='藤甲').length;
-      if (n>1 && p.skills.includes('龟龟')) {
+      if (n>1 && shellReduce(p)) {
+        p.shellReduceUsed=true;
         n--;
         yield this.event(p.name+' 因【龟龟】令伤害 −1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 −1'});
       }
@@ -5418,11 +5424,11 @@ const ZhuLu = (() => {
   }
 
   function immuneToHit(g,p,t,element,slash) {
-    if (!element || (!t.skills.includes('龟龟') && !t.skills.includes('橡胶'))) return false;
+    if (!element || (!shellImmune(t) && !t.skills.includes('橡胶'))) return false;
     if (g.roomTarget(p,t) || (slash && p.skills.includes('暗水') && t.tags.includes('能力者')) ||
         (p.skills.includes('坦克') && g.distance(p,t)>baseRange(p))) return false;
     const nature=g.damageElement(p,element,slash);
-    return nature!=='普通' && (t.skills.includes('龟龟') || nature==='雷');
+    return nature!=='普通' && (shellImmune(t) || nature==='雷');
   }
 
   function moonTargets(g,p,plan,name) {

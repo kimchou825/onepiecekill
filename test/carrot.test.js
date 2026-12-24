@@ -103,18 +103,33 @@ test('电气只给雷杀加目标，方天画戟叠加，普通杀仍受藤甲�
   assert.deepEqual([q.hp,r.hp,s.hp,t.hp,g.attacks],[3,3,3,3,1]);
 });
 
-test('电气将火杀和非杀伤害转雷，传导时不触发藤甲加伤，橡胶免疫',()=>{
-  const [g,p,q,r,s]=setup();
+test('电气仅将普通杀转雷，刺杀、火杀、决斗保留原属性',()=>{
+  for (const [name,loss] of [['攻',0],['刺攻',1],['炎攻',1],['雷攻',0],['单挑',1]]) {
+    const [g,p,q]=setup();
+    q.skills=['橡胶'];
+    p.hand=[card(name)];
+    run(g.play(p,p.hand[0],[q]));
+    assert.equal(q.hp,4-loss,name);
+  }
+});
+
+test('加洛特的火杀仍受藤甲加伤并传导火伤，橡胶不免疫',()=>{
+  const [g,p,q,r]=setup();
   q.gear=[card('藤甲')];
-  s.skills=['橡胶'];
-  q.linked=r.linked=s.linked=true;
+  r.skills=['橡胶'];
+  q.linked=r.linked=true;
   p.hand=[card('炎攻')];
   run(g.play(p,p.hand[0],[q]));
-  assert.deepEqual([q.hp,r.hp,s.hp],[3,3,4]);
-  run(g.damage(s,p,2,'普通',{trick:true}));
-  assert.equal(s.hp,4);
-  run(g.loseHp(s,1,'测试'));
-  assert.equal(s.hp,3);
+  assert.deepEqual([q.hp,r.hp],[2,2]);
+});
+
+test('月神连续命中同一目标，龟龟只免疫第一张，普通杀由电气转雷',()=>{
+  const [g,p,q]=transformed();
+  q.skills=['龟龟'];
+  g.pile=['闪','闪','攻','雷攻','攻'].map(n=>card(n));
+  run(g.activate(p,'月神',p),r=>r.type==='multi' ? [q] : null);
+  assert.equal(q.hp,2);
+  assert.equal(q.shellReduceUsed,false);
 });
 
 test('月神依序强制使用普通杀、雷杀，各自选目标，不计次数、距离、手牌或方天画戟',()=>{
