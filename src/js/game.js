@@ -32,6 +32,8 @@ const ZhuLu = (() => {
     八岐:'锁定技，当你使用牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效，然后你获得此判定牌。',
     大蛇:'锁定技，你的手牌上限等于你的体力上限。',
     黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“八岐”，“大蛇”。',
+    仁义:'锁定技，其他玩家无法对你使用【借刀杀人】，当你使用【万箭齐发】或【南蛮入侵】时，可以选择一名其他玩家，取消其成为【万箭齐发】或【南蛮入侵】的目标。',
+    龟龟:'锁定技，你免疫属性伤害，当你受到伤害时，若伤害值大于1，则令此伤害值-1。',
     瞭望:'出牌阶段每回合限一次，你可以选择查看一名其他玩家的X张手牌。（X为你的剩余体力值）。',
     电气:'锁定技，你的【雷杀】可指定的目标数+1，你造成的所有伤害均视为雷电伤害。',
     月狮:'回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
@@ -408,6 +410,12 @@ const ZhuLu = (() => {
     pack:'生命游行', faction:'民', baseHp:3, gender:'女',
     tags:['毛茸茸公国','火枪队','毛皮族'], ability:'特', rarity:'稀有',
     skills:['瞭望','电气','月狮'], derived:['月神','月力']
+  });
+  generals.push({
+    name:'贝克慕斯【月狮】', alias:'神秘慕斯', portrait:'assets/generals/pekoms_sulong.jpg',
+    pack:'生命游行', faction:'贼', baseHp:4, gender:'男',
+    tags:['毛皮族','能力者'], ability:'打', rarity:'稀有',
+    skills:['仁义','龟龟','月狮'], derived:['月神','月力']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
@@ -787,6 +795,7 @@ const ZhuLu = (() => {
     }
     canSelect(p,q,name,stored=false) {
       if (this.bindingBlocks(q,name)) return false;
+      if (name==='借势' && p!==q && q.skills.includes('仁义')) return false;
       if (!q.alive || (p!==q && q.resting && !stored)) return false;
       if (name && p!==q && q.skills.includes('佛陀') &&
           ['锦囊','延时'].includes(cards[name]?.kind) && !damageTricks.has(name)) return false;
@@ -1749,7 +1758,7 @@ const ZhuLu = (() => {
         const plan=this.plan(p,card,null,{moon:true});
         if (plan.reason) continue;
         const hint=cardLabel(card)+' · 无距离限制，选择'+(plan.max>1?'一至两名':'一名')+'角色。';
-        const targets=yield* this.chooseMany(p,'月神',hint,plan.targets,plan.max,moonTargets(this,p,plan),false,1);
+        const targets=yield* this.chooseMany(p,'月神',hint,plan.targets,plan.max,moonTargets(this,p,plan,card.name),false,1);
         remove(pool,card);
         yield* this.play(p,card,targets,null,'月神');
       }
@@ -3668,12 +3677,17 @@ const ZhuLu = (() => {
       yield* this.damage(target,source,1,'普通',{splash:true});
     }
 
+    damageElement(source,element,slash) {
+      if (source?.skills.includes('电气')) return '雷';
+      if (source && this.tankCrew(source)) return '火';
+      // 黑枪 changes damage only, after normal Slash immunity has been checked.
+      if (element==='普通' && slash && source?.skills.includes('黑枪')) return '属性';
+      return element;
+    }
+
     *damage(p, source, n = 1, element = '普通', options = {}) {
       if (!p.alive || this.winner) return;
-      if (source && this.tankCrew(source)) element='火';
-      if (source?.skills.includes('电气')) element='雷';
-      // 黑枪 changes damage only, after normal Slash immunity has been checked.
-      if (element==='普通' && options.slash && source?.skills.includes('黑枪')) element='属性';
+      element=this.damageElement(source,element,options.slash);
       // Each link is a new damage event. Restore the previous target before spreading.
       const distant=n>0 && source?.alive && source!==p && source.skills.includes('坦克') &&
         this.distance(source,p)>baseRange(source);
@@ -3745,6 +3759,7 @@ const ZhuLu = (() => {
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
         const reason='消耗一枚“魄”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
         const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
+          (p.skills.includes('龟龟') && (element!=='普通' || n>1)) ||
           (p===this.active && p.skills.includes('笑颜')) || (n>1 && this.visibleEffect(p,'白银狮子',source));
         const wounded=source.hp<source.max;
         if (yield* this.confirm(source,'魂汲',reason,wounded || bypass)) {
@@ -3778,6 +3793,10 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 因【屹立】免受间接伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
+      if (element!=='普通' && p.skills.includes('龟龟')) {
+        yield this.event(p.name+' 因【龟龟】免疫属性伤害',p,null,{kind:'status',label:'免疫'});
+        return false;
+      }
       if (element==='雷' && p.skills.includes('橡胶')) {
         yield this.event(p.name+' 因【橡胶】免疫雷属性伤害',p,null,{kind:'status',label:'免疫'});
         return false;
@@ -3794,6 +3813,10 @@ const ZhuLu = (() => {
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
       if (!options.ignore && element==='火') n+=p.gear.filter(c=>c.name==='藤甲').length;
+      if (n>1 && p.skills.includes('龟龟')) {
+        n--;
+        yield this.event(p.name+' 因【龟龟】令伤害 −1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 −1'});
+      }
       if (n>0 && options.slash && p.skills.includes('暗水') && source?.ability==='特' && this.distance(source,p)===1) {
         n--;
         yield this.event(p.name+' 发动【暗水】，【杀】伤害 -1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 -1'});
@@ -4431,6 +4454,16 @@ const ZhuLu = (() => {
       return !missed;
     }
 
+    *benevolence(p,name,targets) {
+      const allies=targets.filter(t=>threat(this,p,t)<0);
+      const danger=t=>(t===this.lord && t.hp===1 ? 10 : 0)-t.hp-Math.min(3,t.hand.length)*.3;
+      const best=allies.sort((a,b)=>danger(b)-danger(a))[0];
+      const spared=yield* this.choose(p,'仁义','选择一名角色，令其不成为【'+cardName(name)+'】的目标。',targets,best || null,true);
+      if (!spared) return targets;
+      yield this.event(p.name+' 发动【仁义】，取消对'+spared.name+'的指定',spared,null,{kind:'status',label:'仁义'});
+      return targets.filter(t=>t!==spared);
+    }
+
     *mass(p,name,targets,eligible = this.massTargets(p,name,targets),unanswerable=false,exempt=[]) {
       const def = cards[name];
       const appeal=def.replyWith && eligible.length===1 && !exempt.includes(eligible[0]) &&
@@ -4678,6 +4711,8 @@ const ZhuLu = (() => {
       // Borrowed Sword's victim is the target of the subsequent attack, not the trick.
       let recipients = def.replyWith || ['分粮','休整'].includes(name) ? this.massTargets(p,name,[],stored,fromHand) :
         name==='借势' ? [q] : !q && ['药','酒','整军','易装'].includes(name) ? [p] : targets;
+      // 仁义 removes a target before reflection and sole-target checks.
+      if (def.replyWith && p.skills.includes('仁义')) recipients=yield* this.benevolence(p,name,recipients);
       yield this.event((moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || card.writing ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,
         def.attack ? attackCue(p,targets,name) : useCue(p,recipients));
       const cancelled=!recast && (yield* this.cardTraits(p,card,fromHand,true,recipients));
@@ -5378,12 +5413,21 @@ const ZhuLu = (() => {
     return view.seen.some(c=>t.hand.includes(c) && (c.name==='闪' || g.slashOrDodge(t,c) || g.asDodge(t,c))) ? 2 : 0;
   }
 
-  function moonTargets(g,p,plan) {
+  function immuneToHit(g,p,t,element,slash) {
+    if (!element || (!t.skills.includes('龟龟') && !t.skills.includes('橡胶'))) return false;
+    if (g.roomTarget(p,t) || (slash && p.skills.includes('暗水') && t.tags.includes('能力者')) ||
+        (p.skills.includes('坦克') && g.distance(p,t)>baseRange(p))) return false;
+    const nature=g.damageElement(p,element,slash);
+    return nature!=='普通' && (t.skills.includes('龟龟') || nature==='雷');
+  }
+
+  function moonTargets(g,p,plan,name) {
     const score=t=>threat(g,p,t)-t.hp*.45-lookoutPenalty(g,p,t);
     const sorted=plan.targets.slice().sort((a,b)=>score(b)-score(a));
-    const enemies=sorted.filter(t=>threat(g,p,t)>0 && !t.skills.includes('橡胶'));
+    const immune=t=>immuneToHit(g,p,t,cards[name].attack,true);
+    const enemies=sorted.filter(t=>threat(g,p,t)>0 && !immune(t));
     // A compulsory Slash with no hostile target can safely hit an immune seat.
-    return enemies.length ? enemies.slice(0,plan.max) : [sorted.find(t=>t.skills.includes('橡胶')) || sorted[0]];
+    return enemies.length ? enemies.slice(0,plan.max) : [sorted.find(immune) || sorted[0]];
   }
 
   function takeCards(g,request) {
@@ -5991,6 +6035,7 @@ const ZhuLu = (() => {
     if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
+      if (request.need==='闪' && request.slashPower && immuneToHit(g,other,p,request.element,true)) return null;
       if (p.skills.includes('八岐') && p.hp*2>13 && replyIsUse(request.need,request) && !request.borrowed) return null;
       if (p.skills.includes('八岐') && orochiTakeHit(p,other,request.need,request)) return null;
       const friendly = threat(g,p,other) < 0;
@@ -6112,7 +6157,7 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill==='瞭望') {
-        const targets=g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0 && !t.skills.includes('橡胶'));
+        const targets=g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0 && !immuneToHit(g,p,t,'普通',true));
         const score=t=>threat(g,p,t)+Number(g.inAttackRange(p,t))+Math.min(p.hp,t.hand.length)*.3;
         const target=targets.sort((a,b)=>score(b)-score(a))[0];
         if (target) return {skill,target};
@@ -6120,7 +6165,7 @@ const ZhuLu = (() => {
       }
       if (skill==='月神') {
         if (g.skillTargets(p,skill).length && (p.fatigue<2 || p.hp>1 || p.hand.some(c=>g.canSelfRescue(p,c))) &&
-            g.living.some(t=>threat(g,p,t)>0 && !t.skills.includes('橡胶') && g.canTarget(p,t,'攻')))
+            g.living.some(t=>threat(g,p,t)>0 && !immuneToHit(g,p,t,'普通',true) && g.canTarget(p,t,'攻')))
           return {skill,target:p};
         continue;
       }
@@ -6268,8 +6313,8 @@ const ZhuLu = (() => {
         }
         continue;
       }
-      const viable=t=>enemies(t) && !((name==='雷攻' || (p.skills.includes('电气') && (def.attack || name==='单挑' || name==='火计'))) && t.skills.includes('橡胶') &&
-        !g.tankCrew(p) && !g.roomTarget(p,t) && !(p.skills.includes('坦克') && g.distance(p,t)>baseRange(p)));
+      const element=def.attack || (name==='火计' ? '火' : name==='单挑' ? '普通' : null);
+      const viable=t=>enemies(t) && !immuneToHit(g,p,t,element,!!def.attack);
       const candidates = name === '解毒' || name === '药' || name === '酒'
         ? plan.targets.filter(t => threat(g,p,t)<0).sort((a,b) => a.hp-b.hp)
         : plan.targets.filter(viable).sort((a,b) => priority(b)-priority(a));
@@ -6319,7 +6364,9 @@ const ZhuLu = (() => {
         if (p.hp < p.max || (threat(g,p,g.lord) < 0 && g.lord.hp < 3)) score = 2;
       } else if (def.replyWith) {
         if (p.rumble==='怪物' && !monsterMassWorthwhile(g,p)) continue;
-        if (enemies(g.lord) || p === g.lord || g.lord.hp > 1) score = 3;
+        if (p.skills.includes('仁义')) {
+          if (g.massTargets(p,name,[],storedCard(p,card),g.fromHand(p,card,mode)).some(enemies)) score=3;
+        } else if (enemies(g.lord) || p === g.lord || g.lord.hp > 1) score = 3;
       } else {
         score = { 整军: 10, 药: 9, 围城: 2, 断粮: 2,
           解毒: 9, 分粮: 2, 借势: 4, 火计: 5, 索贡: 6, 易装: 1, 落雷: 1 }[name] || 0;

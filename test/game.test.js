@@ -1182,22 +1182,14 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃和�
   exhaust(g.activate(p,'寻医',q));
   assert.throws(()=>g.activate(p,'寻医',q).next(),/无效/);
   const order=[...g.players.slice(1),p];
-  // Isolate the treatment draws from other start-of-turn draws.
-  for (const t of order) t.skills=t.skills.filter(name=>name!=='笑颜');
+  // Isolate 寻医 from start-of-turn and discard triggers in random lineups.
+  for (const t of g.players.slice(1)) t.skills=[];
   assert.deepEqual(g.treatment.pending,order);
   const top=[...'♠♣♦♦♥♥♦♥'].map(suit=>({...card('闪'),suit}));
   g.pile=top.slice().reverse();
   for (const [i,t] of order.entries()) {
     const turn=g.turn(t);
-    let first=turn.next().value;
-    const startSkill=t.skills.find(name=>['变形','手术','月狮'].includes(name));
-    if (startSkill) {
-      assert.equal(first.title,startSkill);
-      assert.equal(g.pile.at(-1),top[i]);
-      first=turn.next(null).value;
-    }
-    // The recipient may be 雷藏 and can decline a red card entering the discard pile.
-    if (first.title==='卷卷') first=turn.next(null).value;
+    const first=turn.next().value;
     assert.equal(first.card,top[i]);
     assert.equal(g.phase,'准备');
     assert.equal(g.beforeJudgment(t).next().done,true);
