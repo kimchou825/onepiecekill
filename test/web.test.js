@@ -73,7 +73,7 @@ test('技能和提示区分【杀】的牌种及伤害属性，实体牌名保�
   assert.match(skills.月神,/普通【杀】和雷【杀】/);
   assert.match(skills.铁拳,/普通【杀】伤害\+1/);
   assert.match(skills.震震,/普通【杀】对其他角色造成的伤害值大于1/);
-  assert.match(skills.黑枪,/普通【杀】不受【藤甲】阻挡，且造成的伤害视为属性伤害/);
+  assert.equal(skills.黑枪,'锁定技，你普通【杀】造成的伤害视为属性伤害。');
   assert.match(skills.夺果,/任意张【杀】[\s\S]+视为火【杀】/);
 });
 

@@ -101,7 +101,7 @@ const ZhuLu = (() => {
     供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为普通【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
-    黑枪:'锁定技，你使用的普通【杀】不受【藤甲】阻挡，且造成的伤害视为属性伤害。',
+    黑枪:'锁定技，你普通【杀】造成的伤害视为属性伤害。',
     黒槛:'锁定技，你使用【铁索连环】后，摸一张牌，你重铸【铁索连环】可以摸两张牌。',
     垂击:'每回合限一次，你可以将任意两张手牌当普通【杀】使用，此【杀】没有距离限制。',
     禁锢:'当你使用【杀】造成伤害后，你可以将一张手牌当【乐不思蜀】对该角色使用，若如此做，你将牌堆最上方一张牌置于自己的判定区，视为对自己使用一张【乐不思蜀】。',
@@ -461,8 +461,8 @@ const ZhuLu = (() => {
   const shellImmune = p => !p.shellImmuneUsed && p.skills.includes('龟龟');
   const shellReduce = p => !p.shellReduceUsed && p.skills.includes('龟龟');
   const blackGun = (p,name) => name==='攻' && p?.skills.includes('黑枪');
-  const blocksSlash = (protection,p,name,suit) =>
-    (protection === '藤甲' && cards[name].attack==='普通' && !blackGun(p,name)) || (protection === '仁王盾' && black(suit));
+  const blocksSlash = (protection,name,suit) =>
+    (protection === '藤甲' && cards[name].attack==='普通') || (protection === '仁王盾' && black(suit));
   const pairedMode = mode => mode==='丈八蛇矛' || mode==='垂击' || mode==='铁拳';
   const canFortify = c => !cards[c.name].slot;
   const unlimitedWeapons = p => p.skills.includes('头目');
@@ -1625,7 +1625,7 @@ const ZhuLu = (() => {
     misledTargets(owner,giver) {
       // The giver chooses, but range and legality belong to the actual attacker.
       return this.living.filter(t=>t!==owner && this.inAttackRange(owner,t) && this.canTarget(owner,t,'攻') &&
-        (!this.visibleEffect(t,'藤甲',giver) || blackGun(owner,'攻') || has(owner,'青釭剑') || has(owner,'朱雀羽扇')));
+        (!this.visibleEffect(t,'藤甲',giver) || has(owner,'青釭剑') || has(owner,'朱雀羽扇')));
     }
     *incite(giver,owner) {
       const pool=this.transferable(giver);
@@ -1938,7 +1938,7 @@ const ZhuLu = (() => {
     }
     slashBlocker(p,q,name,suit,visibleOnly=false) {
       if (has(p,'青釭剑')) return null;
-      return q.gear.find(c=>(!visibleOnly || !this.isHidden(c,p)) && blocksSlash(c.name,p,name,suit));
+      return q.gear.find(c=>(!visibleOnly || !this.isHidden(c,p)) && blocksSlash(c.name,name,suit));
     }
     equipmentName(p,name,viewer = this.players[0]) {
       const gear = p.gear.find(c => c.name===name && !this.isHidden(c,viewer));

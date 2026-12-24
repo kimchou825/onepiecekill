@@ -193,10 +193,40 @@ test('羽槛只影响手牌，换手、缇娜离场即时失效，虚拟铁索�
   assert.equal(run(g.reply(q,'闪','测试',h)),false);
 });
 
-test('黑枪使普通杀穿透藤甲，传导不触发藤甲加伤或书室',()=>{
+test('黑枪不改变普通杀的牌种，明置藤甲挡住选人，青釭剑仍能忽略防具',()=>{
+  const [g,h,q,r]=setup();
+  q.gear=[card('藤甲')];
+  const attack=card('攻','♦');
+  h.hand=[attack];
+  const plan=g.plan(h,attack);
+  assert.equal(plan.blocked.get(q),'藤甲');
+  assert.ok(!plan.targets.includes(q));
+  assert.ok(!g.misledTargets(h,r).includes(q));
+  h.gear=[card('青釭剑')];
+  assert.ok(g.plan(h,attack).targets.includes(q));
+  assert.ok(g.misledTargets(h,r).includes(q));
+  run(g.play(h,attack,[q]));
+  assert.equal(q.hp,3);
+});
+
+test('暗置藤甲在结算时挡住黑枪的普通杀，不造成伤害也不解除连环',()=>{
   const [g,h,q,r]=setup();
   q.linked=r.linked=true;
-  q.gear=[card('藤甲')];
+  g.silence={owner:r,group:[q,r]};
+  g.active=q;
+  run(g.equip(q,card('藤甲')));
+  g.active=h;
+  const attack=card('攻','♦');
+  h.hand=[attack];
+  assert.ok(g.plan(h,attack).targets.includes(q));
+  run(g.play(h,attack,[q]));
+  assert.deepEqual([q.hp,r.hp,q.linked,r.linked,g.attacks],[4,4,true,true,1]);
+  assert.ok(g.log.some(e=>e.text.includes('暗置装备挡下')));
+});
+
+test('黑枪命中后可传导至装备藤甲的角色，不触发藤甲加伤或书室',()=>{
+  const [g,h,q,r]=setup();
+  q.linked=r.linked=true;
   r.gear=[card('藤甲')]; r.skills=['书室']; r.books=[card('闪')];
   const attack=card('攻','♦');
   h.hand=[attack];
