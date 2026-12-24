@@ -189,11 +189,12 @@ test('霸王只回复一点，负体力仍需救援，布蕾可使有镜角色�
   t.hp=-1;
   b.skills=['镜世','反射'];
   b.mirror=true;
+  b.hand=[card()];
   a.hand=[card('药')];
   const steps=[];
   run(g.dying(t,a),r=>{
     steps.push(r.title || r.need);
-    if (r.title==='反射') return '发动';
+    if (r.title==='反射') return r.options[0];
     if (r.need==='药') {
       assert.equal(t.hp,0);
       return r.options[0];

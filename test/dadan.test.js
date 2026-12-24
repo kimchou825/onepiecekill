@@ -192,11 +192,13 @@ test('慈爱被反射的牌留在手中，即使全部被挡也固定范围为3'
   for (const all of [false,true]) {
     const [g,p,a,b,c]=table();
     c.skills=['镜世','反射'];
+    c.mirror=true;
+    c.hand=[card()];
     a.mirror=true;
     b.mirror=all;
     const hand=[card(),card('酒'),card('攻')];
     p.hand=hand.slice();
-    const choices=[[a,b,c],...hand,'发动'];
+    const choices=[[a,b,c],...hand,c.hand[0]];
     run(g.activate(p,'慈爱',p),()=>choices.shift());
     assert.deepEqual(p.hand,all ? hand : [hand[0],hand[2]]);
     assert.deepEqual(b.hand,all ? [] : [hand[1]]);

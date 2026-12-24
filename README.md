@@ -8,13 +8,13 @@
 
 [![v2.3 八人身份场，南子担任船长，凭【花童】用梅花雷【杀】选中五号位的黑炭大蛇](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
-**网页版更新**　[加洛特【月狮】](docs/generals/life-parade.md#carrot-sulong)、[贝克慕斯【月狮】](docs/generals/life-parade.md#pekoms-sulong)已开放选用。v2.3 离线版保留发布时的 43 名可选角色。
+**网页版更新**　[加洛特【月狮】](docs/generals/life-parade.md#carrot-sulong)、[贝克慕斯【月狮】](docs/generals/life-parade.md#pekoms-sulong)已开放选用。[夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)新增【护兄】，【反射】可弃牌改指单目标。网页版[梯度榜](docs/tier-report.md)已按 40,000 局人机模拟更新，覆盖 45 名可选角色。v2.3 离线版保留发布时的 43 名可选角色。
 
 ## v2.3 新内容
 
 「生命游行」新增 [南子](docs/generals/life-parade.md#toko)、[狂死郎](docs/generals/life-parade.md#kyoshiro)和[黑炭大蛇](docs/generals/life-parade.md#orochi)。南子能用梅花手牌突破距离和次数限制。狂死郎觉醒后获得「黑炭家」标签，若黑炭大蛇担任船长，就会同时失去【八岐】和【大蛇】。
 
-角色图鉴支持按能力筛选。综合榜和四张身份榜已按 40,000 局人机模拟更新，覆盖全部 43 名可选角色。
+角色图鉴支持按能力筛选。发布时的综合榜和四张身份榜覆盖当时的 43 名可选角色。
 
 [查看 v2.3 更新公告](docs/releases/v2.3.md) · [查看最新梯度榜](docs/tier-report.md) · [下载 v2.3 离线包](https://github.com/kimchou825/onepiecekill/archive/482f013de7553c4030c5e7616e37b742d78240a4.zip)
 
