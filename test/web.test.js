@@ -55,6 +55,16 @@ test('霸气按剧情时期区分艾斯和路飞，预告角色可有不连续�
   assert.equal(haki['乙姬'],'见');
 });
 
+test('技能描述统一称角色',()=>{
+  const {skills,generals}=require('../src/js/game');
+  for (const [name,text] of Object.entries(skills)) assert.doesNotMatch(text,/玩家/,name);
+  for (const h of generals) {
+    for (const [name,text] of Object.entries(h.leaderSkills || {})) {
+      assert.doesNotMatch(text,/玩家/,h.name+' · '+name);
+    }
+  }
+});
+
 test('技能和提示区分【杀】的牌种及伤害属性，实体牌名保持不变',()=>{
   const {skills,cardName,cardRef,attack}=require('../src/js/game');
   for (const [name,label,ref,damage] of [
