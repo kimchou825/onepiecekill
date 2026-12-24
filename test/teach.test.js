@@ -94,17 +94,17 @@ test('暗水减伤取特属性来源到蒂奇的距离，仅对杀生效，减�
   t.ability=far.ability='特'; p.gear=[card('的卢')];
   assert.equal(g.distance(t,p),2);
   assert.equal(g.distance(p,t),1);
-  run(g.damage(p,t,1,'普通',{slash:true}));
+  run(g.damage(p,t,1,'普通',{slash:'攻'}));
   assert.equal(p.hp,9);
   p.gear=[]; far.gear=[card('赤兔')];
   assert.equal(g.distance(far,p),1);
   p.linked=t.linked=true;
-  run(g.damage(p,far,1,'火',{slash:true}));
+  run(g.damage(p,far,1,'火',{slash:'炎攻'}));
   assert.ok(p.linked && t.linked && p.hp===9 && t.hp===4);
-  run(g.damage(p,far,2,'普通',{slash:true}));
+  run(g.damage(p,far,2,'普通',{slash:'攻'}));
   run(g.damage(p,t,1));
   t.ability='打';
-  run(g.damage(p,t,1,'普通',{slash:true}));
+  run(g.damage(p,t,1,'普通',{slash:'攻'}));
   assert.equal(p.hp,6);
 });
 

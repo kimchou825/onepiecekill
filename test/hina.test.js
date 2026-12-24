@@ -193,25 +193,39 @@ test('羽槛只影响手牌，换手、缇娜离场即时失效，虚拟铁索�
   assert.equal(run(g.reply(q,'闪','测试',h)),false);
 });
 
-test('黑枪只改变杀的伤害，普通杀仍受藤甲阻挡，传导不触发藤甲加伤或书室',()=>{
+test('黑枪使普通杀穿透藤甲，传导不触发藤甲加伤或书室',()=>{
   const [g,h,q,r]=setup();
   q.linked=r.linked=true;
   q.gear=[card('藤甲')];
   r.gear=[card('藤甲')]; r.skills=['书室']; r.books=[card('闪')];
   const attack=card('攻','♦');
   h.hand=[attack];
-  assert.ok(!g.plan(h,attack).targets.includes(q));
-  run(g.strike(h,q,'攻',1,attack));
-  assert.equal(q.hp,4);
-  q.gear=[];
+  assert.ok(g.plan(h,attack).targets.includes(q));
   run(g.damage(q,h));
   assert.ok(q.linked && r.linked);
   run(g.play(h,attack,[q]));
   assert.deepEqual([q.hp,r.hp,q.linked,r.linked,r.books.length],[2,3,false,false,1]);
 });
 
-test('黑枪不改变火杀、雷杀原属性，刺杀也能传导',()=>{
-  for (const [name,extra] of [['炎攻',1],['雷攻',0],['刺攻',0]]) {
+test('黑枪不让刺杀传导或穿透藤甲，也不让黑色普通杀穿透仁王盾',()=>{
+  const [g,h,q,r]=setup();
+  q.linked=r.linked=true;
+  for (const [name,armor] of [['刺攻','藤甲'],['攻','仁王盾']]) {
+    const c=card(name,'♠');
+    h.hand=[c];
+    q.gear=[card(armor)];
+    assert.equal(g.plan(h,c).blocked.get(q),armor);
+    run(g.strike(h,q,name,1,c));
+    assert.equal(q.hp,4);
+  }
+  q.gear=[];
+  h.hand=[card('刺攻')];
+  run(g.play(h,h.hand[0],[q]));
+  assert.deepEqual([q.hp,r.hp,q.linked,r.linked],[3,4,true,true]);
+});
+
+test('黑枪不改变火杀、雷杀原属性',()=>{
+  for (const [name,extra] of [['炎攻',1],['雷攻',0]]) {
     const [g,h,q,r]=setup();
     q.linked=r.linked=true;
     r.gear=[card('藤甲')];

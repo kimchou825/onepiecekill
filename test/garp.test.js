@@ -127,7 +127,7 @@ test('托付在准备时可以失去体力，体力流失不转移，伤害转�
   t.hp=2;
   run(g.loseHp(t,1,'测试'));
   assert.ok(g.entrustment);
-  run(g.damage(t,p,1,'普通',{slash:true}));
+  run(g.damage(t,p,1,'普通',{slash:'攻'}));
   assert.deepEqual([t.hp,q.hp,t.hand.length,p.hand.length],[1,2,1,1]);
 });
 
@@ -178,8 +178,8 @@ test('铁拳可以用任意两张手牌出杀，受次数、距离和防具限�
   assert.ok(!g.plan(p,b,'铁拳').targets.includes(t));
 });
 
-test('铁拳只加成无属性杀，转为火杀不再加伤，借刀可使用而决斗不能打出',()=>{
-  for (const [name,amount] of [['攻',2],['刺攻',2],['炎攻',1],['雷攻',1]]) {
+test('铁拳只加成普通杀，转为火杀不再加伤，借刀可使用而决斗不能打出',()=>{
+  for (const [name,amount] of [['攻',2],['刺攻',1],['炎攻',1],['雷攻',1]]) {
     const [g,p,t]=table();
     p.hand=[card(name)];
     run(g.play(p,p.hand[0],[t]));

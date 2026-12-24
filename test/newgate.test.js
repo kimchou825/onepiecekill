@@ -65,9 +65,9 @@ test('饮酒使用黑桃手牌，酒杀触发震震，从受伤者算距离，�
   assert.match(g.log.map(l=>l.text).join(' '),/饮酒，视为酒/);
 });
 
-test('震震按实际非属性杀伤害判断，刺杀可发动，受伤者阵亡仍用受伤时的距离',()=>{
+test('震震只看普通杀造成的伤害，刺杀不能发动，受伤者阵亡仍用受伤时的距离',()=>{
   for(const [name,n,armor,trigger] of [['攻',1,null,false],['炎攻',2,null,false],
-    ['雷攻',2,null,false],['攻',2,'白银狮子',false],['刺攻',2,null,true]]) {
+    ['雷攻',2,null,false],['攻',2,'白银狮子',false],['刺攻',2,null,false],['攻',2,null,true]]) {
     const [g,p,t,q]=table('主');
     if (armor) t.gear=[card(armor)];
     if (trigger) t.hp=1;

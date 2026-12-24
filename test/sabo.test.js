@@ -115,7 +115,7 @@ test('发动龙爪可保留装备，仍然摸牌，本回合已经夺果则不�
   const gear=card('折戟'),draw=card('闪');
   g.fruitTarget=other; t.gear=[gear]; g.pile=[draw];
   let offered=false;
-  run(g.damage(t,p,1,'普通',{slash:true}),s=>{
+  run(g.damage(t,p,1,'普通',{slash:'攻'}),s=>{
     if (s.title==='龙爪') return '发动';
     assert.notEqual(s.title,'夺果');
     if (s.type==='take') {
@@ -137,7 +137,7 @@ test('人机可借龙爪向无装备敌人发动夺果，限次用尽后不再�
   p.role='反'; g.lord=t;
   const wine=card('酒'),left=card('闪');
   g.pile=[left,wine];
-  const hit=()=>run(g.damage(t,p,1,'普通',{slash:true}),s=>bot(g,s));
+  const hit=()=>run(g.damage(t,p,1,'普通',{slash:'攻'}),s=>bot(g,s));
   hit();
   assert.equal(g.fruitTarget,t);
   assert.ok(p.drank);
@@ -152,7 +152,7 @@ test('龙爪可选暗装，不得弃手牌或判定牌',()=>{
   t.gear=[ship]; g.concealed.set(ship,[t]);
   t.hand=[left,right]; t.delays=[delay]; g.pile=[draw];
   let fruit=false;
-  run(g.damage(t,p,1,'普通',{slash:true}),s=>{
+  run(g.damage(t,p,1,'普通',{slash:'攻'}),s=>{
     if (s.title==='龙爪') {
       assert.ok(!s.reason.includes('赤兔'));
       return '发动';
@@ -179,7 +179,7 @@ test('龙爪可对空手角色发动，放弃时不弃不摸',()=>{
     const weapon=card('青釭剑'),draw=card('攻'),hand=card('酒');
     t.gear=[weapon]; g.pile=[draw]; t.hand=empty ? [] : [hand];
     let asked=false;
-    run(g.damage(t,p,1,'普通',{slash:true}),s=>{
+    run(g.damage(t,p,1,'普通',{slash:'攻'}),s=>{
       if (s.title==='龙爪') {
         asked=true;
         return empty ? '发动' : null;

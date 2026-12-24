@@ -124,7 +124,7 @@ test('蒙士被闪抵消不摸牌，藏子防伤仍各摸一张，均不解锁�
 
 test('悔意只认蒙士实际伤害，可推迟到下一回合，换技后全场失去蒙士入口',()=>{
   const [g,p,a]=table();
-  run(g.damage(a,p,1,'普通',{slash:true}));
+  run(g.damage(a,p,1,'普通',{slash:'攻'}));
   run(g.offerRemorse(p),()=>assert.fail('普通杀不能解锁'));
   a.hand=[card()];
   run(g.activate(a,'蒙士',p),r=>r.options[0].hand ? a : r.options[0]);

@@ -54,7 +54,7 @@ test('禁锢两张牌各自保留花色点数，离场后恢复原牌，牌堆�
   const cost=card('闪','♣','Q'),top=card('毒','♠','2');
   p.hand=[cost];
   g.pile.push(top);
-  run(g.damage(q,p,1,'普通',{slash:true}),req=>req.options[0]);
+  run(g.damage(q,p,1,'普通',{slash:'攻'}),req=>req.options[0]);
   assert.equal(p.hp,4);
   assert.deepEqual(p.hand,[]);
   assert.deepEqual([q,p].map(t=>t.delays.map(c=>[c.name,c.suit,c.rank])),
@@ -134,11 +134,11 @@ test('禁锢先检查受伤角色，自己已有乐仍可用，不动牌堆顶',
   const existing=card('围城'),top=g.pile.at(-1);
   p.delays.push(existing);
   p.hand=[card('酒'),card()];
-  run(g.damage(q,p,1,'普通',{slash:true}),req=>req.options[0]);
+  run(g.damage(q,p,1,'普通',{slash:'攻'}),req=>req.options[0]);
   assert.deepEqual(p.delays,[existing]);
   assert.equal(q.delays[0].name,'围城');
   assert.equal(g.pile.at(-1),top);
-  run(g.damage(q,p,1,'普通',{slash:true}),()=>assert.fail('不能重复指定已有乐的目标'));
+  run(g.damage(q,p,1,'普通',{slash:'攻'}),()=>assert.fail('不能重复指定已有乐的目标'));
   assert.equal(p.hand.length,1);
 });
 

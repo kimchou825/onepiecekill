@@ -103,7 +103,7 @@ test('龟龟防止雷、火、黑枪及电气伤害，不传导，体力流失�
   run(g.damage(p,null,3,'雷'));
   run(g.damage(p,q,2,'火',{ignore:true}));
   q.skills=['黑枪'];
-  run(g.damage(p,q,2,'普通',{slash:true}));
+  run(g.damage(p,q,2,'普通',{slash:'攻'}));
   q.skills=['电气'];
   run(g.damage(p,q,1,'普通',{trick:true}));
   assert.deepEqual([p.hp,r.hp,p.linked,r.linked],[4,4,true,true]);
@@ -115,7 +115,7 @@ test('龟龟只对超过一点的普通伤害减一，计入增伤后计算',()=
   for (const [n,bonus,loss] of [[1,0,1],[2,0,1],[3,0,2],[1,1,1]]) {
     const [g,p,q]=setup();
     q.skills=['铁拳'];
-    run(g.damage(p,q,n,'普通',{slash:!!bonus}));
+    run(g.damage(p,q,n,'普通',{slash:bonus ? '攻' : null}));
     assert.equal(p.hp,4-loss);
   }
 });
