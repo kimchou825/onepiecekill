@@ -51,7 +51,7 @@ const HeroProfiles = (() => {
       {name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', faction:'政', baseHp:3, gender:'男',
         tags:['五老星','天龙人','深深海契约','人类','能力者']},
       {name:'安普里奥·伊万科夫', alias:'人妖王', faction:'革', baseHp:4, ability:'特',
-        tags:['革命军','卡玛巴卡王国','人类','能力者']}
+        tags:['革命军','卡玛巴卡王国','人类','原天龙人奴隶','能力者']}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
       {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
