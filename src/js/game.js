@@ -47,7 +47,7 @@ const ZhuLu = (() => {
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
     收容:'其他角色的出牌阶段限一次，其可以交给你至多三张手牌，然后其可以摸等量的牌。你的手牌视为任意点数（拼点时除外）。',
     慈爱:'出牌阶段限一次，你可以将三张手牌分别赠予三名其他角色各一张。若如此做，本回合你的攻击范围变为3。',
-    英雄:'锁定技，当你令自己或一名其他角色脱离濒死状态时，你和这名角色各摸一张牌。若其有“海军”标签，则你可以再摸一张牌。',
+    英雄:'锁定技，当你令自己或一名其他角色脱离濒死状态时，你和这名角色各摸一张牌。若其含“海军”标签，则你可以再摸一张牌。',
     托付:'回合开始时，若场上存在其他体力值为1的角色，你可以失去一点体力或弃置两张手牌，令这名角色与另一名角色分别获得“托”与“付”标记。直到你的下个回合开始前，当有“托”标记的角色下次受到伤害时，将此伤害转移给拥有“付”标记的角色，且视为你令拥有“托”标记的角色脱离了一次濒死状态。',
     铁拳:'锁定技，你可以将两张手牌当普通【杀】使用，你使用的普通【杀】伤害+1。',
     蒙士:'其他角色的出牌阶段限一次，其可以交给你一张牌并选择一名在你攻击范围内的角色，然后你弃置一张牌，视为对其选择的角色使用一张普通【杀】。若此【杀】命中，则你与其各摸一张牌。',
@@ -164,7 +164,7 @@ const ZhuLu = (() => {
     故友: '摸牌阶段，你可以多摸一张牌。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
-    共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
+    共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名种族不含“人鱼”的角色为额外目标。',
     遇害: '锁定技，当你发动【共处】时，被指定的目标视为对你使用一张无距离限制的普通【杀】。',
     橘园: '当你使用【杀】对别人造成伤害后，你可以选择除你以外的至多X名角色（若你的体力值为1，则可以选择自己），令其回复一点体力。（X为此【杀】造成的伤害值）',
     赎女: '限定技，出牌阶段，你可以将手牌摸至十张并展示，然后你可以选择将手牌平均分给其他两个角色，被选择的两名角色回复一点体力。\n当前阶段结束时，你扣除X点体力（X为你的体力值），并摸X张牌。'
@@ -422,8 +422,6 @@ const ZhuLu = (() => {
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
   const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
-  const speciesTags = new Set(['人类','毛皮族','人鱼','鱼人','动物']);
-  const species = p => p.tags.find(tag=>speciesTags.has(tag));
   const { hasConquerorHaki } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const equipmentSlots = Object.freeze(['武器','防具','进攻船','防御船','宝具']);
@@ -2509,11 +2507,11 @@ const ZhuLu = (() => {
     }
     *heroRescue(p,target) {
       if (this.winner || !p?.alive || !target.alive || !p.skills.includes('英雄')) return;
-      const navy=target.tags.includes('海军');
+      const navyTag=target.tags.find(tag=>tag.includes('海军'));
       yield* this.drawCards(p,p===target ? 2 : 1,'英雄');
       if (target!==p && target.alive && !this.winner) yield* this.drawCards(target,1,'英雄');
-      if (navy && p.alive && !this.winner &&
-          (yield* this.confirm(p,'英雄',(p===target?'你':target.name)+'有“海军”标签，是否再摸一张牌？'))) {
+      if (navyTag && p.alive && !this.winner &&
+          (yield* this.confirm(p,'英雄',`${p===target?'你':target.name}有“${navyTag}”标签，是否再摸一张牌？`))) {
         yield* this.drawCards(p,1,'英雄');
       }
     }
@@ -2957,17 +2955,13 @@ const ZhuLu = (() => {
 
     *coexist(p,name,targets,fromHand=false) {
       if (!p.skills.includes('共处') || !targets.includes(p) || !['基本','锦囊'].includes(cards[name].kind)) return null;
-      const race = species(p);
-      const options = this.living.filter(t=>{
-        const other = species(t);
-        return other && other!==race && !targets.includes(t) && this.canTarget(p,t,name,false,fromHand) &&
-          (name!=='火计' || t.hand.length>0);
-      });
+      const options = this.living.filter(t=>!targets.includes(t) && !t.tags.some(tag=>tag.includes('人鱼')) &&
+        this.canTarget(p,t,name,false,fromHand) && (name!=='火计' || t.hand.length>0));
       if (!options.length) return null;
       const helpful = t=>name==='火计' ? false : name==='连营' ? t.linked : true;
       const best = options.filter(t=>helpful(t)===(threat(this,p,t)<0) &&
         (!['药','休整','解毒'].includes(name) || t.hp<t.max)).sort((a,b)=>a.hp-b.hp)[0];
-      const reason = `为${cardRef(name)}增加一名不同种族的目标。触发【遇害】，该角色会先对你使用普通【杀】。`;
+      const reason = `为${cardRef(name)}增加一名种族不含“人鱼”的目标。触发【遇害】，该角色会先对你使用普通【杀】。`;
       const extra = yield* this.choose(p,'共处',reason,options,p.hp>1 ? best || null : null,true);
       if (!extra) return null;
       yield this.event(`${p.name} 发动共处，增加目标${extra.name}`,extra,null,{kind:'status',label:'共处'});

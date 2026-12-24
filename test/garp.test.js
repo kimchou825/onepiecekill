@@ -63,6 +63,23 @@ test('英雄只在卡普将体力从濒死救至正数时触发，海军可多�
   assert.deepEqual([t.hand.length,p.hand.length],[2,3]);
 });
 
+test('英雄按标签中是否含海军判断，多项匹配也只可额外摸一张',()=>{
+  for (const tags of [['FILM','新生海军'],['海军','新生海军'],['人类']]) {
+    const [g,p,t]=table();
+    t.tags=tags;
+    t.faction='军';
+    t.hp=0;
+    let offered=0;
+    run(g.usePeach(p,t),req=>{
+      assert.equal(req.title,'英雄');
+      offered++;
+      return first(req);
+    });
+    const extra=tags.includes('新生海军') ? 1 : 0;
+    assert.deepEqual([offered,p.hand.length,t.hand.length],[extra,1+extra,1]);
+  }
+});
+
 test('英雄以桃或酒自救先摸两张，再可选摸一张',()=>{
   for (const name of ['药','酒']) {
     const [g,p]=table();
@@ -85,7 +102,7 @@ test('托付只可保护其他一血角色，卡普可接付，只弃手牌，�
   p.hp=1;
   run(g.offerEntrust(p),()=>assert.fail('自己不能获得托'));
   t.hp=1;
-  t.tags=['海军'];
+  t.tags=['新生海军'];
   p.hand=[card(),card()];
   p.gear=[card('诸葛连弩')];
   const choices=[t,p,'弃置两张手牌'];

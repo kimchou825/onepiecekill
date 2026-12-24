@@ -3465,6 +3465,22 @@ test('共处只适用于指定自己的基本牌或非延时锦囊，闪电仍�
   assert.equal(q.hp,q.max);
 });
 
+test('共处允许 MMA、鱼人和无种族标签的角色，兼有人鱼则排除',()=>{
+  const g=otohimeGame(), [p,mma,fish,empty,mixed,mermaid]=g.players;
+  mma.tags=['MMA'];
+  fish.tags=['鱼人'];
+  empty.tags=[];
+  mixed.tags=['人类','人鱼'];
+  mermaid.tags=['人鱼'];
+  const extra=exhaust(g.coexist(p,'药',[p]),req=>{
+    if (req.title!=='共处') return null;
+    for (const t of [mma,fish,empty]) assert.ok(req.options.includes(t));
+    for (const t of [p,mixed,mermaid]) assert.ok(!req.options.includes(t));
+    return mma;
+  });
+  assert.equal(extra,mma);
+});
+
 test('共处排除已有目标、同族和不可指定者，铁索连环可多指定一人',()=>{
   const g=otohimeGame(), [p,q,r,s,t,u]=g.players;
   s.tags=['龙宫王国','人鱼'];
