@@ -1000,8 +1000,9 @@
         <img class="hero-art" src="${portraitSrc(h)}" alt="${h.name}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : '';
   }
+  const genderSymbols = {男:'male', 女:'female', 人妖:'combined-gender'};
   function heroGender(gender) {
-    const symbol = gender==='男' ? 'male' : gender==='女' ? 'female' : null;
+    const symbol = genderSymbols[gender];
     return symbol ? `<span class="hero-gender ${symbol}" role="img" aria-label="${gender}" title="${gender}">${icon(symbol)}</span>` : '';
   }
   function heroTiers(name) {
