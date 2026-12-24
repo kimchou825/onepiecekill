@@ -164,7 +164,7 @@ const ZhuLu = (() => {
     故友: '摸牌阶段，你可以多摸一张牌。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
-    共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名种族不含“人鱼”的角色为额外目标。',
+    共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
     遇害: '锁定技，当你发动【共处】时，被指定的目标视为对你使用一张无距离限制的普通【杀】。',
     橘园: '当你使用【杀】对别人造成伤害后，你可以选择除你以外的至多X名角色（若你的体力值为1，则可以选择自己），令其回复一点体力。（X为此【杀】造成的伤害值）',
     赎女: '限定技，出牌阶段，你可以将手牌摸至十张并展示，然后你可以选择将手牌平均分给其他两个角色，被选择的两名角色回复一点体力。\n当前阶段结束时，你扣除X点体力（X为你的体力值），并摸X张牌。'
@@ -2961,7 +2961,7 @@ const ZhuLu = (() => {
       const helpful = t=>name==='火计' ? false : name==='连营' ? t.linked : true;
       const best = options.filter(t=>helpful(t)===(threat(this,p,t)<0) &&
         (!['药','休整','解毒'].includes(name) || t.hp<t.max)).sort((a,b)=>a.hp-b.hp)[0];
-      const reason = `为${cardRef(name)}增加一名种族不含“人鱼”的目标。触发【遇害】，该角色会先对你使用普通【杀】。`;
+      const reason = `为${cardRef(name)}增加一名不同种族的目标。触发【遇害】，该角色会先对你使用普通【杀】。`;
       const extra = yield* this.choose(p,'共处',reason,options,p.hp>1 ? best || null : null,true);
       if (!extra) return null;
       yield this.event(`${p.name} 发动共处，增加目标${extra.name}`,extra,null,{kind:'status',label:'共处'});

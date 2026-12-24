@@ -3451,7 +3451,7 @@ test('共处只适用于指定自己的基本牌或非延时锦囊，闪电仍�
   assert.equal(p.name,'乙姬');
   assert.equal(p.max,3);
   assert.deepEqual(p.skills,['感化','共处','遇害']);
-  assert.match(require('../src/js/game').skills.共处,/基本牌或非延时锦囊牌/);
+  assert.equal(require('../src/js/game').skills.共处,'当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。');
   const lightning=card('落雷');
   q.skills=['鼓舞'];
   q.hp--;
