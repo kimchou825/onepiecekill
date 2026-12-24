@@ -1190,8 +1190,9 @@ test('寻医限定一次，按下家至自己翻牌，黑牌入手、红桃和�
   for (const [i,t] of order.entries()) {
     const turn=g.turn(t);
     let first=turn.next().value;
-    if(t.skills.includes('变形') || t.skills.includes('手术')){
-      assert.equal(first.title,t.skills.includes('变形') ? '变形' : '手术');
+    const startSkill=t.skills.find(name=>['变形','手术','月狮'].includes(name));
+    if (startSkill) {
+      assert.equal(first.title,startSkill);
       assert.equal(g.pile.at(-1),top[i]);
       first=turn.next(null).value;
     }
@@ -1867,7 +1868,7 @@ function escortGame(role='主') {
   const g = new Game({general:hero.name, role, random:seeded(19)});
   for (const t of g.players) {
     t.hand=[];
-    if (t.id) { t.skills=[]; t.max=t.hp=4; }
+    if (t.id) { t.skills=[]; t.armor=0; t.max=t.hp=4; }
   }
   g.active=g.players[0];
   g.phase='出牌';

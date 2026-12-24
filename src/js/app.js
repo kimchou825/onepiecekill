@@ -121,9 +121,13 @@
         <button class="primary wide" data-continue>继续</button>`,true);
       return;
     }
-    if (step.cue?.kind === 'showHand' && !auto) {
-      modal('赎女 · 展示手牌',`${cardHeading(step.focus.name+' 的手牌共 '+step.cue.cards.length+' 张')}
-        <div class="share-cards">${step.cue.cards.map(c=>face(c)).join('')}</div>
+    const reveal=step.cue?.kind;
+    if (!auto && (reveal==='lookout' || reveal==='showHand' || (reveal==='moon' && step.focus===me))) {
+      const [title,hint]=reveal==='lookout' ? ['瞭望 · '+tableText(step.focus.name),'仅你可见，手牌仍由对方持有。'] :
+        reveal==='moon' ? ['月神','有合法目标的普通【杀】和【雷杀】将依次使用，其余牌进入弃牌堆。'] :
+        ['赎女 · 展示手牌',step.focus.name+' 的手牌共 '+step.cue.cards.length+' 张'];
+      modal(title,cardHeading(hint)+
+        `<div class="share-cards">${step.cue.cards.map(c=>face(c)).join('')}</div>
         <button class="primary wide" data-continue>继续</button>`,true);
       return;
     }
@@ -348,7 +352,7 @@
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.enduring===p && '卧薪', game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
-      p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatment?.target === p && '医'].filter(Boolean);
@@ -618,6 +622,7 @@
       消极:'选择一名其他角色，交给其一枚“灵”',
       炸弹:'判定为红色，可选攻击范围内一人受到 1 点火焰伤害',
       魅惑:'选择一名男性角色，交给他一张手牌',
+      瞭望:`选择一名有手牌的其他角色，查看其 ${me.hp} 张手牌`,
       狂死:'选择攻击范围内的一名其他角色，交给其一张手牌并对其出杀',
       供金:'选择攻击范围内一名有牌的其他角色',
       缚身:'失去 1 点体力，对本回合受过伤害的一人使用【乐不思蜀】',
@@ -765,6 +770,7 @@
       const hint = choice.healing ? '回复 1 点体力' : '本回合下一次杀伤害 +1';
       return [title,(choice.min ? '选择高亮角色' : '直接使用给自己，或选择高亮角色')+' · '+hint];
     }
+    if (c.name==='雷攻' && me.skills.includes('电气') && choice.max>1) return ['雷杀 · 电气',`请选择 1 至 ${choice.max} 名角色作为目标`];
     if (choice.max === 3) return [cardName(selected[0].name),'请选择一至三名角色作为目标'];
     if (choice.max === 2) return ['铁索连环',choice.min ? '存牌不能重铸，请选择一至两名角色' : '选择一至两名角色，或直接重铸'];
     if (choice.min) return [cardName(selected[0].name), '请选择一名高亮角色作为目标'];
@@ -814,7 +820,7 @@
     const abilities=[...me.skills,...shared];
     $('skills').innerHTML = me.alive ? abilities.filter(name =>
       shared.includes(name) || name==='慈爱' || name==='魅惑' ||
-      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','书室','文书','时间'].includes(name) || (!['解放','永生','霸王'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
+      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','瞭望','月神','书室','文书','时间'].includes(name) || (!['解放','永生','霸王'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
@@ -829,6 +835,8 @@
         name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
         name==='卧薪' ? (game.enduring===me ? '已用' : ready ? '可用' : '每回合') :
+        name==='瞭望' ? (game.lookout ? '已用' : '看牌') :
+        name==='月神' ? (game.moonUsed ? '已用' : '疲 '+me.fatigue+'/3') :
         name==='狂死' ? (game.frenzyUsed ? '已用' : '交牌') :
         name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
@@ -959,6 +967,11 @@
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name,h)}</section>`).join('');
     if (!h.derived || compact) return seals+state+current;
+    if (h.derived.includes('月神')) {
+      if (!listed.includes('月狮')) return seals+state+current;
+      const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>${skillText(name,h)}</section>`).join('');
+      return seals+state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · 月狮</summary>${rows}</details>`;
+    }
     if (h.derived.length===1) {
       const [skill]=h.derived;
       if (listed.includes(skill)) return current;
@@ -1254,7 +1267,7 @@
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
     if (['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
-    if (name === '赎女' || name === '爆笑' || name === '卧薪' || name === '炸弹') {
+    if (name === '赎女' || name === '爆笑' || name === '卧薪' || name === '月神' || name === '炸弹') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
@@ -1359,7 +1372,7 @@
     const heading=title==='蓝波' ? `<div id="rumble-preview" aria-live="polite">${rumbleHeading()}</div>` : cardHeading(reason);
     modal(title,`${heading}
       <div class="choice-grid${browse ? ' discard-grid' : title==='蓝波' ? ' rumble-grid' : ''}" style="--columns:${columns};--wide-columns:${Math.min(choices.length,8)}">${choices.join('')}</div>${actions}`,lock);
-    if (multi) return bindMulti(multi,1,Math.min(step.count,multi.length));
+    if (multi) return bindMulti(multi,step.name==='瞭望' ? step.count : 1,Math.min(step.count,multi.length));
     if (!browse && pendingCard !== null) {
       markCard(pendingCard);
       panel.querySelector('.choice-grid [aria-pressed=true]').scrollIntoView({block:'nearest'});
@@ -1483,7 +1496,7 @@
     choices.push(...visible.map((c,i)=>cardOption(multi ? 'option' : 'take',multi ? handCount+i : i,c,
       target.gear.includes(c) ? equippedCaption(c) : '判定区')));
     const hint = (handCount ? '手牌按原顺序编号。' : '') + (name==='夺粮' ? '取牌时不公开牌面。' : '');
-    const reason = name==='龙爪' ? '可先弃置一张装备牌。无论是否弃置，对方均摸一张牌。' :
+    const reason = name==='瞭望' ? `选择 ${step.count} 张手牌查看，仅你可见。` : name==='龙爪' ? '可先弃置一张装备牌。无论是否弃置，对方均摸一张牌。' :
       multi ? '可选至多两张牌，再交还等量手牌。' : `选择要${action}的牌。`;
     cardDialog(cardName(name)+' · '+tableText(target.name),reason+hint,choices,
       step.optional ? '<button class="skip-card" data-take="stop">'+(name==='龙爪' ? '不弃装备' : '不取牌')+'</button>' : '',false,

@@ -4,14 +4,14 @@
 
 ## 扩展包
 
-点击包名查看全包资料，点击角色名直达个人条目。共 **10 个扩展包、43 名可选角色、10 名预告角色**。预告仅供查看，无法在对局中选用。[查看 v2.3 更新公告](../releases/v2.3.md)
+点击包名查看全包资料，点击角色名直达个人条目。共 **10 个扩展包、44 名可选角色、9 名预告角色**。预告仅供查看，无法在对局中选用。[查看 v2.3 更新公告](../releases/v2.3.md)
 
 | 扩展包 | 角色 |
 | --- | --- |
 | [幻](phantom.md) | [光月御田](phantom.md#oden)、[马歇尔·D·蒂奇](phantom.md#teach)、[偎取](phantom.md#kumadori)（即将推出） |
 | [燃烧生命](burning-life.md) | [唐吉诃德·罗西南迪](burning-life.md#rosinante)、[文斯莫克·索拉](burning-life.md#sora)、[佩德洛](burning-life.md#pedro)、[波特卡斯·D·露玖](burning-life.md#rouge)、[贝尔梅尔](burning-life.md#bellemere)、[希鲁鲁克](burning-life.md#hiriluk)、[乙姬](burning-life.md#otohime)、[蒙布朗·诺兰度](burning-life.md#noland)、[费舍尔·泰格](burning-life.md#tiger)、[霜月康家](burning-life.md#yasuie) |
 | [异世之旅](otherworld-journey.md) | [夏洛特·布蕾](otherworld-journey.md#brulee)、[夏洛特·蒙多尔](otherworld-journey.md#mont-dor)、[田中先生](otherworld-journey.md#tanaka)、[佩罗娜](otherworld-journey.md#perona)、[布鲁诺](otherworld-journey.md#blueno)、[布鲁克](otherworld-journey.md#brook)、[卡彭·贝基](otherworld-journey.md#bege)、[特拉法尔加·罗](otherworld-journey.md#law)、[赛尼奥尔·皮克](otherworld-journey.md#senor-pink)、[光月时](otherworld-journey.md#toki) |
-| [生命游行](life-parade.md) | [布鲁克【灵魂之王】](life-parade.md#soul-king)、[小紫](life-parade.md#komurasaki)、[南子](life-parade.md#toko)、[狂死郎](life-parade.md#kyoshiro)、[黑炭大蛇](life-parade.md#orochi)<br>即将推出　[加洛特【月狮】](life-parade.md#carrot-sulong)、[贝克慕斯【月狮】](life-parade.md#pekoms-sulong)、[贝波【月狮】](life-parade.md#bepo-sulong)、[犬岚【月狮】](life-parade.md#inuarashi-sulong)、[猫蝮蛇【月狮】](life-parade.md#nekomamushi-sulong) |
+| [生命游行](life-parade.md) | [布鲁克【灵魂之王】](life-parade.md#soul-king)、[小紫](life-parade.md#komurasaki)、[南子](life-parade.md#toko)、[狂死郎](life-parade.md#kyoshiro)、[黑炭大蛇](life-parade.md#orochi)、[加洛特【月狮】](life-parade.md#carrot-sulong)<br>即将推出　[贝克慕斯【月狮】](life-parade.md#pekoms-sulong)、[贝波【月狮】](life-parade.md#bepo-sulong)、[犬岚【月狮】](life-parade.md#inuarashi-sulong)、[猫蝮蛇【月狮】](life-parade.md#nekomamushi-sulong) |
 | [噩梦降临](nightmare.md)（即将推出） | [杰伊戈路西亚·萨坦圣](nightmare.md#saturn) |
 | [人人果实](human-human.md) | [托尼·托尼·乔巴](human-human.md#chopper)、[战国](human-human.md#sengoku)、[牛鬼丸](human-human.md#gyukimaru)、[蒙奇·D·路飞【五档】](human-human.md#luffy-gear5) |
 | [囚徒困境](prisoners-dilemma.md) | [雷藏](prisoners-dilemma.md#raizo)、[福禄寿](prisoners-dilemma.md#fukurokuju)、[缇娜](prisoners-dilemma.md#hina) |
@@ -35,7 +35,7 @@
 
 详情中的「见」「武」「霸」分别代表见闻色、武装色、霸王色。带「霸」的角色不会因顶上战争路飞的【霸王】翻面。按单色筛选时，拥有该色的多色角色也会显示。选「三色齐全」只看同时拥有三色的角色，选「已标霸气」或「未标霸气」可按有无徽章筛选。徽章按剧情时期展示，未确认的颜色留空。例如，少年艾斯只显示「霸」，成年艾斯计入外传《episode A》描写的见闻色，显示三色。兄弟团圆和顶上战争的路飞只显示「霸」，五档路飞显示三色。
 
-例如，搜「即将推出」能找到全部预告，再选「毛皮族」可只看五名月狮。图鉴按初始资料筛选，乔巴变形、萨博夺果等[对局内的标签变化](../play.md#标签如何影响技能)请点牌桌上的角色查看。已开放的角色可在详情页点「自定义模式选用」。
+例如，搜「即将推出」能找到全部预告，再选「毛皮族」可只看四名月狮。图鉴按初始资料筛选，乔巴变形、萨博夺果等[对局内的标签变化](../play.md#标签如何影响技能)请点牌桌上的角色查看。已开放的角色可在详情页点「自定义模式选用」。
 
 | 想查什么 | 入口 |
 | --- | --- |
@@ -50,7 +50,7 @@
 
 **梯度和胜率的数据来源不同。** 模拟结果不计入玩家战绩。图鉴中的胜率来自个人战绩。从「对局数据分析」点开角色时，胜率沿用当前的数据来源、座位和对局范围。
 
-**本期榜单**　43 名可选角色全部上榜，新增南子、狂死郎和黑炭大蛇，已计入黑炭大蛇的技能调整。[查看分身份胜率、场均得分和新旧梯度对照](../tier-report.md)
+**本期榜单**　收录 v2.3 发布时的 43 名角色，已计入黑炭大蛇的技能调整。加洛特【月狮】待评。[查看分身份胜率、场均得分和新旧梯度对照](../tier-report.md)
 
 <details>
 <summary>查看本期模拟样本和分档算法</summary>
