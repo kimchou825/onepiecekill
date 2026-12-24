@@ -1,6 +1,6 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.3 更新公告](docs/releases/v2.3.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.4 更新公告](docs/releases/v2.4.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
@@ -8,15 +8,15 @@
 
 [![v2.3 八人身份场，南子担任船长，凭【花童】用梅花雷【杀】选中五号位的黑炭大蛇](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
-**网页版更新**　[加洛特【月狮】](docs/generals/life-parade.md#carrot-sulong)、[贝克慕斯【月狮】](docs/generals/life-parade.md#pekoms-sulong)已开放选用。[夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)新增【护兄】，【反射】可弃牌改指单目标。网页版[梯度榜](docs/tier-report.md)已按 40,000 局人机模拟更新，覆盖 45 名可选角色。v2.3 离线版保留发布时的 43 名可选角色。
+## v2.4 新内容
 
-## v2.3 新内容
+「生命游行」开放[加洛特【月狮】](docs/generals/life-parade.md#carrot-sulong)和[贝克慕斯【月狮】](docs/generals/life-parade.md#pekoms-sulong)。变身后可发动【月神】，翻开牌堆顶 5 张牌，依次使用其中有合法目标的普通【杀】和雷【杀】。
 
-「生命游行」新增 [南子](docs/generals/life-parade.md#toko)、[狂死郎](docs/generals/life-parade.md#kyoshiro)和[黑炭大蛇](docs/generals/life-parade.md#orochi)。南子能用梅花手牌突破距离和次数限制。狂死郎觉醒后获得「黑炭家」标签，若黑炭大蛇担任船长，就会同时失去【八岐】和【大蛇】。
+[夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)新增【护兄】。【反射】现在可以弃牌保护多名持镜角色，也能把单目标手牌或技能改给另一名持镜角色。两种效果每轮各限一次。
 
-角色图鉴支持按能力筛选。发布时的综合榜和四张身份榜覆盖当时的 43 名可选角色。
+本期综合榜和四张身份榜覆盖全部 45 名可选角色。[噩梦降临](docs/generals/nightmare.md)新增安普里奥·伊万科夫和哗哗【MMA】的预告。
 
-[查看 v2.3 更新公告](docs/releases/v2.3.md) · [查看最新梯度榜](docs/tier-report.md) · [下载 v2.3 离线包](https://github.com/kimchou825/onepiecekill/archive/482f013de7553c4030c5e7616e37b742d78240a4.zip)
+[查看 v2.4 更新公告](docs/releases/v2.4.md) · [查看最新梯度榜](docs/tier-report.md) · [下载 v2.4 离线包](https://github.com/kimchou825/onepiecekill/archive/e06541299026a92b4dd808c14aec4acf439e789f.zip)
 
 ## 第一局怎么玩
 
@@ -49,7 +49,7 @@
 
 [幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)（即将推出）
 
-在「角色图鉴」中可以按角色名、技能或标签搜索，网页版还可同时筛选势力、能力、标签和霸气。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
+在「角色图鉴」中可以按角色名、技能或标签搜索，还可同时筛选势力、能力、标签和霸气。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 
 **梯度榜和我的胜率为什么不同？** 梯度榜来自[模拟对局](docs/generals/README.md)，「对局数据分析」默认统计本机和已同步的个人战绩。玩家汇总和匿名上传目前暂停。详见[计分规则与数据说明](docs/stats.md)。
 
@@ -59,6 +59,7 @@
 
 | 正式版公告 | 离线包 | 打开文件 | 可选角色 |
 | --- | --- | --- | ---: |
+| [v2.4](https://github.com/kimchou825/onepiecekill/releases/tag/v2.4) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/e06541299026a92b4dd808c14aec4acf439e789f.zip) | `onepiecekill-v2.4.html` | 45 |
 | [v2.3](https://github.com/kimchou825/onepiecekill/releases/tag/v2.3) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/482f013de7553c4030c5e7616e37b742d78240a4.zip) | `onepiecekill-v2.3.html` | 43 |
 | [v2.2](https://github.com/kimchou825/onepiecekill/releases/tag/v2.2) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/7fbbc0c282fbcc335a05190d52209beba9a0f9d4.zip) | `onepiecekill-v2.2.html` | 40 |
 | [v2.1](https://github.com/kimchou825/onepiecekill/releases/tag/v2.1) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/592c97e3c1c358b3c74a1a13c89dc015ee0e9f7d.zip) | `onepiecekill-v2.1.html` | 39 |
