@@ -24,7 +24,7 @@ const ZhuLu = (() => {
   const phaseSkills = ['蓝波','重量','鹿角','消极','炸弹'];
   const autumnBlade = {
     range:3,
-    text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此杀需要两张【闪】。'
+    text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
   };
   const skills = {
     魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数不大于体力上限，则其失去一点体力。',
@@ -35,13 +35,13 @@ const ZhuLu = (() => {
     仁义:'锁定技，其他玩家无法对你使用【借刀杀人】，当你使用【万箭齐发】或【南蛮入侵】时，可以选择一名其他玩家，取消其成为【万箭齐发】或【南蛮入侵】的目标。',
     龟龟:'锁定技，你免疫属性伤害，当你受到伤害时，若伤害值大于1，则令此伤害值-1。',
     瞭望:'出牌阶段每回合限一次，你可以选择查看一名其他玩家的X张手牌。（X为你的剩余体力值）。',
-    电气:'锁定技，你的【雷杀】可指定的目标数+1，你造成的所有伤害均视为雷电伤害。',
+    电气:'锁定技，你的雷【杀】可指定的目标数+1，你造成的所有伤害均视为雷电伤害。',
     月狮:'回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
-    月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，并使用其中的【杀】或【雷杀】，且此【杀】或【雷杀】没有距离和次数限制。',
+    月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，依次使用其中有合法目标的普通【杀】和雷【杀】。这些牌无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力并翻面，然后失去所有包含“月”字的技能。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
     卧薪:'每回合限一次，出牌阶段，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
-    狂死:'每回合限一次，出牌阶段，你可以将一张手牌交给攻击范围内的任意一名玩家视为对其使用一张【杀】，此【杀】无次数限制。当其他玩家需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
+    狂死:'每回合限一次，出牌阶段，你可以将一张手牌交给攻击范围内的一名其他角色，视为对其使用一张普通【杀】，此【杀】不计入使用次数。当其他角色需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
     花童:'锁定技，你使用花色的♣的手牌没有距离和次数的限制。',
     花魁:'锁定技，你使用♣手牌没有距离和次数限制。每回合你首次使用♣手牌时，你摸一张牌，然后你可以弃置一张牌。',
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
@@ -49,8 +49,8 @@ const ZhuLu = (() => {
     慈爱:'出牌阶段限一次，你可以将三张手牌分别赠予三名其他角色各一张。若如此做，本回合你的攻击范围变为3。',
     英雄:'锁定技，当你令自己或一名其他角色脱离濒死状态时，你和这名角色各摸一张牌。若其有“海军”标签，则你可以再摸一张牌。',
     托付:'回合开始时，若场上存在其他体力值为1的角色，你可以失去一点体力或弃置两张手牌，令这名角色与另一名角色分别获得“托”与“付”标记。直到你的下个回合开始前，当有“托”标记的角色下次受到伤害时，将此伤害转移给拥有“付”标记的角色，且视为你令拥有“托”标记的角色脱离了一次濒死状态。',
-    铁拳:'锁定技，你可以将两张手牌当作无属性的【杀】使用，你造成的无属性【杀】伤害+1。',
-    蒙士:'其他角色的出牌阶段限一次，其可以交给你一张牌并选择一名在你攻击范围内的角色，然后你弃置一张牌，视为对其选择的角色使用一张【杀】。若此【杀】命中，则你与其各摸一张牌。',
+    铁拳:'锁定技，你可以将两张手牌当普通【杀】使用，你使用【杀】造成的非属性伤害+1。',
+    蒙士:'其他角色的出牌阶段限一次，其可以交给你一张牌并选择一名在你攻击范围内的角色，然后你弃置一张牌，视为对其选择的角色使用一张普通【杀】。若此【杀】命中，则你与其各摸一张牌。',
     悔意:'回合开始时，若你在本局游戏已经通过【蒙士】造成过伤害，则你可以失去【蒙士】，然后获得【奋起】。',
     奋起:'锁定技，当你造成伤害时，你失去一点体力，然后此伤害+1。',
     震震:'锁定技，当你使用【杀】对其他角色造成的非属性伤害值大于1时，你可以对另一名角色造成1点伤害（受伤角色到该角色的距离须为1，且不能选择你自己）。',
@@ -65,12 +65,12 @@ const ZhuLu = (() => {
     侠盗:'每回合限一次，当其他角色于其回合外获得手牌时，你可以弃置一张牌，视为对其使用一张无距离限制的【顺手牵羊】。',
     暗水:'锁定技，当你使用【杀】指定目标后，若对方有“能力者”标签，令其所有技能失效直至回合结束，当你受到【杀】的伤害时，若伤害来源的属性为“特”且与你的距离为1，则此【杀】伤害-1。',
     不眠:'锁定技，你不能成为【乐不思蜀】、【兵粮寸断】的目标。',
-    背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张【杀】，并获得其区域内的一张牌。',
-    义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的【火杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的【火杀】。',
+    背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张普通【杀】，并获得其区域内的一张牌。',
+    义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的火【杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的火【杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，你可以令该角色摸一张牌。若其装备区里有装备，你可以在其摸牌前弃置其中一张牌。',
-    夺果:'每名角色的回合限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为【火杀】使用（不受次数限制）。',
-    火拳:'锁定技，你的普通【杀】视为【火杀】，你使用非转化的【火杀】时无视对方防具且伤害+1，此【火杀】没有距离限制。',
+    夺果:'每名角色的回合限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为火【杀】使用（不受次数限制）。',
+    火拳:'锁定技，你的普通【杀】视为火【杀】，你使用非转化的火【杀】时无视对方防具且伤害+1，此火【杀】没有距离限制。',
     橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃置一张牌，获得此【杀】。',
     乱打:'当你使用的普通【杀】被【闪】抵消后，你可以立即对该角色再使用一张普通【杀】。若此时你的手牌中没有普通【杀】，你可以失去一点体力或弃置两张牌，然后对该角色造成一点伤害。',
     草帽:'领袖技，每回合每项限一次，当场上存在含有“草帽一伙”标签的角色处于濒死状态时，你可以失去一点体力，令其回复一点体力。若你处于濒死状态时，其他含有“草帽一伙”标签的角色可以失去一点体力，令你回复一点体力。',
@@ -92,7 +92,7 @@ const ZhuLu = (() => {
     魂汲:'锁定技，当你使用♥手牌时，你获得一个“魄”标记。当你造成伤害时，若你有“魄”标记，你可以消耗一个“魄”标记进行一次判定，若结果为♠或♣，你选择一项：',
     出窍:'锁定技，当你使用或打出黑色牌时，你获得“出窍”标记。当你拥有“出窍”标记时，你不能成为其他玩家手牌的目标，当你使用手牌指定其他角色为目标时，取消之。当你使用或打出红色手牌时，标记取消。',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的角色牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的角色牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
-    乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不记录使用次数的【杀】；\n♠，视为使用一张【酒】。',
+    乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不计入使用次数的普通【杀】；\n♠，视为使用一张【酒】。',
     门门:'出牌阶段，你可以弃置一张手牌，然后此回合你使用手牌没有距离限制。其他角色的回合限一次，当你成为其他角色使用非基本牌的目标时，你可以弃置一张手牌，令此牌对你无效。',
     酒保:'你可以将一张♠手牌视为【酒】使用或打出。',
     幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得一枚“灵”标记。',
@@ -100,10 +100,10 @@ const ZhuLu = (() => {
     炸弹:'出牌阶段限一次，你可以弃置一枚“灵”标记，令本回合“幽灵”失效，然后进行一次判定，若结果为红色，则你可以对一名攻击范围内的角色造成一点火焰伤害。',
     供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
-    羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
-    黑枪:'锁定技，你【杀】造成的伤害视为属性伤害。',
+    羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为普通【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
+    黑枪:'锁定技，你使用【杀】造成的非属性伤害视为属性伤害。',
     黒槛:'锁定技，你使用【铁索连环】后，摸一张牌，你重铸【铁索连环】可以摸两张牌。',
-    垂击:'每回合限一次，你可以将任意两张手牌当【杀】使用，此【杀】没有距离限制。',
+    垂击:'每回合限一次，你可以将任意两张手牌当普通【杀】使用，此【杀】没有距离限制。',
     禁锢:'当你使用【杀】造成伤害后，你可以将一张手牌当【乐不思蜀】对该角色使用，若如此做，你将牌堆最上方一张牌置于自己的判定区，视为对自己使用一张【乐不思蜀】。',
     假投:'当你受到伤害后，你可以摸一张牌，然后交给伤害来源一张牌，若如此做，你变更势力与特征与其相同，你对与你势力与特征完全相同的角色造成的伤害+1。',
     愚忠:'锁定技，若你的势力与船长相同，你跳过判定阶段。',
@@ -153,19 +153,19 @@ const ZhuLu = (() => {
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
-    自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离限制的【火杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
+    自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离限制的火【杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，若此时为濒死状态，将体力恢复至2。然后进行一次判定，若为♥，此次回复的体力值+1，若为♦️，你获得一个“毒”标记，若为♣，回复体力的角色需弃置一张手牌，若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
     大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
-    欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限，获得“故友”。然后你失去“大话”。',
+    欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的普通【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限，获得“故友”。然后你失去“大话”。',
     故友: '摸牌阶段，你可以多摸一张牌。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
     共处: '当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
-    遇害: '锁定技，当你发动【共处】时，被指定的目标视为对你使用一张无距离限制【杀】',
-    橘园: '当你使用【杀】对别人造成伤害后，你可以选择除你以外的至多X名角色（若你的体力值为1，则可以选择自己），令其回复一点体力。（X为此杀造成的伤害值）',
+    遇害: '锁定技，当你发动【共处】时，被指定的目标视为对你使用一张无距离限制的普通【杀】。',
+    橘园: '当你使用【杀】对别人造成伤害后，你可以选择除你以外的至多X名角色（若你的体力值为1，则可以选择自己），令其回复一点体力。（X为此【杀】造成的伤害值）',
     赎女: '限定技，出牌阶段，你可以将手牌摸至十张并展示，然后你可以选择将手牌平均分给其他两个角色，被选择的两名角色回复一点体力。\n当前阶段结束时，你扣除X点体力（X为你的体力值），并摸X张牌。'
   };
   const factions = ['军','贼','民','革','政','幻'];
@@ -483,6 +483,9 @@ const ZhuLu = (() => {
   }
   const limit = p => has(p,'诸葛连弩') ? Infinity : 1;
   const cardName = key => cards[key]?.label || key;
+  // In rules and prompts, bare 【杀】 means any Slash. Keep printed card labels unchanged.
+  const slashRefs = {攻:'普通【杀】',炎攻:'火【杀】',雷攻:'雷【杀】',刺攻:'刺【杀】'};
+  const cardRef = key => slashRefs[key] || '【'+cardName(key)+'】';
   const cardLabel = c => c.suit + c.rank + ' ' + cardName(c.name) + (c.gift ? ' · 赠' : '');
   function remove(list, card) {
     const index = list.indexOf(card);
@@ -758,7 +761,7 @@ const ZhuLu = (() => {
       const mirrors=targets.filter(t=>this.hasMirror(t));
       if (!mirrors.length) return [];
       const hidden=cards[name] && this.quietFor(owner);
-      const label=hidden ? '一张暗牌' : '【'+cardName(name)+'】';
+      const label=hidden ? '一张暗牌' : cardRef(name);
       const reason=actor.name+(cards[name]?'使用':'发动')+label+detail+'。可令其对'+
         mirrors.map(t=>t===owner?'你':t.name).join('、')+'无效。';
       const helpful=benefit ?? (t=>name==='连营' ? t.linked :
@@ -1034,7 +1037,7 @@ const ZhuLu = (() => {
       if (skill === '书室') return yield* this.study(p,target);
       if (skill === '时间') {
         const options=this.timeCards(p);
-        const reason='选择一张手牌当【'+cardName(p.lastHandName)+'】使用，保留所选牌的花色和点数。';
+        const reason='选择一张手牌当' + cardRef(p.lastHandName) + '使用，保留所选牌的花色和点数。';
         const cost=yield* this.choose(p,skill,reason,options.map(c=>c.timeCost),timeChoice(this,p,options)?.timeCost,true);
         if (cost) yield* this.useVirtual(p,options.find(c=>c.timeCost===cost));
         return;
@@ -1054,7 +1057,7 @@ const ZhuLu = (() => {
       if (cards[name].kind==='基本' || p===source || p===this.active || !p.alive || !p.skills.includes('门门') ||
           p.doorUsed || !p.hand.length || this.winner || !this.ownTurn(this.active)) return false;
       const hidden=this.quietFor(p);
-      const label=hidden ? '暗牌' : '【'+cardName(name)+'】';
+      const label=hidden ? '暗牌' : cardRef(name);
       const cost=doorCost(this,p,p.hand);
       const beneficial=['分粮','休整','整军','解毒','易装'].includes(name) ||
         (name==='连营' && p.linked);
@@ -1355,7 +1358,7 @@ const ZhuLu = (() => {
       const cost=cheap(this,leader,pool);
       const help=threat(this,leader,target)<0 && value(this,leader,cost)<(effect==='横置' ? 5 : 9);
       const describe=viewer=>cards[effect]?.kind==='延时'
-        ? '成为'+(this.quietFor(viewer) ? '暗置延时锦囊' : '【'+cardName(effect)+'】')+'的目标' : effect;
+        ? '成为'+(this.quietFor(viewer) ? '暗置延时锦囊' : cardRef(effect))+'的目标' : effect;
       if (!(yield* this.confirm(leader,'解放',target.name+'即将'+describe(leader)+'。是否弃置一张手牌或装备牌，取消此效果？',help))) return false;
       const pick=yield* this.choose(leader,'解放','弃置一张手牌或装备牌。',pool,cost);
       yield* this.drop(leader,[pick],{message:leader.name+' 发动【解放】，取消'+target.name+describe()});
@@ -1634,9 +1637,9 @@ const ZhuLu = (() => {
         yield this.event('【蒙士】'+(targets.length ? '没有可弃置的牌' : '没有可指定的目标'),owner);
         return;
       }
-      const target=yield* this.choose(giver,'蒙士','选择'+owner.name+'攻击范围内的一名角色，令其对该角色使用【杀】。',
+      const target=yield* this.choose(giver,'蒙士','选择'+owner.name+'攻击范围内的一名角色，令其对该角色使用普通【杀】。',
         targets,inciteTarget(this,giver,targets));
-      const cost=yield* this.choose(owner,'蒙士','弃置一张手牌或装备牌，视为对'+target.name+'使用【杀】。',
+      const cost=yield* this.choose(owner,'蒙士','弃置一张手牌或装备牌，视为对'+target.name+'使用普通【杀】。',
         costs,cheap(this,owner,costs));
       yield* this.drop(owner,[cost],{message:owner.name+' 因【蒙士】弃置一张牌'});
       if (!owner.alive || this.winner || !this.canTarget(owner,target,'攻')) return;
@@ -1797,7 +1800,7 @@ const ZhuLu = (() => {
     }
 
     *frenzy(p,t) {
-      const gift=yield* this.choose(p,'狂死','交给'+t.name+'一张手牌，视为对其使用一张不计次数的【杀】。',
+      const gift=yield* this.choose(p,'狂死','交给'+t.name+'一张手牌，视为对其使用一张不计次数的普通【杀】。',
         p.hand.slice(),frenzyGift(this,p,t),true);
       if (!gift) return;
       this.frenzyUsed=true;
@@ -1986,7 +1989,7 @@ const ZhuLu = (() => {
       // if a skill puts a card back on top before the next draw.
       if (!this.peachesChanged && card && (reshuffle || !this.pile.length)) {
         this.peachesChanged = true;
-        this.record('牌堆首次耗尽。本局余下时间，实体【桃】改作【杀】或【闪】，不能再回血或救援。');
+        this.record('牌堆首次耗尽。本局余下时间，实体【桃】改作普通【杀】或【闪】，不能再回血或救援。');
       }
       this.concealed.delete(card);
       return card;
@@ -2081,7 +2084,7 @@ const ZhuLu = (() => {
         }
         const priority=t=>threat(this,p,t)-t.hp*.45-t.hand.length*.1;
         const best=targets.slice().sort((a,b)=>priority(b)-priority(a))[0];
-        const q=yield* this.choose(p,'乐师','选择一名角色使用【杀】，不计入使用次数。',targets,best);
+        const q=yield* this.choose(p,'乐师','选择一名角色使用普通【杀】，不计入使用次数。',targets,best);
         yield this.event(`乐师 · ${p.name}对${q.name}使用「杀」`,q,null,attackCue(p,[q],'攻'));
         yield* this.attackTargets(p,[q],'攻',this.attackPower(p),card);
       } else if (suit==='♠') {
@@ -2395,7 +2398,7 @@ const ZhuLu = (() => {
       const plan = targets.length ? { min:1, max, targets } : no('没有符合条件的目标');
       if (blocked.size) {
         plan.blocked = blocked;
-        if (!targets.length) plan.reason = '范围内的可攻击角色均有防具抵挡此杀';
+        if (!targets.length) plan.reason = '范围内的可攻击角色均有防具抵挡此【杀】';
       }
       return plan;
     }
@@ -2538,7 +2541,7 @@ const ZhuLu = (() => {
         !this.slashBlocker(p,q,p.skills.includes('火拳') ? '火' : '普通',this.spearSuit(p,first,c),true));
     }
     *pairedSlash(p,first,target,partners,mode) {
-      const second=yield* this.choose(p,mode,'再选一张手牌合为普通杀。',partners,cheap(this,p,partners));
+      const second=yield* this.choose(p,mode,'再选一张手牌合为普通【杀】。',partners,cheap(this,p,partners));
       if (!second) return null;
       if (mode==='垂击') p.hammerUsed=true;
       yield* this.drop(p,[first,second],{asUse:true});
@@ -2787,7 +2790,7 @@ const ZhuLu = (() => {
       const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
       yield this.event(statement,target,null,{kind:'status',label:'大话'});
       for (const voter of seats.slice(1)) {
-        const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。猜中时声明者增加1点体力上限并获得【故友】。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的【杀】并摸一张牌。首名角色阵亡并结算后，声明者失去【大话】。';
+        const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。猜中时声明者增加1点体力上限并获得【故友】。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的普通【杀】并摸一张牌。首名角色阵亡并结算后，声明者失去【大话】。';
         const chance = voter===target ? 0 : threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
         const vote = yield* this.choose(voter,'大话',reason,['相信','怀疑'],this.random()<chance?'相信':'怀疑');
         (vote==='相信' ? believers : doubters).add(voter);
@@ -2877,7 +2880,7 @@ const ZhuLu = (() => {
       const helpful = t=>name==='火计' ? false : name==='连营' ? t.linked : true;
       const best = options.filter(t=>helpful(t)===(threat(this,p,t)<0) &&
         (!['药','休整','解毒'].includes(name) || t.hp<t.max)).sort((a,b)=>a.hp-b.hp)[0];
-      const reason = `为【${cardName(name)}】增加一名不同种族的目标。触发【遇害】，该角色会先对你使用【杀】。`;
+      const reason = `为${cardRef(name)}增加一名不同种族的目标。触发【遇害】，该角色会先对你使用普通【杀】。`;
       const extra = yield* this.choose(p,'共处',reason,options,p.hp>1 ? best || null : null,true);
       if (!extra) return null;
       yield this.event(`${p.name} 发动共处，增加目标${extra.name}`,extra,null,{kind:'status',label:'共处'});
@@ -2920,7 +2923,7 @@ const ZhuLu = (() => {
     *indignantSlash(p,target,ignoreDistance=false) {
       if (!p.alive || !target.alive || this.winner) return;
       if (!this.canTarget(p,target,'炎攻') || (!ignoreDistance && !this.inAttackRange(p,target) && !this.unlimitedReach(p,target))) {
-        yield this.event(p.name+' 因【义愤】无法对'+target.name+'使用【火杀】',p);
+        yield this.event(p.name+' 因【义愤】无法对'+target.name+'使用火【杀】',p);
         return;
       }
       yield this.event(p.name+' 因【义愤】对'+target.name+'使用「火杀」',target,null,attackCue(p,[target],'炎攻'));
@@ -2938,7 +2941,7 @@ const ZhuLu = (() => {
       const worth=reachable && threat(this,ace,source)>0 && point(best)>=(risk?10:8) &&
         (best.name!=='毒' || this.quietPlay);
       const reason=source.name+'将对'+who+'造成伤害。是否与'+source.name+'拼点？'+
-        (reachable ? '' : '当前无法对其使用【火杀】。');
+        (reachable ? '' : '当前无法对其使用火【杀】。');
       if (!(yield* this.confirm(ace,'义愤',reason,worth))) return;
       const won=yield* this.compare(ace,source,'义愤');
       if (this.winner || !source.alive) return;
@@ -2973,7 +2976,7 @@ const ZhuLu = (() => {
       const options=this.skillRecipients(ace).filter(t=>t!==ace && t!==source);
       if (!options.length) return null;
       const hidden=this.quietFor(ace);
-      const label=hidden ? '暗牌' : '【'+cardName(name)+'】';
+      const label=hidden ? '暗牌' : cardRef(name);
       const empty=!ace.hand.length;
       const reason=source.name+'对你使用了'+label+'。'+(empty
         ? '将牌的效果转移给另一名角色，然后摸一张牌。'
@@ -3018,7 +3021,7 @@ const ZhuLu = (() => {
 
     *offerShelter(p,source,name,amount) {
       if (!name || p===this.active || !p.skills.includes('藏子') || amount<=0) return false;
-      const label = this.quietFor(p) ? '暗牌' : '【'+cardName(name)+'】';
+      const label = this.quietFor(p) ? '暗牌' : cardRef(name);
       const canDiscard = !source.resting && area(source).length>0;
       const reason = `${source.name}的${label}将对你造成 ${amount} 点伤害。是否防止伤害${canDiscard ? '、弃置其区域内的一张牌' : ''}并获得 ${amount} 枚「时」？当前有 ${p.timeMarks} 枚。`;
       const canHinder=canDiscard && removals(this,p,source,[...source.gear,...source.delays],source.hand.length)[0]?.score>0;
@@ -3466,9 +3469,9 @@ const ZhuLu = (() => {
       const pool=[...p.hand,...p.gear];
       if (!pool.length) return;
       const best=backstabCost(this,p,t,pool);
-      const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用【杀】并在其响应前获得其区域内的一张牌？';
+      const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用普通【杀】并在其响应前获得其区域内的一张牌？';
       if (!(yield* this.confirm(p,'背刺',prompt,!!best))) return;
-      const cost=yield* this.choose(p,'背刺','弃置一张手牌或装备牌，对'+t.name+'使用【杀】。',pool,best,true);
+      const cost=yield* this.choose(p,'背刺','弃置一张手牌或装备牌，对'+t.name+'使用普通【杀】。',pool,best,true);
       if (!cost) return;
       // Reserve the target before the discard can trigger another gain (卷卷).
       t.backstabRound=this.round;
@@ -3495,7 +3498,7 @@ const ZhuLu = (() => {
       const fire=awakened && this.plan(p,card,null,{fruit:'fire'});
       const use=awakened ? '① 使用此牌，无距离限制' : '① 使用此牌，无距离限制，然后获得【火拳】和“能力者”标签';
       const give='② 将此牌和任意张【杀】交给另一名角色';
-      const strike='③ 视为【火杀】使用，不计入次数';
+      const strike='③ 视为火【杀】使用，不计入次数';
       const options=[];
       if (!normal.reason && !normal.recastOnly && (!normal.min || normal.targets.length)) options.push(use);
       if (recipients.length) options.push(give);
@@ -3722,7 +3725,7 @@ const ZhuLu = (() => {
       const original=!options.transferred && !options.spreading;
       if (n>0 && original && options.slash && element==='普通' && source?.skills.includes('铁拳')) {
         n++;
-        this.record(source.name+' 因【铁拳】令无属性【杀】伤害 +1');
+        this.record(source.name+' 因【铁拳】令【杀】造成的非属性伤害 +1');
       }
       if (n>0 && original && source?.alive && source.skills.includes('奋起')) {
         // Finish nested dying before resuming the original damage, even if its source died.
@@ -4314,7 +4317,7 @@ const ZhuLu = (() => {
       if (!pool.length || !use.material || !attack(use.material)) return;
       const cost=cheap(this,p,pool);
       const recommend=value(this,p,cost)<3 && !this.handPoison(p,cost);
-      const label=this.isHidden(card,p) || this.quietFor(p) ? '暗牌' : '【'+cardName(name)+'】';
+      const label=this.isHidden(card,p) || this.quietFor(p) ? '暗牌' : cardRef(name);
       if (!(yield* this.confirm(p,'橡胶',source.name+'对你使用了'+label+'。是否弃置一张牌获得此牌？此【杀】仍正常结算。',recommend))) return;
       const payment=yield* this.choose(p,'橡胶','弃置一张手牌或装备牌。',pool,cost,true);
       if (!payment) return;
@@ -4401,7 +4404,7 @@ const ZhuLu = (() => {
         if (!this.quietFor()) this.record(p.name+' 因【火拳】无视防具，伤害 +1');
       }
       if (!use.flurry && name === '攻' && has(p,'朱雀羽扇') &&
-          (yield* this.confirm(p,'朱雀羽扇','将本次普通杀转为火杀？'))) name = '炎攻';
+          (yield* this.confirm(p,'朱雀羽扇','将本次普通【杀】转为火【杀】？'))) name = '炎攻';
       // Target designation precedes 求援, defensive skills and all responses, even on a miss.
       if (p.skills.includes('暗水')) {
         for (const t of targets) {
@@ -4458,7 +4461,7 @@ const ZhuLu = (() => {
       const allies=targets.filter(t=>threat(this,p,t)<0);
       const danger=t=>(t===this.lord && t.hp===1 ? 10 : 0)-t.hp-Math.min(3,t.hand.length)*.3;
       const best=allies.sort((a,b)=>danger(b)-danger(a))[0];
-      const spared=yield* this.choose(p,'仁义','选择一名角色，令其不成为【'+cardName(name)+'】的目标。',targets,best || null,true);
+      const spared=yield* this.choose(p,'仁义','选择一名角色，令其不成为' + cardRef(name) + '的目标。',targets,best || null,true);
       if (!spared) return targets;
       yield this.event(p.name+' 发动【仁义】，取消对'+spared.name+'的指定',spared,null,{kind:'status',label:'仁义'});
       return targets.filter(t=>t!==spared);
@@ -6451,7 +6454,7 @@ const ZhuLu = (() => {
     }
     return best;
   }
-  return { Game, regularDraft, bot, forms, formTags, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, attack, playable };
+  return { Game, regularDraft, bot, forms, formTags, rumbleRanks, rumbleSkill, phaseSkills, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, factions, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, attack, playable };
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLu;

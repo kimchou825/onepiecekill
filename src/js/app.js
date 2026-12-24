@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
   const {haki,previewPacks} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
@@ -124,7 +124,7 @@
     const reveal=step.cue?.kind;
     if (!auto && (reveal==='lookout' || reveal==='showHand' || (reveal==='moon' && step.focus===me))) {
       const [title,hint]=reveal==='lookout' ? ['瞭望 · '+tableText(step.focus.name),'仅你可见，手牌仍由对方持有。'] :
-        reveal==='moon' ? ['月神','有合法目标的普通【杀】和【雷杀】将依次使用，其余牌进入弃牌堆。'] :
+        reveal==='moon' ? ['月神','有合法目标的普通【杀】和雷【杀】将依次使用，其余牌进入弃牌堆。'] :
         ['赎女 · 展示手牌',step.focus.name+' 的手牌共 '+step.cue.cards.length+' 张'];
       modal(title,cardHeading(hint)+
         `<div class="share-cards">${step.cue.cards.map(c=>face(c)).join('')}</div>
@@ -312,7 +312,7 @@
     if (c.name==='七星宝刀') return '武器 · 将清空其余装备和判定区';
     if (key==='武器' && unlimitedWeapons(p)) return '追加武器 · 此武器范围 '+weaponRange(p,c);
     const old = game.visibleGear(p,key);
-    return slotLabel(key)+(old ? ' · 替换【'+cardName(old.name)+'】' : ' · 装备到此栏');
+    return slotLabel(key)+(old ? ' · 替换' + cardRef(old.name) : ' · 装备到此栏');
   }
   // 仅在牌桌文案中缩写已知角色名，保留技能、卡牌的【】和战绩中的完整名称。
   const tableNames = generals.filter(h=>h.name.endsWith('】'))
@@ -439,7 +439,7 @@
     const indicators=seatMarks(p), delays=delayNames(p);
     const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此杀，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
+      p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此【杀】，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
@@ -632,7 +632,7 @@
       寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
       慈爱:`按顺序各赠予一张 · 已选 ${count}/${max} 人`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
-      共处:'选择一名不同种族的角色，其将先对你使用【杀】',
+      共处:'选择一名不同种族的角色，其将先对你使用普通【杀】',
       寻医:'选择体力值为 1 的角色',
       藏孤:'选择体力值为 1 或没有手牌的其他角色',
       赎女:`先给 ${half} 张，再给 ${me.hand.length-half} 张 · 已选 ${count}/2 人`,
@@ -736,7 +736,7 @@
       return ['赠予',effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
     if (mode === '信鸽') {
-      const effect = c.name==='毒' ? '暗送毒，不失去体力' : '暗送【'+cardName(c.name)+'】';
+      const effect = c.name==='毒' ? '暗送毒，不失去体力' : '暗送' + cardRef(c.name);
       return [mode,effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
     if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛' || mode==='垂击' || mode==='铁拳')) {
@@ -926,8 +926,8 @@
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
   function skillInline(text) {
-    return text.replace(/【[^【】\n]+】|限定技|锁定技|觉醒技|领袖技|船长技|转换技|隐匿技|使命技/g,
-      token => `<strong class="${token.startsWith('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
+    return text.replace(/(?:普通|属性|火|雷|刺)【杀】|【[^【】\n]+】|限定技|锁定技|觉醒技|领袖技|船长技|转换技|隐匿技|使命技/g,
+      token => `<strong class="${token.includes('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name,hero) {
     let text=hero?.leaderSkills?.[name] || skills[name];
@@ -1252,7 +1252,7 @@
       const choices=step.options.filter(c=>c.timeCost).map(c=>cardOption('write',step.options.indexOf(c),c.timeCost,'当'+cardName(c.name)));
       if (choices.length) {
         pendingCard=null;
-        return cardDialog('时间','选择一张手牌当【'+cardName(me.lastHandName)+'】响应。',choices,
+        return cardDialog('时间','选择一张手牌当' + cardRef(me.lastHandName) + '响应。',choices,
           '<button data-cancel-skill>返回</button>',false,null,false);
       }
     }
@@ -1695,7 +1695,8 @@
           '点手牌，选择高亮目标，再点「出牌」。再次点已选的牌或目标可取消。需要响应时，选亮起的牌点「打出」，或点「放弃」。',
           '【借刀杀人】先选武器对你可见的角色，再选其攻击范围内的目标。重选第一人会清空第二人。')}
         ${topic('杀、闪与酒',
-          '【杀】通常造成 1 点伤害，用【闪】抵消。闪避【刺杀】后若还有手牌，须再弃一张手牌，否则仍会被命中。',
+          '技能中的【杀】包括普通【杀】、火【杀】、雷【杀】和刺【杀】。属性【杀】指火【杀】和雷【杀】。',
+          '【杀】通常造成 1 点伤害，可用【闪】抵消。普通【杀】和刺【杀】通常造成非属性伤害。闪避刺【杀】后若还有手牌，须再弃一张手牌，否则仍会被命中。',
           '【酒】令本回合下一张【杀】伤害 +1，通常每回合限用一次。自己濒死时也可用【酒】自救。')}
         ${topic('濒死与救援',
           '体力降至 0 或以下时依次求救。可用【桃】救人，回复到至少 1 点体力才脱离濒死。例如体力为 −1 时还需回复 2 点。')}
@@ -1725,7 +1726,7 @@
           '通常只替换同栏装备。【七星宝刀】还会清空其余装备和判定区。点角色可查各栏牌效。')}
         ${topic('为什么目标显示「×」？',
           '可见防具能抵挡当前的【杀】时，目标不可选。暗置防具在结算时仍会生效。',
-          '【仁王盾】挡黑色的【杀】，【藤甲】挡普通【杀】和【刺杀】。【青釭剑】忽略防具。装备【朱雀羽扇】后可先点「转火杀」再选人。')}
+          '【仁王盾】挡黑色的【杀】，【藤甲】挡普通【杀】和刺【杀】。【青釭剑】忽略防具。装备【朱雀羽扇】后可先点「转火杀」再选人。')}
         ${topic('贝基的多把武器',
           '【头目】只允许武器叠加。各武器范围减 1 后取最大值，最低为 0，空手时为 1。【坦克】再按每张【坚城】存牌增加 1 点攻击范围。')}
       `],

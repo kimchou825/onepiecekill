@@ -55,6 +55,26 @@ test('霸气按剧情时期区分艾斯和路飞，预告角色可有不连续�
   assert.equal(haki['乙姬'],'见');
 });
 
+test('技能和提示区分【杀】的牌种及伤害属性，实体牌名保持不变',()=>{
+  const {skills,cardName,cardRef,attack}=require('../src/js/game');
+  for (const [name,label,ref,damage] of [
+    ['攻','杀','普通【杀】','普通'],['刺攻','刺杀','刺【杀】','普通'],
+    ['炎攻','火杀','火【杀】','火'],['雷攻','雷杀','雷【杀】','雷']
+  ]) {
+    assert.equal(cardName(name),label);
+    assert.equal(cardRef(name),ref);
+    assert.equal(attack({name}),damage);
+  }
+  assert.equal(cardRef('借势'),'【借刀杀人】');
+  for (const text of Object.values(skills)) assert.doesNotMatch(text,/【(?:普通|火|雷|刺)杀】|无属性的?【杀】/);
+  for (const key of ['狂死','蒙士','背刺','欺君','遇害','乐师','羽槛','垂击','铁拳','乱打']) {
+    assert.match(skills[key],/普通【杀】/,key);
+  }
+  assert.match(skills.月神,/普通【杀】和雷【杀】/);
+  assert.match(skills.铁拳,/【杀】造成的非属性伤害/);
+  assert.match(skills.夺果,/任意张【杀】[\s\S]+视为火【杀】/);
+});
+
 test('图鉴问答与扩展包文档一致，按角色及其技能或衍生技分组',()=>{
   const {generals}=require('../src/js/game');
   const {heroQuestions,qaScript}=require('../scripts/hero-qa');

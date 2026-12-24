@@ -25,6 +25,7 @@ function versionAssets(html) {
   // Keep terminology-only builds in the same stats cohort. Assets still use their own hashes.
   const digest = rules.digest('hex').slice(0,12);
   const rulesVersion = ({
+    '0ad3a6206c5b':'ba5448283af0', // 【杀】 terminology
     '3198b5c9632b':'12fac8affd60', // v2.2 terminology
     'af610340327c':'72b7a156b04e'  // v2.3 魂汲 marker
   })[digest] || digest;
