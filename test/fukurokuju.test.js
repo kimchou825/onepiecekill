@@ -25,7 +25,7 @@ test('福禄寿进入囚徒困境，船长体力上限加一',()=>{
   for (const role of ['主','忠','反','内']) {
     const [,p]=setup(role);
     assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
-      ['御庭番众队长','囚徒困境','贼',4,'男','打','稀有']);
+      ['御庭番众队长','囚徒困境','民',4,'男','打','稀有']);
     assert.deepEqual([p.hp,p.max],role==='主' ? [5,5] : [4,4]);
     assert.deepEqual(p.tags,['百兽海贼团','御庭番众','和之国','人类']);
     assert.deepEqual(p.skills,['垂击','禁锢','假投','愚忠','御庭']);
@@ -78,7 +78,7 @@ test('假投摸牌并交牌，更新当前势力和完整特征，不改变身�
   assert.deepEqual(q.hand,[armor]);
   assert.deepEqual([p.faction,p.tags,p.role,p.gender,p.skills],['军',['海军','人类'],'忠','男',original.skills]);
   assert.notEqual(p.tags,q.tags);
-  assert.equal(original.faction,'贼');
+  assert.equal(original.faction,'民');
   assert.deepEqual(original.tags,printed);
 });
 
@@ -204,10 +204,20 @@ test('黑炭大蛇的图鉴标签可触发御庭，假投复制大蛇后福禄�
   assert.equal(orochi.hp,3);
 });
 
+test('黑炭大蛇担任船长时，福禄寿开局即可因愚忠跳过判定',()=>{
+  const lineup=['黑炭大蛇','福禄寿',...Array(6).fill('随机')]
+    .map((general,i)=>({general,role:i===0 ? '主' : '随机'}));
+  const g=new Game({lineup,human:1,random:()=>.32});
+  const p=g.players[0];
+  assert.equal(p.name,'福禄寿');
+  assert.equal(g.lord.name,'黑炭大蛇');
+  assert.equal(g.skipsJudgment(p),true);
+});
+
 test('愚忠按当前势力比较，保留判定牌并触发忍术，假投改势力后再判定',()=>{
   const [g,p,ninja,t]=setup();
   ninja.skills=['忍术'];
-  g.lord.faction='贼';
+  g.lord.faction='民';
   const delayed=card('围城');
   p.delays=[delayed];
   run(g.turn(p));
