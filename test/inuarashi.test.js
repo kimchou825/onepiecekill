@@ -30,23 +30,63 @@ const noOffer=r=>{assert.notEqual(r.title,'犬斩');};
 
 test('犬岚沿用预告资料，月狮是可选觉醒技，判红可重试，判黑只变身一次',()=>{
   const [g,p]=setup();
-  assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','白昼之王','男','民','史诗','斩',3,3]);
+  assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','白昼之王','男','民','史诗','斩',4,4]);
   assert.deepEqual(p.tags,['毛茸茸公国','赤鞘九侠','毛皮族']);
   assert.equal(haki[name],'见武');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   assert.deepEqual(p.derived,['月神','月力']);
   assert.match(skills.月狮,/^觉醒技，回合开始时，你可以/);
-  assert.match(skills.犬斩,/雷【杀】/);
+  assert.match(skills.犬斩,/此雷【杀】无视目标的防具/);
   run(g.offerSulong(p));
   assert.equal(g.pile.length,20);
   g.pile.push(card('闪','♥'));
   run(g.offerSulong(p),r=>r.suggested);
   assert.deepEqual(p.skills,['犬斩','月狮']);
   run(g.offerSulong(p),r=>r.suggested);
-  assert.deepEqual([p.hp,p.max,p.skills],[4,4,['犬斩','月神','月力']]);
+  assert.deepEqual([p.hp,p.max,p.skills],[5,5,['犬斩','月神','月力']]);
   p.fatigue=2;
   run(g.activate(p,'月神',p));
-  assert.deepEqual([p.hp,p.faceDown,p.skills],[3,true,['犬斩']]);
+  assert.deepEqual([p.hp,p.faceDown,p.skills],[4,true,['犬斩']]);
+});
+
+test('犬岚担任船长时五点体力开局，月狮觉醒后提升至六点',()=>{
+  const [g,p]=setup('主');
+  assert.deepEqual([p.baseHp,p.hp,p.max],[4,5,5]);
+  run(g.offerSulong(p),r=>r.suggested);
+  assert.deepEqual([p.hp,p.max],[6,6]);
+});
+
+test('只有犬斩的雷杀无视八卦阵，不影响其他雷杀或打出手牌闪',()=>{
+  const [g,p,q]=setup();
+  p.hand=[card(),card()];
+  q.gear=[card('八卦阵')];
+  run(g.damage(q,p),r=>{
+    assert.notEqual(r.title,'八卦阵');
+    return pay(r);
+  });
+  assert.deepEqual([q.hp,g.attacks],[2,1]);
+  let asked=false;
+  g.pile.push(card('闪','♥'));
+  run(g.attackTargets(p,[q],'雷攻',1,card('雷攻')),r=>{
+    if (r.title==='八卦阵') {
+      asked=true;
+      return '发动';
+    }
+  });
+  assert.deepEqual([asked,q.hp],[true,2]);
+});
+
+test('犬斩无视白银狮子，但不穿透护甲或龟龟的属性免疫',()=>{
+  for (const [armor,shell,hp,left] of [[0,false,2,0],[1,false,3,0],[1,true,4,1]]) {
+    const [g,p,q]=setup();
+    p.hand=[card(),card()];
+    g.wineTargets.add(p);
+    q.gear=[card('白银狮子')];
+    q.armor=armor;
+    if (shell) q.skills=['龟龟'];
+    run(g.offerCanineSlash(p,q),pay);
+    assert.deepEqual([q.hp,q.armor,g.attacks],[hp,left,1]);
+  }
 });
 
 test('普通杀命中且用完次数时不询问，诸葛连弩允许追击，犬斩仍只能发动一次',()=>{

@@ -38,7 +38,7 @@ const ZhuLu = (() => {
     电气:'锁定技，你的雷【杀】可指定的目标数+1，你使用普通【杀】造成的所有伤害均视为雷电伤害。',
     求药:'游戏开始前，将牌堆顶的第一张牌正面朝上置于你的角色牌上。出牌阶段每回合限一次，你可以翻开牌堆顶的第一张牌并替换角色牌上的牌。每次替换后，若可以，视为你使用一张与新牌同名的虚拟牌，此牌没有次数限制。',
     护主:'限定技，当有其他角色进入濒死状态时，你可以弃置所有手牌并摸X张牌，令其回复一点体力，然后你增加一点体力上限并回复一点体力，获得技能“月神”、“月力”。（X为你角色牌上牌的点数的一半，向下取整）',
-    犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】。',
+    犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】，此雷【杀】无视目标的防具。',
     月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
     月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力并翻面，然后失去所有包含“月”字的技能。',
@@ -429,7 +429,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'犬岚【月狮】', alias:'白昼之王', portrait:'assets/generals/inuarashi_sulong.jpg',
-    pack:'生命游行', faction:'民', baseHp:3, gender:'男',
+    pack:'生命游行', faction:'民', baseHp:4, gender:'男',
     tags:['毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
     skills:['犬斩','月狮'], derived:['月神','月力']
   });
@@ -1913,7 +1913,7 @@ const ZhuLu = (() => {
       const worth=threat(this,p,target)>0 && !immuneToHit(this,p,target,'雷','雷攻') &&
         costs.every(c=>!this.handPoison(p,c)) &&
         costs.reduce((sum,c)=>sum+value(this,p,c),0)<=(target.hp===1 ? 11 : 7);
-      const reason='弃置两张手牌或装备牌，视为对'+target.name+'使用一张雷【杀】。'+
+      const reason='弃置两张手牌或装备牌，视为对'+target.name+'使用一张无视防具的雷【杀】。'+
         (ownPlay ? '计入本出牌阶段的出杀次数。' : '');
       const pay=yield* this.chooseMany(p,'犬斩',reason,pool,2,worth ? costs : null,true);
       if (!pay.length) return;
@@ -1923,7 +1923,7 @@ const ZhuLu = (() => {
       if (!p.alive || this.winner || !this.canTarget(p,target,'雷攻')) return;
       if (ownPlay) this.attacks++;
       yield this.event(p.name+' 因【犬斩】对'+target.name+'使用「雷杀」',target,null,attackCue(p,[target],'雷攻'));
-      yield* this.attackTargets(p,[target],'雷攻',this.attackPower(p),{name:'雷攻'});
+      yield* this.attackTargets(p,[target],'雷攻',this.attackPower(p),{name:'雷攻',ignoreDefense:true});
     }
 
     *offerSulong(p) {
@@ -4422,7 +4422,7 @@ const ZhuLu = (() => {
 
     *strike(p,q,name,n,card,soleTarget = true,unanswerable=false,dodges=1,confirmed=false,enhanced=false,redirected=false) {
       if (!confirmed && (yield* this.avoidCard(q,p,name))) return;
-      const ignore = enhanced || has(p,'青釭剑');
+      const ignore = card?.ignoreDefense || enhanced || has(p,'青釭剑');
       const element = cards[name].attack;
       if (has(p,'雌雄双股剑') && p.gender !== q.gender &&
           (yield* this.confirm(p,'雌雄双股剑','令对方弃一张手牌或让你摸一张牌？'))) {
