@@ -423,7 +423,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'贝波【月狮】', alias:'贝宝', portrait:'assets/generals/bepo_sulong.jpg',
-    pack:'生命游行', faction:'贼', baseHp:4, gender:'男',
+    pack:'生命游行', faction:'贼', baseHp:3, gender:'男',
     tags:['心脏海贼团','毛皮族'], ability:'打', rarity:'稀有',
     skills:['求药','护主'], derived:['月神','月力']
   });

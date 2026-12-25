@@ -25,10 +25,19 @@ function run(gen,answer=r=>r.title==='护主'?'发动':null) {
   return step.value;
 }
 
+test('贝波担任船长时以四点体力开局，护主后上限提升至五点',()=>{
+  const g=new Game({general:name,role:'主',random:()=>.42});
+  const [p,q]=g.players;
+  assert.deepEqual([p.baseHp,p.hp,p.max],[3,4,4]);
+  q.hp=0;
+  run(g.offerProtection(q));
+  assert.deepEqual([p.hp,p.max,q.hp],[5,5,1]);
+});
+
 test('贝波沿用预告资料，五榜待评，求药先于起手牌明置且不计入手牌',()=>{
   const g=new Game({general:name,role:'反',random:()=>.99999});
   const p=g.players[0];
-  assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','贝宝','男','贼','稀有','打',4,4]);
+  assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','贝宝','男','贼','稀有','打',3,3]);
   assert.deepEqual(p.tags,['心脏海贼团','毛皮族']);
   assert.equal(haki[name],'');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
@@ -76,9 +85,9 @@ test('护主空手可发动，向下取整，先救人再提升自身，即使 A
     q.hp=0;
     run(g.dying(q,null),r=>{
       if (r.title==='护主') return '发动';
-      if (r.focus===q && r.cue?.kind==='recover') assert.deepEqual([p.hand.length,p.hp,p.max],[count,2,4]);
+      if (r.focus===q && r.cue?.kind==='recover') assert.deepEqual([p.hand.length,p.hp,p.max],[count,2,3]);
     });
-    assert.deepEqual([q.hp,p.hp,p.max,p.hand.length,p.medicine[0].rank],[1,3,5,count,rank]);
+    assert.deepEqual([q.hp,p.hp,p.max,p.hand.length,p.medicine[0].rank],[1,3,4,count,rank]);
     assert.deepEqual(p.skills,['求药','护主','月神','月力']);
     assert.ok(p.used.has('护主'));
   }
@@ -135,7 +144,7 @@ test('护主后共用月神和月力，三疲只移除月字技能，求药仍�
   g.pile.push(...['攻','刺攻','雷攻','炎攻','闪'].map(n=>card('2',n)));
   const t=g.players[3];
   run(g.activate(p,'月神',p),r=>r.type==='multi'?[t]:null);
-  assert.deepEqual([t.hp,p.hp,p.faceDown,p.fatigue],[2,4,true,3]);
+  assert.deepEqual([t.hp,p.hp,p.faceDown,p.fatigue],[2,3,true,3]);
   assert.deepEqual(p.skills,['求药','护主']);
   assert.deepEqual(g.skillTargets(p,'求药'),[p]);
 });
