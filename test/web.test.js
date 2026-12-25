@@ -48,6 +48,7 @@ test('霸气按剧情时期区分艾斯和路飞，预告角色可有不连续�
   const {haki}=require('../src/js/hero-profiles');
   assert.equal(haki['波特卡斯·D·艾斯'],'见武霸');
   assert.equal(haki['艾斯【少年】'],'霸');
+  assert.equal(haki['梦魇路飞'],'');
   assert.equal(haki['蒙奇·D·路飞'],'霸');
   assert.equal(haki['蒙奇·D·路飞【顶上战争】'],'霸');
   assert.equal(haki['蒙奇·D·路飞【五档】'],'见武霸');

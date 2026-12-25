@@ -2,13 +2,14 @@
 
 [角色图鉴](README.md#扩展包) · [对局指南](../play.md) · [文档导航](../README.md)
 
-**3 名即将推出**　暂未开放对局选用。
+**4 名即将推出**　暂未开放对局选用。
 
 | 角色 | 势力 | 基础体力 | 能力 |
 | --- | --- | ---: | --- |
 | [杰伊戈路西亚·萨坦圣](#saturn) | 政 | 3 | 特 |
 | [安普里奥·伊万科夫](#ivankov) | 革 | 4 | 特 |
 | [哗哗【MMA】](#huahua-mma) | 政 | 3 | 特 |
+| [梦魇路飞](#nightmare-luffy) | 贼 | 1 | 特 |
 
 <a id="saturn"></a>
 
@@ -27,6 +28,16 @@
 ## 哗哗【MMA】
 
 雨之神 · 女 · MMA · 立绘暂无
+
+<a id="nightmare-luffy"></a>
+
+## 梦魇路飞
+
+草帽小子 · 男 · 草帽一伙 / 恐怖三桅帆船 / 人类 / 能力者 · 立绘暂无
+
+**霸气暂未标注**　梦魇路飞借助 100 人的影子变身，暂未查到他在这一形态下使用霸气的记录。路飞以霸王色震慑迪巴鲁的坐骑发生在此后。路飞的《生命卡》列有霸王色，资料时间为顶上战争结束时。
+
+参考《生命卡》译文整理中的[罗拉 0477](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/6-%EF%BC%88201907%E6%81%90%E6%80%96%E8%88%B9%2B%E8%B1%A1%E5%B2%9B%EF%BC%89.txt#L255-L283)、[路飞 0001](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/14-%EF%BC%88201809%E5%88%9D%E5%A7%8B%E5%A5%97%E8%A3%85%2B1%E5%BC%A0%E8%BF%BD%E5%8A%A0%E5%8D%A1%EF%BC%89.txt#L34-L49)和[动画第 389 集剧情整理](https://github.com/VisionDude00/OnePiece-Web/blob/main/episodes/episode-00389/notes.md#L16-L18)。
 
 ---
 
