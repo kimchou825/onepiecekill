@@ -253,7 +253,10 @@ test('12 月 19 日体力上限对照使用可绘制的勾玉数，技能调整�
     if (skill==='自陨') {
       const next=select(hero).find(c=>c.date==='2026-12-21').items[0].comparison;
       assert.equal(updated,next.before.replaceAll('**',''));
-      assert.equal(next.after.replaceAll('**',''),skills[skill]);
+      const fix=select(hero).find(c=>c.date==='2026-12-25');
+      assert.equal(fix.type,'Bug 修复');
+      assert.match(fix.items[0].text,/【自陨】.*无距离和次数限制/);
+      assert.equal(next.after.replaceAll('**','').replace('无距离限制','无距离和次数限制'),skills[skill]);
     } else assert.equal(updated,skills[skill]);
   }
 });

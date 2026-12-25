@@ -312,6 +312,7 @@ test('青龙偃月刀已追击命中时，不能再借前一次闪发动乱打',
     assert.notEqual(req.title,'乱打');
     return req.options[0];
   });
+  assert.equal(g.attacks,1);
   assert.deepEqual([p.hp,q.hp],[p.max,q.max-1]);
 });
 

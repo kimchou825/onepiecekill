@@ -1982,7 +1982,21 @@ test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃�
   assert.equal(exhaust(g.reply(q,'闪','测试',r),reply),false);
 });
 
-test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻击不占次数，受伤者也只回复一点',()=>{
+test('人机佩德洛先正常出杀，次数用完后再发动自陨',()=>{
+  const g=escortGame(), [p,t]=g.players;
+  t.support=-6;
+  t.hp=3;
+  p.hp=4;
+  p.hand=[card('攻')];
+  const first=bot(g,{type:'play',p});
+  assert.equal(first.card,p.hand[0]);
+  assert.deepEqual(first.targets,[t]);
+  exhaust(g.play(p,first.card,first.targets));
+  assert.equal(g.attacks,1);
+  assert.deepEqual(bot(g,{type:'play',p}),{skill:'自陨',target:t});
+});
+
+test('自陨锁定发动时体力，无距离和次数限制的火杀逐张计次，受伤者也只回复一点',()=>{
   const g=escortGame(), [p,ally,,,q]=g.players;
   p.hp=4;ally.hp=2;g.attacks=1;
   q.hand.push(card('闪'));
@@ -2000,7 +2014,7 @@ test('自陨锁定发动时体力，逐张使用不限距离火杀，额外攻�
     if (req.type==='reply') return req.options[0];
   });
   assert.deepEqual(attacks,['炎攻','炎攻','炎攻']);
-  assert.equal(g.attacks,1);
+  assert.equal(g.attacks,4);
   assert.equal(q.hp,2);
   assert.deepEqual([ally.hp,ally.max],[3,5]);
   assert.deepEqual([p.hp,p.max],[1,1]);
@@ -2036,6 +2050,7 @@ test('自陨一点体力时不造成自伤也不出火杀，仍能选择其他�
     if (req.title==='自陨') return r;
   });
   assert.ok(p.used.has('自陨') && p.linked && r.linked);
+  assert.equal(g.attacks,0);
   assert.deepEqual([q.hp,r.hp,r.max,p.max],[4,5,5,1]);
 });
 
@@ -2063,6 +2078,8 @@ test('自陨目标阵亡停止追加火杀，发动者因火焰伤害阵亡则�
     if (req.title==='自陨') assert.ok(!req.options.includes(q));
   });
   assert.equal(attacks,1);
+  assert.equal(g.attacks,1);
+  assert.ok(!g.canAttackAgain(p));
   assert.ok(!q.alive);
   assert.equal(p.max,1);
   const h=escortGame(), [owner,other]=h.players;

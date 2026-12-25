@@ -68,7 +68,7 @@ const ZhuLu = (() => {
     侠盗:'每回合限一次，当其他角色于其回合外获得手牌时，你可以弃置一张牌，视为对其使用一张无距离限制的【顺手牵羊】。',
     暗水:'锁定技，当你使用【杀】指定目标后，若对方有“能力者”标签，令其所有技能失效直至回合结束，当你受到【杀】的伤害时，若伤害来源的属性为“特”且与你的距离为1，则此【杀】伤害-1。',
     不眠:'锁定技，你不能成为【乐不思蜀】、【兵粮寸断】的目标。',
-    背刺:'一名角色一轮限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张普通【杀】，并获得其区域内的一张牌。',
+    背刺:'每轮每名角色的回合限一次，当其他角色于摸牌阶段外获得手牌时，若其在你的攻击范围之内，你可以弃一张牌，然后视为对其使用一张普通【杀】，并获得其区域内的一张牌。',
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的火【杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的火【杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，你可以令该角色摸一张牌。若其装备区里有装备，你可以在其摸牌前弃置其中一张牌。',
@@ -157,7 +157,7 @@ const ZhuLu = (() => {
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
     护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
-    自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离限制的火【杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
+    自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离和次数限制的火【杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，若此时为濒死状态，将体力恢复至2。然后进行一次判定，若为♥，此次回复的体力值+1，若为♦️，你获得一个“毒”标记，若为♣，回复体力的角色需弃置一张手牌，若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
@@ -1414,8 +1414,9 @@ const ZhuLu = (() => {
     *lastStand(p,target) {
       const x = p.hp-1;
       yield this.event(`${p.name} 发动自陨，X 为 ${x}`,p,null,{kind:'status',label:'自陨'});
-      // Virtual attacks have no physical suit, cost or normal attack quota.
+      // 无次数限制，按实际使用的火杀逐张计次。
       for (let i=1; i<=x && p.alive && !this.winner && this.canTarget(p,target); i++) {
+        this.attacks++;
         yield this.event(`${p.name} 对${target.name}使用「火杀」（${i}/${x}）`,target,null,attackCue(p,[target],'炎攻'));
         yield* this.attackTargets(p,[target],'炎攻',this.attackPower(p),{name:'炎攻'});
       }
@@ -3650,24 +3651,28 @@ const ZhuLu = (() => {
     }
 
     *offerBackstab(t) {
-      if (!t.alive || t.resting || this.winner || t.backstabRound===this.round ||
-          this.phase==='开局' || this.phase==='结算' ||
+      const current=this.active;
+      if (!t.alive || t.resting || this.winner || !this.ownTurn(current) || current.backstabRound===this.round ||
           (this.active===t && this.phase==='摸牌' && !this.skipDraw)) return;
       const p=this.players.find(q=>q.alive && q.skills.includes('背刺'));
       if (!p || p===t || !this.inAttackRange(p,t) || !this.canTarget(p,t,'攻')) return;
+      const ownPlay=current===p && this.phase==='出牌';
+      if (ownPlay && !this.canAttackAgain(p)) return;
       if (this.slashBlocker(p,t,'攻',null,true) && !has(p,'朱雀羽扇')) return;
       const pool=[...p.hand,...p.gear];
       if (!pool.length) return;
       const best=backstabCost(this,p,t,pool);
-      const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用普通【杀】并在其响应前获得其区域内的一张牌？';
+      const prompt=t.name+'在摸牌阶段外获得手牌。是否弃置一张牌，视为对其使用普通【杀】并在其响应前获得其区域内的一张牌？'+
+        (ownPlay?'本次计入出杀次数。':'');
       if (!(yield* this.confirm(p,'背刺',prompt,!!best))) return;
       const cost=yield* this.choose(p,'背刺','弃置一张手牌或装备牌，对'+t.name+'使用普通【杀】。',pool,best,true);
       if (!cost) return;
-      // Reserve the target before the discard can trigger another gain (卷卷).
-      t.backstabRound=this.round;
+      // 弃牌可能触发【卷卷】等获牌效果，先记录本轮谁的回合已发动过。
+      current.backstabRound=this.round;
       yield* this.drop(p,[cost],{message:p.name+' 发动【背刺】，弃置一张牌'});
       t=yield* this.retarget(p,'背刺',t);
       if (this.winner || !p.alive || !this.canTarget(p,t,'攻')) return;
+      if (ownPlay) this.attacks++;
       yield this.event(p.name+' 因【背刺】对'+t.name+'使用「杀」',t,null,attackCue(p,[t],'攻'));
       yield* this.attackTargets(p,[t],'攻',this.attackPower(p),{name:'攻',backstab:true});
     }
@@ -6315,7 +6320,13 @@ const ZhuLu = (() => {
       const move=spiritMove(g,p);
       if (move) return move;
     }
-    let seekMedicine=false;
+    // 【求药】和【自陨】无次数限制，但会消耗出杀次数。先考虑能命中的手牌。
+    const hasAttack=()=>playable(p).some(c=>{
+      const mode=g.fanMode(p,c), name=g.playName(p,c,mode);
+      return cards[name].attack && g.plan(p,c,mode).targets.some(t=>
+        threat(g,p,t)>0 && !immuneToHit(g,p,t,cards[name].attack,name));
+    });
+    let deferredSkill=null;
     for (const skill of p.skills) {
       if (skill==='魅惑') continue; // Spend useful cards before checking the hand deficit.
       if (skill==='慈爱') continue; // Finish useful plays before fixing the range or distributing surplus.
@@ -6388,15 +6399,9 @@ const ZhuLu = (() => {
         if (g.skillTargets(p,skill).length) {
           const hold=!p.used.has('护主') && point(p.medicine[0])>=10 &&
             g.living.some(t=>t.hp<=2 && t!==p && threat(g,p,t)<0);
-          // 不预读牌堆。先用能打出的常规杀、酒，再换牌，避免虚拟牌占掉次数。
           if (!hold) {
-            const ready=playable(p).some(c=>{
-              const mode=g.fanMode(p,c), name=g.playName(p,c,mode);
-              return cards[name].attack && g.plan(p,c,mode).targets.some(t=>
-                threat(g,p,t)>0 && !immuneToHit(g,p,t,cards[name].attack,name));
-            });
-            if (!ready) return {skill,target:p};
-            seekMedicine=true;
+            if (!hasAttack()) return {skill,target:p};
+            deferredSkill={skill,target:p};
           }
         }
         continue;
@@ -6440,7 +6445,10 @@ const ZhuLu = (() => {
         }
         const target = targets.filter(t=>threat(g,p,t)>0 && t.hp<=p.hp-1)
           .sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
-        if (target && threat(g,p,target)>=5 && !p.linked && !has(p,'藤甲') && !p.inspired) return {skill,target};
+        if (target && threat(g,p,target)>=5 && !p.linked && !has(p,'藤甲') && !p.inspired) {
+          if (!hasAttack()) return {skill,target};
+          deferredSkill={skill,target};
+        }
         continue;
       }
       // A permanent protection is safe for the AI only on a known ally.
@@ -6704,7 +6712,7 @@ const ZhuLu = (() => {
         return {card,targets:[target],mode:'丈八蛇矛'};
       }
     }
-    if (!best && seekMedicine) return {skill:'求药',target:p};
+    if (!best && deferredSkill) return deferredSkill;
     if (!best && p.skills.includes('魅惑')) {
       const candidates=g.skillTargets(p,'魅惑').filter(t=>threat(g,p,t)>0 && p.hand.length<=p.max+1);
       const deficit=p.max+1-p.hand.length; // The recipient can return the original gift.

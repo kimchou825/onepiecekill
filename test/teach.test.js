@@ -134,23 +134,40 @@ test('背刺排除本人、获牌者自己的摸牌阶段、休整及攻击范�
   t.resting=false;
   run(g.drawCards(t,1),stab);
   assert.equal(t.hp,3);
-  assert.equal(t.backstabRound,g.round);
+  assert.equal(g.active.backstabRound,g.round);
 });
 
-test('背刺能在自己或他人回合发动，每轮每人一次，拒绝不计次，虚拟杀不占次数',()=>{
+test('背刺须有剩余出杀次数，拒绝不计次，装备连弩也不能同回合换人再背刺',()=>{
   const [g,p,t,,,,,,u]=setup();
-  p.hand=[card(),card(),card()]; g.attacks=1;
-  run(g.drawCards(t,1));
-  assert.equal(t.backstabRound,undefined);
-  run(g.drawCards(t,2),stab);
-  assert.equal(g.attacks,1);
-  g.resetTurn(); g.active=u;
+  p.hand=[card(),card()]; g.attacks=1;
   run(g.drawCards(t,1),noStab);
-  run(g.drawCards(u,1),stab);
-  assert.deepEqual([t.hp,u.hp],[3,3]);
+  assert.equal(p.hand.length,2);
+  p.gear=[card('诸葛连弩')];
+  run(g.drawCards(t,1));
+  assert.equal(g.active.backstabRound,undefined);
+  assert.equal(g.attacks,1);
+  run(g.drawCards(t,1),stab);
+  assert.equal(g.attacks,2);
+  assert.ok(g.canAttackAgain(p));
+  run(g.drawCards(u,1),noStab);
+  assert.deepEqual([t.hp,u.hp],[3,4]);
+});
+
+test('背刺每轮按当前回合的角色限一次，换人行动可再刺同一目标且不占他人次数',()=>{
+  const [g,p,t,,,,,,u]=setup();
+  p.hand=[card(),card(),card()];
+  run(g.drawCards(t,1),stab);
+  assert.equal(g.attacks,1);
+  assert.ok(!g.canAttackAgain(p));
+  g.resetTurn(); g.active=u; g.attacks=1;
+  run(g.drawCards(t,1),stab);
+  assert.equal(g.attacks,1);
+  assert.equal(t.hp,2);
+  g.resetTurn(); g.active=p;
+  run(g.drawCards(t,1),noStab);
   g.round++;
   run(g.drawCards(t,1),stab);
-  assert.equal(t.hp,2);
+  assert.equal(t.hp,1);
 });
 
 test('背刺弃装备，先取判定牌，再由藏子防止伤害',()=>{
@@ -197,7 +214,7 @@ test('背刺先触发暗水再取牌，随后被闪避也保留所获的牌，�
   assert.deepEqual(order,['取牌','闪']);
   assert.deepEqual(p.hand,[gain]);
   assert.equal(t.hp,4);
-  assert.equal(t.backstabRound,g.round);
+  assert.equal(g.active.backstabRound,g.round);
 });
 
 test('背刺拿走唯一的闪后无法再出闪，命中也不重复拿牌',()=>{
@@ -281,18 +298,18 @@ test('背刺取走夺果刚获得的牌，萨博不能用该牌获得火拳',()=
   assert.deepEqual(sabo.skills,['夺果']);
 });
 
-test('人机背刺根据公开行动判断敌友，放过身份未明者，保留本轮机会',()=>{
+test('人机背刺根据公开行动判断敌友，放过身份未明者，保留本回合机会',()=>{
   const [g,p,t]=setup();
   p.hand=[card()];
   t.role='反';
   run(g.drawCards(t,1),r=>bot(g,r));
-  assert.equal(t.backstabRound,undefined);
+  assert.equal(g.active.backstabRound,undefined);
   t.support=3;
   run(g.drawCards(t,1),r=>bot(g,r));
-  assert.equal(t.backstabRound,undefined);
+  assert.equal(g.active.backstabRound,undefined);
   t.support=-3;
   run(g.drawCards(t,1),r=>bot(g,r));
-  assert.equal(t.backstabRound,g.round);
+  assert.equal(g.active.backstabRound,g.round);
   assert.equal(t.hp,3);
 });
 
@@ -304,10 +321,10 @@ test('人机留牌等敌方能力者行动时背刺，未命中也能封技',()=
   t.support=-3;
   t.hand=[card('闪'),card(),card()];
   run(g.drawCards(t,1),r=>bot(g,r));
-  assert.equal(t.backstabRound,undefined);
+  assert.equal(g.active.backstabRound,undefined);
   g.active=t;
   run(g.drawCards(t,1),r=>bot(g,r));
-  assert.equal(t.backstabRound,g.round);
+  assert.equal(g.active.backstabRound,g.round);
   assert.deepEqual(t.skills,[]);
   assert.equal(t.hp,4);
 });
@@ -324,13 +341,13 @@ test('背刺不透视手牌，优先弃负面装备，保留救命牌、最后�
   for (const c of [card('闪'),card()]) {
     t.hand=[c];
     run(g.offerBackstab(t),r=>bot(g,r));
-    assert.equal(t.backstabRound,undefined);
+    assert.equal(g.active.backstabRound,undefined);
   }
   const bad=card('驽马');
   p.gear.push(bad);
   t.hand=[card('闪')];
   run(g.offerBackstab(t),r=>bot(g,r));
-  assert.equal(t.backstabRound,g.round);
+  assert.equal(g.active.backstabRound,g.round);
   assert.deepEqual(p.gear,[sword]);
   assert.ok(g.discard.includes(bad));
 });
@@ -344,7 +361,7 @@ test('背刺判断只参考明置防具，八卦阵会降低命中预期，但�
     p.hand=[card()];
     if (hidden) g.concealed.set(t.gear[0],[t]);
     run(g.offerBackstab(t),r=>r.title==='八卦阵'?null:bot(g,r));
-    assert.equal(t.backstabRound,hidden ? g.round : undefined);
+    assert.equal(g.active.backstabRound,hidden ? g.round : undefined);
     if (hidden) continue;
     t.hand.length=1;
     p.hand=[card('驳令')];
@@ -352,6 +369,6 @@ test('背刺判断只参考明置防具，八卦阵会降低命中预期，但�
     t.skills=['幽灵'];
     g.active=t;
     run(g.offerBackstab(t),r=>r.title==='八卦阵'?null:bot(g,r));
-    assert.equal(t.backstabRound,g.round);
+    assert.equal(g.active.backstabRound,g.round);
   }
 });
