@@ -48,7 +48,7 @@ test('兄弟团圆艾斯四血，初始火拳与萨博共用，原生火杀无�
   run(g.play(a,c,[far]));
   assert.equal(far.hp,2);
 });
-test('义愤拼赢后插入虚拟火杀，不占用普通杀次数，不享受原生火杀加成',()=>{
+test('义愤在回合外拼赢后插入虚拟火杀，不占用当前角色的杀次数，不享受原生火杀加成',()=>{
   const [g,a,s,t]=table();
   const high=card('攻','K'),low=card('攻','3');
   a.hand=[high]; s.hand=[low]; g.attacks=1;
@@ -100,12 +100,13 @@ test('义愤没赢后可不放乐，也可用装备，失去白银狮子正常�
     if (pay) assert.equal(a.delays[0].delayCost,armor);
   }
 });
-test('判定区已有乐，义愤没赢时来源摸牌后反击，既不再放乐也不消耗实体杀',()=>{
+test('判定区已有乐，义愤反击不消耗实体杀，但在自己的出牌阶段计次',()=>{
   const [g,a,s,t]=table();
   const draw=card('攻');
   g.pile=[draw];a.delays=[card('围城')];a.hand=[card('攻','2')];s.hand=[card('攻','K')];
   run(g.damage(t,s),compare);
-  assert.deepEqual([a.hp,t.hp,g.attacks],[3,3,0]);
+  assert.deepEqual([a.hp,t.hp,g.attacks],[3,3,1]);
+  assert.ok(g.plan(s,draw).reason);
   assert.deepEqual(s.hand,[draw]);
   assert.equal(a.delays.length,1);
 });

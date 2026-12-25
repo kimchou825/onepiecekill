@@ -95,11 +95,13 @@ test('卧薪可以在濒死救活后摸两张，阵亡则不再摸牌',()=>{
   }
 });
 
-test('狂死只选范围内合法目标，先交牌再出杀，可用收到的闪，不受普通杀次数限制',()=>{
+test('狂死只选范围内合法目标，先交牌再出杀，可用收到的闪，须有剩余次数但不计次',()=>{
   const [g,p,q,far]=awakened();
   const dodge=card('闪');
   p.hand=[dodge,card()];
   g.attacks=1;
+  assert.deepEqual(g.skillTargets(p,'狂死'),[]);
+  g.attacks=0;
   assert.ok(!g.skillTargets(p,'狂死').includes(far));
   q.gear=[card('藤甲')];
   assert.ok(!g.skillTargets(p,'狂死').includes(q));
@@ -113,7 +115,7 @@ test('狂死只选范围内合法目标，先交牌再出杀，可用收到的�
     return dodge;
   });
   assert.equal(q.hp,4);
-  assert.equal(g.attacks,1);
+  assert.equal(g.attacks,0);
   assert.deepEqual(g.skillTargets(p,'狂死'),[]);
   g.resetTurn();
   run(g.activate(p,'狂死',q),s=>s.options[0]);

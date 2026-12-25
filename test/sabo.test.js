@@ -278,21 +278,33 @@ test('夺果②可以附带零张或任意张手牌杀，只能给第三人，�
   }
 });
 
-test('夺果③绕过次数但保留距离和防具限制，拿原生火杀选③仍按转化处理',()=>{
-  const [g,p,t,,,far]=table(true);
+test('用完出杀次数后夺果不能选③，仍可选择②',()=>{
+  const [g,p,t,to]=table(true);
   g.attacks=1;
+  const hit=card('炎攻');
+  g.pile=[hit];
+  run(g.drawCards(t,1),s=>{
+    if (s.promptCard) assert.deepEqual(s.options.map(o=>o[0]),['②']);
+    return pick(s,'②',to);
+  });
+  assert.ok(to.hand.includes(hit));
+  assert.equal(g.attacks,1);
+});
+
+test('夺果③不计次但保留距离和防具限制，拿原生火杀选③仍按转化处理',()=>{
+  const [g,p,t,,,far]=table(true);
   t.gear=[card('白银狮子')];
   const hit=card('炎攻');
   g.pile=[hit];
   run(g.drawCards(t,1),s=>{
-    if (s.promptCard) assert.ok(!s.options.some(o=>o.startsWith('①')));
+    if (s.promptCard) assert.ok(s.options.some(o=>o.startsWith('③')));
     if (s.type==='multi') assert.ok(!s.options.includes(far));
     return pick(s,'③',t);
   });
   assert.equal(t.hp,4);
-  assert.equal(g.attacks,1);
+  assert.equal(g.attacks,0);
   assert.ok(g.discard.includes(hit));
-  assert.equal(g.plan(p,card('攻')).targets.length,0);
+  assert.ok(g.plan(p,card('攻')).targets.includes(t));
 });
 
 test('夺果③使用非杀时不占普通杀次数，原牌进弃牌堆，毒公开使用照常扣血',()=>{
@@ -419,4 +431,13 @@ test('萨博仅在夺果①结算完获得能力者标签后受暗水影响',()=
   g.resetTurn();
   assert.deepEqual(p.skills,['龙爪','夺果','火拳']);
   assert.deepEqual(p.tags,['革命军','人类','能力者']);
+});
+
+test('已获火拳的萨博人机先用五谷丰登创造夺果③的机会，再用手牌杀',()=>{
+  const [g,p]=table(true);
+  const harvest=card('分粮'),hit=card('攻');
+  p.hand=[hit,harvest];
+  assert.equal(bot(g,{type:'play',p}).card,harvest);
+  g.fruitTarget=g.players[1];
+  assert.equal(bot(g,{type:'play',p}).card,hit);
 });

@@ -157,7 +157,7 @@ test('人机保留高点数救濒危船长，低点数换牌，护主后继续�
   assert.equal(play().skill,'求药');
 });
 
-test('求药虚拟雷杀必须选合法目标，不计出杀次数，护主仍按新牌的 K 摸六张',()=>{
+test('求药虚拟雷杀必须选合法目标，计入出杀次数，护主仍按新牌的 K 摸六张',()=>{
   const [g,p,q]=setup();
   const next=card('K','雷攻');
   g.pile.push(next);
@@ -168,7 +168,7 @@ test('求药虚拟雷杀必须选合法目标，不计出杀次数，护主仍�
     selected++;
     return [q];
   });
-  assert.deepEqual([selected,q.hp,g.attacks,p.hand.length],[1,3,0,0]);
+  assert.deepEqual([selected,q.hp,g.attacks,p.hand.length],[1,3,1,0]);
   assert.equal(p.medicine[0],next);
   assert.ok(!g.discard.includes(next));
   assert.ok(!p.writingUsed && !p.writtenNames.size);
@@ -227,7 +227,7 @@ test('求药虚拟装备与延时锦囊正常留场，离场消失，始终只�
   assert.ok(!g.discard.includes(copy) && !g.discard.includes(trick) && !g.discard.includes(delay));
 });
 
-test('求药的四种杀和酒均不限次数，不占正常次数，也不绕过距离或刷新求药',()=>{
+test('求药的四种杀和酒均不限次数，但会占正常次数，也不绕过距离或刷新求药',()=>{
   for (const key of ['攻','雷攻','炎攻','刺攻','酒']) {
     for (const physicalFirst of [false,true]) {
       const [g,p,q]=setup();
@@ -240,19 +240,34 @@ test('求药的四种杀和酒均不限次数，不占正常次数，也不绕�
         run(g.play(p,physical,targets));
       };
       if (physicalFirst) play();
-      const before=[g.attacks,p.drank];
       run(g.activate(p,'求药',p),r=>{
         if (r.type==='multi') {
           assert.ok(!r.options.includes(g.players[3]));
           return [q];
         }
       });
-      assert.deepEqual([g.attacks,p.drank],before);
+      assert.ok(g.plan(p,physical).reason);
       assert.deepEqual(g.skillTargets(p,'求药'),[]);
       assert.ok(g.log.some(e=>e.text.startsWith('求药 · ')));
-      if (!physicalFirst) play();
       if (key==='酒') assert.ok(p.drank && g.hasWine(p));
-      else assert.deepEqual([q.hp,g.attacks],[2,1]);
+      else assert.deepEqual([q.hp,g.attacks],physicalFirst ? [2,2] : [3,1]);
     }
+  }
+});
+
+test('贝波人机先用酒和能命中的实体杀，再求药，不根据牌堆顶决定顺序',()=>{
+  for (const top of ['攻','闪']) {
+    const [g,p]=setup();
+    p.medicine=[card('2')];
+    g.pile.push(card('9',top));
+    const slash=card('3','攻'),wine=card('6','酒');
+    p.hand=[slash,wine];
+    const next=()=>bot(g,{type:'play',p});
+    for (const expected of [wine,slash]) {
+      const action=next();
+      assert.equal(action.card,expected);
+      run(g.play(p,action.card,action.targets,action.mode),r=>bot(g,r));
+    }
+    assert.equal(next().skill,'求药');
   }
 });

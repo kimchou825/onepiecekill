@@ -740,7 +740,7 @@
       return [mode,effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
     if (targets.length===1 && game.roomTarget(me,targets[0]) && (!mode || mode==='朱雀羽扇' || mode==='丈八蛇矛' || mode==='垂击' || mode==='铁拳')) {
-      return [mode || cardName(c.name),'Room · 无距离和次数限制，伤害改为获得「屠」'];
+      return [mode || cardName(c.name),'Room · 无距离限制且不计次，伤害转为「屠」'];
     }
     if ((!mode || mode==='丈八蛇矛') && me.skills.includes('火拳') && game.playName(me,c,mode)==='炎攻') {
       const native=!mode && game.nativeFire(me,c);
@@ -1566,7 +1566,7 @@
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
-    const reach = game.roomTarget(me,p) ? '（手术 · 用牌无距离和次数限制）' :
+    const reach = game.roomTarget(me,p) ? '（手术 · 无距离限制且不计入使用次数）' :
       me.skills.includes('橡胶') ? '（橡胶 · 用牌无距离限制）' :
       game.swimReach(me,p) ? '（游泳 · 用牌无距离限制）' :
       game.mirrorReach(me,p) ? '（镜世 · 用牌无距离限制）' : '';
@@ -1703,6 +1703,10 @@
           '技能中的【杀】包括普通【杀】、火【杀】、雷【杀】和刺【杀】。属性【杀】指火【杀】和雷【杀】。',
           '【杀】通常造成 1 点伤害，可用【闪】抵消。普通【杀】和刺【杀】通常造成非属性伤害。闪避刺【杀】后若还有手牌，须再弃一张手牌，否则仍会被命中。',
           '【酒】令本回合下一张【杀】伤害 +1，通常每回合限用一次。自己濒死时也可用【酒】自救。')}
+        ${topic('用牌次数与顺序',
+          '<b>不计入使用次数</b>　须有剩余次数，使用后保留次数。小紫和南子通常先用♣【杀】，再用其他花色的【杀】。',
+          '<b>无次数限制</b>　次数用完仍能使用，用后照常计次。贝波可以先用手牌中的【杀】，再发动【求药】。',
+          '<b>两者兼有</b>　【月神】的【杀】何时使用都不占次数，也不受剩余次数限制。')}
         ${topic('濒死与救援',
           '体力降至 0 或以下时依次求救。可用【桃】救人，回复到至少 1 点体力才脱离濒死。例如体力为 −1 时还需回复 2 点。')}
         ${topic('多目标锦囊与无懈可击',

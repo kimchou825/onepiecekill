@@ -32,7 +32,7 @@ test('南子从生命游行预告进入可选名单，保留立绘和未确认�
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(t=>t.name===p.name)));
 });
 
-test('花童允许梅花杀和酒突破距离和次数，不占通常次数，也没有花魁的摸弃效果',()=>{
+test('花童的梅花杀和酒无距离限制且不计次，常规次数用完后不能再用',()=>{
   const [g,p,near,far]=setup();
   const slash=card(),second=card(),normal=card('攻','♥'),wine=card('酒'),ordinary=card('酒','♦');
   p.hand=[slash,normal,second,wine,ordinary];
@@ -42,15 +42,11 @@ test('花童允许梅花杀和酒突破距离和次数，不占通常次数，�
   assert.equal(g.attacks,0);
   run(g.play(p,normal,[near]));
   assert.equal(g.attacks,1);
-  assert.ok(g.plan(p,second).targets.includes(far));
-  run(g.play(p,second,[far]));
-  assert.equal(g.attacks,1);
-  assert.equal(far.hp,2);
+  assert.ok(g.plan(p,second).reason);
   run(g.play(p,wine,[]));
   assert.equal(p.drank,false);
   run(g.play(p,ordinary,[]));
-  assert.equal(p.drank,true);
-  assert.equal(p.hand.length,0);
+  assert.ok(p.drank && g.plan(p,card('酒')).reason);
   assert.equal(g.pile.length,20);
   assert.equal(p.oiranUsed,false);
 });
@@ -117,12 +113,24 @@ test('南子优先出能用的牌，三血不盲目爆笑，有桃或负面装�
   assert.equal(next().skill,'爆笑');
 });
 
-test('南子用完普通杀次数后，爆笑保留还能进攻的梅花杀和桃',()=>{
+test('南子尚有出杀次数时，爆笑优先保留梅花杀和桃',()=>{
   const [g,p]=setup();
-  g.attacks=1;
   const normal=card('攻','♠'),club=card('攻'),heal=card('药'),bad=card('折戟');
   p.hand=[normal,club,heal];
   p.gear=[bad];
   const costs=bot(g,{type:'multi',title:'爆笑',p,options:[...p.hand,bad],count:2});
   assert.deepEqual(costs,[bad,normal]);
+});
+
+test('花童人机先用梅花酒杀，再用其他酒杀，不重复叠酒',()=>{
+  const [g,p]=setup();
+  const slash=card('攻','♥'),wine=card('酒','♦'),club=card('雷攻'),extra=card('酒');
+  p.hand=[wine,slash,extra,club];
+  for (const expected of [extra,club,wine,slash]) {
+    const action=bot(g,{type:'play',p});
+    assert.equal(action.card,expected);
+    run(g.play(p,action.card,action.targets,action.mode));
+  }
+  assert.equal(g.attacks,1);
+  assert.ok(!g.hasWine(p));
 });

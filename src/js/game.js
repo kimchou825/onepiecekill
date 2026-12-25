@@ -40,13 +40,13 @@ const ZhuLu = (() => {
     护主:'限定技，当有其他角色进入濒死状态时，你可以弃置所有手牌并摸X张牌，令其回复一点体力，然后你增加一点体力上限并回复一点体力，获得技能“月神”、“月力”。（X为你角色牌上牌的点数的一半，向下取整）',
     犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】。',
     月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
-    月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，依次使用其中有合法目标的普通【杀】和雷【杀】。这些牌无距离和次数限制，且不计入使用次数。',
+    月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力并翻面，然后失去所有包含“月”字的技能。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
     卧薪:'每回合限一次，出牌阶段，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
     狂死:'每回合限一次，出牌阶段，你可以将一张手牌交给攻击范围内的一名其他角色，视为对其使用一张普通【杀】，此【杀】不计入使用次数。当其他角色需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
-    花童:'锁定技，你使用花色的♣的手牌没有距离和次数的限制。',
-    花魁:'锁定技，你使用♣手牌没有距离和次数限制。每回合你首次使用♣手牌时，你摸一张牌，然后你可以弃置一张牌。',
+    花童:'锁定技，你使用♣花色的手牌无距离限制且不计入使用次数。',
+    花魁:'锁定技，你使用♣花色的手牌无距离限制且不计入使用次数。你每回合第一次使用♣花色的手牌时摸一张牌，然后你可以弃置一张牌。',
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
     收容:'其他角色的出牌阶段限一次，其可以交给你至多三张手牌，然后其可以摸等量的牌。你的手牌视为任意点数（拼点时除外）。',
     慈爱:'出牌阶段限一次，你可以将三张手牌分别赠予三名其他角色各一张。若如此做，本回合你的攻击范围变为3。',
@@ -72,7 +72,7 @@ const ZhuLu = (() => {
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的火【杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的火【杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，你可以令该角色摸一张牌。若其装备区里有装备，你可以在其摸牌前弃置其中一张牌。',
-    夺果:'每名角色的回合限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为火【杀】使用（不受次数限制）。',
+    夺果:'每名角色的回合限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为火【杀】使用（不计入使用次数）。',
     火拳:'锁定技，你的普通【杀】视为火【杀】，你使用非转化的火【杀】时无视对方防具且伤害+1，此火【杀】没有距离限制。',
     橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃置一张牌，获得此【杀】。',
     乱打:'当你使用的普通【杀】被【闪】抵消后，你可以立即对该角色再使用一张普通【杀】。若此时你的手牌中没有普通【杀】，你可以失去一点体力或弃置两张牌，然后对该角色造成一点伤害。',
@@ -82,7 +82,7 @@ const ZhuLu = (() => {
     托志:'锁定技，你死亡时，可以选择一名角色，其进入休整状态，其结束休整状态时，增加一点体力上限并回复一点体力，然后将手牌摸至体力上限。',
     游泳:'锁定技，你使用牌对装备区有装备的角色无距离限制。',
     硬汉:'锁定技，本局游戏每有一名女性角色阵亡时，你加一点体力上限并回复一点体力，然后本局游戏受到的伤害+1，你造成的伤害+1。',
-    手术:'游戏开始时，你拥有一个“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌没有距离和次数限制。当你造成伤害前，若目标角色拥有“Room”标记，你防止此伤害，并令其获得等同于此伤害值的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一个“屠”标记。',
+    手术:'游戏开始时，你拥有一个“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌无距离限制且不计入使用次数。当你对其造成伤害时，其防止此伤害并获得等同于伤害值的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一个“屠”标记。',
     屠宰:'锁定技，每当有角色失去体力时，你摸一张牌。',
     永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复原角色牌。恢复体力至3并摸3张牌。然后你获得技能【屠心】。',
     心脏:'领袖技，出牌阶段每回合限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
@@ -710,7 +710,7 @@ const ZhuLu = (() => {
       return !!q && q===this.room && q.alive && p.alive && p.skills.includes('手术');
     }
     canAttackAgain(p) {
-      return this.attacks<limit(p) || (p!==this.room && this.roomTarget(p,this.room));
+      return this.attacks<limit(p);
     }
     *moveRoom(p) {
       if (!this.room || !p.skills.includes('手术')) return;
@@ -1087,7 +1087,7 @@ const ZhuLu = (() => {
       if (skill==='求药' && !this.medicineUsed && p.medicine.length && (this.pile.length || this.discard.length)) return [p];
       if (skill==='月神' && !this.moonUsed) return [p];
       if (skill==='卧薪' && !this.enduring) return [p];
-      if (skill==='狂死' && !this.frenzyUsed && p.hand.length) {
+      if (skill==='狂死' && !this.frenzyUsed && p.hand.length && this.canAttackAgain(p)) {
         return this.living.filter(t=>t!==p && this.inAttackRange(p,t) && this.canTarget(p,t,'攻') &&
           (!this.slashBlocker(p,t,'攻',null,true) || has(p,'朱雀羽扇')));
       }
@@ -2368,13 +2368,19 @@ const ZhuLu = (() => {
       }
     }
 
-    unrestrictedClub(p,card,fromHand) {
+    // 无次数限制只跳过用牌前的检查。不计入使用次数只影响声明用牌时的计数。
+    freeClubHand(p,card,fromHand) {
       return fromHand && (p.skills.includes('花魁') || p.skills.includes('花童')) && this.suit(p,card)==='♣';
+    }
+    skipsUseCount(p,card,fromHand,targets,origin) {
+      return origin==='月神' || origin==='fire' ||
+        this.freeClubHand(p,card,fromHand) ||
+        (targets.length ? targets : [p]).every(t=>this.roomTarget(p,t));
     }
 
     modes(p,c) {
       const modes = [];
-      if (!this.blockedHand(p,c) && this.fanMode(p,c) && (this.canAttackAgain(p) || this.unrestrictedClub(p,c,p.hand.includes(c)))) modes.push('朱雀羽扇');
+      if (!this.blockedHand(p,c) && this.fanMode(p,c) && this.canAttackAgain(p)) modes.push('朱雀羽扇');
       if (!p.drank && goldAvailable(p) && p.gold.includes(c) && c.name!=='酒') modes.push('存金');
       if (storedCard(p,c)) return modes;
       if (!p.drank && this.canBartend(p,c)) modes.push(this.wineSkill(p));
@@ -2481,8 +2487,8 @@ const ZhuLu = (() => {
       const stored = storedCard(p,card);
       const fromHand = this.fromHand(p,card,mode);
       const canTarget = t=>this.canTarget(p,t,name,stored,fromHand);
-      const freeClub=this.unrestrictedClub(p,card,fromHand);
-      const ignoreQuota=freeClub || card.medicineCopy;
+      const freeClub=this.freeClubHand(p,card,fromHand);
+      const ignoreQuota=moon || card.medicineCopy;
       const jump = (p.skills.includes('跳跃') || (door && mode!=='丈八蛇矛')) && p.hand.includes(card);
       const enhanced=fruit!=='fire' && !mode && this.nativeFire(p,card);
       const unlimited = q=>moon || freeClub || fruit==='use' || enhanced || mode==='垂击' || jump || this.unlimitedReach(p,q);
@@ -2498,16 +2504,15 @@ const ZhuLu = (() => {
       if (name === '药' || name === '酒') {
         const healing = name === '药' || this.wineAsPeach(p);
         if (healing && this.marshalBlocks(p)) return no('元帅 · 贼势力不能使用桃');
-        const wineUsed = !healing && !ignoreQuota && p.drank;
-        const self = this.canTarget(p,p) && (!healing || p.hp < p.max) && (!wineUsed || this.roomTarget(p,p));
+        if (!healing && !ignoreQuota && p.drank) return no('本回合已用过酒');
+        const self = this.canTarget(p,p) && (!healing || p.hp < p.max);
         const targets = this.living.filter(t => t !== p && t !== this.active && t.skills.includes('鼓舞') &&
-          (!healing || t.hp < t.max) && (!wineUsed || this.roomTarget(p,t)) && canTarget(t));
-        if (wineUsed && !self && !targets.length) return no('本回合已用过酒');
+          (!healing || t.hp < t.max) && canTarget(t));
         if (!self && !targets.length) return no('体力已满，可留作救援');
         return { min:self ? 0 : 1, max:targets.length ? 1 : 0, targets, healing };
       }
-      const attackUsed=def.attack && !moon && !ignoreQuota && fruit!=='fire' && !card.musician && this.attacks>=limit(p);
-      if (attackUsed && !this.canAttackAgain(p)) return no('本回合攻击次数已用完');
+      const outsidePlay=card.musician && (this.active!==p || this.phase!=='出牌');
+      if (def.attack && !ignoreQuota && !outsidePlay && !this.canAttackAgain(p)) return no('本出牌阶段的【杀】次数已用完');
       if (name === '连营') return { min: (fruit || stored || card.freedom || virtualCopy(card) || card.timeCost) ? 1 : 0, max: 2, targets: this.living.filter(canTarget) };
       if ((fruit || card.freedom || virtualCopy(card)) && name==='休整' && !this.massTargets(p,name,[],stored,fromHand).length) return no('没有受伤的目标');
       if ((def.replyWith || name === '分粮') && !this.massTargets(p,name,[],stored,fromHand).length)
@@ -2531,7 +2536,6 @@ const ZhuLu = (() => {
         if (name === '火计') return q.hand.some(c => c !== (card.timeCost || card));
         if (q === p) return false;
         if (def.attack) {
-          if (attackUsed && !this.roomTarget(p,q)) return false;
           if (!unlimited(q) && !this.inAttackRange(p,q,reach)) return false;
           const gear=!enhanced && this.slashBlocker(p,q,name,this.suit(p,card),true);
           if (!gear) return true;
@@ -2544,7 +2548,7 @@ const ZhuLu = (() => {
         if (['夺粮','拆营','互市'].includes(name) && !area(q).length) return false;
         return !q.delays.some(c => c.name === name);
       });
-      const halberd=def.attack && !moon && !attackUsed && !stored && !virtualCopy(card) && has(p,'方天画戟') && p.hand.length===1;
+      const halberd=def.attack && !moon && !stored && !virtualCopy(card) && has(p,'方天画戟') && p.hand.length===1;
       const max=(halberd ? 3 : 1)+Number(name==='雷攻' && p.skills.includes('电气'));
       const plan = targets.length ? { min:1, max, targets } : no('没有符合条件的目标');
       if (blocked.size) {
@@ -3077,6 +3081,7 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 因【义愤】无法对'+target.name+'使用火【杀】',p);
         return;
       }
+      if (this.active===p && this.phase==='出牌' && !this.roomTarget(p,target)) this.attacks++;
       yield this.event(p.name+' 因【义愤】对'+target.name+'使用「火杀」',target,null,attackCue(p,[target],'炎攻'));
       yield* this.attackTargets(p,[target],'炎攻',this.attackPower(p),{name:'炎攻'});
     }
@@ -3684,7 +3689,7 @@ const ZhuLu = (() => {
       const fire=awakened && this.plan(p,card,null,{fruit:'fire'});
       const use=awakened ? '① 使用此牌，无距离限制' : '① 使用此牌，无距离限制，然后获得【火拳】和“能力者”标签';
       const give='② 将此牌和任意张【杀】交给另一名角色';
-      const strike='③ 视为火【杀】使用，不计入次数';
+      const strike='③ 视为火【杀】使用，不计入使用次数';
       const options=[];
       if (!normal.reason && !normal.recastOnly && (!normal.min || normal.targets.length)) options.push(use);
       if (recipients.length) options.push(give);
@@ -3972,7 +3977,7 @@ const ZhuLu = (() => {
       if (n>0 && source && this.roomTarget(source,p)) {
         commitSourceBonus();
         p.slaughterMarks+=n;
-        yield this.event(source.name+' 发动【手术】，防止了 '+n+' 点伤害，'+p.name+' 获得 '+n+' 枚「屠」',p,null,{kind:'status',label:'屠 +'+n});
+        yield this.event(source.name+' 发动【手术】，'+p.name+' 防止了 '+n+' 点伤害，获得 '+n+' 枚「屠」',p,null,{kind:'status',label:'屠 +'+n});
         return false;
       }
       // A transfer continues the same damage. A chained hit is a separate event.
@@ -4890,14 +4895,19 @@ const ZhuLu = (() => {
       const converted = wine && this.wineAsPeach(p);
       const name = fire ? '炎攻' : converted ? '药' : this.playName(p,card,mode);
       const def = cards[name];
-      // A mixed-target attack still uses the normal quota.
-      const freeUse = moon || fire || card.medicineCopy || this.unrestrictedClub(p,card,fromHand) || (def.attack || name==='酒') && (q ? targets : [p]).every(t=>this.roomTarget(p,t));
+      // 按声明时的手牌和目标判断，混选非 Room 目标仍计次。
+      const countUse=(def.attack || name==='酒') && !this.skipsUseCount(p,card,fromHand,targets,origin);
       const recast = name==='连营' && !q;
       if ((this.blockedHand(p,material) && !(recast && (p.resting || this.negative===p))) || (name==='药' && this.marshalBlocks(p))) throw new Error('不能使用此牌');
       if (paired) {
         card = yield* this.pairedSlash(p,card,null,this.spearPartners(p,card,q),mode);
         if (!card || !p.alive || this.winner) return;
       } else if (!moon && !virtual && (!card.delayCost || fromHand)) this.spendCard(p,material,!recast && name);
+      // 成功用牌就占用次数，后续被取消、转移或防止也不退回。
+      if (countUse) {
+        if (def.attack) this.attacks++;
+        else p.drank=true;
+      }
       const uses = q ? `对${targets.map(t => t.name).join('、')}` : '';
       const label = fire ? cardName(card.name)+'（夺果，视为火杀）' :
         name==='炎攻' && card.name!=='炎攻' && p.skills.includes('火拳') ? cardName(card.name)+'（火拳，视为火杀）' :
@@ -4929,11 +4939,7 @@ const ZhuLu = (() => {
       if ((cancelled && !recipients.length) || (!recast && (yield* this.yamataFails(p)))) {
         // Don't let the bot loop on the same physical cards after a short reshuffle.
         if (!virtual && p.skills.includes('八岐')) this.yamataSpent.add(this.physical(card));
-        if (def.attack) {
-          if (!freeUse) this.attacks++;
-          this.attackPower(p);
-        }
-        if (name==='酒' && !freeUse) p.drank=true;
+        if (def.attack) this.attackPower(p);
         if (!virtual) yield* this.discardCards([this.physical(card)]);
         return;
       }
@@ -4975,7 +4981,6 @@ const ZhuLu = (() => {
         exempt=yield* this.reflected(p,name,resolved);
       }
       if (def.attack) {
-        if (!freeUse) this.attacks++;
         const n = this.attackPower(p);
         const use={fromPlay:true,material:virtual ? null : this.physical(card),converted:fire};
         yield* this.attackTargets(p,targets,name,n,card,unanswerable,exempt,stored,use);
@@ -4998,7 +5003,6 @@ const ZhuLu = (() => {
             yield* this.usePeach(p,t);
           }
         } else if (name === '酒') {
-          if (!freeUse) p.drank = true;
           for (const t of resolved) {
             if (t.alive && !this.winner && !exempt.includes(t) && !(yield* this.avoidCard(t,p,name))) this.wineTargets.add(t);
           }
@@ -6159,7 +6163,7 @@ const ZhuLu = (() => {
     return affordable.length ? affordable : null;
   }
 
-  // 花童 can turn a redraw into another attack even after the normal quota is spent.
+  // 优先在普通杀之前利用花童换牌。
   function tokoLaugh(g,p,best) {
     if (p.hp<3 || !g.skillTargets(p,'爆笑').length) return false;
     const heal=playable(p).some(c=>c.name==='药' && g.canSelfRescue(p,c));
@@ -6311,6 +6315,7 @@ const ZhuLu = (() => {
       const move=spiritMove(g,p);
       if (move) return move;
     }
+    let seekMedicine=false;
     for (const skill of p.skills) {
       if (skill==='魅惑') continue; // Spend useful cards before checking the hand deficit.
       if (skill==='慈爱') continue; // Finish useful plays before fixing the range or distributing surplus.
@@ -6383,7 +6388,16 @@ const ZhuLu = (() => {
         if (g.skillTargets(p,skill).length) {
           const hold=!p.used.has('护主') && point(p.medicine[0])>=10 &&
             g.living.some(t=>t.hp<=2 && t!==p && threat(g,p,t)<0);
-          if (!hold) return {skill,target:p};
+          // 不预读牌堆。先用能打出的常规杀、酒，再换牌，避免虚拟牌占掉次数。
+          if (!hold) {
+            const ready=playable(p).some(c=>{
+              const mode=g.fanMode(p,c), name=g.playName(p,c,mode);
+              return cards[name].attack && g.plan(p,c,mode).targets.some(t=>
+                threat(g,p,t)>0 && !immuneToHit(g,p,t,cards[name].attack,name));
+            });
+            if (!ready) return {skill,target:p};
+            seekMedicine=true;
+          }
         }
         continue;
       }
@@ -6439,6 +6453,8 @@ const ZhuLu = (() => {
     let best = null, high = 0;
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
     const available = playable(p);
+    const orderUses=p.skills.includes('花童') || p.skills.includes('花魁') || p.skills.includes('手术');
+    const ordered={};
     const tempo=p.skills.includes('出窍') && soulTempo(g,p,enemies);
     const orochi=p.skills.includes('八岐');
     const guaranteedFail=orochi && p.hp*2>13;
@@ -6542,6 +6558,18 @@ const ZhuLu = (() => {
       const candidates = name === '解毒' || name === '药' || name === '酒'
         ? plan.targets.filter(t => threat(g,p,t)<0).sort((a,b) => a.hp-b.hp)
         : plan.targets.filter(viable).sort((a,b) => priority(b)-priority(a));
+      // 罗有另一张可攻击普通目标的杀时，先单独对 Room 用杀，给后手保留次数。
+      if (def.attack && plan.max===1 && g.roomTarget(p,g.room) && candidates.includes(g.room)) {
+        const followUp=available.some(c=>{
+          if (c===card) return false;
+          const nextMode=g.fanMode(p,c), next=g.playName(p,c,nextMode);
+          return cards[next].attack && g.plan(p,c,nextMode).targets.some(t=>
+            t!==g.room && enemies(t) && !immuneToHit(g,p,t,cards[next].attack,next));
+        });
+        const direct=candidates.find(t=>t!==g.room);
+        if (followUp && (!direct || direct.hp>(g.hasWine(p) ? 2 : 1))) candidates[0]=g.room;
+        else if (direct && g.room.slaughterMarks) candidates[0]=direct;
+      }
       const aid = plan.healing && candidates.length && candidates[0].hp < p.hp;
       const targets = !plan.victims && (plan.min || aid) ? candidates.slice(0,plan.max) : [];
       if (plan.victims) {
@@ -6566,7 +6594,7 @@ const ZhuLu = (() => {
       } else if (name === '酒' && plan.healing) {
         score = 9;
       } else if (name === '酒') {
-        if ((!g.roomTarget(p,p) || !g.hasWine(p)) && g.canTarget(p,p) && available.some(c => cards[g.playName(p,c)].attack && g.plan(p,c,g.fanMode(p,c)).targets.some(enemies))) score = 6;
+        if (!g.hasWine(p) && g.canTarget(p,p) && available.some(c => cards[g.playName(p,c)].attack && g.plan(p,c,g.fanMode(p,c)).targets.some(enemies))) score = 6;
       } else if (name === '连营') {
         if (!plan.min && !plan.recastOnly && p.skills.includes('黑枪')) {
           // Keep one legal point of attack in the chain, even if the captain is out of range.
@@ -6585,6 +6613,10 @@ const ZhuLu = (() => {
         }
         if (!targets.length && !canRecast) continue;
         score = 6;
+      } else if (name==='分粮' && !g.fruitTarget && p.skills.includes('夺果') &&
+          p.skills.includes('火拳') && g.canAttackAgain(p) && plan.min===0) {
+        // 提前创造夺果③的机会，普通杀触发龙爪时次数可能已经用完。
+        score=6;
       } else if (name === '单挑') {
         score = p.hp > 1 || available.some(c=>cards[g.playName(p,c)].attack) || !targets[0].hand.length ? 3 : 0;
       } else if (name === '休整') {
@@ -6618,10 +6650,20 @@ const ZhuLu = (() => {
         if (name==='酒' && p.hp<=2 && !available.some(c=>c!==card && g.canSelfRescue(p,c))) continue;
       }
       if (tempo) score=soulPriority(g,p,tempo,card,name,score);
-      if (score > high) {
+      // 同类牌先用不计次的，再用普通牌。杀与酒之间仍按原有价值比较。
+      if (orderUses && score>0 && (def.attack || (name==='酒' && !plan.healing))) {
+        const key=def.attack ? 'slash' : 'wine', previous=ordered[key];
+        const hand=g.fromHand(p,card,mode);
+        const order=Number(g.skipsUseCount(p,card,hand,targets));
+        if (!previous || order>previous.order || (order===previous.order && score>previous.score))
+          ordered[key]={order,score,action:mode ? {card,targets,mode} : {card,targets}};
+      } else if (score > high) {
         best = mode ? { card, targets, mode } : { card, targets };
         high = score;
       }
+    }
+    for (const {score,action} of Object.values(ordered)) {
+      if (score>high) { best=action; high=score; }
     }
     if (p.skills.includes('花童') && tokoLaugh(g,p,best)) return {skill:'爆笑',target:p};
     if (p.skills.includes('服毒')) {
@@ -6662,6 +6704,7 @@ const ZhuLu = (() => {
         return {card,targets:[target],mode:'丈八蛇矛'};
       }
     }
+    if (!best && seekMedicine) return {skill:'求药',target:p};
     if (!best && p.skills.includes('魅惑')) {
       const candidates=g.skillTargets(p,'魅惑').filter(t=>threat(g,p,t)>0 && p.hand.length<=p.max+1);
       const deficit=p.max+1-p.hand.length; // The recipient can return the original gift.

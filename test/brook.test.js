@@ -177,7 +177,7 @@ test('休整状态保留距离、连环、存牌和弃牌操作，禁用手牌�
   assert.ok(p.hand.includes(dodge));
 });
 
-test('黑桃乐师占用酒次数，梅花即使已出过杀也须选合法目标，酒杀不计次数',()=>{
+test('乐师梅花须有出杀次数，回合外不受当前角色次数影响，黑桃占用酒次数',()=>{
   const g=table('反','♦'),[p,q]=g.players;
   g.active=p;
   g.attacks=1;
@@ -185,6 +185,11 @@ test('黑桃乐师占用酒次数，梅花即使已出过杀也须选合法目�
   run(g,g.damage(p,q,3));
   assert.ok(p.resting && p.drank && g.hasWine(p));
   const hp=q.hp;
+  g.pile.push(card('♣'));
+  run(g,g.judge(p,'消极'),()=>assert.fail('本阶段已无出杀次数'));
+  assert.equal(q.hp,hp);
+  assert.ok(g.hasWine(p));
+  g.active=q;
   g.pile.push(card('♣'));
   run(g,g.judge(p,'消极'),r=>{
     assert.equal(r.title,'乐师');

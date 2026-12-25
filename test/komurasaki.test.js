@@ -114,7 +114,7 @@ test('花魁人机保留有用手牌，装备折戟时优先弃掉折戟',()=>{
   }
 });
 
-test('花魁无视距离和次数，梅花杀与酒不占额度，首次使用可弃装备，额外出牌阶段不重置',()=>{
+test('花魁无视距离，梅花杀与酒须有额度但不占额度，首次使用可弃装备，额外出牌阶段不重置',()=>{
   const [g,p,near,far]=table();
   const club=card('攻','♣'),other=card(),second=card('攻','♣'),armor=card('八卦阵');
   const wine=card('酒','♣'),ordinary=card('酒');
@@ -127,17 +127,19 @@ test('花魁无视距离和次数，梅花杀与酒不占额度，首次使用�
   assert.ok(g.discard.includes(armor));
   run(g.play(p,other,[near]));
   assert.equal(g.attacks,1);
-  assert.ok(g.plan(p,second).targets.includes(far));
-  run(g.play(p,second,[far]));
-  assert.equal(g.attacks,1);
+  assert.ok(g.plan(p,second).reason);
+  p.gear=[card('朱雀羽扇')];
+  assert.ok(!g.modes(p,second).includes('朱雀羽扇'));
   run(g.play(p,wine,[]));
   assert.equal(p.drank,false);
   run(g.play(p,ordinary,[]));
   assert.equal(p.drank,true);
   const more=card('酒','♣');p.hand.push(more);
-  assert.ok(!g.plan(p,more).reason);
+  assert.ok(g.plan(p,more).reason);
   assert.ok(g.plan(p,card('酒')).reason);
   run(g.resolvePlayPhase(p,7));
+  assert.ok(g.plan(p,second).targets.includes(far));
+  assert.ok(g.plan(p,more).reason);
   assert.equal(g.pile.length,19);
   assert.equal(p.oiranUsed,true);
   g.resetTurn();
@@ -228,4 +230,18 @@ test('人机优先向缺少回赠资源的男性敌人发动魅惑，目标能�
   run(g.activate(p,move.skill,t),s=>bot(g,s));
   assert.equal(t.hp,1);
   assert.equal(p.hand.length,4);
+});
+
+test('花魁人机先用不计次的梅花酒杀，再用其他花色酒杀',()=>{
+  const [g,p]=table();
+  const slash=card(),wine=card('酒'),club=card('雷攻','♣'),extra=card('酒','♣');
+  p.hand=[wine,slash,extra,club];
+  g.pile=[card('闪')];
+  for (const expected of [extra,club,wine,slash]) {
+    const action=bot(g,{type:'play',p});
+    assert.equal(action.card,expected);
+    run(g.play(p,action.card,action.targets,action.mode),s=>bot(g,s));
+  }
+  assert.equal(g.attacks,1);
+  assert.ok(p.drank && !g.hasWine(p));
 });

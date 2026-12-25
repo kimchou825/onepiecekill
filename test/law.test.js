@@ -43,7 +43,7 @@ test('手术从罗本人开始，回合开始可转移、保留或收回，不�
   assert.equal(g.room,p);
 });
 
-test('只对 Room 免除用杀次数，普通目标用完次数后仍能对 Room 出杀',()=>{
+test('只对 Room 出杀不计次，用完次数后不能再对 Room 出杀',()=>{
   const [g,p,q,,r]=table();
   g.room=r;
   const [a,b,c]=p.hand=[card('攻'),card('攻'),card('炎攻')];
@@ -52,7 +52,9 @@ test('只对 Room 免除用杀次数，普通目标用完次数后仍能对 Room
   run(g,g.play(p,b,[q]));
   assert.equal(q.hp,3);
   assert.equal(g.attacks,1);
-  assert.deepEqual(g.plan(p,c).targets,[r]);
+  assert.ok(g.plan(p,c).reason);
+  p.gear=[card('诸葛连弩')];
+  assert.ok(g.plan(p,c).targets.includes(r));
   run(g,g.play(p,c,[r]));
   assert.equal(g.attacks,1);
   assert.equal(r.hp,4);
@@ -245,6 +247,9 @@ test('手术持有者被闪抵挡时不加屠，罗收回 Room 后不限制自�
   assert.equal(q.slaughterMarks,0);
   run(g,g.moveRoom(p),()=>p);
   const [a,b]=p.hand=[card('酒'),card('酒')];
+  p.drank=true;
+  assert.ok(g.plan(p,a).reason);
+  p.drank=false;
   run(g,g.play(p,a,[]));
   assert.ok(validTargets(g.plan(p,b),[]));
   run(g,g.play(p,b,[]));
@@ -285,4 +290,20 @@ test('手术回合结束触发，即使没有出牌阶段，濒死优先于屠�
   assert.equal(q.hp,1);
   assert.equal(q.slaughterMarks,0);
   assert.equal(p.hand.length,3);
+});
+
+test('罗有两张杀时先对远处 Room 出杀，再攻击其他敌人',()=>{
+  const [g,p,q,,r]=table();
+  g.room=r;
+  p.hand=[card('攻'),card('攻')];
+  q.support=2;
+  const play=()=>bot(g,{type:'play',p});
+  const first=play();
+  assert.deepEqual(first.targets.map(t=>t.id),[r.id]);
+  run(g,g.play(p,first.card,first.targets));
+  assert.equal(g.attacks,0);
+  const next=play();
+  assert.notEqual(next.targets[0].id,r.id);
+  run(g,g.play(p,next.card,next.targets));
+  assert.equal(g.attacks,1);
 });
