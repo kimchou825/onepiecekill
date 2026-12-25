@@ -97,71 +97,107 @@ test('仁义可以放弃，不能取消其他角色的群攻，不能干预五�
   assert.deepEqual([asks,p.hp,q.hp],[1,2,3]);
 });
 
-test('龟龟每回合免疫一次，雷、火、黑枪和电气共用次数，免疫不传导',()=>{
+test('龟龟有护甲时反复免疫属性伤害，不消耗护甲，不传导。无甲时照常传导',()=>{
   for (const [nature,skill] of [['雷'],['火'],['普通','黑枪'],['普通','电气']]) {
     const [g,p,q,r]=setup();
-    assert.deepEqual([p.hp,p.max],[3,3]);
+    assert.deepEqual([p.hp,p.max,p.armor],[3,3,0]);
+    p.armor=1;
     p.linked=r.linked=true;
     if (skill) q.skills=[skill];
     run(g.damage(p,q,3,nature,{slash:skill ? '攻' : null,ignore:true}));
-    assert.deepEqual([p.hp,r.hp,p.linked,r.linked],[3,4,true,true]);
     run(g.damage(p,null,2,'火'));
-    assert.deepEqual([p.hp,r.hp,p.linked,r.linked],[2,3,false,false]);
+    assert.deepEqual([p.hp,p.armor,r.hp,p.linked,r.linked],[3,1,4,true,true]);
+    run(g.damage(p,q,1));
+    run(g.damage(p,null,2,'火'),()=> '减伤');
+    assert.deepEqual([p.hp,p.armor,r.hp,p.linked,r.linked],[2,0,3,false,false]);
   }
 });
 
-test('龟龟两项独立计次，每名角色的回合刷新，体力流失和一点普通伤害均不消耗次数',()=>{
-  const [g,p,q,r]=setup();
-  p.hp=p.max=15;
-  run(g.loseHp(p,1,'毒'));
-  run(g.damage(p,q,1));
-  run(g.damage(p,q,2));
-  run(g.damage(p,r,3,'雷'));
-  assert.equal(p.hp,12);
-  run(g.damage(p,r,2,'火'));
-  run(g.damage(p,q,2));
-  assert.equal(p.hp,8);
-  g.active=q;
-  g.resetTurn();
-  run(g.damage(p,null,3,'雷'));
-  run(g.damage(p,q,1,'火'));
-  run(g.damage(p,r,3));
-  assert.equal(p.hp,5);
+test('龟龟可减伤、结算后等量加甲或放弃，增伤后判断，单点伤害不询问',()=>{
+  for (const [choice,hp,armor] of [['减伤',2,0],['护甲',1,2],[null,1,0]]) {
+    const [g,p,q]=setup();
+    q.skills=['铁拳'];
+    let asks=0;
+    run(g.damage(p,q,1,'普通',{slash:'攻'}),r=>{
+      if (r.title==='龟龟') {
+        assert.equal(r.optional,true);
+        assert.deepEqual(r.options,['减伤','护甲']);
+        asks++;
+        return choice;
+      }
+      if (r.type==='event' && r.text.includes(' 受到 ')) assert.deepEqual([p.hp,p.armor],[hp,0]);
+    });
+    assert.deepEqual([asks,p.hp,p.armor],[1,hp,armor]);
+  }
+  const [g,p,q]=setup();
+  run(g.damage(p,q,1,'雷'),r=>assert.notEqual(r.title,'龟龟'));
+  assert.deepEqual([p.hp,p.armor],[2,0]);
 });
 
-test('人机在龟龟免疫耗尽后会用雷杀攻击贝克慕斯',()=>{
+test('龟龟同回合可反复选择，旧甲先抵扣，新甲按选择时的伤害值计算',()=>{
+  const [g,p,q]=setup();
+  p.armor=1;
+  const hit=n=>run(g.damage(p,q,n),r=>bot(g,r));
+  hit(2);
+  assert.deepEqual([p.hp,p.armor],[2,2]);
+  hit(2);
+  assert.deepEqual([p.hp,p.armor],[2,2]);
+  run(g.loseHp(p,1,'月力'));
+  assert.deepEqual([p.hp,p.armor],[1,2]);
+  p.gear=[card('白银狮子')];
+  hit(3);
+  assert.deepEqual([p.hp,p.armor],[1,4]);
+});
+
+test('龟龟选择加甲须先过濒死，未获救不能加甲，人机濒死风险下优先减伤',()=>{
+  for (const save of [true,false]) {
+    const [g,p,q]=setup();
+    p.hp=2;
+    if (save) p.hand=[card('药')];
+    let dying=false;
+    run(g.damage(p,q,2),r=>{
+      if (p.hp===0) {
+        dying=true;
+        assert.equal(p.armor,0);
+      }
+      if (r.title==='龟龟') return '护甲';
+      if (r.type==='reply') return r.options[0];
+    });
+    assert.deepEqual([dying,p.alive,p.armor],[true,save,save?2:0]);
+  }
+  const [g,p,q]=setup();
+  p.hp=2;
+  run(g.damage(p,q,2),r=>bot(g,r));
+  assert.deepEqual([p.hp,p.armor],[1,0]);
+});
+
+test('人机只在龟龟无护甲时用雷杀攻击贝克慕斯',()=>{
   const [g,p,q]=setup('主');
   g.active=q;
   q.role='反';
   for (const t of g.players.slice(2)) t.alive=false;
   q.hand=[card('雷攻')];
+  p.armor=1;
   assert.ok(!bot(g,{type:'play',p:q}));
-  run(g.damage(p,null,1,'火'));
+  run(g.damage(p,null,1));
   assert.deepEqual(bot(g,{type:'play',p:q}).targets,[p]);
-});
-
-test('龟龟只对超过一点的普通伤害减一，计入增伤后计算',()=>{
-  for (const [n,bonus,loss] of [[1,0,1],[2,0,1],[3,0,2],[1,1,1]]) {
-    const [g,p,q]=setup();
-    q.skills=['铁拳'];
-    run(g.damage(p,q,n,'普通',{slash:bonus ? '攻' : null}));
-    assert.equal(p.hp,3-loss);
-  }
 });
 
 test('坦克令龟龟在远距离伤害内失效，暗水能封锁能力者贝克慕斯',()=>{
   const [g,p,q,r]=setup();
   p.hp=p.max=4;
+  p.armor=1;
   r.skills=['坦克'];
-  run(g.damage(p,r,2,'火'));
-  assert.equal(p.hp,2);
+  run(g.damage(p,r,2,'火'),req=>assert.notEqual(req.title,'龟龟'));
+  assert.deepEqual([p.hp,p.armor],[3,0]);
+  p.armor=1;
   run(g.damage(p,q,1,'火'));
-  assert.equal(p.hp,2);
+  assert.deepEqual([p.hp,p.armor],[3,1]);
   q.skills=['暗水'];
   g.active=q;
   q.hand=[card('雷攻')];
   run(g.play(q,q.hand[0],[p]));
-  assert.deepEqual([p.hp,p.skills],[1,[]]);
+  assert.deepEqual([p.hp,p.armor,p.skills],[3,0,[]]);
 });
 
 test('人机仁义保护残血船长，月神普通杀能打橡胶，雷杀可避开雷伤免疫者',()=>{

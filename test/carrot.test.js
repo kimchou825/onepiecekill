@@ -124,13 +124,13 @@ test('加洛特的火杀仍受藤甲加伤并传导火伤，橡胶不免疫',()=
   assert.deepEqual([q.hp,r.hp],[2,2]);
 });
 
-test('月神连续命中同一目标，龟龟只免疫第一张，普通杀由电气转雷',()=>{
+test('月神连续命中同一目标，有护甲时龟龟全部免疫，普通杀由电气转雷',()=>{
   const [g,p,q]=transformed();
   q.skills=['龟龟'];
+  q.armor=1;
   g.pile=['闪','闪','攻','雷攻','攻'].map(n=>card(n));
   run(g.activate(p,'月神',p),r=>r.type==='multi' ? [q] : null);
-  assert.equal(q.hp,2);
-  assert.equal(q.shellReduceUsed,false);
+  assert.deepEqual([q.hp,q.armor],[4,1]);
 });
 
 test('月神依序强制使用普通杀、雷杀，各自选目标，不计次数、距离、手牌或方天画戟',()=>{

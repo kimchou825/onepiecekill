@@ -33,7 +33,7 @@ const ZhuLu = (() => {
     大蛇:'锁定技，你的手牌上限等于你的体力上限。',
     黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“八岐”，“大蛇”。',
     仁义:'锁定技，其他角色无法对你使用【借刀杀人】，当你使用【万箭齐发】或【南蛮入侵】时，可以选择一名其他角色，取消其成为【万箭齐发】或【南蛮入侵】的目标。',
-    龟龟:'锁定技，每回合各限一次，你免疫属性伤害，当你受到伤害时，若伤害值大于1，则令此伤害值-1。',
+    龟龟:'锁定技，若你有护甲，你免疫属性伤害。当你受到伤害时，若伤害值大于1，你可以令此伤害值-1，或于此伤害结算后获得等同于此伤害值的护甲。',
     瞭望:'出牌阶段每回合限一次，你可以选择查看一名其他角色的X张手牌。（X为你的剩余体力值）。',
     电气:'锁定技，你的雷【杀】可指定的目标数+1，你使用普通【杀】造成的所有伤害均视为雷电伤害。',
     求药:'游戏开始前，将牌堆顶的第一张牌正面朝上置于你的角色牌上。出牌阶段每回合限一次，你可以翻开牌堆顶的第一张牌并替换角色牌上的牌。每次替换后，若可以，视为你使用一张与新牌同名的虚拟牌，此牌没有次数限制。',
@@ -474,8 +474,7 @@ const ZhuLu = (() => {
   const point = c => ({A:1,J:11,Q:12,K:13}[c.rank] ?? Number(c.rank));
   const replyIsUse = (need,context) => context.forced || context.rescue || need==='驳令';
   const armor = p => slot(p,'防具')?.name;
-  const shellImmune = p => !p.shellImmuneUsed && p.skills.includes('龟龟');
-  const shellReduce = p => !p.shellReduceUsed && p.skills.includes('龟龟');
+  const shellImmune = p => p.armor>0 && p.skills.includes('龟龟');
   const blackGun = (p,name) => name==='攻' && p?.skills.includes('黑枪');
   const blocksSlash = (protection,name,suit) =>
     (protection === '藤甲' && cards[name].attack==='普通') || (protection === '仁王盾' && black(suit));
@@ -637,8 +636,6 @@ const ZhuLu = (() => {
         p.reformUsed = false;
         p.appealUsed = false;
         p.shipDoctorUsed = false;
-        p.shellImmuneUsed = false;
-        p.shellReduceUsed = false;
         p.canineSlashUsed = false;
         p.freedomUsed = false;
         p.writingUsed = false;
@@ -3958,7 +3955,7 @@ const ZhuLu = (() => {
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
         const reason='消耗一枚“魄”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
         const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
-          (element!=='普通' && shellImmune(p)) || (n>1 && shellReduce(p)) ||
+          (element!=='普通' && shellImmune(p)) || (n>1 && p.skills.includes('龟龟')) ||
           (p===this.active && p.skills.includes('笑颜')) || (n>1 && this.visibleEffect(p,'白银狮子',source));
         const wounded=source.hp<source.max;
         if (yield* this.confirm(source,'魂汲',reason,wounded || bypass)) {
@@ -3993,7 +3990,6 @@ const ZhuLu = (() => {
         return false;
       }
       if (element!=='普通' && shellImmune(p)) {
-        p.shellImmuneUsed=true;
         yield this.event(p.name+' 因【龟龟】免疫属性伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
@@ -4013,10 +4009,17 @@ const ZhuLu = (() => {
       const protectedBy=name=>!options.ignore && has(p,name);
       if (protectedBy('引蜂衣') && options.trick) n++;
       if (!options.ignore && element==='火') n+=p.gear.filter(c=>c.name==='藤甲').length;
-      if (n>1 && shellReduce(p)) {
-        p.shellReduceUsed=true;
-        n--;
-        yield this.event(p.name+' 因【龟龟】令伤害 −1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 −1'});
+      let shellArmor=0;
+      if (n>1 && p.skills.includes('龟龟')) {
+        const effective=protectedBy('白银狮子') ? 1 : n;
+        const suggested=p.hp+p.armor>effective ? '护甲' : '减伤';
+        const choice=yield* this.choose(p,'龟龟',`本次伤害为 ${n} 点。令伤害值 −1，或照常结算后获得 ${n} 点护甲？`,['减伤','护甲'],suggested,true);
+        if (choice==='护甲') {
+          shellArmor=n;
+        } else if (choice==='减伤') {
+          n--;
+          yield this.event(p.name+' 因【龟龟】令伤害 −1，剩余 '+n+' 点',p,null,{kind:'status',label:'伤害 −1'});
+        }
       }
       if (n>0 && options.slash && p.skills.includes('暗水') && source?.ability==='特' && this.distance(source,p)===1) {
         n--;
@@ -4088,6 +4091,11 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,
         absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed});
       if (p.hp <= 0) yield* this.dying(p,source);
+      // Only pre-existing armor absorbs this hit. Resolve dying before granting the new armor.
+      if (shellArmor && p.alive && p.hp>0 && !this.winner) {
+        p.armor+=shellArmor;
+        yield this.event(p.name+' 因【龟龟】获得 '+shellArmor+' 点护甲',p,null,{kind:'status',label:'护甲 +'+shellArmor});
+      }
       yield* this.awakenKyoshiro(p);
       if (nearby && source.alive && !this.winner) yield* this.quake(source,p,nearby);
       if (p.fortress.length) yield* this.trimFortress(p);
