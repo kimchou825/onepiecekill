@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, virtualCopy, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
   const {haki,previewPacks} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
@@ -289,9 +289,9 @@
       const label = `<span>${slotLabel(key)}</span>`;
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
       const name = gearName(p,c);
-      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.timeCost ? '时间 · ' : c.writing ? '文书 · ' : '')+cardName(name);
+      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.timeCost ? '时间 · ' : virtualCopy(c) ? c.pack+' · ' : '')+cardName(name);
       const effect = name==='秋水' ? autumnBlade.text : equipmentText(p,c);
-      return `<button data-slot="${key}" data-inspect="${c.writing || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : ''}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
+      return `<button data-slot="${key}" data-inspect="${virtualCopy(c) || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
         ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
       </button>`;
     }).join('');
@@ -337,7 +337,7 @@
     return `<span class="delay-strip" aria-hidden="true">${names.map(name=>
       `<b title="${name}">${delaySymbols[name]}</b>`).join('')}</span>`;
   }
-  const pileMarks = {gold:'金',fortress:'城',souls:'魂',books:'书',cooking:'烹'};
+  const pileMarks = {gold:'金',fortress:'城',souls:'魂',medicine:'求药',books:'书',cooking:'烹'};
   function pileCards(p,key) {
     // Keep the same visibility and order in both the hover preview and the profile.
     const visible=p[key].map(c=>game.isHidden(c) ? null : c);
@@ -373,9 +373,9 @@
     for (const [pile,label] of Object.entries(pileMarks)) {
       const count=p[pile].length;
       if (!count) continue;
-      if (pile==='cooking') {
+      if (pile==='cooking' || pile==='medicine') {
         if (detail) continue;
-        const top=p.cooking.at(-1);
+        const top=p[pile].at(-1);
         const text=label+(count>1 ? '×'+count : '')+(game.isHidden(top) ? '' : top.suit+top.rank);
         items.unshift({text,kind:'skill',attached:true,pile});
       } else items.push({text:label+count,kind:'skill',pile});
@@ -568,7 +568,7 @@
     const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
-    const virtual = c.delaySkill || (c.timeCost ? '时间' : c.musician ? '乐师' : c.writing ? '文书' : c.freedom ? '自由' : '');
+    const virtual = c.delaySkill || (c.timeCost ? '时间' : c.musician ? '乐师' : virtualCopy(c) ? c.pack : c.freedom ? '自由' : '');
     return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${virtual ? c.name : c.id}" data-virtual="${virtual}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
@@ -820,7 +820,7 @@
     const abilities=[...me.skills,...shared];
     $('skills').innerHTML = me.alive ? abilities.filter(name =>
       shared.includes(name) || name==='慈爱' || name==='魅惑' ||
-      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','瞭望','月神','书室','文书','时间'].includes(name) || (!['解放','永生','霸王'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
+      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','瞭望','求药','月神','书室','文书','时间'].includes(name) || (!['解放','永生','霸王','护主'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
@@ -836,6 +836,7 @@
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
         name==='卧薪' ? (game.enduring===me ? '已用' : ready ? '可用' : '每回合') :
         name==='瞭望' ? (game.lookout ? '已用' : '看牌') :
+        name==='求药' ? (game.medicineUsed ? '已用' : '换牌') :
         name==='月神' ? (game.moonUsed ? '已用' : '疲 '+me.fatigue+'/3') :
         name==='狂死' ? (game.frenzyUsed ? '已用' : '交牌') :
         name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
@@ -968,9 +969,10 @@
       ${skillText(name,h)}</section>`).join('');
     if (!h.derived || compact) return seals+state+current;
     if (h.derived.includes('月神')) {
-      if (!listed.includes('月狮')) return seals+state+current;
+      const origin=listed.includes('护主') ? '护主' : '月狮';
+      if (!listed.includes(origin) || h.used?.has(origin)) return seals+state+current;
       const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>${skillText(name,h)}</section>`).join('');
-      return seals+state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · 月狮</summary>${rows}</details>`;
+      return seals+state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>${rows}</details>`;
     }
     if (h.derived.length===1) {
       const [skill]=h.derived;
@@ -1268,7 +1270,7 @@
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
     if (['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
-    if (name === '赎女' || name === '爆笑' || name === '卧薪' || name === '月神' || name === '炸弹') {
+    if (name === '赎女' || name === '爆笑' || name === '卧薪' || name === '求药' || name === '月神' || name === '炸弹') {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
@@ -1591,6 +1593,8 @@
         <div class="review-discards" aria-label="存金">${pileReview(p,'gold')}</div>` : ''}
       ${p.fortress.length ? `<h3>坚城 · ${p.fortress.length} / ${game.fortressLimit(p)}</h3>
         <div class="review-discards" aria-label="坚城存牌">${pileReview(p,'fortress')}</div>` : ''}
+      ${p.medicine.length ? `<h3>求药${p.used.has('护主') || game.isHidden(p.medicine[0]) ? '' : ' · 护主可摸 '+game.protectionDraw(p)+' 张'}</h3>
+        <div class="review-discards" aria-label="求药存牌">${pileReview(p,'medicine')}</div>` : ''}
       ${p.souls.length ? `<h3>魂 × ${p.souls.length}</h3>
         <div class="review-discards" aria-label="魂标记">${pileReview(p,'souls')}</div>` : ''}
       ${p.books.length ? `<h3>书 × ${p.books.length} · 按放入顺序消耗</h3>
@@ -1618,7 +1622,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
-      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${c.writing || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${virtualCopy(c) || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '',backToRules) {
