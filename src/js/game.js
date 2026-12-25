@@ -38,7 +38,8 @@ const ZhuLu = (() => {
     电气:'锁定技，你的雷【杀】可指定的目标数+1，你使用普通【杀】造成的所有伤害均视为雷电伤害。',
     求药:'游戏开始前，将牌堆顶的第一张牌正面朝上置于你的角色牌上。出牌阶段每回合限一次，你可以翻开牌堆顶的第一张牌并替换角色牌上的牌。每次替换后，若可以，视为你使用一张与新牌同名的虚拟牌，此牌没有次数限制。',
     护主:'限定技，当有其他角色进入濒死状态时，你可以弃置所有手牌并摸X张牌，令其回复一点体力，然后你增加一点体力上限并回复一点体力，获得技能“月神”、“月力”。（X为你角色牌上牌的点数的一半，向下取整）',
-    月狮:'回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
+    犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】。',
+    月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
     月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，依次使用其中有合法目标的普通【杀】和雷【杀】。这些牌无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力并翻面，然后失去所有包含“月”字的技能。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
@@ -426,6 +427,12 @@ const ZhuLu = (() => {
     tags:['心脏海贼团','毛皮族'], ability:'打', rarity:'稀有',
     skills:['求药','护主'], derived:['月神','月力']
   });
+  generals.push({
+    name:'犬岚【月狮】', alias:'白昼之王', portrait:'assets/generals/inuarashi_sulong.jpg',
+    pack:'生命游行', faction:'民', baseHp:3, gender:'男',
+    tags:['毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
+    skills:['犬斩','月狮'], derived:['月神','月力']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -632,6 +639,7 @@ const ZhuLu = (() => {
         p.shipDoctorUsed = false;
         p.shellImmuneUsed = false;
         p.shellReduceUsed = false;
+        p.canineSlashUsed = false;
         p.freedomUsed = false;
         p.writingUsed = false;
         p.lastHandName = null;
@@ -1894,6 +1902,30 @@ const ZhuLu = (() => {
       p.skills=p.skills.filter(name=>!name.includes('月'));
       if (p.darkWaterSkills) p.darkWaterSkills=p.darkWaterSkills.filter(name=>!name.includes('月'));
       yield this.event(p.name+' 因【月力】失去所有包含“月”字的技能',p);
+    }
+
+    *offerCanineSlash(p,target) {
+      // Only a Slash in the user's own play phase spends the phase quota.
+      const ownPlay=this.active===p && this.phase==='出牌';
+      if (p.canineSlashUsed || p.resting || (ownPlay && this.attacks>=limit(p)) ||
+          !this.inAttackRange(p,target) || !this.canTarget(p,target,'雷攻')) return;
+      const pool=[...p.hand,...p.gear];
+      if (pool.length<2) return;
+      const costs=pool.slice().sort(byCost(this,p)).slice(0,2);
+      const worth=threat(this,p,target)>0 && !immuneToHit(this,p,target,'雷','雷攻') &&
+        costs.every(c=>!this.handPoison(p,c)) &&
+        costs.reduce((sum,c)=>sum+value(this,p,c),0)<=(target.hp===1 ? 11 : 7);
+      const reason='弃置两张手牌或装备牌，视为对'+target.name+'使用一张雷【杀】。'+
+        (ownPlay ? '计入本出牌阶段的出杀次数。' : '');
+      const pay=yield* this.chooseMany(p,'犬斩',reason,pool,2,worth ? costs : null,true);
+      if (!pay.length) return;
+      // Lock in the range before paying. Losing a weapon may reduce it or trigger other skills.
+      p.canineSlashUsed=true;
+      yield* this.drop(p,pay,{message:p.name+' 发动【犬斩】，弃置两张牌'});
+      if (!p.alive || this.winner || !this.canTarget(p,target,'雷攻')) return;
+      if (ownPlay) this.attacks++;
+      yield this.event(p.name+' 因【犬斩】对'+target.name+'使用「雷杀」',target,null,attackCue(p,[target],'雷攻'));
+      yield* this.attackTargets(p,[target],'雷攻',this.attackPower(p),{name:'雷攻'});
     }
 
     *offerSulong(p) {
@@ -4062,6 +4094,8 @@ const ZhuLu = (() => {
           source.skills.includes('禁锢')) yield* this.offerConfinement(source,p);
       if (n>0 && p.alive && !p.resting && source?.alive && source!==p && !this.winner &&
           options.slash && source.skills.includes('龙爪')) yield* this.dragonClaw(source,p);
+      if (n>0 && p.alive && source?.alive && source!==p && !this.winner &&
+          source.skills.includes('犬斩')) yield* this.offerCanineSlash(source,p);
       if (n>0 && p.alive && !this.winner && p.skills.includes('假投')) yield* this.offerDefection(p,source);
       if (options.slash && source !== p && source?.alive && !this.winner && source.skills.includes('橘园')) {
         yield* this.orchard(source,n);

@@ -190,6 +190,7 @@ test('黑炭大蛇的图鉴标签可触发御庭，假投复制大蛇后福禄�
     .map((general,i)=>({general,role:i===0 ? '主' : '随机'}));
   const g=new Game({lineup,human:0,random:()=>.32});
   const [p,orochi,toko]=g.players;
+  for (const other of g.players.slice(3)) other.skills=[]; // 其他角色的得牌触发不参与假投测试。
   g.active=p;
   g.phase='出牌';
   g.pile=[card(),card()];

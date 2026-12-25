@@ -951,7 +951,7 @@
     const current=listed.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) ? '<small>本回合已发动</small>' : ''}
+      ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) ? '<small>本回合已发动</small>' : ''}
       ${name==='黑炭' && h.clanProtected ? '<small>已失去【八岐】【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}

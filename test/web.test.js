@@ -112,7 +112,7 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有�
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
   const names=tiers.flatMap(t=>t.all).sort();
-  assert.deepEqual([...names,'贝波【月狮】'].sort(),generals.map(h=>h.name).sort());
+  assert.deepEqual([...names,'贝波【月狮】','犬岚【月狮】'].sort(),generals.map(h=>h.name).sort());
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);
   for (const role of Object.keys(roles)) {

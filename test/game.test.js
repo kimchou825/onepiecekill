@@ -1001,9 +1001,10 @@ test('回放不会因洗牌或解除寂静暴露暗牌，暗中转交手牌也�
   const slash=deck.find(c=>c.name==='攻'), judge=deck.find(c=>c.name==='酒');
   p.hand=[slash];
   g.pile=[judge];
+  const start=g.log.length;
   exhaust(g.play(p,slash,[q]));
   exhaust(g.judge(p,'八卦阵',()=>false));
-  const entries=g.log.slice(2);
+  const entries=g.log.slice(start);
   assert.match(entries[0].text,/暗牌/);
   assert.match(entries.at(-1).text,/判定为 暗牌/);
   g.silence=null;
@@ -1038,6 +1039,7 @@ test('静的牌面按观看者隔离，换装、弃牌、失去标记后仍暗�
   const [outside,p,q] = g.players;
   g.active=p;
   g.silence={owner:outside,group:[p,q]};
+  p.skills=[]; // 隔离随机角色的用牌判定（如八岐）。
   const armor=card('白银狮子'), other=card('藤甲'), cost=card('药');
   p.hand.push(armor,other,cost);
   p.hp=p.max-1; // 随机角色的初始体力可能低于上限。
@@ -2342,7 +2344,7 @@ function orangeGame() {
   const g=new Game({general:'贝尔梅尔',role:'忠',random:seeded(31)});
   for (const t of g.players) {
     t.hand=[];
-    if (t.id) { t.skills=[]; t.hp=t.max=4; }
+    if (t.id) { t.skills=[]; t.armor=0; t.hp=t.max=4; }
   }
   g.pile=[];
   g.phase='出牌';

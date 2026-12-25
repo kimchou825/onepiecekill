@@ -40,8 +40,6 @@ const HeroProfiles = (() => {
         tags:['人类','CP'], keywords:['幻·偎取','4.10']}
     ]},
     {name:'生命游行',heroes:[
-      {name:'犬岚【月狮】', portrait:'assets/generals/inuarashi_sulong.jpg', alias:'白昼之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
-        tags:['毛茸茸公国','赤鞘九侠','毛皮族']},
       {name:'猫蝮蛇【月狮】', portrait:'assets/generals/nekomamushi_sulong.jpg', alias:'黑夜之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
         tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
     ]},
