@@ -36,10 +36,20 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 
-test('每个可选和预告角色都按版本登记霸气，未确认的留空',()=>{
+test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选将名单',()=>{
   const {generals}=require('../src/js/game');
-  const {haki,previewPacks}=require('../src/js/hero-profiles');
-  const names=generals.concat(previewPacks.flatMap(pack=>pack.heroes)).map(h=>h.name);
+  const {previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
+  const library=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
+  assert.ok(library.some(h=>h.name==='月光·莫利亚'));
+  assert.ok(!library.some(h=>h.name==='僵尸'));
+  assert.deepEqual(derivedHeroes['月光·莫利亚'].find(h=>h.name==='僵尸'),
+    {name:'僵尸',faction:'贼',baseHp:4,ability:'特',tags:['僵尸']});
+});
+
+test('每个可选、预告和衍生角色都按版本登记霸气，未确认的留空',()=>{
+  const {generals}=require('../src/js/game');
+  const {haki,previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
+  const names=generals.concat(previewPacks.flatMap(pack=>pack.heroes),Object.values(derivedHeroes).flat()).map(h=>h.name);
   assert.deepEqual(Object.keys(haki).sort(),names.sort(),'请核对新增或改名角色的霸气，按完整角色名登记');
   for (const [name,marks] of Object.entries(haki)) assert.match(marks,/^见?武?霸?$/,name);
 });

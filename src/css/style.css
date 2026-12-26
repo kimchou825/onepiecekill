@@ -2400,6 +2400,24 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .hero-info small { margin-left:auto; color:var(--faded); font-weight:400; }
 .hero-info svg:last-child { width:13px; }
 .hero-info:hover { color:#144e43; background:#2964570b; }
+.derived-hero { scroll-margin-block:6px; }
+.derived-hero summary { cursor:pointer; list-style:none; padding-right:3px; }
+.derived-hero summary svg:last-child { height:13px; }
+.derived-hero summary::-webkit-details-marker { display:none; }
+.derived-hero summary:focus-visible { outline:2px solid #8f4c28; }
+.derived-hero[open] summary svg:last-child { transform:rotate(90deg); }
+.derived-hero .hero-title {
+  flex-wrap:wrap; gap:7px; padding:10px; margin-bottom:12px;
+  border:1px solid var(--rule); border-left:3px solid var(--banner);
+  border-radius:5px; background:#fff9e74d;
+}
+.derived-hero .traits { margin:0; }
+.derived-hero .hero-life { margin-left:auto; }
+@media (prefers-reduced-motion:no-preference) {
+  .derived-hero[open] .hero-title { animation:reveal-hero .18s ease-out; }
+  .derived-hero summary svg:last-child { transition:transform .18s; }
+}
+@keyframes reveal-hero { from { opacity:0; transform:translateY(-5px); } }
 #tier-view {
   width:min(760px,94vw); max-height:92dvh; --pad:clamp(6px,2vw,14px);
 }

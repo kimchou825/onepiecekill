@@ -2,7 +2,7 @@
 
 (() => {
   const { Game, bot, virtualCopy, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
-  const {haki,previewPacks} = HeroProfiles;
+  const {haki,previewPacks,derivedHeroes} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   function portraitSrc({portrait}) {
@@ -1028,6 +1028,15 @@
       return `<span class="haki-seal" role="img" aria-label="${type.name}霸气" title="${type.name}霸气">${icon(type.symbol)}${mark}</span>`;
     }).join('')}</span>`;
   }
+  function derivedHeroDetails(name) {
+    return (derivedHeroes[name] || []).map(h=>`
+      <details class="derived-hero">
+        <summary class="hero-info">${icon('cards')}衍生角色<small>${h.name}</small>${icon('chevron')}</summary>
+        <div class="hero-title ${faction[h.faction]}">
+          <i>${h.faction}</i>${heroTags(h,true)}${heroLife(h)}
+        </div>
+      </details>`).join('');
+  }
   function heroHeader(h,library=false) {
     const badges=hakiBadges(h.name);
     return `<header class="hero-title ${faction[h.faction]}">
@@ -1037,7 +1046,7 @@
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
         ${badges ? '<div class="hero-haki">霸气'+badges+'</div>' : ''}
       </div></header>
-      ${heroTags(h,library)}${library ? heroTiers(h.name) : ''}`;
+      ${heroTags(h,library)}${library ? heroTiers(h.name)+derivedHeroDetails(h.name) : ''}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -2127,6 +2136,9 @@
   });
   const artView = $('art-view');
   artView.onclick = () => artView.close();
+  $('content').addEventListener('toggle',e=>{
+    if (e.target.matches('.derived-hero[open]')) e.target.scrollIntoView({block:'nearest'});
+  },true);
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
     if (btn?.matches('[data-writing-kind]')) return filterWriting(btn.dataset.writingKind);

@@ -18,7 +18,7 @@ const HeroProfiles = (() => {
     '加洛特【月狮】':'', '贝克慕斯【月狮】':'见武', '贝波【月狮】':'',
     '犬岚【月狮】':'见武', '猫蝮蛇【月狮】':'见武',
 
-    '杰伊戈路西亚·萨坦圣':'见霸', '安普里奥·伊万科夫':'', '哗哗【MMA】':'', '噩梦路飞':'霸', '月光·莫利亚':'',
+    '杰伊戈路西亚·萨坦圣':'见霸', '安普里奥·伊万科夫':'', '哗哗【MMA】':'', '噩梦路飞':'霸', '月光·莫利亚':'', '僵尸':'',
 
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
@@ -60,8 +60,15 @@ const HeroProfiles = (() => {
     ]}
   ];
 
+  // 衍生角色仅供所属角色的图鉴详情使用，不进入扩展包或选将名单。
+  const derivedHeroes = {
+    '月光·莫利亚': [
+      {name:'僵尸', faction:'贼', baseHp:4, ability:'特', tags:['僵尸']}
+    ]
+  };
+
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,hasConquerorHaki};
+  return {haki,previewPacks,derivedHeroes,hasConquerorHaki};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;
