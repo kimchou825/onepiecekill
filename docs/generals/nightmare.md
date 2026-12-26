@@ -9,7 +9,7 @@
 | [杰伊戈路西亚·萨坦圣](#saturn) | 政 | 3 | 特 |
 | [安普里奥·伊万科夫](#ivankov) | 革 | 4 | 特 |
 | [哗哗【MMA】](#huahua-mma) | 政 | 3 | 特 |
-| [梦魇路飞](#nightmare-luffy) | 贼 | 1 | 特 |
+| [噩梦路飞](#nightmare-luffy) | 贼 | 1 | 特 |
 
 <a id="saturn"></a>
 
@@ -31,11 +31,11 @@
 
 <a id="nightmare-luffy"></a>
 
-## 梦魇路飞
+## 噩梦路飞
 
 草帽小子 · 男 · 草帽一伙 / 恐怖三桅帆船 / 人类 / 能力者 · 立绘暂无
 
-**霸气 · 霸**　梦魇路飞借助 100 人的影子变身，保留路飞自身的霸王色资质。图鉴按该形态拥有的霸气标注。此时尚未确认他掌握见闻色或武装色。
+**霸气 · 霸**　噩梦路飞借助 100 人的影子变身，保留路飞自身的霸王色资质。图鉴按该形态拥有的霸气标注。此时尚未确认他掌握见闻色或武装色。
 
 参考《生命卡》译文整理中的[罗拉 0477](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/6-%EF%BC%88201907%E6%81%90%E6%80%96%E8%88%B9%2B%E8%B1%A1%E5%B2%9B%EF%BC%89.txt#L255-L283)、[路飞 0001](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/14-%EF%BC%88201809%E5%88%9D%E5%A7%8B%E5%A5%97%E8%A3%85%2B1%E5%BC%A0%E8%BF%BD%E5%8A%A0%E5%8D%A1%EF%BC%89.txt#L34-L49)，另见[动画第 389 集剧情整理](https://github.com/VisionDude00/OnePiece-Web/blob/main/episodes/episode-00389/notes.md#L16-L18)。
 

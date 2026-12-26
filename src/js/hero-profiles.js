@@ -18,7 +18,7 @@ const HeroProfiles = (() => {
     '加洛特【月狮】':'', '贝克慕斯【月狮】':'见武', '贝波【月狮】':'',
     '犬岚【月狮】':'见武', '猫蝮蛇【月狮】':'见武',
 
-    '杰伊戈路西亚·萨坦圣':'见霸', '安普里奥·伊万科夫':'', '哗哗【MMA】':'', '梦魇路飞':'霸',
+    '杰伊戈路西亚·萨坦圣':'见霸', '安普里奥·伊万科夫':'', '哗哗【MMA】':'', '噩梦路飞':'霸',
 
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
@@ -49,8 +49,8 @@ const HeroProfiles = (() => {
       {name:'安普里奥·伊万科夫', alias:'人妖王', faction:'革', baseHp:4, gender:'人妖', ability:'特',
         tags:['革命军','卡玛巴卡王国','人类','原天龙人奴隶','能力者']},
       {name:'哗哗【MMA】', alias:'雨之神', faction:'政', baseHp:3, gender:'女', ability:'特', tags:['MMA']},
-      {name:'梦魇路飞', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
-        tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【梦魇】','噩梦路飞','恐怖三诡帆船']}
+      {name:'噩梦路飞', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
+        tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
       {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',

@@ -10,7 +10,7 @@
 
 ## 网页版更新
 
-「噩梦降临」新增[梦魇路飞](docs/generals/nightmare.md#nightmare-luffy)预告，势力为贼，基础体力为 1，能力为特。
+「噩梦降临」新增[噩梦路飞](docs/generals/nightmare.md#nightmare-luffy)预告，势力为贼，基础体力为 1，能力为特。
 
 「生命游行」开放[犬岚【月狮】](docs/generals/life-parade.md#inuarashi-sulong)和[贝波【月狮】](docs/generals/life-parade.md#bepo-sulong)，两人梯度待评。
 
