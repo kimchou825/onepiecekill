@@ -209,3 +209,58 @@ test('布鲁诺正常出闪，仍能在同回合防下一张锦囊',()=>{
   run(g.single(t,p,'单挑'),accept);
   assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,0,true]);
 });
+
+test('布鲁诺人机保留最后的桃，让船长拆掉忠臣的乐不思蜀',()=>{
+  const g=new Game({general:'布鲁诺',role:'忠',random:()=>.32});
+  const p=g.players[0],q=g.lord;
+  for(const t of g.players){t.hand=[];if(t!==p)t.skills=[];}
+  const peach=card('药','♥'),delay=card('围城'),trick=card('拆营');
+  p.hp=1;p.support=3;p.hand=[peach];p.delays=[delay];
+  g.active=q;g.phase='出牌';q.hand=[trick];
+  run(g.play(q,trick,[p]),r=>bot(g,r));
+  assert.deepEqual(p.hand,[peach]);
+  assert.deepEqual(p.delays,[]);
+  assert.equal(p.doorUsed,false);
+});
+
+test('门门人机识别友方拆负面装备，仍可拒绝敌方拆牌，手动可以选择发动',()=>{
+  for(const name of ['拆营','夺粮','互市']){
+    const g=table(),[p,a]=g.players;
+    g.active=a;a.support=5;
+    p.hand=[card('攻')];p.gear=[card('折戟')];
+    const ask=()=>g.avoidCard(p,a,name).next().value;
+    const prompt=ask();
+    assert.equal(prompt.optional,true);
+    assert.equal(bot(g,prompt),null);
+    a.support=-5;
+    assert.equal(bot(g,ask()),'发动');
+    a.support=5;
+    run(g.avoidCard(p,a,name),accept);
+    assert.ok(p.doorUsed);
+  }
+});
+
+test('门门人机不为无后续手牌的火攻交牌，仍防致命决斗，不根据暗牌名称改变决定',()=>{
+  const g=table(),[p,a]=g.players;
+  p.hp=1;p.hand=[card('药','♥')];g.active=a;a.support=-4;
+  const answer=name=>bot(g,g.avoidCard(p,a,name).next().value);
+  assert.equal(answer('火计'),null);
+  assert.equal(answer('单挑'),'发动');
+  g.silence={owner:a,group:[a]};
+  assert.ok(g.quietFor(p));
+  assert.equal(answer('火计'),answer('单挑'));
+});
+
+test('布鲁诺人机一血保留最后一张可自救的黑桃，不为免疫雷伤的目标开门',()=>{
+  const g=table(),[p,,far]=g.players;
+  far.support=-6;
+  const slash=card('雷攻','♥'),spade=card('落雷');
+  p.hand=[slash,spade];p.hp=1;
+  const next=()=>bot(g,{type:'play',p});
+  assert.notEqual(next()?.skill,'门门');
+  assert.notEqual(next()?.mode,'酒保');
+  p.hp=4;far.skills=['橡胶'];
+  assert.notEqual(next()?.skill,'门门');
+  far.skills=[];
+  assert.equal(next()?.skill,'门门');
+});

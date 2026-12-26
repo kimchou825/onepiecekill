@@ -199,3 +199,84 @@ test('月神人机只剩友方时优先指定免疫雷伤者，寂静不公开�
   assert.deepEqual([q.hp,r.hp,p.fatigue],[4,4,1]);
   assert.ok(g.discard.slice(-5).every(c=>g.isHidden(c,g.players[4])));
 });
+
+test('加洛特人机先连近处可命中的目标和远处船长，再用普通杀传雷伤',()=>{
+  const [g,p,q]=setup('反');
+  const chain=card('连营'), slash=card('攻');
+  p.hand=[slash,chain];
+  q.support=3;
+  assert.ok(!g.inAttackRange(p,g.lord));
+  const next=()=>bot(g,{type:'play',p});
+  const link=next();
+  assert.equal(link.card,chain);
+  assert.deepEqual(link.targets,[q,g.lord]);
+  run(g.play(p,chain,link.targets));
+  const hit=next();
+  assert.deepEqual([hit.card,hit.targets],[slash,[q]]);
+  run(g.play(p,slash,hit.targets));
+  assert.deepEqual([q.hp,g.lord.hp],[3,3]);
+});
+
+test('加洛特人机不把刺杀、出杀次数用完、雷免、藤甲挡杀或友方被横置当成传伤机会',()=>{
+  for (const reason of ['刺攻','次数','橡胶','藤甲','友方']) {
+    const [g,p,q]=setup('反');
+    const chain=card('连营');
+    p.hand=[card(reason==='刺攻' ? '刺攻' : '攻'),chain];
+    const near=g.living.filter(t=>t!==p && g.inAttackRange(p,t));
+    if (reason==='次数') g.attacks=1;
+    if (reason==='橡胶') for (const t of near) t.skills=['橡胶'];
+    if (reason==='藤甲') for (const t of near) t.gear=[card('藤甲')];
+    if (reason==='友方') {q.support=-5;q.linked=true;}
+    const action=bot(g,{type:'play',p});
+    assert.equal(action.card,chain,reason);
+    assert.deepEqual(action.targets,[],reason);
+  }
+});
+
+test('加洛特人机不会解开已有的敌方连环，雷杀双目标前能先用酒',()=>{
+  const [g,p,q]=setup('反');
+  const chain=card('连营'), slash=card('雷攻');
+  q.linked=true;
+  p.hand=[slash,chain];
+  const action=bot(g,{type:'play',p});
+  assert.equal(action.card,chain);
+  assert.ok(action.targets.includes(g.lord) && !action.targets.includes(q));
+  const wine=card('酒');
+  p.hand=[slash,wine];
+  assert.equal(bot(g,{type:'play',p}).card,wine);
+});
+
+test('瞭望人机优先查看能打到的敌人，只依据看过且仍在手中的牌判断闪',()=>{
+  const [g,p,q]=setup('反');
+  const other=g.players.at(-1);
+  p.hand=[card('攻')];
+  q.hand=[card('攻')];
+  g.lord.hand=[card('闪')];
+  const peek=bot(g,{type:'play',p});
+  assert.equal(peek.skill,'瞭望');
+  assert.equal(peek.target,q);
+  run(g.activate(p,peek.skill,peek.target));
+  other.support=.4;
+  const attack=()=>bot(g,{type:'play',p}).targets[0];
+  assert.equal(attack(),q);
+  q.hand.push(card('攻'));
+  assert.equal(attack(),other);
+  q.hand[1]=card('闪');
+  assert.equal(attack(),other);
+});
+
+test('加洛特人机两疲时等斩杀机会，手动月神和其他角色不受影响',()=>{
+  const [g,p,q]=transformed();
+  p.fatigue=2;
+  const next=()=>bot(g,{type:'play',p})?.skill;
+  assert.notEqual(next(),'月神');
+  assert.deepEqual(g.skillTargets(p,'月神'),[p]);
+  q.hp=1;
+  q.armor=1;
+  assert.notEqual(next(),'月神');
+  q.armor=0;
+  assert.equal(next(),'月神');
+  q.hp=4;
+  p.skills=['月神','月力'];
+  assert.equal(next(),'月神');
+});

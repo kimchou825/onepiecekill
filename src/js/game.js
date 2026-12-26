@@ -1174,11 +1174,8 @@ const ZhuLu = (() => {
       const hidden=this.quietFor(p);
       const label=hidden ? '暗牌' : cardRef(name);
       const cost=doorCost(this,p,p.hand);
-      const beneficial=['分粮','休整','整军','解毒','易装'].includes(name) ||
-        (name==='连营' && p.linked);
-      const saveLast=!hidden && name==='连营' && !p.linked && p.hand.length===1;
-      const recommend=!saveLast && (hidden ? threat(this,p,source)>0 : !beneficial) &&
-        (cost.name!=='毒' || this.quietPlay || this.hasSilence(p));
+      const recommend=(cost.name!=='毒' || this.quietPlay || this.hasSilence(p)) &&
+        (hidden ? threat(this,p,source)>0 : shouldCloseDoor(this,p,source,name,cost));
       if (!(yield* this.confirm(p,'门门',source.name+'对你使用了'+label+'。是否弃置一张手牌，令此牌对你无效？',recommend))) return false;
       const card=yield* this.choose(p,'门门','弃置一张手牌，令'+label+'对你无效。',p.hand.slice(),cost,true);
       if (!card) return false;
@@ -5673,7 +5670,49 @@ const ZhuLu = (() => {
   function lookoutPenalty(g,p,t) {
     const view=g.lookout;
     if (view?.owner!==p || view.target!==t) return 0;
-    return view.seen.some(c=>t.hand.includes(c) && (c.name==='闪' || g.slashOrDodge(t,c) || g.asDodge(t,c))) ? 2 : 0;
+    const known=view.seen.filter(c=>t.hand.includes(c));
+    if (known.some(c=>c.name==='闪' || g.slashOrDodge(t,c) || g.asDodge(t,c))) return 2;
+    // A new card, stored card or Eight Trigrams can still supply a Dodge.
+    return known.length===playable(t).length && !g.visibleEffect(t,'八卦阵',p) ? -1 : 0;
+  }
+
+  // Plan the actual Slash first. 【电气】 changes its damage after checking armour and range.
+  function carrotAttacks(g,p,available) {
+    const attacks=[];
+    for (const c of available) {
+      const mode=g.fanMode(p,c), name=g.playName(p,c,mode), element=cards[name].attack;
+      if (!element) continue;
+      const vulnerable=t=>!immuneToHit(g,p,t,element,name);
+      const targets=g.plan(p,c,mode).targets.filter(t=>threat(g,p,t)>0 && vulnerable(t));
+      if (targets.length) attacks.push({targets,vulnerable,nature:g.damageElement(p,element,name)});
+    }
+    return attacks;
+  }
+
+  function lookoutTarget(g,p,targets) {
+    if (!targets.length) return;
+    const moon=g.skillTargets(p,'月神').length>0;
+    const reachable=new Set(carrotAttacks(g,p,playable(p)).flatMap(a=>a.targets));
+    const useful=targets.filter(t=>reachable.has(t) ||
+      (moon && !immuneToHit(g,p,t,'普通','攻') && g.canTarget(p,t,'攻')));
+    const score=t=>threat(g,p,t)+Number(t.hand.length<=p.hp)+Math.min(p.hp,t.hand.length)*.3;
+    return (useful.length ? useful : targets).sort((a,b)=>score(b)-score(a))[0];
+  }
+
+  function electricLinks(g,p,available,candidates) {
+    const linked=g.living.filter(t=>t.linked);
+    if (linked.some(t=>threat(g,p,t)<=0)) return [];
+    const fresh=candidates.filter(t=>!t.linked);
+    for (const {targets,vulnerable,nature} of carrotAttacks(g,p,available)) {
+      if (nature==='普通') continue;
+      const anchor=targets.find(t=>t.linked) || fresh.find(t=>targets.includes(t));
+      if (!anchor) continue;
+      const spread=t=>t!==anchor && vulnerable(t) && !t.skills.includes('屹立');
+      const others=fresh.filter(spread);
+      if (!others.length && !linked.some(spread)) continue;
+      return anchor.linked ? others.slice(0,2) : [anchor,...others.slice(0,1)];
+    }
+    return [];
   }
 
   function immuneToHit(g,p,t,element,slash) {
@@ -5685,8 +5724,17 @@ const ZhuLu = (() => {
     return nature!=='普通' && (shellImmune(t) || nature==='雷');
   }
 
+  function electricBonus(g,p,t,name) {
+    if (!t.linked || !p.skills.includes('电气')) return 0;
+    const element=cards[name].attack;
+    if (g.damageElement(p,element,name)==='普通') return 0;
+    const others=g.living.filter(q=>q!==t && q.linked && !q.skills.includes('屹立') && !immuneToHit(g,p,q,element,name));
+    if (others.some(q=>threat(g,p,q)<=0)) return -5;
+    return others.length ? 3 : 0;
+  }
+
   function moonTargets(g,p,plan,name) {
-    const score=t=>threat(g,p,t)-t.hp*.45-lookoutPenalty(g,p,t);
+    const score=t=>threat(g,p,t)-t.hp*.45-lookoutPenalty(g,p,t)+electricBonus(g,p,t,name);
     const sorted=plan.targets.slice().sort((a,b)=>score(b)-score(a));
     const immune=t=>immuneToHit(g,p,t,cards[name].attack,name);
     const enemies=sorted.filter(t=>threat(g,p,t)>0 && !immune(t));
@@ -5959,6 +6007,19 @@ const ZhuLu = (() => {
     const score=c=>value(g,p,c)+Number(g.canBartend(p,c))*2;
     return options.slice().sort((a,b)=>score(a)-score(b))[0];
   }
+
+  function shouldCloseDoor(g,p,source,name,cost) {
+    if (['分粮','休整','整军','解毒','易装'].includes(name)) return false;
+    if (name==='连营' && (p.linked || p.hand.length===1)) return false;
+    if (name==='火计' && !source.hand.length) return false;
+    if (['拆营','夺粮','互市'].includes(name)) {
+      if (threat(g,p,source)<0 && [...p.gear,...p.delays].some(c=>loss(g,p,p,c)<0)) return false;
+      if (name==='拆营' && p.hand.length===1 && !p.gear.length && !p.delays.length) return false;
+    }
+    if (name==='连营' && (value(g,p,cost)>=6 || (p.hp<=2 && g.canSelfRescue(p,cost)))) return false;
+    return true;
+  }
+
   function catLaughPlan(g,p) {
     // Check all Slashes by their current name, even when out of range or over quota.
     const slashes=playable(p).filter(c=>cards[g.playName(p,c)].attack);
@@ -5972,6 +6033,13 @@ const ZhuLu = (() => {
     return costs;
   }
 
+  // Keep one safe rescue at one HP, excluding the card we are about to play.
+  function spareForDoor(g,p,c,play) {
+    if (c===play || c.name==='毒' || c.name==='整军' || value(g,p,c)>3) return false;
+    return p.hp>1 || !g.canSelfRescue(p,c) ||
+      playable(p).some(t=>t!==play && t!==c && t.name!=='毒' && g.canSelfRescue(p,t));
+  }
+
   function doorPlan(g,p) {
     if (g.openDoor===p || p.hand.length<2) return null;
     // Keep the card that needs the extra reach, and never pay a public poison.
@@ -5979,9 +6047,10 @@ const ZhuLu = (() => {
       if (!cards[g.playName(p,card)].attack && !['夺粮','断粮','互市'].includes(card.name)) continue;
       const mode=g.fanMode(p,card);
       const normal=g.plan(p,card,mode).targets;
-      const best=targets=>Math.max(0,...targets.map(t=>threat(g,p,t)));
+      const name=g.playName(p,card,mode), element=cards[name].attack;
+      const best=targets=>Math.max(0,...targets.filter(t=>!element || !immuneToHit(g,p,t,element,name)).map(t=>threat(g,p,t)));
       if (best(g.plan(p,card,mode,{door:true}).targets)<=best(normal)) continue;
-      const cost=doorCost(g,p,p.hand.filter(c=>c!==card && c.name!=='毒' && value(g,p,c)<=3));
+      const cost=doorCost(g,p,p.hand.filter(c=>spareForDoor(g,p,c,card)));
       if (cost) return cost;
     }
     return null;
@@ -6443,9 +6512,7 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill==='瞭望') {
-        const targets=g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0 && !immuneToHit(g,p,t,'普通','攻'));
-        const score=t=>threat(g,p,t)+Number(g.inAttackRange(p,t))+Math.min(p.hp,t.hand.length)*.3;
-        const target=targets.sort((a,b)=>score(b)-score(a))[0];
+        const target=lookoutTarget(g,p,g.skillTargets(p,skill).filter(t=>threat(g,p,t)>0));
         if (target) return {skill,target};
         continue;
       }
@@ -6474,9 +6541,11 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill==='月神') {
-        if (g.skillTargets(p,skill).length && (p.fatigue<2 || p.hp>1 || p.hand.some(c=>g.canSelfRescue(p,c))) &&
-            g.living.some(t=>threat(g,p,t)>0 && !immuneToHit(g,p,t,'普通','攻') && g.canTarget(p,t,'攻')))
-          return {skill,target:p};
+        if (!g.skillTargets(p,skill).length || (p.fatigue>=2 && p.hp<=1 && !p.hand.some(c=>g.canSelfRescue(p,c)))) continue;
+        // At two fatigue Carrot would lose HP and her next turn. Wait for a finishing opportunity.
+        const finish=p.skills.includes('电气') && p.fatigue===2 && !p.faceDown;
+        if (g.living.some(t=>threat(g,p,t)>0 && (!finish || t.hp+t.armor<=1) &&
+            !immuneToHit(g,p,t,'普通','攻') && g.canTarget(p,t,'攻'))) return {skill,target:p};
         continue;
       }
       if (skill==='卧薪') {
@@ -6614,7 +6683,7 @@ const ZhuLu = (() => {
         continue;
       }
       const bonusTarget=orochi && p.skills.includes('好色') && (def.attack || name==='单挑' || name==='火计');
-      const priority = t => threat(g,p,t) - (def.attack ? lookoutPenalty(g,p,t) : 0) + (4-t.hp) * 0.45 - t.hand.length * 0.1 +
+      const priority = t => threat(g,p,t) + (def.attack ? electricBonus(g,p,t,name)-lookoutPenalty(g,p,t) : 0) + (4-t.hp) * 0.45 - t.hand.length * 0.1 +
         (bonusTarget && t.gender==='女' && !g.visibleEffect(t,'白银狮子',p) ? 2 : 0);
       if (['拆营','夺粮','互市'].includes(name)) {
         const choice=removalTarget(g,p,plan.targets,name==='互市' ? 2 : 1);
@@ -6669,9 +6738,14 @@ const ZhuLu = (() => {
       } else if (name === '酒' && plan.healing) {
         score = 9;
       } else if (name === '酒') {
-        if (!g.hasWine(p) && g.canTarget(p,p) && available.some(c => cards[g.playName(p,c)].attack && g.plan(p,c,g.fanMode(p,c)).targets.some(enemies))) score = 6;
+        if (!g.hasWine(p) && g.canTarget(p,p)) {
+          if (p.skills.includes('电气')) score=carrotAttacks(g,p,available).length ? 8 : 0;
+          else if (available.some(c=>cards[g.playName(p,c)].attack && g.plan(p,c,g.fanMode(p,c)).targets.some(enemies))) score=6;
+        }
       } else if (name === '连营') {
-        if (!plan.min && !plan.recastOnly && p.skills.includes('黑枪')) {
+        if (!plan.min && !plan.recastOnly && p.skills.includes('电气')) {
+          targets.push(...electricLinks(g,p,available,candidates));
+        } else if (!plan.min && !plan.recastOnly && p.skills.includes('黑枪')) {
           // Keep one legal point of attack in the chain, even if the captain is out of range.
           const reachable=new Set(available.flatMap(c=>{
             const mode=g.fanMode(p,c), slash=g.playName(p,c,mode);
@@ -6687,7 +6761,7 @@ const ZhuLu = (() => {
           targets.push(...candidates.filter(t => !t.linked).slice(0,2));
         }
         if (!targets.length && !canRecast) continue;
-        score = 6;
+        score = targets.length && p.skills.includes('电气') ? 8 : 6;
       } else if (name==='分粮' && !g.fruitTarget && p.skills.includes('夺果') &&
           p.skills.includes('火拳') && g.canAttackAgain(p) && plan.min===0) {
         // 提前创造夺果③的机会，普通杀触发龙爪时次数可能已经用完。
@@ -6753,7 +6827,8 @@ const ZhuLu = (() => {
     }
     if (best && g.wineSkill(p) && !p.drank && !g.hasWine(p) && g.canTarget(p,p) &&
         cards[g.playName(p,best.card,best.mode)].attack && (!best.mode || best.mode==='朱雀羽扇')) {
-      const spare=p.hand.filter(c=>c!==best.card && g.canBartend(p,c) && c.name!=='毒' && value(g,p,c)<=3);
+      const spare=p.hand.filter(c=>g.canBartend(p,c) && (p.skills.includes('酒保') ?
+        spareForDoor(g,p,c,best.card) : c!==best.card && c.name!=='毒' && value(g,p,c)<=3));
       const card=cheap(g,p,spare);
       if (card) return {card,targets:[],mode:g.wineSkill(p)};
     }
