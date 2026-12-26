@@ -1028,16 +1028,7 @@
       return `<span class="haki-seal" role="img" aria-label="${type.name}霸气" title="${type.name}霸气">${icon(type.symbol)}${mark}</span>`;
     }).join('')}</span>`;
   }
-  function derivedHeroDetails(name) {
-    return (derivedHeroes[name] || []).map(h=>`
-      <details class="derived-hero">
-        <summary class="hero-info">${icon('cards')}衍生角色<small>${h.name}</small>${icon('chevron')}</summary>
-        <div class="hero-title ${faction[h.faction]}">
-          <i>${h.faction}</i>${heroTags(h,true)}${heroLife(h)}
-        </div>
-      </details>`).join('');
-  }
-  function heroHeader(h,library=false) {
+  function heroHeader(h,library=false,derived=false) {
     const badges=hakiBadges(h.name);
     return `<header class="hero-title ${faction[h.faction]}">
       ${portraitButton(h)}
@@ -1046,7 +1037,7 @@
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
         ${badges ? '<div class="hero-haki">霸气'+badges+'</div>' : ''}
       </div></header>
-      ${heroTags(h,library)}${library ? heroTiers(h.name)+derivedHeroDetails(h.name) : ''}`;
+      ${heroTags(h,library)}${library && !derived ? heroTiers(h.name) : ''}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -2136,9 +2127,6 @@
   });
   const artView = $('art-view');
   artView.onclick = () => artView.close();
-  $('content').addEventListener('toggle',e=>{
-    if (e.target.matches('.derived-hero[open]')) e.target.scrollIntoView({block:'nearest'});
-  },true);
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
     if (btn?.matches('[data-writing-kind]')) return filterWriting(btn.dataset.writingKind);
@@ -2608,6 +2596,90 @@
     showHeroInfo(h.name,'胜率',rates);
   }
 
+  function showHeroStack(owner,derived) {
+    const title=owner.pack+' · 即将推出';
+    const card=h=>`
+      <article class="stack-card ${faction[h.faction]}" aria-label="${h.name}">
+        ${h.portrait ? '' : `<div class="stack-art">${icon('crest')}<span>立绘暂无</span></div>`}
+        <div class="stack-text">
+          ${heroHeader(h,true,h===derived)}
+          <footer>${h===owner ? '暂未开放对局选用' : owner.name+'的衍生角色'}</footer>
+        </div>
+        <span class="stack-edge" aria-hidden="true">${h.name}</span>
+      </article>`;
+    modal(title,`
+      <section class="preview-detail hero-stack" tabindex="0" aria-label="角色牌，左右滑动或按方向键切换">
+        <div class="stack-deck">${card(owner)}${card(derived)}</div>
+        <div class="stack-nav">
+          <button aria-label="上一张角色牌">${icon('chevron')}</button>
+          <span aria-live="polite"></span>
+          <button aria-label="下一张角色牌">${icon('chevron')}</button>
+        </div>
+      </section>`);
+    const stack=panel.querySelector('.hero-stack'), deck=stack.querySelector('.stack-deck');
+    const cards=[...deck.children];
+    const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+    let front=cards[0], back=cards[1], drag;
+    function finishSlide() {
+      cards.forEach(c=>c.getAnimations().forEach(a=>a.finish()));
+    }
+    function update() {
+      for (const card of cards) {
+        card.dataset.front=card===front;
+        card.setAttribute('aria-hidden',card!==front);
+        card.querySelectorAll('button').forEach(button=>button.disabled=card!==front);
+      }
+      const first=front===cards[0];
+      $('dialog-name').textContent=first ? title : owner.name+' · 衍生角色';
+      stack.querySelector('.stack-nav span').textContent=(first?'1':'2')+' / 2　左右滑动切换';
+    }
+    function slide(sign) {
+      finishSlide();
+      const start=front.style.transform || 'none';
+      front.style.transform='';
+      [front,back]=[back,front];
+      update();
+      if (reduced.matches) return;
+      const rear=getComputedStyle(back).transform;
+      const away=`translateX(${sign*92}%) rotate(${sign*10}deg)`;
+      const timing={duration:380,easing:'ease-in-out'};
+      // 前牌先从叠牌中抽出，再从另一张牌下方归位。
+      back.animate([{transform:start,zIndex:3},{transform:away,zIndex:3,offset:.48},
+        {transform:away,zIndex:1,offset:.49},{transform:rear,zIndex:1}],timing);
+      front.animate([{transform:rear},{transform:'none'}],timing);
+    }
+    deck.onpointerdown=e=>{
+      if (!e.isPrimary || e.button!==0 || e.target.closest('button')) return;
+      finishSlide();
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,edge:back.contains(e.target)};
+      deck.setPointerCapture(e.pointerId);
+    };
+    deck.onpointermove=e=>{
+      if (drag?.id!==e.pointerId) return;
+      const dx=e.clientX-drag.x;
+      front.style.transform=Math.abs(dx)>5 ? `translateX(${dx}px) rotate(${dx/30}deg)` : '';
+    };
+    deck.onpointerup=e=>{
+      if (drag?.id!==e.pointerId) return;
+      const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+      const swipe=Math.abs(dx)>Math.max(28,Math.abs(dy),front.offsetWidth*.12);
+      if (swipe || (drag.edge && Math.hypot(dx,dy)<8)) slide(swipe ? Math.sign(dx) : -1);
+      else front.style.transform='';
+      drag=null;
+    };
+    deck.onlostpointercapture=e=>{
+      if (drag?.id===e.pointerId) { front.style.transform=''; drag=null; }
+    };
+    stack.querySelectorAll('.stack-nav button').forEach((btn,i)=>btn.onclick=()=>slide(i ? -1 : 1));
+    stack.onkeydown=e=>{
+      if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      if (!e.repeat && !drag) slide(e.key==='ArrowRight' ? -1 : 1);
+    };
+    update();
+    stack.focus({preventScroll:true});
+  }
+
   function showHero(h) {
     const changes = HeroHistory.select(h.name);
     const count = Object.values(HeroQA[h.name]).flat().length;
@@ -2952,6 +3024,7 @@
     const btn = e.target.closest('button');
     if (btn?.dataset.preview) {
       const h = libraryHeroes.get(btn.dataset.preview);
+      if (derivedHeroes[h.name]) return showHeroStack(h,derivedHeroes[h.name][0]);
       modal(h.pack+' · 即将推出',`
         <section class="preview-detail">
           ${heroHeader(h,true)}
