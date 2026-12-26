@@ -52,7 +52,7 @@ const HeroProfiles = (() => {
       {name:'噩梦路飞', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
       {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
-        tags:['恐怖三桅帆船','原王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']}
+        tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','原王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
       {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',

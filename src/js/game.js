@@ -271,7 +271,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'佩罗娜', alias:'幽灵公主', portrait:'assets/generals/perona.jpg',
     pack:'异世之旅', faction:'贼', baseHp:3, gender:'女',
-    tags:['恐怖三桅帆船','莫利亚海贼团','人类','能力者'], ability:'特', rarity:'史诗', skills:['幽灵','消极','炸弹']
+    tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','人类','能力者'], ability:'特', rarity:'史诗', skills:['幽灵','消极','炸弹']
   });
   generals.push({
     name:'布鲁诺', alias:'蠢牛', portrait:'assets/generals/blueno.jpg',

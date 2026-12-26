@@ -31,7 +31,7 @@ test('佩罗娜入局，幽灵按一次伤害判一次，双方判定都先于�
   const g=table(),[p,t]=g.players;
   assert.deepEqual([p.pack,p.baseHp,p.faction,p.gender,p.ability,p.skills],
     ['异世之旅',3,'贼','女','特',['幽灵','消极','炸弹']]);
-  assert.deepEqual(p.tags,['恐怖三桅帆船','莫利亚海贼团','人类','能力者']);
+  assert.deepEqual(p.tags,['恐怖三桅帆船','恐怖三桅帆船海贼团','人类','能力者']);
   p.gear=[card('♣','白银狮子')]; t.gear=[card('♣','白银狮子')];
   g.pile=[card('♦'),card('♥')];
   run(g.damage(t,p,2));
