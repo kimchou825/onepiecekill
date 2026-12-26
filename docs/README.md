@@ -4,6 +4,7 @@
 
 ## 版本与下载
 
+- **v2.5**　[贝波、犬岚和猫蝮蛇](releases/v2.5.md#生命游行新增三名角色) · [角色调整](releases/v2.5.md#角色调整) · [图鉴与梯度榜](releases/v2.5.md#图鉴与梯度榜) · [用间牌调整](releases/v2.5.md#用间牌调整) · [规则与人机](releases/v2.5.md#规则与人机) · [Bug 修复](releases/v2.5.md#bug-修复) · [角色预告](releases/v2.5.md#角色预告) · [离线下载](releases/v2.5.md#离线游玩)
 - **v2.4**　[两名月狮角色](releases/v2.4.md#生命游行新增两名角色) · [角色调整](releases/v2.4.md#角色调整) · [图鉴与梯度榜](releases/v2.4.md#图鉴与梯度榜) · [规则与人机](releases/v2.4.md#规则与人机) · [角色预告](releases/v2.4.md#角色预告) · [离线下载](releases/v2.4.md#离线游玩)
 - **v2.3**　[南子、狂死郎和黑炭大蛇](releases/v2.3.md#生命游行新增三名角色) · [图鉴与梯度榜](releases/v2.3.md#图鉴与梯度榜) · [人机调整](releases/v2.3.md#人机调整) · [离线下载](releases/v2.3.md#离线游玩)
 - **v2.2**　[新角色小紫](releases/v2.2.md#新武将小紫) · [角色调整](releases/v2.2.md#武将调整) · [图鉴与梯度榜](releases/v2.2.md#图鉴与梯度榜) · [规则、人机与修复](releases/v2.2.md#规则手册人机与问题修复) · [网页更新](releases/v2.2.md#发布后网页更新) · [离线下载](releases/v2.2.md#离线游玩)
@@ -16,7 +17,7 @@
 | --- | --- |
 | 开第一局 | [角色选择与回合](play.md#开局与回合) · [四种身份的胜利条件](../README.md#胜利条件) |
 | 看懂牌桌 | [操作与标记](play.md#查看牌桌) · [人机、托管与回放](play.md#人机托管与回放) |
-| 查角色 | [按扩展包找角色](generals/README.md#扩展包) · [参考梯度](generals/README.md#参考梯度) · [调整记录](generals/README.md#调整记录) |
+| 查角色 | [按扩展包找角色](generals/README.md#扩展包) · [参考梯度](generals/README.md#参考梯度) · [分身份胜率与得分](tier-report.md) · [调整记录](generals/README.md#调整记录) |
 | 分清同名角色与标记 | [同名角色的不同版本](generals/README.md#同名角色的不同版本) · [存牌和状态标记](play.md#存牌和状态标记) · [标签如何影响技能](play.md#标签如何影响技能) |
 | 查规则 | [技能与选人](play.md#技能与选人) · [无懈可击](play.md#多目标锦囊与无懈可击) · [距离与装备](play.md#距离与装备) · [牌堆耗尽](play.md#牌堆耗尽与平局) |
 | 查牌或换牌图 | [牌库与赠予](play.md#牌库与赠予) · [导入自定义牌图](play.md#自定义牌图) |
