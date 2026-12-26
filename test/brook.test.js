@@ -312,4 +312,8 @@ test('休整期间的乐师杀不能让其他角色以布鲁克为技能目标',
     return r.title==='乐师'?q:bot(g,r);
   });
   assert.ok(p.resting && !g.hasMirror(p));
+  q.hand=[card('♥')];
+  assert.ok(!g.skillTargets(q,'镜镜').includes(p));
+  p.resting=false;
+  assert.ok(g.skillTargets(q,'镜镜').includes(p));
 });

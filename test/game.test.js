@@ -4334,7 +4334,7 @@ test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种�
   assert.equal(exhaust(g.coexist(q,'药',[q]),()=>p),p);
   const y=burningGame('霜月康家').players[0];
   assert.deepEqual([y.alias,y.pack,y.gender,y.baseHp,y.ability,y.faction,y.rarity],
-    ['白舞大名','燃烧生命','男',5,'知','民','稀有']);
+    ['白舞大名','燃烧生命','男',4,'知','民','稀有']);
   assert.deepEqual(y.tags,['和之国','SMILE','人类']);
   assert.deepEqual(y.skills,['爆笑','失感','隐居']);
 });
@@ -4495,7 +4495,7 @@ test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前�
   assert.equal(g.offerExtraPlay(g.players[0]).next().value,false);
 });
 
-test('爆笑先插入濒死救援，再摸三弃二，可以弃装备，额外阶段不刷新',()=>{
+test('爆笑先插入濒死救援，再摸三弃一，可以弃装备，额外阶段不刷新',()=>{
   const g=burningGame('霜月康家'),[p,q]=g.players;
   const gear=card('绝影');
   p.hp=1;
@@ -4506,13 +4506,15 @@ test('爆笑先插入濒死救援，再摸三弃二，可以弃装备，额外�
     if (req.type==='reply') { order.push('救援'); return reply(req); }
     if (req.cue?.kind==='draw') order.push(req.cue.count);
     if (req.type==='multi') {
-      assert.equal(req.count,2);
+      assert.equal(req.count,1);
+      assert.ok(req.options.includes(gear));
       order.push('弃牌');
-      return [gear,p.hand[1]];
+      return [gear];
     }
   });
   assert.deepEqual(order,['救援',3,'弃牌']);
-  assert.deepEqual([p.hp,p.hand.length,p.gear.length],[1,2,0]);
+  assert.deepEqual([p.hp,p.hand.length,p.gear.length],[1,3,0]);
+  assert.ok(g.discard.includes(gear));
   g.extraPlay=true;
   assert.deepEqual(g.skillTargets(p,'爆笑'),[]);
   g.resetTurn();

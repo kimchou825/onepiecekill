@@ -207,7 +207,7 @@ test('树上开花和爆笑优先弃置负面装备，保留有益装备',()=>{
     p.hand=[card('药')];
     g.pile=[card('药'),card('闪'),card('酒')];
     run(action==='易装' ? g.single(p,null,action) : g.laugh(p));
-    assert.deepEqual(p.gear.map(c=>c.name),['木牛流马']);
+    assert.deepEqual(p.gear.map(c=>c.name),action==='易装' ? ['木牛流马'] : ['木牛流马','引蜂衣']);
     assert.equal(p.hand.length,4);
   }
 });

@@ -35,6 +35,7 @@ test('布蕾开局全员有镜，双方用牌无视距离，座次、技能范�
   const g=table(),[b,p,,,,q]=g.players;
   assert.deepEqual([b.name,b.alias,b.pack,b.faction,b.ability,b.hp],['夏洛特·布蕾','镜子人','异世之旅','贼','特',4]);
   assert.equal(table('反').players[0].max,3);
+  assert.deepEqual(b.skills,['镜世','反射','镜镜']);
   assert.ok(g.players.every(t=>g.hasMirror(t)));
   q.hand=[card()];
   p.skills=['寂静'];
@@ -71,38 +72,34 @@ test('流失体力、防止伤害不碎镜，实际伤害与传导分别碎镜�
   assert.ok(!g.hasMirror(q));
 });
 
-test('镜镜让无镜的伤害来源重新有镜，恢复用牌距离特权，之后碎镜仍触发镜世',()=>{
+test('布蕾受伤不再给来源补镜，主动发动镜镜后恢复距离特权，再次碎镜仍触发镜世',()=>{
   const g=table(),[b,p,q,,,r]=g.players;
   resolve(g.damage(p,q));
-  assert.ok(!g.plan(p,card('攻')).targets.includes(r));
   assert.deepEqual(resolve(g.damage(b,p,2)),[]);
-  assert.ok(g.hasMirror(p) && g.plan(p,card('攻')).targets.includes(r));
+  assert.ok(!g.hasMirror(p) && !g.plan(p,card('攻')).targets.includes(r));
   assert.equal(b.hand.length,2);
-  resolve(g.damage(b,p));
-  assert.equal(g.log.filter(e=>e.text.includes('【镜镜】')).length,1);
-  p.hand=[card('连营')];
-  assert.equal(prompts(resolve(g.play(p,p.hand[0],[q,r]),()=>null)).length,1);
+  g.active=b;
+  resolve(g.activate(b,'镜镜',p),req=>req.options?.[0]);
+  assert.ok(g.hasMirror(p) && g.plan(p,card('攻')).targets.includes(r));
+  assert.equal(b.hand.length,1);
   resolve(g.damage(p,q));
   assert.ok(!g.hasMirror(p));
-  assert.equal(b.hand.length,3);
+  assert.equal(b.hand.length,2);
 });
 
-test('镜镜只在布蕾实际受伤后给伤害来源镜，无来源、流失体力和防止伤害均不触发',()=>{
+test('失镜的布蕾仍能保护其他有镜目标，群体和连环伤害都不给来源补镜',()=>{
   const g=table(),[b,p,q]=g.players;
   p.mirror=false;
   resolve(g.damage(b,null));
   resolve(g.loseHp(b,1,'测试'));
-  assert.ok(!g.hasMirror(p));
-  assert.ok(!g.log.some(e=>e.text.includes('【镜镜】')));
   p.hand=[card('箭雨')];
   assert.equal(prompts(resolve(g.play(p,p.hand[0],[]))).length,1);
-  assert.equal(b.hp,1,'布蕾已失镜，反射没有保护自己');
-  assert.ok(g.hasMirror(p),'未被保护的布蕾受伤后给来源补镜');
-  p.mirror=false;
+  assert.equal(b.hp,1);
+  assert.ok(!g.hasMirror(p) && g.hasMirror(q));
   resolve(g.heal(b));
   b.linked=q.linked=true;
   resolve(g.damage(q,p,1,'火'));
-  assert.ok(g.hasMirror(p) && !g.hasMirror(q));
+  assert.ok(!g.hasMirror(p) && !g.hasMirror(q));
 });
 
 test('镜世每次碎镜各摸一张，布蕾自身受伤也摸牌，无镜不再摸牌',()=>{
@@ -266,8 +263,7 @@ for (const count of [8,2]) {
     b.hand=[card(),{...card(),suit:'♠',rank:'J'},{...card(),suit:'♦',rank:'4'}];
     const asks=resolve(g.offerBuddha(p));
     assert.equal(prompts(asks).length,0);
-    assert.notEqual(b.exemptRound,g.round);
-    assert.notEqual(b.redirectRound,g.round);
+    assert.notEqual(b.reflectionRound,g.round);
     assert.deepEqual(b.hand.map(c=>g.blockedHand(b,c)),[true,true,false]);
     assert.ok(g.matchesBuddha(p,card()));
     if (q.alive) {
@@ -334,29 +330,36 @@ test('反射改指解放后，按新目标是否实际复原摸牌',()=>{
   }
 });
 
-test('每轮各限一次，持镜者用牌也能反射，同轮两项须分别弃牌，轮内换人不刷新',()=>{
-  const g=table(),[b,p,q,r]=g.players;
-  const hand=card(),gear=card('诸葛连弩');
-  b.hand=[hand]; b.gear=[gear];
-  function cast(actor,targets,answer) {
-    actor.hand=[card('连营')];
-    return prompts(resolve(g.play(actor,actor.hand[0],targets),answer));
-  }
-  const redirect=req=>req.options?.[0]?.hand ? q : req.options?.[0];
-  assert.equal(cast(p,[b],redirect).length,2);
-  assert.ok(!b.linked && q.linked && g.discard.includes(hand));
-  assert.equal(cast(p,[b,r]).length,1);
-  assert.ok(!b.linked && !r.linked && g.discard.includes(gear));
-  g.active=q;
-  g.resetTurn();
-  b.hand=[card()];
-  assert.equal(cast(q,[b]).length,0);
-  assert.equal(cast(q,[b,r]).length,0);
-  g.round++;
-  assert.equal(cast(q,[b],redirect).length,2);
-  b.hand=[card()];
-  assert.equal(cast(p,[b,r]).length,1);
-});
+for (const single of [true,false]) {
+  test('反射先'+(single?'单后多':'多后单')+'，两项每轮共限一次，放弃不计次，轮内换人不刷新',()=>{
+    const g=table(),[b,,q,r,next]=g.players;
+    const hand=card(),gear=card('诸葛连弩');
+    b.hand=[hand];
+    b.gear=[gear];
+    function cast(one,pay) {
+      const actor=g.active;
+      actor.hand=[card('连营')];
+      return prompts(resolve(g.play(actor,actor.hand[0],one?[b]:[b,r]),req=>
+        req.options?.includes(q) ? q : pay));
+    }
+    assert.equal(cast(single,null).length,single?2:1);
+    assert.notEqual(b.reflectionRound,g.round);
+    assert.deepEqual([b.linked,q.linked,r.linked],[true,false,!single]);
+    assert.equal(cast(single,hand).length,single?2:1);
+    assert.equal(b.reflectionRound,g.round);
+    assert.ok(g.discard.includes(hand));
+    assert.deepEqual([b.linked,q.linked,r.linked],[true,single,!single]);
+    assert.equal(cast(!single,gear).length,0);
+    g.active=next;
+    g.resetTurn();
+    assert.equal(cast(true,gear).length,0);
+    assert.equal(cast(false,gear).length,0);
+    assert.ok(b.gear.includes(gear));
+    g.round++;
+    assert.equal(cast(!single,gear).length,single?1:2);
+    assert.ok(g.discard.includes(gear));
+  });
+}
 
 test('无牌或取消弃牌保留反射次数，原目标无镜不触发，改指可反给持镜的出牌者',()=>{
   const g=table(),[b,p,q,r]=g.players;
@@ -394,26 +397,124 @@ test('布蕾失镜后仍可改指单目标技能，魅惑交牌与失去体力�
     req.options[0].hand ? r : req.options[0] : req.suggested);
   assert.deepEqual([q.hand.length,q.hp,r.hand.length,r.hp,b.hand.length],[0,4,1,3,0]);
   assert.ok(g.hasMirror(r));
+  b.hand=[card()];
+  p.hand=[card('连营')];
+  assert.equal(prompts(resolve(g.play(p,p.hand[0],[q,r]))).length,0,'技能改指与多目标手牌共用反射次数');
+  assert.ok(q.linked && r.linked);
 });
 
-test('护兄只在自己的出牌阶段弃置一张牌补镜，取消不计次，下个出牌阶段刷新',()=>{
-  const g=table(),[b,p]=g.players;
-  const ready=()=>g.skillTargets(b,'护兄').length;
-  b.gear=[card('诸葛连弩')];
-  b.mirror=false;
-  assert.equal(ready(),0);
+test('镜镜仅限自己的出牌阶段，不能选有镜、已阵亡或休整的其他角色，不能弃存牌',()=>{
+  const g=table(),[b,p,q,r,s]=g.players;
+  const targets=()=>g.skillTargets(b,'镜镜');
+  b.mirror=p.mirror=q.mirror=r.mirror=false;
+  q.resting=true;
+  r.alive=false;
+  b.cargo=[card()];
   g.active=b;
-  assert.equal(ready(),1);
-  resolve(g.activate(b,'护兄',b),()=>null);
-  assert.equal(ready(),1);
-  resolve(g.activate(b,'护兄',b),req=>req.options?.[0]);
-  assert.ok(g.hasMirror(b) && !b.gear.length);
-  resolve(g.damage(b,p));
-  assert.ok(!g.hasMirror(b) && b.hand.length===1);
-  assert.equal(ready(),0);
-  const phase=g.playPhase(b);
-  const move=phase.next().value;
-  assert.deepEqual(bot(g,move),{skill:'护兄',target:b});
-  resolve(g.activate(b,'护兄',b),req=>req.options?.[0]);
-  assert.ok(!b.hand.length && g.mirrorReach(b,p));
+  assert.deepEqual(targets(),[]);
+  b.gear=[card('八卦阵')];
+  assert.deepEqual(targets(),[b,p]);
+  for (const t of [q,r,s]) assert.throws(()=>g.activate(b,'镜镜',t).next(),/无效/);
+  g.active=p;
+  assert.deepEqual(targets(),[]);
+  g.active=b;
+  g.phase='弃牌';
+  assert.deepEqual(targets(),[]);
+});
+
+test('镜镜可以取消，弃装备给自己补镜，额外出牌阶段可再弃手牌给别人补镜',()=>{
+  const g=table(),[b,p]=g.players;
+  const hand=card(),gear=card('诸葛连弩'),stored=card('攻');
+  g.active=b;
+  b.hand=[hand];
+  b.gear=[gear];
+  b.cargo=[stored];
+  b.mirror=p.mirror=false;
+  resolve(g.activate(b,'镜镜',p),req=>{
+    assert.deepEqual(req.options,[hand,gear]);
+    return null;
+  });
+  assert.ok(!p.mirror && !g.phaseUsed.has('镜镜') && !g.discard.length);
+  resolve(g.activate(b,'镜镜',b),()=>gear);
+  assert.ok(b.mirror && !p.mirror && g.discard.includes(gear));
+  assert.deepEqual(g.skillTargets(b,'镜镜'),[]);
+  assert.throws(()=>g.activate(b,'镜镜',p).next(),/无效/);
+  g.extraPlay=true;
+  resolve(g.playPhase(b),req=>{
+    if (req.type==='play' && !p.mirror) {
+      assert.deepEqual(g.skillTargets(b,'镜镜'),[p]);
+      return {skill:'镜镜',target:p};
+    }
+    return req.title==='镜镜'?hand:null;
+  });
+  assert.ok(g.mirrorReach(b,p) && g.discard.includes(hand));
+  assert.deepEqual(b.cargo,[stored]);
+});
+
+test('镜镜弃毒导致布蕾阵亡时停止，代价已付但目标无镜',()=>{
+  const g=table('忠'),[b,p]=g.players;
+  const poison=card('毒');
+  g.active=b;
+  b.hp=1;
+  b.hand=[poison];
+  p.mirror=false;
+  resolve(g.activate(b,'镜镜',p),req=>req.title==='镜镜'?poison:null);
+  assert.ok(g.discard.includes(poison) && !b.alive && !g.winner);
+  assert.ok(!p.mirror && g.phaseUsed.has('镜镜'));
+});
+
+test('布蕾人机先出可用牌，随后优先弃负面装备为自己补镜',()=>{
+  const g=table(),[b,p]=g.players;
+  g.active=b;
+  b.mirror=p.mirror=false;
+  p.support=4;
+  p.hp=1;
+  const draw=card('整军'),bad=card('折戟');
+  b.hand=[draw];
+  b.gear=[bad];
+  const act=()=>bot(g,{type:'play',p:b});
+  assert.equal(act().card,draw);
+  b.hand=[card()];
+  const move=act();
+  assert.deepEqual(move,{skill:'镜镜',target:b});
+  resolve(g.activate(b,move.skill,move.target),r=>bot(g,r));
+  assert.ok(b.mirror && !p.mirror && g.discard.includes(bad));
+});
+
+test('人机不为镜镜弃桃、闪、无懈、酒、毒或有存牌的木牛流马',()=>{
+  const g=table(),[b]=g.players;
+  g.active=b;
+  b.mirror=false;
+  const act=()=>bot(g,{type:'play',p:b});
+  for (const key of ['药','闪','驳令','酒','毒']) {
+    b.hand=[card(key)];
+    assert.notEqual(act()?.skill,'镜镜',key);
+  }
+  b.hand=[];
+  b.gear=[card('木牛流马')];
+  b.cargo=[card()];
+  assert.notEqual(act()?.skill,'镜镜');
+});
+
+test('镜镜人机根据公开行动保护低体力友方，不依赖隐藏身份或手牌内容',()=>{
+  const g=table(),[b,p,q]=g.players;
+  g.active=b;
+  b.hand=[card()];
+  b.gear=[card('折戟')];
+  p.mirror=q.mirror=false;
+  p.hp=q.hp=1;
+  p.support=4;
+  q.support=-4;
+  const act=()=>bot(g,{type:'play',p:b});
+  for (const [role,key] of [['反','毒'],['忠','药'],['内','攻']]) {
+    p.hand=[card(key)];
+    p.role=role;
+    assert.deepEqual(act(),{skill:'镜镜',target:p});
+  }
+  p.faceDown=true;
+  assert.notEqual(act()?.skill,'镜镜');
+  p.faceDown=false;
+  const move=act();
+  resolve(g.activate(b,move.skill,move.target),r=>bot(g,r));
+  assert.ok(p.mirror && !q.mirror);
 });

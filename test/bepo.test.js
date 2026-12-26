@@ -3,7 +3,6 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,bot,deck,playable}=require('../src/js/game');
 const {haki,previewPacks}=require('../src/js/hero-profiles');
-const {tierFor}=require('../src/js/hero-history');
 const name='贝波【月狮】';
 const card=(rank='7',name='闪')=>({name,suit:'♣',rank});
 function setup() {
@@ -34,14 +33,13 @@ test('贝波担任船长时以四点体力开局，护主后上限提升至五�
   assert.deepEqual([p.hp,p.max,q.hp],[5,5,1]);
 });
 
-test('贝波沿用预告资料，五榜待评，求药先于起手牌明置且不计入手牌',()=>{
+test('贝波沿用预告资料，求药先于起手牌明置且不计入手牌',()=>{
   const g=new Game({general:name,role:'反',random:()=>.99999});
   const p=g.players[0];
   assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','贝宝','男','贼','稀有','打',3,3]);
   assert.deepEqual(p.tags,['心脏海贼团','毛皮族']);
   assert.equal(haki[name],'');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
-  for (const role of ['all','主','忠','反','内']) assert.equal(tierFor(name,role),'待评');
   assert.deepEqual(p.skills,['求药','护主']);
   assert.deepEqual(p.derived,['月神','月力']);
   assert.deepEqual(p.medicine,[deck.at(-1)]);

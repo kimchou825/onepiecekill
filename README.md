@@ -10,15 +10,21 @@
 
 ## 网页版更新
 
+[最新梯度榜](docs/tier-report.md)收录全部 48 名可选角色，综合榜和四张身份榜共用 80,000 局人机模拟。贝波、犬岚、猫蝮蛇的【月狮】版本首次上榜。
+
+[霜月康家](docs/generals/burning-life.md#yasuie)的基础体力降至 4。他和[南子](docs/generals/life-parade.md#toko)发动【爆笑】时，失去 1 点体力并摸三张牌后只需弃一张。[加洛特【月狮】](docs/generals/life-parade.md#carrot-sulong)的基础体力调整为 4，[蒙奇·D·路飞（兄弟团圆）](docs/generals/brothers-reunion.md#luffy)调整为 3。
+
+[夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)保留【镜世】，两种【反射】每轮共用一次。移除【护兄】，改为每个出牌阶段可发动一次【镜镜】，弃一张牌，给自己或其他没有“镜”标记的角色补上标记。
+
 「噩梦降临」新增[托特姆吉卡](docs/generals/nightmare.md#tot-musica)、[乌塔](docs/generals/nightmare.md#uta)、[拉斐特](docs/generals/nightmare.md#laffitte)、[赞高](docs/generals/nightmare.md#jango)四名预告角色，「幻」新增[利莫西弗·麒麟戈姆圣](docs/generals/phantom.md#killingham)预告。五名角色仅在图鉴中展示，立绘暂无。
 
 「噩梦降临」新增[卡文迪许](docs/generals/nightmare.md#cavendish)预告。打开图鉴详情，左右滑动或点露出的牌角，即可在 3 体力的「海贼贵公子」卡文迪许和 4 体力的「隆美尔的镰鼬」白马之间切换。
 
-「生命游行」的 10 名角色现已全部开放。[猫蝮蛇【月狮】](docs/generals/life-parade.md#nekomamushi-sulong)基础体力为 4，梯度待评。出牌阶段可发动【猫笑】弃置两张牌，自选是否摸一张牌。本回合使用的所有【杀】均无视防具且没有次数限制。
+「生命游行」的 10 名角色现已全部开放。[猫蝮蛇【月狮】](docs/generals/life-parade.md#nekomamushi-sulong)基础体力为 4。出牌阶段可发动【猫笑】弃置两张牌，自选是否摸一张牌。本回合使用的所有【杀】均无视防具且没有次数限制。
 
 「噩梦降临」新增[噩梦路飞](docs/generals/nightmare.md#nightmare-luffy)和[月光·莫利亚](docs/generals/nightmare.md#moria)预告。两人均为贼势力，能力为特，基础体力分别为 1 和 3。
 
-「生命游行」开放[犬岚【月狮】](docs/generals/life-parade.md#inuarashi-sulong)和[贝波【月狮】](docs/generals/life-parade.md#bepo-sulong)，两人梯度待评。
+「生命游行」开放[犬岚【月狮】](docs/generals/life-parade.md#inuarashi-sulong)和[贝波【月狮】](docs/generals/life-parade.md#bepo-sulong)。
 
 犬岚造成伤害后，若受伤角色在攻击范围内，可发动【犬斩】弃两张牌，用无视防具的雷【杀】追击。猫蝮蛇、犬岚、加洛特和贝克慕斯共用觉醒技【月狮】，回合开始时可选择是否判定。
 
@@ -28,9 +34,9 @@
 
 「生命游行」开放[加洛特【月狮】](docs/generals/life-parade.md#carrot-sulong)和[贝克慕斯【月狮】](docs/generals/life-parade.md#pekoms-sulong)。变身后可发动【月神】，翻开牌堆顶 5 张牌，依次使用其中有合法目标的普通【杀】和雷【杀】。
 
-[夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)新增【护兄】。【反射】现在可以弃牌保护多名持镜角色，也能把单目标手牌或技能改给另一名持镜角色。两种效果每轮各限一次。
+[夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)在 v2.4 原版中新增【护兄】。【反射】可以弃牌保护多名持镜角色，也能把单目标手牌或技能改给另一名持镜角色。两种效果每轮各限一次。
 
-本期综合榜和四张身份榜覆盖 v2.4 的 45 名可选角色。[噩梦降临](docs/generals/nightmare.md)新增安普里奥·伊万科夫和哗哗【MMA】的预告。
+v2.4 发布时的梯度榜覆盖当时的 45 名可选角色。[噩梦降临](docs/generals/nightmare.md)新增安普里奥·伊万科夫和哗哗【MMA】的预告。
 
 [查看 v2.4 更新公告](docs/releases/v2.4.md) · [查看最新梯度榜](docs/tier-report.md) · [下载 v2.4 离线包](https://github.com/kimchou825/onepiecekill/archive/e06541299026a92b4dd808c14aec4acf439e789f.zip)
 

@@ -613,6 +613,7 @@
       心脏:'选择一名受伤的其他心脏海贼团角色，再弃置一张红桃牌',
       解放:`已选 ${count} 人 · 预计摸 ${game.liberationCount(targets)} 张牌`,
       消极:'选择一名其他角色，交给其一枚“灵”',
+      镜镜:'选择一名没有“镜”标记的角色（可选自己），再弃置一张牌',
       炸弹:'判定为红色，可选攻击范围内一人受到 1 点火焰伤害',
       魅惑:'选择一名男性角色，交给他一张手牌',
       瞭望:`选择一名有手牌的其他角色，查看其 ${me.hp} 张手牌`,
@@ -1281,7 +1282,7 @@
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
     }
-    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='时间' || name==='门门' || name==='猫笑' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options.length===1 && options[0]===me) || name==='文书' || name==='时间' || name==='门门' || name==='猫笑' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
     beginSeats({type:'pick',title:name,skill:name,options});
   }
   function askSkill(action = 'data-begin') {

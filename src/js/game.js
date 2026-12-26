@@ -21,7 +21,7 @@ const ZhuLu = (() => {
   const rumbleByRank = new Map(Object.entries(rumbleRanks).flatMap(([name,ranks])=>
     ranks.split('/').map(rank=>[rank,name])));
   const rumbleSkill = card => rumbleByRank.get(String(card.rank)==='1' ? 'A' : String(card.rank));
-  const phaseSkills = ['护兄','蓝波','重量','鹿角','消极','炸弹'];
+  const phaseSkills = ['镜镜','蓝波','重量','鹿角','消极','炸弹'];
   const autumnBlade = {
     range:3,
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
@@ -118,9 +118,8 @@ const ZhuLu = (() => {
     书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你将拼点牌正面朝上置于角色牌上，称为“书”。当你受到火焰伤害时，你弃置角色牌的一张“书”，全场翻面状态下的角色可以复原其角色牌。',
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于角色牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
     镜世: '锁定技，游戏开始时，你令所有角色获得“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。',
-    反射: '每轮各限一次，当场上的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以弃置一张牌，令该牌或该技能对拥有“镜”标记的角色无效。当场上的角色使用指定单目标的手牌或发动指定单目标的技能时，若指定的对象拥有“镜”标记，你可以弃置一张牌，将目标修改为另一名拥有“镜”标记的角色。',
-    镜镜: '锁定技，没有“镜”标记的角色对你造成伤害后，获得“镜”标记。',
-    护兄: '出牌阶段限一次，你可以弃置一张牌，获得“镜”标记。',
+    反射: '每轮限一次，当场上的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以弃置一张牌，令该牌或该技能对拥有“镜”标记的角色无效。当场上的角色使用指定单目标的手牌或发动指定单目标的技能时，若指定的对象拥有“镜”标记，你可以弃置一张牌，将目标修改为另一名拥有“镜”标记的角色。',
+    镜镜: '出牌阶段限一次，你可以弃置一张牌，令一名没有“镜”标记的角色获得“镜”标记。',
     烹刑: '若你的角色牌上有“烹”标记时，当你使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力，然后你摸一张牌，若该角色含“赤鞘九侠”特征，则改为你摸两张牌。',
     开国: '锁定技，除你以外，若你的“烹”标记未达到上限，每轮每名角色在回合外首次获得手牌时，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于角色牌上作为“烹”标记。（X为“烹”标记的数量，上限为你的剩余体力值）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
@@ -150,7 +149,7 @@ const ZhuLu = (() => {
     解放: '限定技，每轮游戏开始时，你可以选择任意数量的角色，将其角色牌复原，然后你摸X张牌。（X为此法成功复原的角色数）',
     不屈: '锁定技，当你濒死时，词条中含“人类”的角色使用的【桃】对你无效。词条中不含“人类”的角色对你使用【桃】回复量+1。',
     除烙: '领袖技，当标签含“天龙人奴隶”或“太阳海贼团”的角色跳过一个阶段时，你可以弃置一张牌，令其在本回合额外执行一个出牌阶段。',
-    爆笑: '你的出牌阶段，每回合限一次，你可以失去一点体力并摸三张牌，然后弃两张牌。',
+    爆笑: '出牌阶段每回合限一次，你可以失去一点体力并摸三张牌，然后弃置一张牌。',
     失感: '锁定技，你所有的花色均视为♥。',
     隐居: '出牌阶段开始时，你可以选择一张手牌和一名角色，令其猜测该手牌的真实花色是否为♥，若其猜错，你可以弃置一张牌并获得其区域中的一张牌，若其猜对，则你获得一个“隐”标记，若“隐”标记超过体力上限，则你死亡。',
     寂静: '出牌阶段开始前，你可以选择至多X名攻击范围内的连续角色，令你和这些角色获得“静”标记，在你自己的下一回合开始前，被选择的角色在自己的出牌阶段中使用牌时不能选择没有“静”标记的目标。且所有需明牌的操作均变为暗牌。（X为你的体力值）',
@@ -223,7 +222,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'霜月康家', alias:'白舞大名', portrait:'assets/generals/yasuie.jpg',
-    pack:'燃烧生命', faction:'民', baseHp:5, gender:'男',
+    pack:'燃烧生命', faction:'民', baseHp:4, gender:'男',
     tags:['和之国','SMILE','人类'], ability:'知', rarity:'稀有', skills:['爆笑','失感','隐居']
   });
   generals.push({
@@ -256,7 +255,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'夏洛特·布蕾', alias:'镜子人', portrait:'assets/generals/brulee.jpg',
     pack:'异世之旅', faction:'贼', baseHp:3, gender:'女',
-    tags:['BIG MOM海贼团','人类','能力者'], ability:'特', rarity:'稀有', skills:['镜世','反射','镜镜','护兄']
+    tags:['BIG MOM海贼团','人类','能力者'], ability:'特', rarity:'稀有', skills:['镜世','反射','镜镜']
   });
   generals.push({
     name:'夏洛特·蒙多尔', alias:'文书官', portrait:'assets/generals/montdor.jpg',
@@ -793,20 +792,20 @@ const ZhuLu = (() => {
     hasMirror(p) { return p.alive && !!p.mirror; }
     mirrorReach(p,q) { return p!==q && this.hasMirror(p) && this.hasMirror(q); }
     // Reserve the round before dropping cards: equipment loss can start a nested effect.
-    *payReflection(owner,kind,reason,recommend,pool=[...owner.hand,...owner.gear]) {
+    *payReflection(owner,reason,recommend,pool=[...owner.hand,...owner.gear]) {
       const best=cheap(this,owner,pool);
       if (!best) return false;
       const suggest=recommend && value(this,owner,best)<9 ? best : null;
       const cost=yield* this.choose(owner,'反射',reason,pool,suggest,true);
       if (!cost) return false;
-      owner[kind]=this.round;
+      owner.reflectionRound=this.round;
       yield* this.drop(owner,[cost],{message:owner.name+' 发动【反射】弃置一张牌'});
       return true;
     }
     *retarget(actor,name,t,legal,benefit) {
       if (!t || this.winner || !this.hasMirror(t)) return t;
       const owner=this.living.find(x=>x.skills.includes('反射'));
-      if (!owner || owner.redirectRound===this.round || !(owner.hand.length || owner.gear.length)) return t;
+      if (!owner || owner.reflectionRound===this.round || !(owner.hand.length || owner.gear.length)) return t;
       // Redirecting may ignore the original range or return an attack to its source.
       // Preserve required material for comparisons, delayed tricks and 借刀杀人.
       const needsHand=['书室','夺刀','隐居','瞭望','火计','索贡'].includes(name);
@@ -836,7 +835,7 @@ const ZhuLu = (() => {
       const chosen=yield* this.choose(owner,'反射',reason,options,suggest?best:null,true);
       if (!chosen) return t;
       const pool=needsHand && chosen===owner && owner.hand.length===1 ? owner.gear.slice() : undefined;
-      if (!(yield* this.payReflection(owner,'redirectRound','弃置一张牌，将目标改为'+chosen.name+'。',true,pool))) return t;
+      if (!(yield* this.payReflection(owner,'弃置一张牌，将目标改为'+chosen.name+'。',true,pool))) return t;
       yield this.event(owner.name+' 发动【反射】，将目标由'+t.name+'改为'+chosen.name,owner,null,
         {kind:'status',label:'反射'});
       return chosen;
@@ -854,7 +853,7 @@ const ZhuLu = (() => {
         return [];
       }
       const owner=this.living.find(t=>t.skills.includes('反射'));
-      if (!owner || owner.exemptRound===this.round) return [];
+      if (!owner || owner.reflectionRound===this.round) return [];
       const mirrors=targets.filter(t=>this.hasMirror(t));
       if (!mirrors.length) return [];
       const hidden=cards[name] && this.quietFor(owner);
@@ -865,7 +864,7 @@ const ZhuLu = (() => {
         ['休整','分粮','药','酒','整军','解毒','易装','橘园','赎女','解放','大话'].includes(name));
       const score=mirrors.reduce((sum,t)=>sum+threat(this,owner,t)*(helpful(t)?1:-1),0);
       const recommend=hidden ? mirrors.includes(owner) : score>0;
-      if (!(yield* this.payReflection(owner,'exemptRound',reason,recommend))) return [];
+      if (!(yield* this.payReflection(owner,reason,recommend))) return [];
       yield this.event(owner.name+' 发动【反射】，对'+mirrors.map(t=>t.name).join('、')+'无效',owner,null,
         {kind:'status',label:'反射'});
       return mirrors;
@@ -1084,7 +1083,7 @@ const ZhuLu = (() => {
       if (skill === '藏孤') return this.skillRecipients(p).filter(t => t !== p && (t.hp === 1 || !t.hand.length));
       if (skill === '自陨') return this.living.filter(t => t !== p && this.canTarget(p,t));
       if (phaseSkills.includes(skill) && !this.phaseUsed.has(skill) && (p.hand.length || p.gear.length)) {
-        if (skill==='护兄') return this.hasMirror(p) ? [] : [p];
+        if (skill==='镜镜') return this.skillRecipients(p).filter(t=>!this.hasMirror(t));
         if (skill==='蓝波' && !p.hand.length && p.gear.every(virtualCopy)) return [];
         if (skill==='重量' && p.hand.length+p.gear.length<2) return [];
         if (skill==='蓝波' || this.neighbors(p).some(t=>skill==='重量' || t.hand.length || t.gear.length)) return [p];
@@ -1103,16 +1102,15 @@ const ZhuLu = (() => {
     }
     *activate(p,skill,target) {
       if (!this.skillTargets(p,skill).includes(target)) throw new Error('技能或目标无效');
-      if (skill==='护兄') {
+      if (skill==='镜镜') {
         const pool=[...p.hand,...p.gear];
-        const cost=yield* this.choose(p,skill,'弃置一张牌，获得“镜”标记。',pool,cheap(this,p,pool),true);
+        const cost=yield* this.choose(p,skill,'弃置一张牌，令'+target.name+'获得“镜”标记。',pool,mirrorCost(this,p),true);
         if (!cost) return;
         this.phaseUsed.add(skill);
-        yield* this.drop(p,[cost],{message:p.name+' 发动【护兄】弃置一张牌'});
-        if (p.alive && !this.winner) {
-          p.mirror=true;
-          yield this.event(p.name+' 获得“镜”标记',p,null,{kind:'status',label:skill});
-        }
+        yield* this.drop(p,[cost],{message:p.name+' 发动【镜镜】弃置一张牌'});
+        if (!p.alive || this.winner || !target.alive || this.hasMirror(target) || protectedByRest(p,target)) return;
+        target.mirror=true;
+        yield this.event(target.name+' 获得“镜”标记',target,null,{kind:'status',label:skill});
         return;
       }
       if (['魅惑','心脏','消极','瞭望','狂死','夺刀','书室','自陨','寻医','藏孤'].includes(skill)) {
@@ -1984,8 +1982,8 @@ const ZhuLu = (() => {
       yield* this.drawCards(p,3);
       const pool=[...p.hand,...p.gear];
       if (!pool.length) return;
-      const costs = pool.length<=2 ? pool : yield* this.chooseMany(p,'爆笑','弃置两张牌，可选手牌和装备牌。',pool,2,
-        pool.slice().sort(byCost(this,p)).slice(0,2));
+      const costs = pool.length===1 ? pool : yield* this.chooseMany(p,'爆笑','弃置一张牌，可选手牌和装备牌。',pool,1,
+        pool.slice().sort(byCost(this,p)).slice(0,1));
       yield* this.drop(p,costs,{message:`${p.name}因爆笑弃置 ${costs.length} 张牌`});
     }
 
@@ -4156,10 +4154,6 @@ const ZhuLu = (() => {
       if (shattered && !this.winner) {
         const owner=this.living.find(t=>t.skills.includes('镜世'));
         if (owner) yield* this.drawCards(owner,1,'镜世');
-      }
-      if (n>0 && p.alive && !this.winner && p.skills.includes('镜镜') && source?.alive && !source.resting && !this.hasMirror(source)) {
-        source.mirror=true;
-        yield this.event(`${p.name} 发动【镜镜】，${source.name}获得一枚「镜」`,source,null,{kind:'status',label:'镜'});
       }
       if (n>0 && p.alive && !this.winner && element==='火' && p.skills.includes('书室')) yield* this.burnBooks(p);
       if (n>0 && p.alive && source?.alive && source!==p && !this.winner && options.slash &&
@@ -6359,7 +6353,7 @@ const ZhuLu = (() => {
       p.hand.some(c=>g.asDodge(p,c) || c.name==='闪' || g.canSelfRescue(p,c));
   }
 
-  function tokoDiscard(g,p,options) {
+  function tokoDiscard(g,p,options,count) {
     const keep=c=>{
       if (!p.hand.includes(c)) return value(g,p,c);
       const name=g.playName(p,c);
@@ -6369,7 +6363,7 @@ const ZhuLu = (() => {
       return value(g,p,c);
     };
     const costs=new Map(options.map(c=>[c,keep(c)]));
-    return options.slice().sort((a,b)=>costs.get(a)-costs.get(b)).slice(0,2);
+    return options.slice().sort((a,b)=>costs.get(a)-costs.get(b)).slice(0,count);
   }
 
   // Only take on 残生 when the next play can exploit the bonus, or a teammate needs urgent help.
@@ -6429,11 +6423,39 @@ const ZhuLu = (() => {
     return p.hp-damage>=3;
   }
 
+  // Consider surplus cards after normal plays. Keep rescue, defense, counters and loaded equipment.
+  function mirrorCost(g,p) {
+    const pool=[...p.hand,...p.gear].filter(c=>{
+      if (['毒','药','闪','驳令','酒'].includes(c.name)) return false;
+      if (p.gear.includes(c)) return loss(g,p,p,c)<=0;
+      return value(g,p,c)<=3;
+    });
+    return cheap(g,p,pool) || null;
+  }
+  function mirrorMove(g,p) {
+    const targets=g.skillTargets(p,'镜镜');
+    if (!targets.length) return null;
+    const cost=mirrorCost(g,p);
+    if (!cost) return null;
+    const spare=p.hand.length+p.gear.length>1;
+    const overflow=p.hand.length>g.handLimit(p);
+    const cheapLoss=p.gear.includes(cost) || value(g,p,cost)<=0;
+    const ready=p.reflectionRound!==g.round && spare;
+    if (targets.includes(p) && (ready || p.hp<=2 || overflow || cheapLoss ||
+        g.living.some(t=>t!==p && g.hasMirror(t) && threat(g,p,t)>0 && g.distance(p,t)>1)))
+      return {skill:'镜镜',target:p};
+    const allies=targets.filter(t=>t!==p && threat(g,p,t)<0 && !t.faceDown &&
+      ((ready && (t.hp<=2 || t===g.lord)) || ((overflow || cheapLoss) && t.hand.length>0)));
+    const score=t=>Number(t===g.lord)*3-t.hp+Math.min(t.hand.length,3);
+    const target=allies.sort((a,b)=>score(b)-score(a))[0];
+    return target ? {skill:'镜镜',target} : null;
+  }
+
   function bot(g, request) {
     const { p, type, other } = request;
     let {options}=request;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
-    if (type==='multi' && request.title==='爆笑' && p.skills.includes('花童')) return tokoDiscard(g,p,options);
+    if (type==='multi' && request.title==='爆笑' && p.skills.includes('花童')) return tokoDiscard(g,p,options,request.count);
     if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
@@ -6532,12 +6554,10 @@ const ZhuLu = (() => {
         if (g.skillTargets(p,skill).length && doorPlan(g,p)) return {skill,target:p};
         continue;
       }
-      if (skill==='消极' || skill==='炸弹') continue;
+      if (skill==='消极' || skill==='炸弹' || skill==='镜镜') continue;
       if (phaseSkills.includes(skill)) {
         if (!g.skillTargets(p,skill).length) continue;
-        if (skill==='护兄') {
-          if (value(g,p,cheap(g,p,[...p.hand,...p.gear]))>=9) continue;
-        } else if (skill==='蓝波') {
+        if (skill==='蓝波') {
           if (p.rumbleCount===2) continue; // Evaluate against the actual next play below.
           const cost=rumbleChoice(g,p,[...p.hand,...p.gear.filter(c=>!virtualCopy(c))]);
           if (cost.name!=='毒' && value(g,p,cost)>=6) continue;
@@ -6922,6 +6942,10 @@ const ZhuLu = (() => {
           g.spearPartners(p,card,t,mode).some(c=>pool.includes(c)));
         if (target) return {card,targets:[target],mode};
       }
+    }
+    if (!best && p.skills.includes('镜镜')) {
+      const move=mirrorMove(g,p);
+      if (move) return move;
     }
     if (!best && deferredSkill) return deferredSkill;
     if (!best && p.skills.includes('魅惑')) {

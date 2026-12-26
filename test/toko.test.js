@@ -64,7 +64,7 @@ test('花童只放宽梅花手牌的距离与次数，存牌、重复延时锦�
   assert.ok(g.plan(p,steal).reason);
 });
 
-test('南子的爆笑与康家共用出牌阶段时机，摸三弃二，额外出牌阶段不刷新',()=>{
+test('南子的爆笑与康家共用出牌阶段时机，摸三弃一，额外出牌阶段不刷新',()=>{
   const [g,p,q]=setup();
   assert.deepEqual(p.tags,['和之国','SMILE','人类']);
   g.active=q;
@@ -75,10 +75,11 @@ test('南子的爆笑与康家共用出牌阶段时机，摸三弃二，额外�
   run(g.activate(p,'爆笑',p),req=>{
     assert.equal(p.hp,3);
     assert.equal(p.hand.length,3);
-    assert.equal(req.count,2);
-    return [armor,p.hand[0]];
+    assert.equal(req.count,1);
+    assert.ok(req.options.includes(armor));
+    return [armor];
   });
-  assert.deepEqual([p.hp,p.hand.length,p.gear.length],[3,2,0]);
+  assert.deepEqual([p.hp,p.hand.length,p.gear.length],[3,3,0]);
   g.extraPlay=true;
   assert.deepEqual(g.skillTargets(p,'爆笑'),[]);
   g.resetTurn();
@@ -118,8 +119,10 @@ test('南子尚有出杀次数时，爆笑优先保留梅花杀和桃',()=>{
   const normal=card('攻','♠'),club=card('攻'),heal=card('药'),bad=card('折戟');
   p.hand=[normal,club,heal];
   p.gear=[bad];
-  const costs=bot(g,{type:'multi',title:'爆笑',p,options:[...p.hand,bad],count:2});
-  assert.deepEqual(costs,[bad,normal]);
+  const costs=options=>bot(g,{type:'multi',title:'爆笑',p,options,count:1});
+  assert.deepEqual(costs([...p.hand,bad]),[bad]);
+  p.gear=[];
+  assert.deepEqual(costs(p.hand),[normal]);
 });
 
 test('花童人机先用梅花酒杀，再用其他酒杀，不重复叠酒',()=>{

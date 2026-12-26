@@ -3,7 +3,6 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,bot,limit,skills}=require('../src/js/game');
 const {haki,previewPacks}=require('../src/js/hero-profiles');
-const {tierFor}=require('../src/js/hero-history');
 const name='猫蝮蛇【月狮】';
 const card=(name='闪',suit='♠')=>({name,suit,rank:'7'});
 function setup(role='忠') {
@@ -31,14 +30,13 @@ function laugh(g,p,draw=false) {
   });
 }
 
-test('猫蝮蛇基础体力为四，五榜待评，船长加一点体力',()=>{
+test('猫蝮蛇基础体力为四，船长加一点体力',()=>{
   const [,p]=setup();
   assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],
     ['生命游行','黑夜之王','男','民','史诗','斩',4,4]);
   assert.deepEqual(p.tags,['佐乌','毛茸茸公国','赤鞘九侠','毛皮族']);
   assert.equal(haki[name],'见武');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
-  for (const role of ['all','主','忠','反','内']) assert.equal(tierFor(name,role),'待评');
   assert.deepEqual(p.skills,['猫笑','月狮']);
   assert.deepEqual(p.derived,['月神','月力']);
   assert.match(skills.猫笑,/出牌阶段每回合限一次/);
