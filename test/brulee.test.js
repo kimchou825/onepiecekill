@@ -255,16 +255,26 @@ test('赎女反射后，被保护者不回血也不收牌，其份额留给发�
   assert.equal(g.ransomDue,true);
 });
 
-test('反射大佛只豁免有镜者，发动者的判定效果仍然有效',()=>{
-  const g=table(),[b,p,q]=g.players;
-  p.mirror=q.mirror=false;
-  p.skills=['大佛'];
-  b.hand=[card(),card()]; q.hand=[card()];
-  resolve(g.offerBuddha(p),r=>r.options?.[0]);
-  assert.ok(g.matchesBuddha(p,card()));
-  assert.ok(!g.blockedHand(b,b.hand[0]));
-  assert.ok(g.blockedHand(q,q.hand[0]));
-});
+for (const count of [8,2]) {
+  test(`大佛不指定目标，场上剩 ${count} 人时也不触发反射`,()=>{
+    const g=table(),[b,p,q]=g.players;
+    for (const t of g.players.slice(count)) t.alive=false;
+    p.skills=['大佛'];
+    q.mirror=false;
+    g.pile.push({...card(),rank:'J'});
+    b.hand=[card(),{...card(),suit:'♠',rank:'J'},{...card(),suit:'♦',rank:'4'}];
+    const asks=resolve(g.offerBuddha(p));
+    assert.equal(prompts(asks).length,0);
+    assert.notEqual(b.exemptRound,g.round);
+    assert.notEqual(b.redirectRound,g.round);
+    assert.deepEqual(b.hand.map(c=>g.blockedHand(b,c)),[true,true,false]);
+    assert.ok(g.matchesBuddha(p,card()));
+    if (q.alive) {
+      q.hand=[card()];
+      assert.ok(g.blockedHand(q,q.hand[0]));
+    }
+  });
+}
 
 test('人机愿意保护自己免受群攻，且不会向静组外的布蕾泄露暗牌名',()=>{
   const g=table(),[b,p,q,r]=g.players;

@@ -925,11 +925,8 @@ const ZhuLu = (() => {
       const c = yield* this.judge(p,'大佛');
       if (!c) return;
       // A second play phase can add a seal. A single use still triggers only once.
-      const targets=this.skillRecipients(p).filter(t=>t!==p);
-      const original=targets[0];
-      const exempt=yield* this.reflected(p,'大佛',targets);
-      if (targets[0]!==original) exempt.push(original);
-      exempt.push(...this.living.filter(t=>t!==p && t.resting));
+      // 【大佛】限制手牌，不指定角色，不能触发【反射】。
+      const exempt=this.living.filter(t=>t!==p && t.resting);
       this.buddhaSeals.push({suit:this.suit(p,c),rank:c.rank,hidden:this.isHidden(c),exempt});
     }
     matchesBuddha(p,c) {
