@@ -335,7 +335,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'蒙奇·D·路飞', alias:'草帽小子', portrait:'assets/generals/luffy.jpg',
-    pack:'兄弟团圆', faction:'贼', baseHp:4, gender:'男',
+    pack:'兄弟团圆', faction:'贼', baseHp:3, gender:'男',
     tags:['草帽一伙','超新星','人类','能力者'], ability:'打', rarity:'稀有',
     skills:['橡胶','乱打','草帽']
   });
@@ -411,7 +411,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'加洛特【月狮】', alias:'王之鸟', portrait:'assets/generals/carrot_sulong.jpg',
-    pack:'生命游行', faction:'民', baseHp:3, gender:'女',
+    pack:'生命游行', faction:'民', baseHp:4, gender:'女',
     tags:['佐乌','毛茸茸公国','火枪队','毛皮族'], ability:'特', rarity:'稀有',
     skills:['瞭望','电气','月狮'], derived:['月神','月力']
   });

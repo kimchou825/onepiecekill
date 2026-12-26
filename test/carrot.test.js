@@ -31,9 +31,11 @@ function transformed() {
   return [g,...g.players];
 }
 
-test('加洛特沿用生命游行预告资料，月狮判红可下回合再试，判黑只变身一次',()=>{
+test('加洛特基础四体力、船长五体力，月狮判红可下回合再试，判黑只变身一次',()=>{
+  const [,ordinary]=setup();
+  assert.deepEqual([ordinary.hp,ordinary.max],[4,4]);
   const [g,p]=setup('主');
-  assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','王之鸟','女','民','稀有','特',4,4]);
+  assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','王之鸟','女','民','稀有','特',5,5]);
   assert.deepEqual(p.tags,['佐乌','毛茸茸公国','火枪队','毛皮族']);
   assert.deepEqual(p.derived,['月神','月力']);
   assert.equal(haki[name],'');
@@ -50,10 +52,10 @@ test('加洛特沿用生命游行预告资料，月狮判红可下回合再试�
   start();
   assert.deepEqual(p.skills,['瞭望','电气','月狮']);
   start();
-  assert.deepEqual([p.hp,p.max,p.skills],[5,5,['瞭望','电气','月神','月力']]);
+  assert.deepEqual([p.hp,p.max,p.skills],[6,6,['瞭望','电气','月神','月力']]);
   assert.deepEqual(generals.find(h=>h.name===name).skills,['瞭望','电气','月狮']);
   run(g.turn(p),r=>{assert.notEqual(r.title,'月狮');return r.type==='discard' ? p.hand.slice(0,r.count) : null;});
-  assert.equal(p.max,5);
+  assert.equal(p.max,6);
 });
 
 test('瞭望按当前位置私看恰好体力值张，不改变手牌，额外出牌阶段不刷新',()=>{
@@ -177,8 +179,8 @@ test('月神没有可选目标及没有杀都加疲，第三次先结算杀，�
   g.pile.push(card('攻'));
   run(g.activate(p,'月神',p),r=>{
     if (r.type==='multi') return [q];
-    if (r.cue?.kind==='attack') assert.deepEqual([p.fatigue,p.faceDown,p.hp],[2,false,4]);
-    if (r.cue?.flip) assert.deepEqual([p.fatigue,p.faceDown,p.hp,q.hp],[3,true,3,3]);
+    if (r.cue?.kind==='attack') assert.deepEqual([p.fatigue,p.faceDown,p.hp],[2,false,5]);
+    if (r.cue?.flip) assert.deepEqual([p.fatigue,p.faceDown,p.hp,q.hp],[3,true,4,3]);
   });
   assert.deepEqual(p.skills,['瞭望','电气']);
   assert.equal(p.faceDown,true);

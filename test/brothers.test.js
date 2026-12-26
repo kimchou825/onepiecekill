@@ -37,16 +37,17 @@ test('兄弟团圆三连立绘从左到右为艾斯、萨博、路飞',()=>{
   ]);
 });
 
-test('兄弟团圆路飞和五档路飞可分别选用，普通身份四血，船长五血',()=>{
+test('兄弟团圆路飞和五档路飞可分别选用，普通版三体力，船长四体力',()=>{
   const [,p]=table('忠');
   assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.ability,p.rarity,p.hp,p.max],
-    [name,'兄弟团圆','草帽小子','贼','打','稀有',4,4]);
+    [name,'兄弟团圆','草帽小子','贼','打','稀有',3,3]);
   assert.deepEqual(p.tags,['草帽一伙','超新星','人类','能力者']);
   assert.deepEqual(p.skills,['橡胶','乱打','草帽']);
   const gear5=generals.find(h=>h.name===name+'【五档】');
   assert.ok(gear5.skills.includes('笑颜'));
   assert.notEqual(p.portrait,gear5.portrait);
-  assert.equal(table()[1].hp,5);
+  const [,lord]=table();
+  assert.deepEqual([lord.hp,lord.max],[4,4]);
 });
 
 test('橡胶仅解除用牌距离，保留其他目标限制与出杀次数',()=>{
@@ -89,7 +90,7 @@ test('草帽仅船长生效，两个方向每回合各一次，其他草帽成�
   };
   q.hp=r.hp=1;
   run(g.damage(q,s),accept);
-  assert.deepEqual([p.hp,q.hp],[4,1]);
+  assert.deepEqual([p.hp,q.hp],[p.max-1,1]);
   run(g.damage(r,s),accept);
   assert.ok(!r.alive);
   r.alive=true;
@@ -124,7 +125,8 @@ test('橡胶每名打属性来源只检查首次，回合重置，回收实体�
   const play=(from,claim)=>{
     const c=card('炎攻');
     from.hand=[c];
-    const before=p.hp;
+    // 每次只测试本次受伤和收牌，保留同一回合的触发记录。
+    p.hp=p.max;
     run(g.play(from,c,[p]),req=>{
       if (req.title!=='橡胶') return null;
       if (req.options[0]==='发动') {
@@ -133,7 +135,7 @@ test('橡胶每名打属性来源只检查首次，回合重置，回收实体�
       }
       return req.options.find(t=>t.name==='闪');
     });
-    assert.equal(p.hp,before-1);
+    assert.equal(p.hp,p.max-1);
     assert.equal(p.hand.includes(c),!g.discard.includes(c));
     return p.hand.includes(c);
   };
@@ -143,7 +145,6 @@ test('橡胶每名打属性来源只检查首次，回合重置，回收实体�
   assert.equal(play(r,true),true);
   assert.equal(prompts,2);
   g.resetTurn();
-  p.hp=p.max;
   assert.equal(play(q,true),true);
   assert.equal(prompts,3);
   assert.equal(p.hp,p.max-1);
