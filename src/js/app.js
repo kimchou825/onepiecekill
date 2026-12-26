@@ -1028,10 +1028,13 @@
       return `<span class="haki-seal" role="img" aria-label="${type.name}霸气" title="${type.name}霸气">${icon(type.symbol)}${mark}</span>`;
     }).join('')}</span>`;
   }
-  function heroHeader(h,library=false,derived=false) {
+  function missingArt() {
+    return `<small class="missing-art">${icon('crest')}立绘暂无</small>`;
+  }
+  function heroHeader(h,library=false,{derived=false,placeholder=false}={}) {
     const badges=hakiBadges(h.name);
     return `<header class="hero-title ${faction[h.faction]}">
-      ${portraitButton(h)}
+      ${portraitButton(h) || (placeholder ? `<div class="portrait-slot">${missingArt()}</div>` : '')}
       <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击角色选用</small>' : ''}
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
@@ -1059,7 +1062,7 @@
       : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
     return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" ${attrs}>
       ${h.portrait ? `<img src="${portraitSrc(h)}" alt="" draggable="false" loading="lazy">` : ''}
-      ${h.preview && !h.portrait ? `<small class="missing-art">${icon('crest')}立绘暂无</small>` : ''}
+      ${h.preview && !h.portrait ? missingArt() : ''}
       <i>${h.faction}</i>${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${titleWidth}">${title}</span>
       ${rank ? `<strong class="draft-tier" data-tier="${rank}" title="${hint}">${rank}</strong>` : ''}
@@ -2597,27 +2600,20 @@
   }
 
   function showHeroStack(owner,derived) {
-    const title=owner.pack+' · 即将推出';
     const card=h=>`
-      <article class="stack-card ${faction[h.faction]}" aria-label="${h.name}">
-        ${h.portrait ? '' : `<div class="stack-art">${icon('crest')}<span>立绘暂无</span></div>`}
+      <article class="stack-card preview-detail ${faction[h.faction]}" aria-label="${h.name}">
         <div class="stack-text">
-          ${heroHeader(h,true,h===derived)}
-          <footer>${h===owner ? '暂未开放对局选用' : owner.name+'的衍生角色'}</footer>
+          ${heroHeader(h,true,{derived:h===derived,placeholder:true})}
+          <p>${h===owner ? '暂未开放对局选用。' : owner.name+'的衍生角色。'}</p>
         </div>
         <span class="stack-edge" aria-hidden="true">${h.name}</span>
       </article>`;
-    modal(title,`
-      <section class="preview-detail hero-stack" tabindex="0" aria-label="角色牌，左右滑动或按方向键切换">
-        <div class="stack-deck">${card(owner)}${card(derived)}</div>
-        <div class="stack-nav">
-          <button aria-label="上一张角色牌">${icon('chevron')}</button>
-          <span aria-live="polite"></span>
-          <button aria-label="下一张角色牌">${icon('chevron')}</button>
-        </div>
+    modal(owner.name+'与'+derived.name,`
+      <section class="hero-stack" tabindex="0" aria-live="polite" aria-label="左右滑动或按方向键切换角色牌，点击空白处或按 Esc 关闭">
+        ${card(owner)}${card(derived)}
       </section>`);
-    const stack=panel.querySelector('.hero-stack'), deck=stack.querySelector('.stack-deck');
-    const cards=[...deck.children];
+    const stack=panel.querySelector('.hero-stack');
+    const cards=[...stack.children];
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
     let front=cards[0], back=cards[1], drag;
     function finishSlide() {
@@ -2629,9 +2625,6 @@
         card.setAttribute('aria-hidden',card!==front);
         card.querySelectorAll('button').forEach(button=>button.disabled=card!==front);
       }
-      const first=front===cards[0];
-      $('dialog-name').textContent=first ? title : owner.name+' · 衍生角色';
-      stack.querySelector('.stack-nav span').textContent=(first?'1':'2')+' / 2　左右滑动切换';
     }
     function slide(sign) {
       finishSlide();
@@ -2648,18 +2641,19 @@
         {transform:away,zIndex:1,offset:.49},{transform:rear,zIndex:1}],timing);
       front.animate([{transform:rear},{transform:'none'}],timing);
     }
-    deck.onpointerdown=e=>{
+    stack.onpointerdown=e=>{
       if (!e.isPrimary || e.button!==0 || e.target.closest('button')) return;
       finishSlide();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,edge:back.contains(e.target)};
-      deck.setPointerCapture(e.pointerId);
+      stack.setPointerCapture(e.pointerId);
     };
-    deck.onpointermove=e=>{
+    stack.onpointermove=e=>{
       if (drag?.id!==e.pointerId) return;
       const dx=e.clientX-drag.x;
+      stack.classList.toggle('swiping',Math.abs(dx)>16);
       front.style.transform=Math.abs(dx)>5 ? `translateX(${dx}px) rotate(${dx/30}deg)` : '';
     };
-    deck.onpointerup=e=>{
+    stack.onpointerup=e=>{
       if (drag?.id!==e.pointerId) return;
       const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
       const swipe=Math.abs(dx)>Math.max(28,Math.abs(dy),front.offsetWidth*.12);
@@ -2667,10 +2661,10 @@
       else front.style.transform='';
       drag=null;
     };
-    deck.onlostpointercapture=e=>{
+    stack.onlostpointercapture=e=>{
+      stack.classList.remove('swiping');
       if (drag?.id===e.pointerId) { front.style.transform=''; drag=null; }
     };
-    stack.querySelectorAll('.stack-nav button').forEach((btn,i)=>btn.onclick=()=>slide(i ? -1 : 1));
     stack.onkeydown=e=>{
       if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
       e.preventDefault();
