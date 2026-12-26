@@ -46,6 +46,23 @@ test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选
     {name:'僵尸',faction:'贼',baseHp:4,ability:'特',tags:['僵尸']});
 });
 
+test('噩梦降临预告卡文迪许，白马仅在其详情中作为衍生角色展示',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks,derivedHeroes,haki}=require('../src/js/hero-profiles');
+  const pack=previewPacks.find(p=>p.name==='噩梦降临');
+  const owner=pack.heroes.find(h=>h.name==='卡文迪许');
+  const [hakuba]=derivedHeroes['卡文迪许'];
+  assert.ok(!generals.some(h=>['卡文迪许','白马'].includes(h.name)));
+  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name==='白马')));
+  assert.equal(hakuba.name,'白马');
+  assert.deepEqual([owner.alias,owner.baseHp],['海贼贵公子',3]);
+  assert.deepEqual([hakuba.alias,hakuba.baseHp],['隆美尔的镰鼬',4]);
+  for (const h of [owner,hakuba]) {
+    assert.deepEqual([h.faction,h.gender,h.ability,haki[h.name]],['贼','男','斩','见武']);
+    assert.deepEqual(h.tags,['德雷斯罗萨','俊美海贼团','超新星','草帽大船团','人类']);
+  }
+});
+
 test('每个可选、预告和衍生角色都按版本登记霸气，未确认的留空',()=>{
   const {generals}=require('../src/js/game');
   const {haki,previewPacks,derivedHeroes}=require('../src/js/hero-profiles');

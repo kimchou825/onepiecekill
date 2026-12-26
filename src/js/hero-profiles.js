@@ -19,6 +19,8 @@ const HeroProfiles = (() => {
     '犬岚【月狮】':'见武', '猫蝮蛇【月狮】':'见武',
 
     '杰伊戈路西亚·萨坦圣':'见霸', '安普里奥·伊万科夫':'', '哗哗【MMA】':'', '噩梦路飞':'霸', '月光·莫利亚':'', '僵尸':'',
+    // 《生命卡》0849 将两个人格记在同一张卡上，图鉴共用其霸气资料。
+    '卡文迪许':'见武', '白马':'见武',
 
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
@@ -31,6 +33,10 @@ const HeroProfiles = (() => {
     '斯库亚德':'', '蒙奇·D·卡普':'见武霸', '卡利·达旦':'',
 
     '荒牧':'见武', '宾兹':'', '巴伦大男爵&莉莉康乃馨':''
+  };
+
+  const cavendish = {
+    faction:'贼', gender:'男', ability:'斩', tags:['德雷斯罗萨','俊美海贼团','超新星','草帽大船团','人类']
   };
 
   // A partially released pack lists its playable heroes first, then its previews.
@@ -48,7 +54,8 @@ const HeroProfiles = (() => {
       {name:'噩梦路飞', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
       {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
-        tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']}
+        tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
+      {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish']}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
       {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',
@@ -64,6 +71,9 @@ const HeroProfiles = (() => {
   const derivedHeroes = {
     '月光·莫利亚': [
       {name:'僵尸', faction:'贼', baseHp:4, ability:'特', tags:['僵尸']}
+    ],
+    '卡文迪许': [
+      {...cavendish, name:'白马', alias:'隆美尔的镰鼬', baseHp:4}
     ]
   };
 
