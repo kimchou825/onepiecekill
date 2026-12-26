@@ -219,7 +219,7 @@
 
 ## 乙姬
 
-慈爱之母 · 女 · 稀有 · 人鱼 / 龙宫王国 · [查看插画](../../assets/generals/otohime.jpg)
+慈爱之母 · 女 · 稀有 · 人鱼 / 龙宫王国 / 鱼人岛 · [查看插画](../../assets/generals/otohime.jpg)
 
 ### 感化
 

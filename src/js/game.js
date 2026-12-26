@@ -208,7 +208,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'乙姬', alias:'慈爱之母', portrait:'assets/generals/otohime.jpg',
     pack:'燃烧生命', faction:'民', baseHp:3, gender:'女',
-    tags:['人鱼','龙宫王国'], ability:'知', rarity:'稀有', skills:['感化','共处','遇害']
+    tags:['人鱼','龙宫王国','鱼人岛'], ability:'知', rarity:'稀有', skills:['感化','共处','遇害']
   });
   generals.push({
     name:'蒙布朗·诺兰度', alias:'大话王', portrait:'assets/generals/noland.jpg', highPortrait:true,

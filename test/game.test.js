@@ -3758,6 +3758,7 @@ test('共处只适用于指定自己的基本牌或非延时锦囊，闪电仍�
   const g=otohimeGame(), [p,q]=g.players;
   assert.equal(p.name,'乙姬');
   assert.equal(p.max,3);
+  assert.deepEqual(p.tags,['人鱼','龙宫王国','鱼人岛']);
   assert.deepEqual(p.skills,['感化','共处','遇害']);
   assert.equal(require('../src/js/game').skills.共处,'当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。');
   const lightning=card('落雷');
