@@ -5963,21 +5963,16 @@ const ZhuLu = (() => {
     return options.slice().sort((a,b)=>score(a)-score(b))[0];
   }
   function catLaughPlan(g,p) {
-    // Keep usable Slashes, range equipment and rescue cards. Do not inspect the draw pile.
-    const enemies=g.living.filter(t=>t!==p && threat(g,p,t)>0);
-    const slashes=playable(p).filter(c=>attack(c) && !g.blockedHand(p,c) &&
-      enemies.some(t=>g.inAttackRange(p,t) && g.canTarget(p,t,c.name) && !immuneToHit(g,p,t,attack(c),c.name)));
-    const costs=[...p.hand,...p.gear].filter(c=>!slashes.includes(c) && !g.handPoison(p,c) &&
-      !['药','木牛流马'].includes(c.name) && !(p.gear.includes(c) && ['武器','进攻船'].includes(cards[c.name].slot)))
+    // Check all Slashes by their current name, even when out of range or over quota.
+    const slashes=playable(p).filter(c=>cards[g.playName(p,c)].attack);
+    if (slashes.length && !p.skills.includes('月神')) return null;
+    // Preserve a Dodge, rescue cards and useful equipment when cycling two cards for one.
+    const dodge=p.hand.find(c=>c.name==='闪');
+    const costs=[...p.hand,...p.gear].filter(c=>c!==dodge && !slashes.includes(c) &&
+      !['药','毒','木牛流马'].includes(c.name) && (!p.gear.includes(c) || loss(g,p,p,c)<=0))
       .sort(byCost(g,p)).slice(0,2);
     if (costs.length<2 || costs.reduce((sum,c)=>sum+value(g,p,c),0)>8) return null;
-    if (slashes.length && g.attacks+slashes.length>limit(p)) return costs;
-    if (ignoresSlashArmor(p)) return null;
-    const moon=p.skills.includes('月神') && !g.moonUsed && (p.fatigue<2 || p.hp>1);
-    const guarded=enemies.some(t=>g.visibleGears(t,'防具',p).some(c=>
-      ['八卦阵','仁王盾','藤甲'].includes(c.name) && (moon || (g.inAttackRange(p,t) &&
-        slashes.some(s=>c.name==='八卦阵' || blocksSlash(c.name,s.name,g.suit(p,s)))))));
-    return guarded ? costs : null;
+    return costs;
   }
 
   function doorPlan(g,p) {
@@ -6458,7 +6453,15 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill==='猫笑') {
-        if (g.skillTargets(p,skill).length && catLaughPlan(g,p)) return {skill,target:p};
+        if (g.skillTargets(p,skill).length && catLaughPlan(g,p)) {
+          // Pair with 月神 before it reveals cards. Otherwise play useful cards first.
+          if (p.skills.includes('月神') && !g.moonUsed && !ignoresSlashArmor(p) &&
+              g.living.some(t=>threat(g,p,t)>0 && g.canTarget(p,t,'攻') &&
+                g.visibleGears(t,'防具',p).some(c=>['八卦阵','仁王盾','藤甲'].includes(c.name)))) {
+            return {skill,target:p};
+          }
+          deferredSkill={skill,target:p};
+        }
         continue;
       }
       if (skill==='求药') {

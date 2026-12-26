@@ -142,13 +142,93 @@ test('猫笑弃毒阵亡时停止结算',()=>{
   assert.deepEqual([p.alive,p.catLaugh,p.hand.length],[false,false,0]);
 });
 
-test('猫笑人机保留可用的杀和救命牌，不提前查看牌堆',()=>{
+test('未获得或已经失去月神时，只要有杀就不发动猫笑，手动仍可发动',()=>{
+  for (const kind of ['攻','炎攻','雷攻','刺攻']) {
+    for (const moonState of ['未觉醒','已失去']) {
+      const [g,p,q]=setup('反');
+      q.support=5;
+      q.gear=[card('八卦阵')];
+      if (moonState==='已失去') {
+        p.skills=['猫笑'];
+        p.fatigue=3;
+        g.attacks=1;
+      }
+      p.hand=[card(kind),card('拆营'),card('夺粮')];
+      assert.notEqual(bot(g,{type:'play',p})?.skill,'猫笑');
+      const request=g.activate(p,'猫笑',p).next().value;
+      assert.equal(request.type,'multi');
+      assert.equal(bot(g,request),null);
+      laugh(g,p,true);
+      assert.ok(p.catLaugh);
+    }
+  }
+});
+
+test('猫笑按实际牌名检查木牛存牌和视为杀的手牌，不受次数或有无目标影响',()=>{
+  for (const kind of ['木牛流马','羽槛','桃变杀']) {
+    const [g,p,q]=setup('反');
+    p.hand=[card('拆营'),card('夺粮')];
+    if (kind==='木牛流马') {
+      p.gear=[card('木牛流马')];
+      p.cargo=[card('刺攻')];
+    } else if (kind==='羽槛') {
+      q.skills=['羽槛'];
+      p.hand.push(card('连营'));
+    } else {
+      g.peachesChanged=true;
+      p.hand.push(card('药'));
+    }
+    g.attacks=1;
+    for (const t of g.players.slice(1)) t.resting=true;
+    assert.notEqual(bot(g,{p,type:'play'})?.skill,'猫笑');
+    assert.equal(bot(g,g.activate(p,'猫笑',p).next().value),null);
+  }
+});
+
+test('没有杀和月神时，人机用闲牌发动猫笑，保留闪、桃和防具',()=>{
+  const [g,p]=setup('反');
+  p.hand=['闪','药','拆营','夺粮'].map(n=>card(n));
+  p.gear=[card('仁王盾')];
+  g.pile.push(card('攻'));
+  const action=bot(g,{p,type:'play'});
+  assert.equal(action.skill,'猫笑');
+  run(g.activate(p,'猫笑',p),r=>bot(g,r));
+  assert.deepEqual(p.hand.map(c=>c.name),['闪','药','攻']);
+  assert.equal(p.gear[0].name,'仁王盾');
+  assert.equal(p.catLaugh,true);
+});
+
+test('没有杀时猫笑人机先用有价值的牌，代价不足时不拆最后一张闪',()=>{
+  const [g,p]=setup('反');
+  p.hand=[card('整军'),card('拆营'),card('夺粮')];
+  assert.equal(bot(g,{p,type:'play'}).card.name,'整军');
+  p.hand=[card('闪'),card('药'),card('毒'),card('拆营')];
+  assert.equal(bot(g,g.activate(p,'猫笑',p).next().value),null);
+});
+
+test('有月神时人机可带杀发动猫笑，先破防再翻牌，保留杀和救命牌',()=>{
   const [g,p,q]=setup('反');
   q.support=5;
+  q.gear=[card('仁王盾')];
+  p.skills=['猫笑','月神','月力'];
   p.hand=['攻','雷攻','药','拆营','夺粮'].map(n=>card(n));
   const action=bot(g,{p,type:'play'});
   assert.equal(action.skill,'猫笑');
   run(g.activate(p,action.skill,action.target),r=>bot(g,r));
   assert.deepEqual(p.hand.map(c=>c.name),['攻','雷攻','药','闪']);
   assert.equal(p.catLaugh,true);
+  assert.equal(bot(g,{type:'play',p}).skill,'月神');
+});
+
+test('月神本回合已发动仍算拥有，猫笑人机能在次数用完后继续出杀',()=>{
+  const [g,p,q]=setup('反');
+  q.support=5;
+  p.skills=['猫笑','月神','月力'];
+  p.hand=['攻','拆营','夺粮'].map(n=>card(n));
+  g.attacks=1;
+  g.moonUsed=true;
+  const action=bot(g,{p,type:'play'});
+  assert.equal(action.skill,'猫笑');
+  run(g.activate(p,action.skill,action.target),r=>bot(g,r));
+  assert.equal(bot(g,{p,type:'play'}).card.name,'攻');
 });
