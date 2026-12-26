@@ -124,7 +124,7 @@ test('狂死只选范围内合法目标，先交牌再出杀，可用收到的�
   assert.equal(q.hand.length,1);
 });
 
-test('狂死出杀后仍能交装备和手牌分别替别人出闪，不能替自己或响应不可响应的杀',()=>{
+test('狂死出杀后仍能交装备和手牌让别人视为使用闪，不能替自己或响应不可响应的杀',()=>{
   const [g,p,q,t]=awakened();
   const armor=card('白银狮子'),other=card();
   p.hand=[other,card()];
@@ -143,7 +143,26 @@ test('狂死出杀后仍能交装备和手牌分别替别人出闪，不能替�
   p.hand=[card()];
   run(g.strike(q,t,'攻',1,card(),true,true),()=>assert.fail('不可响应'));
   assert.equal(t.hp,3);
-  assert.equal(run(g.reply(p,'闪','',q),()=>assert.fail('不能自助')),false);
+  assert.equal(run(g.reply(p,'闪','',q,{useDodge:true}),()=>assert.fail('不能自助')),false);
+});
+
+test('狂死可放弃让原目标自行使用闪，万箭齐发要求打出闪时不询问',()=>{
+  const [g,p,q,t]=awakened();
+  const gift=card('整军');
+  p.hand=[gift];
+  t.hand=[card('闪')];
+  const prompts=[];
+  run(g.strike(q,t,'雷攻',1,card('雷攻')),s=>{
+    prompts.push(s.title || s.need);
+    if (s.title==='狂死') return null;
+    assert.equal(s.p,t);
+    assert.equal(s.useDodge,true);
+    return s.options[0];
+  });
+  assert.deepEqual(prompts,['狂死','闪']);
+  assert.deepEqual([t.hp,t.hand],[4,[]]);
+  run(g.mass(q,'箭雨',[],[t]),()=>assert.fail('万箭齐发不触发狂死'));
+  assert.deepEqual([t.hp,t.hand,p.hand],[3,[],[gift]]);
 });
 
 test('狂死郎阵亡亮内奸，击杀反贼改弃三张，仍按真实身份算分',()=>{

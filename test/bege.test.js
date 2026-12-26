@@ -317,6 +317,7 @@ test('坦克可令幽灵、濒死时的不屈、死亡时的灵魂失效，结�
 test('匪帮仅船长且有其他同团角色时转火，每多一名存活成员容量加一',()=>{
   for (const role of ['主','忠']) {
     const [g,p,q,r,s]=setup(role);
+    assert.deepEqual(p.tags,['火焰坦克海贼团','BIG MOM海贼团旗下','人类','超新星','能力者']);
     const initial=role==='主'?3:2;
     assert.equal(g.fortressLimit(p),initial);
     q.gear=[card('藤甲')];

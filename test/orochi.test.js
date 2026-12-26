@@ -175,6 +175,27 @@ test('八卦阵判红应对杀时视为使用闪，仍可能被八岐判无效�
   }
 });
 
+test('护航代用的闪被代用者的八岐判无效，受保护角色仍可自己使用闪',()=>{
+  for (const spare of [false,true]) {
+    const [g,p,t,attacker]=table();
+    g.active=attacker;
+    p.skills=[...p.skills,'护航'];
+    const dodge=card('闪'),judge=g.pile.at(-1);
+    p.hand=[dodge];
+    t.gear=[card('绝影')];
+    if (spare) t.hand=[card('闪')];
+    run(g.strike(attacker,t,'攻',1,card()),s=>{
+      if (s.type==='reply') {
+        assert.equal(replyIsUse(s.need,s),true);
+        assert.equal(!!s.escort,s.p===p);
+      }
+      return first(s);
+    });
+    assert.deepEqual([p.hand,t.hp,t.hand,g.pile.length],[[judge],spare ? 4 : 3,[],19]);
+    assert.ok(g.discard.includes(dodge));
+  }
+});
+
 test('八卦阵和丈八打出牌无需过八岐，借刀、技能杀和狂死视为使用的闪仍判定',()=>{
   const [g,p,t]=table();
   p.gear=[card('八卦阵')];
@@ -194,7 +215,7 @@ test('八卦阵和丈八打出牌无需过八岐，借刀、技能杀和狂死�
   assert.equal(t.hp,4);
   t.skills=['狂死'];t.hand=[card('整军')];
   p.gear=[];
-  assert.equal(run(g.reply(p,'闪','',t),first),false);
+  assert.equal(run(g.reply(p,'闪','',t,{useDodge:true}),first),false);
   assert.equal(g.discard.length,4);
   assert.deepEqual(p.hand.map(c=>c.name),['攻','攻','整军','攻']);
 });

@@ -1835,7 +1835,7 @@ test('燃烧生命新增民势力知系角色，鼓舞将自己的酒视为桃�
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   assert.equal(p.rarity,'稀有');
   assert.equal(p.alias,'杰尔马的希望');
-  assert.deepEqual(p.tags,['文斯莫克家族','人类']);
+  assert.deepEqual(p.tags,['杰尔马王国','文斯莫克家族','人类']);
   assert.deepEqual(p.skills,['鼓舞','服药']);
   g.active=p;
   p.hp=2;
@@ -2080,7 +2080,7 @@ test('护航可在他人换船、收到赠船或自己装备船只时摸牌，�
   assert.equal(p.portrait,'assets/generals/pedro.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   assert.equal(require('../src/js/game').roles.主.name,'船长');
-  assert.deepEqual(p.tags,['侠客团','毛皮族','毛茸茸公国']);
+  assert.deepEqual(p.tags,['佐乌','毛茸茸公国','侠客团','毛皮族']);
   assert.deepEqual(p.skills,['护航','自陨']);
   g.pile=Array.from({length:9},()=>card('闪'));
   const old=card('赤兔');
@@ -2131,7 +2131,7 @@ test('护航按技能拥有者的视角判断船只，代闪时至少要有一�
   assert.ok(g.equip(wearer,ship).next().done);
   assert.equal(g.isHidden(ship,viewer),false);
   assert.equal(g.isHidden(ship,guard),true);
-  const ask=()=>g.reply(wearer,'闪','测试',owner).next().value;
+  const ask=()=>g.reply(wearer,'闪','测试',owner,{useDodge:true}).next().value;
   assert.equal(ask(),false);
   g.silence=null;
   assert.equal(ask(),false);
@@ -2147,11 +2147,13 @@ test('护航按技能拥有者的视角判断船只，代闪时至少要有一�
   assert.equal(ask().p,guard);
 });
 
-test('护航代闪只消耗代打者的牌，摸二后可把旧手牌暗置于牌堆顶',()=>{
+test('护航只消耗佩德洛的闪，不嵌套代闪，摸二后可把旧手牌暗置于牌堆顶',()=>{
   const g=escortGame(), [p,q,r]=g.players;
   const dodge=card('闪'), old=card('药'), spare=card('闪');
   p.hand.push(dodge,old);
+  p.gear.push(card('赤兔'),card('八卦阵'));
   q.hand.push(spare);
+  q.skills=['狂死'];
   q.gear.push(card('赤兔'),card('绝影'));
   const next=card('攻'), first=card('连营'), second=card('酒');
   g.pile=[next,second,first];
@@ -2159,7 +2161,11 @@ test('护航代闪只消耗代打者的牌，摸二后可把旧手牌暗置于�
   exhaust(g.strike(r,q,'攻',1,card('攻')),req=>{
     if (req.type==='event') { events.push(req);return; }
     assert.equal(req.p,p);
-    if (req.type==='reply') {assert.equal(req.escort,true);return dodge;}
+    assert.notEqual(req.title,'八卦阵');
+    if (req.type==='reply') {
+      assert.ok(req.escort && req.useDodge);
+      return dodge;
+    }
     return req.options.includes(old) ? old : '发动';
   });
   assert.equal(q.hp,4);
@@ -2171,25 +2177,57 @@ test('护航代闪只消耗代打者的牌，摸二后可把旧手牌暗置于�
   assert.ok(events.some(e=>e.cue?.toPile && !e.card && !e.text.includes('桃')));
 });
 
-test('护航代别人应对杀时仅打出闪，不触发代打者的八岐、魂汲和烹刑',()=>{
+test('护航替别人使用闪时由佩德洛过八岐、获得魄并触发烹刑，也可放弃摸牌',()=>{
   const g=escortGame(),[p,q,r]=g.players;
-  const dodge={...card('闪'),suit:'♥'};
+  const dodge={...card('闪'),suit:'♥'},judge={...card('攻'),rank:'K'};
+  g.active=r;
+  g.pile=[card('酒'),judge];
   p.skills=[...p.skills,'八岐','魂汲'];
   p.hand=[dodge];
   p.cooking=[card('攻')];
+  q.skills=['八岐','魂汲'];
+  q.cooking=[card('攻')];
   q.gear=[card('赤兔')];
-  const pile=g.pile.length;
+  let offers=0;
   exhaust(g.strike(r,q,'攻',1,card('攻')),req=>{
     if(req.type==='reply') {
-      assert.ok(req.escort && !req.useDodge);
+      assert.equal(req.p,p);
+      assert.ok(req.escort && req.useDodge);
       return dodge;
     }
-    if (req.title==='护航' && req.reason.includes('可替')) return '发动';
+    if (req.title==='护航' && ++offers===1) return '发动';
   });
-  assert.deepEqual([q.hp,p.soulMarks,p.cooking.length,p.hand.length,g.pile.length],[4,0,1,0,pile]);
+  assert.equal(offers,2);
+  assert.deepEqual([p.hp,p.soulMarks,p.cooking.length,p.hand.length],[p.max-1,1,0,0]);
+  assert.deepEqual([q.hp,q.soulMarks,q.cooking.length,g.pile.length],[4,0,1,1]);
+  assert.ok(g.discard.includes(judge));
+  assert.ok(g.log.some(e=>e.text.includes('护航') && e.text.includes('使用「闪」')));
 });
 
-test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃奖励，无船不能代闪',()=>{
+test('人机不推荐用致命的闪护航，手动代用触发烹刑阵亡仍抵消杀且不再询问摸牌',()=>{
+  const g=escortGame('忠'),[p,q,r]=g.players;
+  g.active=r;
+  p.hp=1;
+  p.hand=[card('闪')];
+  q.gear=[card('赤兔')];
+  q.support=6;
+  const ask=g.reply(q,'闪','测试',r,{useDodge:true}).next().value;
+  assert.equal(bot(g,ask),'发动');
+  p.cooking=[card('攻')];
+  const prompts=[];
+  exhaust(g.strike(r,q,'攻',1,card('攻')),req=>{
+    if (req.type==='event') return;
+    prompts.push(req.title || req.need);
+    assert.equal(req.p,p);
+    if (req.title==='护航') assert.equal(bot(g,req),null);
+    return reply(req);
+  });
+  assert.deepEqual(prompts,['护航','闪']);
+  assert.ok(!p.alive && !g.winner);
+  assert.equal(q.hp,q.max);
+});
+
+test('护航可放弃代闪让原角色响应，无船或杀不可响应时不询问护航',()=>{
   const g=escortGame(), [p,q,r]=g.players;
   p.hand.push(card('闪'));q.hand.push(card('闪'));
   q.gear.push(card('绝影'));
@@ -2197,11 +2235,28 @@ test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃�
   assert.equal(q.hp,4);
   assert.equal(p.hand.length,1);
   assert.equal(q.hand.length,0);
-  exhaust(g.mass(r,'箭雨',[]),req=>req.escort ? req.options[0] : req.title==='护航' && req.reason.includes('可替') ? '发动' : null);
-  assert.equal(q.hp,4);
-  assert.equal(p.hand.length,0);
-  q.gear=[];p.hand.push(card('闪'));
-  assert.equal(exhaust(g.reply(q,'闪','测试',r),reply),false);
+  const noPrompt=req=>assert.equal(req.type,'event');
+  exhaust(g.strike(r,q,'攻',1,card('攻'),true,true),noPrompt);
+  assert.equal(q.hp,3);
+  q.gear=[];
+  assert.equal(exhaust(g.reply(q,'闪','测试',r,{useDodge:true}),noPrompt),false);
+});
+
+test('万箭齐发只要求打出闪，有船也不能护航',()=>{
+  const g=escortGame(),[p,q,r]=g.players;
+  p.hand=[card('闪')];
+  q.hand=[card('闪')];
+  q.gear=[card('绝影')];
+  for (const hp of [4,3]) {
+    exhaust(g.mass(r,'箭雨',[],[q]),req=>{
+      if (req.type==='event') return;
+      assert.equal(req.p,q);
+      assert.equal(req.type,'reply');
+      assert.ok(!req.useDodge && !req.escort);
+      return reply(req);
+    });
+    assert.deepEqual([q.hp,q.hand.length,p.hand.length],[hp,0,1]);
+  }
 });
 
 test('人机佩德洛先正常出杀，次数用完后再发动自陨',()=>{
@@ -2341,7 +2396,7 @@ test('自陨后手牌和存牌的桃酒均视为闪，不能治疗或救援，�
   assert.equal(exhaust(g.reply(p,'闪','测试',q),()=>stored),stored);
   assert.equal(exhaust(g.reply(p,'闪','测试',q),()=>storedWine),storedWine);
   q.gear.push(card('赤兔'));
-  assert.equal(exhaust(g.reply(q,'闪','测试',r),req=>req.escort ? wine : req.reason?.includes('可替') ? '发动' : null),wine);
+  assert.equal(exhaust(g.reply(q,'闪','测试',r,{useDodge:true}),req=>req.escort ? wine : req.reason?.includes('可替') ? '发动' : null),wine);
   assert.equal(p.hand.length,0);
   assert.deepEqual(g.discard.map(c=>c.name),['药','药','酒','酒']);
 });
@@ -3154,18 +3209,19 @@ test('护航有可用闪时才先询问发动，放弃后原角色自己响应',
   const g=escortGame(),[p,q,r]=g.players;
   q.gear=[card('绝影')];
   q.hand=[card('闪')];
-  assert.equal(g.reply(q,'闪','测试',r).next().value.p,q);
+  const respond=()=>g.reply(q,'闪','测试',r,{useDodge:true});
+  assert.equal(respond().next().value.p,q);
   p.hand=[card('闪')];
-  const stream=g.reply(q,'闪','测试',r);
+  const stream=respond();
   const ask=stream.next().value;
   assert.deepEqual([ask.type,ask.p,ask.title,ask.options,ask.optional],['pick',p,'护航',['发动'],true]);
   const normal=stream.next(null).value;
-  assert.deepEqual([normal.type,normal.p,normal.need],['reply',q,'闪']);
+  assert.deepEqual([normal.type,normal.p,normal.need,normal.useDodge],['reply',q,'闪',true]);
   assert.equal(p.hand.length,1);
-  const next=g.reply(q,'闪','测试',r);
+  const next=respond();
   next.next();
   const response=next.next('发动').value;
-  assert.deepEqual([response.type,response.p,response.escort],['reply',p,true]);
+  assert.deepEqual([response.type,response.p,response.escort,response.useDodge],['reply',p,true,true]);
 });
 
 function doctorGame(suit='♦') {

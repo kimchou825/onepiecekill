@@ -158,7 +158,7 @@ const ZhuLu = (() => {
     藏孤: '限定技，在你的出牌阶段，你可以选择一名体力值为1或没有手牌的其他角色，直到你死亡前，该角色不会成为除你和其以外的角色使用的牌的目标。',
     鼓舞: '锁定技，你使用的【酒】视为【桃】。其他角色回合内的【桃】和【酒】可以选择你为目标。当你在回合外回复体力时，可以令使你回复体力的角色选择一项：',
     服药: '回合开始时，你可以失去一点体力，然后移动场上的一张延时锦囊。',
-    护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要打出【闪】时，你可以替其打出【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
+    护航: '当场上任意角色装备船只时，你可以选择令其与你各摸一张牌，当有装备船只的角色需要使用【闪】时，你可以替其使用【闪】，若如此做你可以摸两张牌，并将一张手牌放回牌堆顶。',
     自陨: '限定技，出牌阶段，你可以对一名角色使用X张无距离和次数限制的火【杀】，结算完成后，你可以令一名其他角色增加一点体力上限并回复一点体力，然后你受到X点火焰伤害并修改你的体力上限为1，然后你的所有【桃】和【酒】均视为【闪】（X为你剩余体力值-1）。',
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，若此时为濒死状态，将体力恢复至2。然后进行一次判定，若为♥，此次回复的体力值+1，若为♦️，你获得一个“毒”标记，若为♣，回复体力的角色需弃置一张手牌，若为♠，回复体力的角色失去一点体力。',
@@ -184,12 +184,12 @@ const ZhuLu = (() => {
   generals.push({
     name:'文斯莫克·索拉', alias:'杰尔马的希望', portrait:'assets/generals/sora.jpg',
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
-    tags:['文斯莫克家族','人类'], ability:'知', rarity:'稀有', skills:['鼓舞','服药']
+    tags:['杰尔马王国','文斯莫克家族','人类'], ability:'知', rarity:'稀有', skills:['鼓舞','服药']
   });
   generals.push({
     name:'佩德洛', alias:'树上的佩德洛', portrait:'assets/generals/pedro.jpg',
     pack:'燃烧生命', faction:'贼', baseHp:4, gender:'男',
-    tags:['侠客团','毛皮族','毛茸茸公国'], ability:'斩', rarity:'稀有', skills:['护航','自陨']
+    tags:['佐乌','毛茸茸公国','侠客团','毛皮族'], ability:'斩', rarity:'稀有', skills:['护航','自陨']
   });
   generals.push({
     name:'波特卡斯·D·露玖', alias:'温慈母亲', portrait:'assets/generals/rouge.jpg',
@@ -286,7 +286,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'卡彭·贝基', alias:'匪帮', portrait:'assets/generals/bege.jpg',
     pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
-    tags:['火焰坦克海贼团','BIG MOM海贼团','人类','超新星','能力者'], ability:'射', rarity:'史诗', skills:['坚城','头目','坦克','匪帮']
+    tags:['火焰坦克海贼团','BIG MOM海贼团旗下','人类','超新星','能力者'], ability:'射', rarity:'史诗', skills:['坚城','头目','坦克','匪帮']
   });
   generals.push({
     name:'特拉法尔加·罗', alias:'死亡外科医生', portrait:'assets/generals/law.jpg',
@@ -480,9 +480,9 @@ const ZhuLu = (() => {
   // Name-only copies may stay in equipment or judgment zones, but vanish on removal.
   const virtualCopy = c => !!(c.writing || c.medicineCopy);
   const point = c => ({A:1,J:11,Q:12,K:13}[c.rank] ?? Number(c.rank));
-  // Hidden Slashes still require using a Dodge. Archery Attack and 护航 only play it.
+  // A Dodge against a Slash is used, even for a hidden Slash or via 护航.
   const replyIsUse = (need,context) => !!(context.forced || context.rescue || need==='驳令' ||
-    (need==='闪' && context.useDodge && !context.escort));
+    (need==='闪' && context.useDodge));
   const armor = p => slot(p,'防具')?.name;
   const shellImmune = p => p.armor>0 && p.skills.includes('龟龟');
   const blackGun = (p,name) => name==='攻' && p?.skills.includes('黑枪');
@@ -2764,11 +2764,14 @@ const ZhuLu = (() => {
         }
         if (!guard.skills.includes('护航')) continue;
         if (!target.gear.some(c => isShip(c) && !this.isHidden(c,guard))) continue;
-        const dodge = yield* this.reply(guard,'闪',`护航 · 可替${target.name}打出【闪】`,target,{escort:true});
+        const dodge = yield* this.reply(guard,'闪',`护航 · 可替${target.name}使用【闪】`,target,{escort:true,useDodge:true});
         if (!dodge) continue;
+        // 使用【闪】可能触发【烹刑】。已生效的【闪】保留，阵亡者不再摸牌。
+        if (!guard.alive || this.winner) return dodge;
         this.signal(guard,target,true);
         if (yield* this.confirm(guard,'护航','是否摸 2 张牌，然后将 1 张手牌放回牌堆顶？')) {
           yield* this.drawCards(guard,2);
+          if (!guard.alive || this.winner) return dodge;
           const card = yield* this.choose(guard,'护航','选择 1 张手牌暗置于牌堆顶。',guard.hand,cheap(this,guard,guard.hand));
           if (card) {
             this.pile.push(remove(guard.hand,card));
@@ -2831,7 +2834,7 @@ const ZhuLu = (() => {
         }
       }
       if (!p.alive || this.winner) return false;
-      if (need === '闪' && !context.escort) {
+      if (need === '闪' && use && !context.escort) {
         const dodge = yield* this.escort(p);
         if (dodge || !p.alive || this.winner) return dodge;
       }
@@ -2855,7 +2858,11 @@ const ZhuLu = (() => {
       options.push(...this.writingCards(p,need,other),...(blockedTarget ? [] : this.timeCards(p,need,other))
         .sort((a,b)=>byCost(this,p)(a.timeCost,b.timeCost)));
       if (options.length) {
-        if (context.escort && !(yield* this.confirm(p,'护航',reason+'。',threat(this,p,other)<0))) return false;
+        if (context.escort) {
+          const help=threat(this,p,other)<0 && !(p.skills.includes('八岐') && p.hp*2>13) &&
+            (!p.cooking.length || options.some(c=>cookingRisk(this,p,c)<p.hp+p.armor));
+          if (!(yield* this.confirm(p,'护航',reason+'。',help))) return false;
+        }
         const choice = yield { type:'reply', p, options, need, reason, other, ...context };
         if (context.canSkipCounters && choice==='skipCounters') return choice;
         if (options.includes(choice)) {
@@ -2899,7 +2906,7 @@ const ZhuLu = (() => {
             need === '闪' && choice.name !== '闪' ? cardName(choice.name)+'（视为闪）' :
             need === '药' && choice.name === '酒' && this.wineAsPeach(p)
             ? '酒（视为桃）' : cardName(choice.name);
-          const action = context.escort ? '发动护航，替'+other.name+'打出' : use ? '使用' : '打出';
+          const action = context.escort ? '发动护航，替'+other.name+'使用' : use ? '使用' : '打出';
           const pending = use && !choice.writing && p===this.active && this.matchesBuddha(p,choice);
           yield this.event(`${p.name} ${choice.timeCost?'以【时间】':choice.writing?'以【文书】':''}${action}「${label}」`,p,choice,cue);
           // Forced attacks are judged in attackTargets. A mere response is not a use.
