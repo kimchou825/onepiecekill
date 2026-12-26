@@ -121,12 +121,14 @@ test('垂击按两张手牌的颜色判断仁王盾，不能越过藤甲',()=>{
   const [g,p,q]=setup();
   p.hand=[card('闪','♠'),card('酒','♣')];
   q.gear=[card('仁王盾')];
-  const eligible=()=>g.plan(p,p.hand[0],'垂击').targets.includes(q);
-  assert.equal(eligible(),false);
+  const plan=()=>g.plan(p,p.hand[0],'垂击');
+  assert.ok(plan().targets.includes(q));
+  assert.equal(plan().blocked.get(q),'仁王盾');
   p.hand.push(card('闪','♥'));
-  assert.equal(eligible(),true);
+  assert.equal(plan().blocked,undefined);
   q.gear=[card('藤甲')];
-  assert.equal(eligible(),false);
+  assert.ok(plan().targets.includes(q));
+  assert.equal(plan().blocked.get(q),'藤甲');
 });
 
 test('禁锢先检查受伤角色，自己已有乐仍可用，不动牌堆顶',()=>{

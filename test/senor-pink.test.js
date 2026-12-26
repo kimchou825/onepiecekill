@@ -51,9 +51,10 @@ test('游泳认可暗装，保留防具效果，不计坚城牌、判定牌和�
   far.gear=[armor];
   const slash=card('攻');
   p.hand=[slash];
-  assert.ok(!g.plan(p,slash).targets.includes(far));
-  g.concealed.set(armor,[far]);
   assert.ok(g.plan(p,slash).targets.includes(far));
+  assert.equal(g.plan(p,slash).blocked.get(far),'藤甲');
+  g.concealed.set(armor,[far]);
+  assert.equal(g.plan(p,slash).blocked,undefined);
   run(g,g.play(p,slash,[far]));
   assert.equal(far.hp,4);
   assert.ok(g.isHidden(armor,p));

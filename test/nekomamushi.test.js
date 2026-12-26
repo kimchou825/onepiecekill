@@ -86,17 +86,19 @@ test('猫笑在出杀次数用完后仍可发动，四种杀无视防具并逐�
     const slash=card(key);
     p.hand=[card(),card(),slash,card('攻')];
     q.gear=[card('仁王盾')];
-    assert.ok(!g.plan(p,slash).targets.includes(q));
+    assert.ok(g.plan(p,slash).targets.includes(q));
+    assert.equal(g.plan(p,slash).blocked.get(q),'仁王盾');
     g.attacks=1;
     laugh(g,p);
     assert.ok(!g.plan(p,slash).targets.includes(far));
     for (const c of p.hand.slice()) {
       assert.ok(g.plan(p,c).targets.includes(q));
+      assert.equal(g.plan(p,c).blocked,undefined);
       run(g.play(p,c,[q]));
     }
     assert.deepEqual([q.hp,g.attacks],[2,3]);
     g.resetTurn();
-    assert.ok(!g.plan(p,slash).targets.includes(q));
+    assert.equal(g.plan(p,slash).blocked.get(q),'仁王盾');
   }
 });
 
@@ -110,7 +112,7 @@ test('猫笑无视八卦阵、白银狮子和藤甲，不影响手牌闪、护�
     if (kind==='闪') q.hand=[card()];
     if (kind==='护甲') q.armor=1;
     if (kind==='橡胶') q.skills=['橡胶'];
-    if (kind==='酒') g.wineTargets.add(p);
+    if (kind==='酒') g.addWine(p);
     laugh(g,p);
     run(g.play(p,slash,[q]),r=>{
       assert.notEqual(r.title,'八卦阵');

@@ -69,7 +69,8 @@ test('耗尽后桃当普通杀使用，限制距离次数，保留实体花色�
   assert.ok(!validTargets(g.plan(p,peach),[]));
   q.gear=[card('藤甲')];
   p.gear=[card('朱雀羽扇')];
-  assert.ok(!g.plan(p,peach).targets.includes(q));
+  assert.ok(validTargets(g.plan(p,peach),[q]));
+  assert.equal(g.plan(p,peach).blocked.get(q),'藤甲');
   assert.ok(g.plan(p,peach,'朱雀羽扇').targets.includes(q));
   exhaust(g.play(p,peach,[q],'朱雀羽扇'));
   assert.equal(q.hp,q.max-2);
@@ -282,7 +283,7 @@ test('按对方手牌位置拆取，首张、中间、末张均准确，存牌�
   }
 });
 
-test('连续选牌按剩余顺序重新编号，推心置腹可中途停止',()=>{
+test('连续选牌按剩余顺序重新编号，推心置腹有牌时至少取一张',()=>{
   const g=setup(), [p,q]=g.players;
   const [a,b,c,d]=q.hand=['攻','药','闪','酒'].map(card);
   for (const n of [4,3]) {
@@ -295,7 +296,12 @@ test('连续选牌按剩余顺序重新编号，推心置腹可中途停止',()=
   }
   assert.deepEqual(g.discard,[b,c]);
   assert.deepEqual(q.hand,[a,d]);
-  assert.equal(exhaust(g.take(p,q,'互市',true),()=>false),false);
+  assert.throws(()=>exhaust(g.single(p,q,'互市'),req=>{
+    if (req.type==='take') {
+      assert.equal(req.optional,false);
+      return [];
+    }
+  }),/选牌数量无效/);
   assert.deepEqual(q.hand,[a,d]);
 });
 
@@ -332,6 +338,22 @@ test('趁火打劫只选手牌，展示并交出所选位置的同一张牌',()=
   assert.equal(shown,b);
   assert.deepEqual(p.hand,[b]);
   assert.deepEqual(q.hand,[a,c]);
+});
+
+test('趁火打劫展示毒后交牌不触发毒，拒交时引蜂衣仍增加锦囊伤害',()=>{
+  for (const choice of ['交出此牌','承受伤害']) {
+    const g=setup(), [p,q]=g.players;
+    const [poison]=q.hand=[card('毒')];
+    q.gear=[card('引蜂衣')];
+    exhaust(g.single(p,q,'索贡'),req=>{
+      if (req.type==='take') return {handIndex:0};
+      if (req.type==='pick') return choice;
+    });
+    const given=choice==='交出此牌';
+    assert.equal(q.hp,given?q.max:q.max-2);
+    assert.deepEqual(p.hand,given?[poison]:[]);
+    assert.deepEqual(q.hand,given?[]:[poison]);
+  }
 });
 
 test('顺手牵羊选牌仍能看公开区域，转移和回放对旁观者隐藏所有牌面',()=>{
@@ -392,7 +414,7 @@ test('多目标攻击、闪和扣血分别发出提示，伤害数值按防具�
   q.hand.push(card('闪'));
   r.gear.push(card('藤甲'));
   s.gear.push(card('白银狮子'));
-  g.wineTargets.add(p);
+  g.addWine(p);
   const cues = [];
   exhaust(g.play(p,p.hand[0],[q,r,s]),event => {
     if (event.cue) cues.push([event.focus.id,event.cue]);
@@ -595,13 +617,14 @@ test('213 张保留原牌序，按印刷花色点数补入标准 EX 和军争木
   }
   assert.deepEqual(['基本','锦囊','延时','装备'].map(kind =>
     deck.filter(c => cards[c.name].kind === kind).length),[114,58,7,34]);
-  assert.equal(deck.filter(c => c.gift).length,23);
+  assert.equal(deck.filter(c => c.gift).length,22);
   assert.ok(deck.every(c => !c.gift || c.pack === '用间'));
   assert.deepEqual(deck.filter(c=>c.label === '闪电').map(c=>c.suit+c.rank),['♠A','♥Q']);
   assert.deepEqual(deck.filter(c=>c.suit === '♦' && c.rank === 'Q').map(c=>c.label),['方天画戟','桃','火攻','闪','无懈可击']);
   assert.deepEqual(deck.filter(c=>c.suit === '♦' && c.rank === '9').map(c=>c.label),['杀','闪','酒','推心置腹']);
   assert.deepEqual(deck.filter(c=>c.suit === '♦' && c.rank === '2').map(c=>[c.label,c.gift]),
-    [['闪',false],['闪',false],['桃',false],['闪',true]]);
+    [['闪',false],['闪',false],['桃',false],['闪',false]]);
+  assert.deepEqual(deck.filter(c=>c.label==='闪' && c.gift).map(c=>c.suit+c.rank),['♥2']);
   assert.deepEqual(deck.filter(c=>c.label === '刺杀').map(c=>c.suit+c.rank),
     ['♠6','♠7','♠8','♣2','♣6','♣7','♣8','♣9','♣10','♦K']);
   for (const role of ['主','忠','反','内','随机']) {
@@ -612,6 +635,45 @@ test('213 张保留原牌序，按印刷花色点数补入标准 EX 和军争木
     assert.deepEqual(all.sort((a,b)=>a.id-b.id),deck);
     assert.ok(g.pile.every(c => deck[c.id] === c));
   }
+});
+
+test('用间三件装备按正式牌名展示，实体牌编号和内部名保持不变', () => {
+  for (const [id,print,name,label] of [
+    [87,'♥9','女装','水手服'],[107,'♣A','折戟','断剑'],[155,'♣K','驽马','庸驴']
+  ]) {
+    const c=deck[id];
+    assert.deepEqual([c.id,c.pack,c.suit+c.rank,c.name,c.label,c.gift],[id,'用间',print,name,label,true]);
+    assert.equal(cards[name].label,label);
+  }
+});
+
+test('用间水手服可赠予，男性成为杀的目标时判黑加伤，判定记录使用正式牌名',()=>{
+  for (const [gender,suit,damage] of [['男','♠',2],['男','♥',1],['女','♠',1]]) {
+    const g=setup(), [p,q]=g.players;
+    const uniform=deck.find(c=>c.label==='水手服'), slash=card('攻');
+    p.hand=[uniform,slash];
+    q.gender=gender;
+    g.pile.push({...card('闪'),suit});
+    exhaust(g.play(p,uniform,[q],'赠予'));
+    assert.ok(q.gear.includes(uniform));
+    exhaust(g.play(p,slash,[q]));
+    assert.equal(q.hp,q.max-damage);
+    assert.equal(g.log.some(e=>e.text.includes('水手服判定')),gender==='男');
+    assert.ok(g.log.every(e=>!e.text.includes('女装')));
+  }
+});
+
+test('用间断剑和庸驴可以自行装备，攻击范围与两个方向的距离分别计算',()=>{
+  const g=setup(), [p,,,q]=g.players;
+  const sword=deck.find(c=>c.label==='断剑'), donkey=deck.find(c=>c.label==='庸驴');
+  p.hand=[sword,donkey];
+  for (const c of [sword,donkey]) {
+    assert.ok(g.modes(p,c).includes('赠予'));
+    assert.ok(validTargets(g.plan(p,c),[]));
+    exhaust(g.play(p,c,[]));
+  }
+  assert.deepEqual(p.gear,[sword,donkey]);
+  assert.deepEqual([range(p),g.distance(p,q),g.distance(q,p)],[0,2,1]);
 });
 
 test('刺攻被闪避后，有剩余手牌才需要追加弃牌', () => {
@@ -654,6 +716,20 @@ test('毒的安全转交、公开弃置、引蜂衣和解毒分开结算', () =>
   exhaust(g.play(p,p.hand[0],[q]),reply);
   assert.equal(q.hp,3);
   assert.equal(q.hand.length,0);
+});
+
+test('引蜂衣按每次失去体力增加一点，同批弃两张毒共失去三点，分两批共四点',()=>{
+  for (const together of [false,true]) {
+    const g=setup(), [p]=g.players;
+    p.gear=[card('引蜂衣')];
+    const [first,second,other]=p.hand=['毒','毒','闪'].map(card);
+    exhaust(g.drop(p,[other]));
+    assert.equal(p.hp,p.max);
+    if (together) exhaust(g.drop(p,[first,second]));
+    else for (const poison of [first,second]) exhaust(g.drop(p,[poison]));
+    assert.equal(p.hp,p.max-(together?3:4));
+    assert.equal(g.log.filter(e=>e.text.includes('因毒失去')).length,together?1:2);
+  }
 });
 
 test('不能反复转交同一张起手毒，信鸽能暗中交牌且每回合限一次', () => {
@@ -759,6 +835,41 @@ test('互市等量交还，易装弃装备额外摸牌，索贡可选择受伤',
   exhaust(g.play(p,p.hand[0],[q]),r => r.type === 'take' ? {handIndex:1} : r.type === 'pick' ? '承受伤害' : null);
   assert.equal(q.hp,3);
   assert.equal(q.hand.length,2);
+});
+
+test('树上开花默认只对自己结算，有牌必弃第一张，第二张可以放弃',()=>{
+  const g=setup(), [p,q]=g.players;
+  const [bloom,first,second]=p.hand=['易装','闪','酒'].map(card);
+  const drawn=card('药');
+  g.pile.push(drawn);
+  assert.equal(validTargets(g.plan(p,bloom),[q]),false);
+  const prompts=[];
+  exhaust(g.play(p,bloom,[]),req=>{
+    if (req.title!=='树上开花') return null;
+    prompts.push(req.optional);
+    assert.equal(req.p,p);
+    return null;
+  });
+  assert.deepEqual(prompts,[false,true]);
+  assert.deepEqual(p.hand,[second,drawn]);
+  assert.ok(g.discard.includes(first));
+  assert.deepEqual(q.hand,[]);
+});
+
+test('树上开花无可弃牌时不摸牌，只有装备区有牌时须弃并额外摸一张',()=>{
+  for (const hasGear of [false,true]) {
+    const g=setup(), [p]=g.players;
+    const [bloom]=p.hand=[card('易装')];
+    const gear=card('朱雀羽扇');
+    if (hasGear) p.gear=[gear];
+    p.cargo=[card('酒')];
+    g.pile.push(card('闪'),card('攻'));
+    exhaust(g.play(p,bloom,[]));
+    assert.deepEqual(p.gear,[]);
+    assert.equal(p.cargo.length,1);
+    assert.equal(p.hand.length,hasGear?2:0);
+    assert.equal(g.discard.includes(gear),hasGear);
+  }
 });
 
 test('丈八蛇矛消耗两张牌作一次攻击，方天画戟只对最后一张手牌开放多目标', () => {
@@ -1226,7 +1337,7 @@ test('藏孤只能选体力为一或空手的其他人，阻挡第三方用牌�
   assert.ok(!p.alive && !g.guard && g.canTarget(r,q));
 });
 
-test('选杀时按可见防具和实际花色排除免疫目标，不影响赠予或可命中的杀',()=>{
+test('可指定有防具的目标，按实际花色和牌名提示抵挡，不影响赠予',()=>{
   const g=setup(), [p,q,,,,,,r]=g.players;
   q.gear=[card('仁王盾')];
   r.gear=[card('藤甲')];
@@ -1234,16 +1345,15 @@ test('选杀时按可见防具和实际花色排除免疫目标，不影响赠�
     const slash={...card(name),suit,gift:true};
     p.hand=[slash];
     const plan=g.plan(p,slash);
-    const red=['♥','♦'].includes(suit), elemental=['炎攻','雷攻'].includes(name);
-    assert.equal(validTargets(plan,[q]),red);
-    assert.equal(validTargets(plan,[r]),elemental);
+    const red=['♥','♦'].includes(suit);
+    assert.ok(validTargets(plan,[q]));
+    assert.ok(validTargets(plan,[r]));
     assert.equal(plan.blocked?.get(q),red ? undefined : '仁王盾');
-    assert.equal(plan.blocked?.get(r),elemental ? undefined : '藤甲');
-    assert.equal(!!plan.reason,!red && !elemental);
+    assert.equal(plan.blocked?.get(r),name==='攻' ? '藤甲' : undefined);
     assert.deepEqual(g.plan(p,slash,'赠予').targets,g.players.slice(1));
   }
   p.skills=['失感'];
-  assert.deepEqual(g.plan(p,card('攻')).targets,[q]);
+  assert.equal(g.plan(p,card('攻')).blocked.has(q),false);
   p.skills=[];
   p.gear=[card('青釭剑')];
   for (const t of [q,r]) assert.ok(validTargets(g.plan(p,card('攻')),[t]));
@@ -1252,16 +1362,19 @@ test('选杀时按可见防具和实际花色排除免疫目标，不影响赠�
   const multi=g.plan(p,p.hand[0]);
   assert.equal(multi.max,3);
   assert.ok(validTargets(multi,[q,g.players[2]]));
-  assert.ok(!validTargets(multi,[q,r]));
+  assert.ok(validTargets(multi,[q,r]));
+  exhaust(g.play(p,p.hand[0],[q,r]));
+  assert.deepEqual([q.hp,r.hp,g.attacks],[3,4,1]);
 });
 
-test('寂静暗置防具只对能看见的出牌人限制选人，组外不泄露且命中时仍抵挡',()=>{
+test('寂静暗置防具只向能看见的出牌人提示，组外不泄露且结算时仍抵挡',()=>{
   for (const name of ['仁王盾','藤甲']) {
     const g=setup(),[viewer,target,attacker]=g.players;
     const gear=card(name), slash=card('攻');
     target.gear=[gear];
     g.concealed.set(gear,[viewer,target]);
-    assert.ok(!g.plan(viewer,slash).targets.includes(target));
+    assert.ok(validTargets(g.plan(viewer,slash),[target]));
+    assert.equal(g.plan(viewer,slash).blocked.get(target),name);
     const plan=g.plan(attacker,slash);
     assert.equal(plan.blocked,undefined);
     assert.ok(validTargets(plan,[target]));
@@ -1293,17 +1406,24 @@ test('组外玩家可以对暗置藤甲或仁王盾使用黑色普通杀，消�
   }
 });
 
-test('仅剩暗置藤甲目标时仍能使用南蛮入侵和万箭齐发，结算时藤甲生效',()=>{
-  for (const name of ['伏兵','箭雨']) {
+test('只有藤甲目标时南蛮、万箭仍能指定角色和触发仁义，结算时无需响应',()=>{
+  for (const name of ['伏兵','箭雨']) for (const hidden of [false,true]) {
     const g=setup(),[p,q]=g.players;
     for (const t of g.players.slice(2)) t.alive=false;
     const armor=card('藤甲'),trick=card(name);
     p.hand=[trick];
     q.gear=[armor];
-    assert.ok(g.plan(p,trick).reason);
-    g.concealed.set(armor,[q]);
+    if (hidden) g.concealed.set(armor,[q]);
+    p.skills=['仁义'];
+    q.hand=[card('攻'),card('闪')];
+    assert.deepEqual(g.massTargets(p,name),[q]);
     assert.ok(!g.plan(p,trick).reason);
-    exhaust(g.play(p,trick,[]));
+    const titles=[];
+    exhaust(g.play(p,trick,[]),r=>{
+      if (r.type!=='event') titles.push(r.title);
+    });
+    assert.deepEqual(titles,['仁义']);
+    assert.equal(q.hand.length,2);
     assert.equal(q.hp,q.max);
     assert.deepEqual(g.discard,[trick]);
   }
@@ -1316,10 +1436,12 @@ test('朱雀羽扇先转火杀可选藤甲，保留原颜色，确认后不重�
   r.gear=[card('仁王盾')];
   const slash=card('攻');
   p.hand=[slash];
-  assert.ok(!g.plan(p,slash).targets.includes(q));
+  assert.equal(g.plan(p,slash).blocked.get(q),'藤甲');
   const fire=g.plan(p,slash,'朱雀羽扇');
   assert.ok(validTargets(fire,[q]));
-  assert.ok(!validTargets(fire,[r]));
+  assert.ok(validTargets(fire,[r]));
+  assert.equal(fire.blocked.get(q),undefined);
+  assert.equal(fire.blocked.get(r),'仁王盾');
   assert.ok(g.plan(p,card('刺攻'),'朱雀羽扇').reason);
   exhaust(g.play(p,slash,[q],'朱雀羽扇'),req=>assert.notEqual(req.title,'朱雀羽扇'));
   assert.equal(q.hp,q.max-2);
@@ -1327,7 +1449,7 @@ test('朱雀羽扇先转火杀可选藤甲，保留原颜色，确认后不重�
   assert.deepEqual(g.discard,[slash]);
 });
 
-test('丈八选目标时必须存在能穿过防具的组合，选定仁王盾后仅提供有效的第二张',()=>{
+test('丈八可指定防具角色，可选任意合法第二张，优先推荐能命中的组合',()=>{
   const g=setup(),[p,q,,,,,,r]=g.players;
   p.gear=[card('丈八蛇矛')];
   q.gear=[card('仁王盾')];
@@ -1335,12 +1457,17 @@ test('丈八选目标时必须存在能穿过防具的组合，选定仁王盾�
   const a=card('闪'),b=card('闪'),c={...card('药'),suit:'♥'},d={...card('酒'),suit:'♦'};
   p.hand=[a,b];
   const plan=()=>g.plan(p,a,'丈八蛇矛');
-  assert.ok(!validTargets(plan(),[q]));
+  assert.ok(validTargets(plan(),[q]));
+  assert.equal(plan().blocked.get(q),'仁王盾');
   p.hand.push(c,d);
   assert.ok(validTargets(plan(),[q]));
-  assert.ok(!validTargets(plan(),[r]));
+  assert.ok(validTargets(plan(),[r]));
+  assert.equal(plan().blocked.get(q),undefined);
+  assert.equal(plan().blocked.get(r),'藤甲');
   const play=g.play(p,a,[q],'丈八蛇矛');
-  assert.deepEqual(play.next().value.options,[c,d]);
+  const pick=play.next().value;
+  assert.deepEqual(pick.options,[b,c,d]);
+  assert.ok([c,d].includes(pick.suggested));
   play.next(c);
   exhaust(play);
   assert.equal(q.hp,q.max-1);
@@ -1369,6 +1496,85 @@ test('仁王盾按实际颜色抵挡杀，红色杀和青釭剑可命中，黑�
   assert.equal(q.hp,q.max);
 });
 
+test('防具在雌雄双股剑之后挡下攻击，消耗出杀次数但无需出闪',()=>{
+  for (const armor of ['仁王盾','藤甲']) {
+    const g=setup(),[p,q]=g.players;
+    p.gender='男'; q.gender='女';
+    p.gear=[card('雌雄双股剑')];
+    q.gear=[card(armor)];
+    const slash=card('攻'),cost=card('酒'),dodge=card('闪');
+    p.hand=[slash]; q.hand=[cost,dodge];
+    assert.ok(validTargets(g.plan(p,slash),[q]));
+    exhaust(g.play(p,slash,[q]),r=>{
+      if (r.type==='event') return;
+      assert.equal(r.title,'雌雄双股剑');
+      return r.p===p ? '发动' : cost;
+    });
+    assert.deepEqual(q.hand,[dodge]);
+    assert.ok(g.discard.includes(cost) && g.discard.includes(slash));
+    assert.deepEqual([q.hp,g.attacks],[4,1]);
+  }
+});
+
+test('丈八蛇矛可混用手牌和木牛存牌，空手也可用两张存牌响应',()=>{
+  for (const firstStored of [true,false]) {
+    const g=setup(),[p,q]=g.players;
+    const a=card('闪'),b={...card('闪'),suit:'♥'};
+    p.gear=[card('丈八蛇矛'),card('木牛流马')];
+    p.hand=[a]; p.cargo=[b];
+    q.gear=[card('仁王盾')];
+    const first=firstStored ? b : a;
+    assert.ok(g.modes(p,first).includes('丈八蛇矛'));
+    assert.ok(validTargets(g.plan(p,first,'丈八蛇矛'),[q]));
+    exhaust(g.play(p,first,[q],'丈八蛇矛'),reply);
+    assert.deepEqual([q.hp,g.attacks,p.hand.length,p.cargo.length],[3,1,0,0]);
+    assert.ok(g.discard.includes(a) && g.discard.includes(b));
+    p.cargo=[card('闪'),card('闪')];
+    assert.equal(exhaust(g.reply(p,'攻','决斗',q),reply).name,'攻');
+    assert.deepEqual([p.cargo.length,g.discard.length,g.attacks],[0,4,1]);
+  }
+});
+
+test('丈八蛇矛不使用坚城和存金，铁拳和垂击不能使用木牛存牌',()=>{
+  const g=setup(),[p,q]=g.players;
+  const hand=card('闪'),special=card('闪');
+  p.gear=[card('丈八蛇矛'),card('木牛流马')];
+  p.skills=['铁拳','垂击','存金'];
+  p.hand=[hand]; p.fortress=[special]; p.gold=[card('闪')];
+  for (const c of [hand,special,...p.gold]) assert.ok(!g.modes(p,c).includes('丈八蛇矛'));
+  assert.equal(exhaust(g.reply(p,'攻','决斗',q),reply),false);
+  p.cargo=[card('闪')];
+  for (const mode of ['铁拳','垂击']) {
+    assert.ok(g.plan(p,hand,mode).reason);
+    assert.ok(g.plan(p,p.cargo[0],mode).reason);
+  }
+  assert.throws(()=>exhaust(g.play(p,special,[q],'丈八蛇矛')),/不能用/);
+  assert.deepEqual(p.fortress,[special]);
+});
+
+test('方天画戟对用尽手牌的转化杀增加两个目标，混用存牌不能获得加成',()=>{
+  for (const mode of ['铁拳','垂击','丈八蛇矛']) {
+    const g=setup(),[p,q,r,s]=g.players;
+    const a=card('闪'),b=card('闪'),stored=card('闪');
+    p.hand=[a,b]; p.cargo=[stored];
+    p.gear=[card('方天画戟'),card('木牛流马')];
+    if (mode==='丈八蛇矛') {
+      p.skills=['头目'];
+      p.gear.push(card('丈八蛇矛'));
+      assert.equal(g.plan(p,stored,mode).max,1);
+      p.hand=[a];
+      assert.equal(g.plan(p,a,mode).max,1);
+      p.hand.push(b);
+    } else p.skills=[mode];
+    assert.ok(validTargets(g.plan(p,a,mode),[q,r,s]));
+    exhaust(g.play(p,a,[q,r,s],mode),()=>stored);
+    assert.deepEqual(p.hand,[]);
+    assert.deepEqual(p.cargo,[stored]);
+    assert.ok([q,r,s].every(t=>t.hp===(mode==='铁拳'?2:3)));
+    assert.equal(g.attacks,1);
+  }
+});
+
 test('仁王盾遇丈八蛇矛按两张牌的颜色判定，混色杀仍命中', () => {
   for (const suit of ['♣','♥']) {
     const g=setup(),[p,q]=g.players;
@@ -1385,7 +1591,7 @@ test('寒冰剑可防止全部伤害，依次弃置至多两张，不能选择�
     const g=setup(),[p,q,r]=g.players;
     p.gear.push(card('寒冰剑'));
     p.hand.push(card('雷攻'));
-    g.wineTargets.add(p);
+    g.addWine(p);
     q.linked=r.linked=true;
     q.delays.push(card('围城'));
     if (n) q.gear.push(card('八卦阵'));
@@ -1509,7 +1715,7 @@ test('木牛流马限存一次，转移携带存牌，不能占用已有宝具�
   assert.deepEqual(g.discard,[dodge,heal]);
 });
 
-test('木牛流马被取走、替换或拆除时公开弃毒扣血，阵亡清理不重复扣血', () => {
+test('木牛流马被取走、替换或拆除时弃置存毒不扣血，阵亡时只清理一次', () => {
   for (const kind of ['夺粮','拆营','替换','阵亡']) {
     const g=setup(), [p,q]=g.players, ox=card('木牛流马'),poison=card('毒');
     q.gear.push(ox);
@@ -1521,13 +1727,13 @@ test('木牛流马被取走、替换或拆除时公开弃毒扣血，阵亡清�
     else if (kind==='替换') exhaust(g.equip(q,card('信鸽')));
     else exhaust(g.take(p,q,kind),req=>req.visible?.[0]);
     assert.deepEqual(q.cargo,[]);
-    assert.equal(q.hp,kind==='阵亡' ? 0 : q.max-1);
+    assert.equal(q.hp,kind==='阵亡' ? 0 : q.max);
     assert.equal(g.discard.filter(c=>c===poison).length,1);
     assert.equal(p.hand.includes(ox),kind==='夺粮');
   }
 });
 
-test('木牛流马暗存、转移不失去体力，多张毒公开弃置时由当前装备者结算引蜂衣',()=>{
+test('木牛流马下多张毒暗存、转移、公开弃置均不触发毒或引蜂衣',()=>{
   const g=setup(), [p,q]=g.players;
   const ox=card('木牛流马'), poisons=deck.filter(c=>c.name==='毒').slice(0,2);
   p.gear=[ox]; p.hand=[poisons[0]];
@@ -1540,10 +1746,10 @@ test('木牛流马暗存、转移不失去体力，多张毒公开弃置时由�
   exhaust(g.play(q,poisons[1],[],'木牛流马'));
   assert.equal(q.hp,5);
   exhaust(g.drop(q,[ox]));
-  assert.deepEqual([p.hp,q.hp],[p.max,1]);
+  assert.deepEqual([p.hp,q.hp],[p.max,q.max]);
   const discarded=g.log.findIndex(e=>e.text.includes('张存牌'));
   assert.deepEqual(g.log[discarded].discardIds,poisons.map(c=>c.id));
-  assert.match(g.log[discarded+1].text,/因毒失去 4 点体力/);
+  assert.ok(!g.log.some(e=>e.text.includes('因毒失去')));
 });
 
 test('寂静暗弃木牛存牌不扣血，同组可见、组外不可见',()=>{
@@ -1558,32 +1764,31 @@ test('寂静暗弃木牛存牌不扣血，同组可见、组外不可见',()=>{
   assert.deepEqual(g.log.at(-1).discardIds,[null]);
 });
 
-test('换宝具时木牛弃毒先结算濒死，获救后继续装备，阵亡时新宝具也进入弃牌堆',()=>{
-  for (const save of [false,true]) {
-    const g=setup(), [p,q]=g.players;
-    const ox=card('木牛流马'), next=card('信鸽'), poison=card('毒');
-    q.hp=1; q.gear=[ox]; q.cargo=[poison]; q.hand=[next];
-    if (save) p.hand=[card('药')];
-    exhaust(g.play(q,next,[]),req=>req.type==='reply'?reply(req):null);
-    assert.equal(q.alive,save);
-    assert.deepEqual(q.gear,save?[next]:[]);
-    assert.deepEqual(q.cargo,[]);
-    assert.equal(g.discard.includes(next),!save);
-    assert.equal(g.discard.filter(c=>c===poison).length,1);
-  }
+test('一血时换下存毒的木牛流马直接装备新宝具，无需救援',()=>{
+  const g=setup(), [p,q]=g.players;
+  const ox=card('木牛流马'), next=card('信鸽'), poison=card('毒');
+  q.hp=1; q.gear=[ox]; q.cargo=[poison]; q.hand=[next];
+  p.hand=[card('药')];
+  exhaust(g.play(q,next,[]),req=>assert.notEqual(req.need,'药'));
+  assert.equal(q.hp,1);
+  assert.deepEqual(q.gear,[next]);
+  assert.deepEqual(q.cargo,[]);
+  assert.ok(!g.discard.includes(next));
+  assert.equal(g.discard.filter(c=>c===poison).length,1);
 });
 
-test('推心置腹取走木牛流马，若弃毒导致对方阵亡则不再要求交还',()=>{
+test('推心置腹取走木牛流马，存毒随之弃置，一血的对方仍可收到交还的牌',()=>{
   const g=setup(), [p,q]=g.players;
   const [ox]=q.gear=[card('木牛流马')];
+  const [cost]=p.hand=[card('攻')];
   q.hp=1; q.cargo=[card('毒')];
   exhaust(g.single(p,q,'互市'),req=>{
-    assert.notEqual(req.type,'multi');
     if (req.type==='take') return [ox];
+    if (req.type==='multi') return [cost];
   });
-  assert.equal(q.alive,false);
+  assert.equal(q.hp,1);
   assert.deepEqual(p.hand,[ox]);
-  assert.deepEqual(q.hand,[]);
+  assert.deepEqual(q.hand,[cost]);
 });
 
 test('木牛存牌可在空手时使用，不能重铸、赠予或当作方天画戟的最后手牌', () => {
@@ -1967,6 +2172,24 @@ test('护航代闪只消耗代打者的牌，摸二后可把旧手牌暗置于�
   assert.ok(events.some(e=>e.cue?.toPile && !e.card && !e.text.includes('桃')));
 });
 
+test('护航代别人应对杀时仅打出闪，不触发代打者的八岐、魂汲和烹刑',()=>{
+  const g=escortGame(),[p,q,r]=g.players;
+  const dodge={...card('闪'),suit:'♥'};
+  p.skills=[...p.skills,'八岐','魂汲'];
+  p.hand=[dodge];
+  p.cooking=[card('攻')];
+  q.gear=[card('赤兔')];
+  const pile=g.pile.length;
+  exhaust(g.strike(r,q,'攻',1,card('攻')),req=>{
+    if(req.type==='reply') {
+      assert.ok(req.escort && !req.useDodge);
+      return dodge;
+    }
+    if (req.title==='护航' && req.reason.includes('可替')) return '发动';
+  });
+  assert.deepEqual([q.hp,p.soulMarks,p.cooking.length,p.hand.length,g.pile.length],[4,0,1,0,pile]);
+});
+
 test('护航可放弃代打让原角色响应，万箭齐发可代闪并放弃奖励，无船不能代闪',()=>{
   const g=escortGame(), [p,q,r]=g.players;
   p.hand.push(card('闪'));q.hand.push(card('闪'));
@@ -2157,7 +2380,7 @@ test('自陨自伤按火焰连环结算，酒仅强化首张火杀，回复一�
   p.hp=3;p.linked=r.linked=true;
   q.hp=q.max=6;
   s.skills=['鼓舞'];s.hp=2;
-  g.wineTargets.add(p);
+  g.addWine(p);
   let asked=0;
   exhaust(g.activate(p,'自陨',q),req=>{
     if (req.title==='自陨') return s;
@@ -3180,7 +3403,7 @@ test('服毒对自己用毒，桃可给满体力角色，复原时清空判定�
   assert.equal(g.discard.filter(c=>c.name==='毒').length,2);
 });
 
-test('服毒可用木牛存牌，只有实体毒播放出牌动画，虚拟桃指向回复者',()=>{
+test('服毒使用木牛存牌不扣体力，只有实体毒播放出牌动画，虚拟桃指向回复者',()=>{
   const g=doctorGame('♥'),[p,q]=g.players;
   const poison=card('毒');
   p.gear=[card('木牛流马')]; p.cargo=[poison]; q.hp=1;
@@ -3191,7 +3414,7 @@ test('服毒可用木牛存牌，只有实体毒播放出牌动画，虚拟桃�
   });
   assert.deepEqual(shown,[poison]);
   assert.deepEqual(peaches,[q]);
-  assert.deepEqual([p.cargo.length,p.hp,p.poisonMarks,q.hp],[0,p.max-1,1,3]);
+  assert.deepEqual([p.cargo.length,p.hp,p.poisonMarks,q.hp],[0,p.max,1,3]);
 });
 
 test('服毒由希鲁鲁克使用桃，触发鼓舞，方块和服毒分别加毒，酒仍然独立',()=>{
@@ -3337,6 +3560,16 @@ test('希鲁鲁克人机会保留毒并在合适时机发动，体力不足时�
   p.hand.pop();
   p.hp=1;
   assert.equal(bot(g,{p,type:'play'}),null);
+});
+
+test('人机优先服用木牛存毒，避免公开移出手牌及引蜂衣的体力损失',()=>{
+  const g=doctorGame(),[p]=g.players;
+  const held=card('毒'),stored=card('毒');
+  p.hand=[held,card('攻')]; p.cargo=[stored];
+  p.gear=[card('木牛流马'),card('引蜂衣')];
+  assert.equal(g.doseCost(p,held),2);
+  assert.equal(g.doseCost(p,stored),0);
+  assert.deepEqual(bot(g,{type:'play',p}),{card:stored,targets:[p]});
 });
 
 test('希鲁鲁克不为普通伤势空服毒，也不为白银狮子或一点体力的目标叠毒',()=>{
@@ -4351,8 +4584,8 @@ test('推心置腹一次选两个原始位置，交还等量手牌也只询问�
   assert.equal(p.hp,p.max);
 });
 
-test('推心置腹可不取、只取一张或混选区域，移走装备后只结算一次失去装备',()=>{
-  for (const n of [0,1,2]) {
+test('推心置腹取一张或混选两张，移走装备后只结算一次失去装备',()=>{
+  for (const n of [1,2]) {
     const g=setup(), [p,q]=g.players;
     const [armor]=q.gear=[card('白银狮子')];
     const [delay]=q.delays=[card('围城')];
@@ -4360,17 +4593,63 @@ test('推心置腹可不取、只取一张或混选区域，移走装备后只�
     q.hp=2;
     let prompts=0;
     exhaust(g.single(p,q,'互市'),req=>{
-      if (req.type==='take') return n ? [armor,delay].slice(0,n) : false;
+      if (req.type==='take') return [armor,delay].slice(0,n);
       if (req.type==='multi') {
         prompts++;
         assert.equal(req.count,n);
         return [a,b].slice(0,n);
       }
     });
-    assert.equal(prompts,Number(n>0));
-    assert.equal(q.hp,n?3:2);
+    assert.equal(prompts,1);
+    assert.equal(q.hp,3);
     assert.deepEqual(q.hand,[a,b].slice(0,n));
     assert.deepEqual(p.hand,[a,b].slice(n).concat([armor,delay].slice(0,n)));
+  }
+});
+
+test('推心置腹可成批交还装备，白银狮子回复、木牛流马卸下存牌，不交出虚拟装备或存牌',()=>{
+  const g=setup(), [p,q]=g.players;
+  const [armor,ox]=p.gear=[card('白银狮子'),card('木牛流马')];
+  const copy={...card('寒冰剑'),writing:true};
+  p.gear.push(copy);
+  const [poison]=p.cargo=[card('毒')];
+  p.hp=2;
+  const taken=['药','酒'].map(card);
+  q.hand=taken.slice();
+  exhaust(g.single(p,q,'互市'),req=>{
+    if (req.type==='take') return [{handIndex:0},{handIndex:1}];
+    if (req.type==='multi') {
+      assert.deepEqual(req.options,[...taken,armor,ox]);
+      return [armor,ox];
+    }
+  });
+  assert.equal(p.hp,3);
+  assert.deepEqual(p.gear,[copy]);
+  assert.deepEqual(p.cargo,[]);
+  assert.deepEqual(g.discard,[poison]);
+  assert.deepEqual(p.hand,taken);
+  assert.deepEqual(q.hand,[armor,ox]);
+  assert.deepEqual(q.gear,[]);
+});
+
+test('推心置腹混合交还手牌和装备，只有交手牌才触发一次金乡',()=>{
+  for (const mixed of [false,true]) {
+    const g=setup(), [p,q]=g.players;
+    p.skills=['金乡'];
+    q.tags.push('空岛');
+    const [weapon]=p.gear=[card('青釭剑')];
+    const [poison]=p.hand=[card('毒')];
+    q.hand=[card('药'),card('闪')];
+    const count=mixed?2:1;
+    const returned=[weapon,poison].slice(0,count);
+    g.pile.push(card('攻'));
+    exhaust(g.single(p,q,'互市'),req=>{
+      if (req.type==='take') return [{handIndex:0},{handIndex:1}].slice(0,count);
+      if (req.type==='multi') return returned;
+    });
+    assert.equal(g.log.filter(e=>e.text.includes('发动金乡')).length,Number(mixed));
+    assert.equal(p.hp,p.max);
+    assert.deepEqual(q.hand.slice(-count),returned);
   }
 });
 
@@ -4791,4 +5070,109 @@ test('人机不反复重铸同一张铁索，玩家仍可重铸，下一回合�
   assert.equal(bot(g,{type:'play',p}),null);
   g.resetTurn();
   assert.deepEqual(bot(g,{type:'play',p}),{card:chain,targets:[]});
+});
+
+test('先用花童的梅花酒可再饮酒，两次加成只作用于下一张杀',()=>{
+  const g=setup(),[p,q]=g.players;
+  g.phase='出牌';
+  p.skills=['花童'];
+  const club={...card('酒'),suit:'♣'}, wine=card('酒'), slash=card('攻');
+  p.hand=[club,wine,slash];
+  exhaust(g.play(p,club,[]));
+  assert.ok(!p.drank && !g.plan(p,wine).reason);
+  exhaust(g.play(p,wine,[]));
+  assert.ok(p.drank && g.plan(p,card('酒')).reason);
+  assert.equal(g.wineBonus(p),2);
+  exhaust(g.play(p,slash,[q]));
+  assert.equal(q.hp,q.max-3);
+  assert.equal(g.wineBonus(p),0);
+  assert.equal(g.attackPower(p),1);
+});
+
+test('桃园结义指定所有合法角色，结算时只为受伤角色询问无懈并回复体力',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  const peachGarden=card('休整');
+  p.hand=[peachGarden,card('驳令')];
+  assert.ok(!g.plan(p,peachGarden).reason);
+  q.hp--; r.hp--; r.resting=true;
+  assert.deepEqual(g.massTargets(p,'休整'),g.players.filter(t=>t!==r));
+  const prompts=[];
+  exhaust(g.play(p,peachGarden,[]),req=>{
+    if(req.type==='reply') prompts.push(req.other.id);
+  });
+  assert.deepEqual(prompts,[q.id]);
+  assert.equal(q.hp,q.max);
+  assert.equal(r.hp,r.max-1);
+});
+
+test('闪电可绕回本人，后放先判且本阶段只判一次，其他延时锦囊仍会结算',()=>{
+  const g=setup(),[p,q]=g.players;
+  const lightning=card('落雷'),siege=card('围城');
+  p.delays=[siege,lightning];
+  q.delays=[card('落雷')];
+  for (const t of g.players.slice(2)) t.resting=true;
+  const red=()=>({...card('闪'),suit:'♥'});
+  g.pile=[red(),red(),red(),red(),red()];
+  exhaust(g.turn(p));
+  assert.deepEqual(p.delays,[lightning]);
+  assert.equal(p.hand.length,2);
+  assert.equal(g.pile.length,1);
+  assert.ok(g.discard.includes(siege) && !g.discard.includes(lightning));
+});
+
+test('闪电被无懈可击抵消也会绕回，若有下一位合规角色则优先传给该角色',()=>{
+  for (const pass of [false,true]) {
+    const g=setup(),[p,q,r]=g.players;
+    const lightning=card('落雷');
+    p.hand=[card('驳令')];
+    q.delays=[card('落雷')];
+    for (const t of g.players.slice(2)) t.resting=true;
+    if (pass) r.resting=false;
+    const before=g.pile.length;
+    exhaust(g.resolveDelay(p,lightning),reply);
+    assert.equal(g.pile.length,before);
+    assert.deepEqual((pass?r:p).delays,[lightning]);
+    assert.ok(!g.discard.includes(lightning));
+  }
+});
+
+test('借刀杀人指定首个目标，方天画戟可追加两个角色，也能放弃追加',()=>{
+  for (const add of [true,false]) {
+    const g=setup(),[p,q,r,s,t,u]=g.players;
+    const trick=card('借势'),slash=card('攻');
+    p.hand=[trick]; q.hand=[slash]; q.gear=[card('方天画戟')]; u.resting=true;
+    let prompted=0;
+    exhaust(g.play(p,trick,[q,r]),req=>{
+      if (req.type==='reply') return slash;
+      if (req.type!=='multi') return;
+      prompted++;
+      assert.equal(req.title,'借刀杀人');
+      assert.ok(req.p===q && req.optional && req.count===2);
+      assert.ok([q,r,u].every(x=>!req.options.includes(x)));
+      return add?[s,t]:null;
+    });
+    assert.equal(prompted,1);
+    assert.equal(r.hp,r.max-1);
+    for (const extra of [s,t]) assert.equal(extra.hp,extra.max-Number(add));
+    assert.equal(q.gear.length,1);
+    assert.equal(g.discard.filter(c=>c===slash).length,1);
+  }
+});
+
+test('青龙偃月刀的追杀保留原目标，电气雷杀可追加攻击范围内一人',()=>{
+  const g=setup(),[p,q,r,,far]=g.players;
+  p.skills=['电气'];
+  p.gear=[card('青龙偃月刀')];
+  const slash=card('攻'),thunder=card('雷攻');
+  p.hand=[slash,thunder];q.hand=[card('闪')];
+  exhaust(g.play(p,slash,[q]),req=>{
+    if (req.type==='reply') return reply(req);
+    if (req.type!=='multi') return;
+    assert.equal(req.title,'青龙偃月刀');
+    assert.equal(req.count,1);
+    assert.ok(!req.options.includes(q) && !req.options.includes(far));
+    return [r];
+  });
+  for(const target of [q,r]) assert.equal(target.hp,target.max-1);
+  assert.equal(g.attacks,1);
 });

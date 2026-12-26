@@ -154,7 +154,8 @@ test('秋水只替换装备效果，折戟变距离三，连弩不连杀，七�
   assert.equal(p.gear.length,2);
   assert.equal(p.delays.length,1);
   q.gear=[card('仁王盾')];
-  assert.ok(!g.plan(p,card('攻')).targets.includes(q));
+  assert.ok(g.plan(p,card('攻')).targets.includes(q));
+  assert.equal(g.plan(p,card('攻')).blocked.get(q),'仁王盾');
 });
 
 test('秋水不能弃自身和木牛存牌，放弃时只需一闪',()=>{
@@ -179,7 +180,7 @@ test('秋水只支付一次，酒和火杀叠加，少一闪仍承受完整伤�
     const slash=card('炎攻'),cost=card('折戟');
     p.gear=[card('青釭剑')];
     p.hand=[slash,cost];
-    g.wineTargets.add(p);
+    g.addWine(p);
     q.hand=Array.from({length:count},()=>card('闪'));
     const events=resolve(g,g.play(p,slash,[q]));
     assert.ok(g.discard.includes(cost));

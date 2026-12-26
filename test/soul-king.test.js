@@ -68,6 +68,21 @@ test('魂汲只统计使用的红桃手牌，红桃当杀算使用，当闪打�
   assert.equal(g.log.filter(e=>e.text.includes('【魂汲】获得一枚“魄”')).length,2);
 });
 
+test('魂汲只计对杀使用的红桃手牌闪，人机优先使用红桃，木牛存牌与万箭打出不计',()=>{
+  const [g,p,t]=table();
+  g.active=t;
+  const firstDodge=card('闪','♦'),heart=card('闪');
+  p.hand=[firstDodge,heart];
+  run(g.strike(t,p,'攻',1,card()),r=>bot(g,r));
+  assert.deepEqual(p.hand,[firstDodge]);
+  assert.equal(p.soulMarks,1);
+  p.cargo=[card('闪')];
+  run(g.strike(t,p,'雷攻',1,card('雷攻')),r=>r.options.at(-1));
+  p.hand=[card('闪')];
+  run(g.mass(t,'箭雨',[],[p]),first);
+  assert.deepEqual([p.soulMarks,p.cargo.length,p.hand.length,p.hp],[1,0,0,3]);
+});
+
 test('魂汲判黑按来源加成后的数值失去体力，跳过幽灵、白银狮子和连环，触发屠宰',()=>{
   const [g,p,q,t]=table();
   q.skills=['幽灵'];

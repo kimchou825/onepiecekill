@@ -62,6 +62,24 @@ test('穿越移出公开弃置的毒仍流失体力，打出的闪正常进弃�
   assert.equal(p.lastHandName,null);
 });
 
+test('时间记录应对杀使用的闪，转化牌记录闪，万箭打出与木牛存牌不更新',()=>{
+  const [g,p,q]=table();
+  const dodge=card('闪'),peach=card('药'),cost=card('整军');
+  p.lastHandName='攻';
+  p.hand=[dodge,peach,cost];
+  run(g.mass(q,'箭雨',[],[p]),()=>dodge);
+  assert.equal(p.lastHandName,'攻');
+  p.cargo=[card('闪')];
+  run(g.strike(q,p,'攻',1,card('攻')),()=>p.cargo[0]);
+  assert.equal(p.lastHandName,'攻');
+  g.peachesChanged=true;
+  run(g.strike(q,p,'雷攻',1,card('雷攻')),()=>peach);
+  assert.equal(p.lastHandName,'闪');
+  run(g.strike(q,p,'攻',1,card('攻')),r=>r.options.find(c=>c.timeCost===cost));
+  assert.ok(g.phaseUsed.has('时间'));
+  assert.deepEqual([p.hp,p.hand.length,p.cargo.length],[p.max,0,0]);
+});
+
 test('时间只记录本人的手牌使用，杀被闪后受次数、距离和支付牌花色限制',()=>{
   const [g,p,q,far]=table();
   const slash=card('攻'),black=card('闪','♠'),red=card('闪','♥');
@@ -74,8 +92,9 @@ test('时间只记录本人的手牌使用，杀被闪后受次数、距离和�
   assert.deepEqual(g.timeCards(p),[]);
   p.gear=[card('诸葛连弩')]; q.gear=[card('仁王盾')];
   for (const c of g.timeCards(p)) {
-    const targets=g.plan(p,c).targets;
-    assert.equal(targets.includes(q),c.suit==='♥');
+    const {targets,blocked}=g.plan(p,c);
+    assert.ok(targets.includes(q));
+    assert.equal(blocked?.get(q),c.suit==='♥' ? undefined : '仁王盾');
     assert.ok(!targets.includes(far));
   }
   run(g.activate(p,'时间',p),r=>r.type==='multi' ? [q] : red);

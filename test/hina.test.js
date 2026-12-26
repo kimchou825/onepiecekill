@@ -150,7 +150,8 @@ test('其他角色的铁索作普通杀，受次数、距离及防具限制，�
   assert.ok(!g.plan(q,chain).targets.includes(far));
   assert.throws(()=>run(g.play(q,chain,[])),/目标无效/);
   r.gear=[card('仁王盾')];
-  assert.ok(!g.plan(q,chain).targets.includes(r));
+  assert.ok(g.plan(q,chain).targets.includes(r));
+  assert.equal(g.plan(q,chain).blocked.get(r),'仁王盾');
   run(g.play(q,chain,[h]));
   assert.equal(h.hp,3);
   assert.equal(g.attacks,1);
@@ -193,15 +194,15 @@ test('羽槛只影响手牌，换手、缇娜离场即时失效，虚拟铁索�
   assert.equal(run(g.reply(q,'闪','测试',h)),false);
 });
 
-test('黑枪不改变普通杀的牌种，明置藤甲挡住选人，青釭剑仍能忽略防具',()=>{
+test('黑枪不改变普通杀的牌种，明置藤甲不影响选人，青釭剑能忽略防具',()=>{
   const [g,h,q,r]=setup();
   q.gear=[card('藤甲')];
   const attack=card('攻','♦');
   h.hand=[attack];
   const plan=g.plan(h,attack);
   assert.equal(plan.blocked.get(q),'藤甲');
-  assert.ok(!plan.targets.includes(q));
-  assert.ok(!g.misledTargets(h,r).includes(q));
+  assert.ok(plan.targets.includes(q));
+  assert.ok(g.misledTargets(h,r).includes(q));
   h.gear=[card('青釭剑')];
   assert.ok(g.plan(h,attack).targets.includes(q));
   assert.ok(g.misledTargets(h,r).includes(q));
@@ -237,19 +238,17 @@ test('黑枪命中后可传导至装备藤甲的角色，不触发藤甲加伤�
   assert.deepEqual([q.hp,r.hp,q.linked,r.linked,r.books.length],[2,3,false,false,1]);
 });
 
-test('黑枪不让刺杀传导或穿透藤甲，也不让黑色普通杀穿透仁王盾',()=>{
+test('黑枪不影响刺杀通过藤甲且不传导，黑色普通杀仍受仁王盾抵挡',()=>{
   const [g,h,q,r]=setup();
   q.linked=r.linked=true;
-  for (const [name,armor] of [['刺攻','藤甲'],['攻','仁王盾']]) {
-    const c=card(name,'♠');
-    h.hand=[c];
-    q.gear=[card(armor)];
-    assert.equal(g.plan(h,c).blocked.get(q),armor);
-    run(g.strike(h,q,name,1,c));
-    assert.equal(q.hp,4);
-  }
-  q.gear=[];
-  h.hand=[card('刺攻')];
+  q.gear=[card('仁王盾')];
+  const normal=card('攻','♠');
+  assert.equal(g.plan(h,normal).blocked.get(q),'仁王盾');
+  run(g.strike(h,q,'攻',1,normal));
+  assert.equal(q.hp,4);
+  q.gear=[card('藤甲')];
+  h.hand=[card('刺攻','♠')];
+  assert.equal(g.plan(h,h.hand[0]).blocked,undefined);
   run(g.play(h,h.hand[0],[q]));
   assert.deepEqual([q.hp,r.hp,q.linked,r.linked],[3,4,true,true]);
 });

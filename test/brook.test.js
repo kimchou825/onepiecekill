@@ -256,7 +256,7 @@ test('乐师梅花须有出杀次数，回合外不受当前角色次数影响�
   assert.ok(!g.hasWine(p) && !p.drank);
 });
 
-test('梅花复活可以在休整中使用虚拟杀，明藤甲和距离仍能阻止选取',()=>{
+test('梅花复活可以在休整中使用虚拟杀，仍受距离限制，藤甲在结算时挡下',()=>{
   for (const blocked of [true,false]) {
     const g=table(),[p,q]=g.players;
     g.players[7].gear=[card('♥','藤甲')];

@@ -57,7 +57,8 @@ test('橡胶仅解除用牌距离，保留其他目标限制与出杀次数',()=
   for (const key of ['攻','断粮','夺粮','互市']) assert.ok(g.plan(p,card(key)).targets.includes(far));
   assert.ok(g.inReach(p).includes(far));
   far.gear=[card('藤甲')];
-  assert.ok(!g.plan(p,card()).targets.includes(far));
+  assert.ok(g.plan(p,card()).targets.includes(far));
+  assert.equal(g.plan(p,card()).blocked.get(far),'藤甲');
   g.silence={owner:q,group:[p,q]};
   assert.ok(!g.plan(p,card('炎攻')).targets.includes(far));
   g.attacks=1;
@@ -227,7 +228,7 @@ test('方天多目标杀被路飞获得后仍对所有目标结算且不重复�
 
 test('乱打可连续消耗手里的杀追击同一人，命中后停止，第一张酒杀不加成后续攻击',()=>{
   const [g,p,q]=table();
-  g.wineTargets.add(p);
+  g.addWine(p);
   const attacks=[card(),card(),card()];
   p.hand=attacks.slice();
   q.hand=[card('闪'),card('闪')];

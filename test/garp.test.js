@@ -184,7 +184,7 @@ test('铁拳可以用任意两张手牌出杀，受次数、距离和防具限�
   assert.deepEqual(g.spearPartners(p,a,t),[c]);
   assert.ok(!g.plan(p,a,'铁拳').targets.includes(far));
   assert.ok(g.plan(p,a,'铁拳').targets.includes(t));
-  run(g.play(p,a,[t],'铁拳'));
+  run(g.play(p,a,[t],'铁拳'),r=>r.suggested);
   assert.deepEqual([p.hand.length,p.hand[0],g.attacks,t.hp],[1,b,1,2]);
   assert.ok(g.discard.includes(a) && g.discard.includes(c));
   p.hand.push(card());
@@ -192,7 +192,8 @@ test('铁拳可以用任意两张手牌出杀，受次数、距离和防具限�
   p.gear=[card('诸葛连弩')];
   assert.ok(g.modes(p,b).includes('铁拳'));
   t.gear=[card('藤甲')];
-  assert.ok(!g.plan(p,b,'铁拳').targets.includes(t));
+  assert.ok(g.plan(p,b,'铁拳').targets.includes(t));
+  assert.equal(g.plan(p,b,'铁拳').blocked.get(t),'藤甲');
 });
 
 test('铁拳只加成普通杀，转为火杀不再加伤，借刀可使用而决斗不能打出',()=>{

@@ -103,7 +103,7 @@ test('其他角色使用同花色同点数的牌和御田重铸不触发，御�
 
 test('御田回合外使用的牌匹配花色或点数会触发烹刑，单纯打出不触发',()=>{
   for (const [suit,rank] of [['♦','7'],['♠','8'],['♦','8']]) for (const [need,context,uses] of [
-    ['闪',{},false],['攻',{},false],['攻',{forced:true,borrowed:true},true],
+    ['闪',{},false],['闪',{useDodge:true},true],['攻',{},false],['攻',{forced:true,borrowed:true},true],
     ['药',{rescue:true},true],['驳令',{},true]
   ]) {
     const {g,p,q,r}=table();
@@ -556,6 +556,7 @@ test('御田单纯打出不用避开烹，使用牌时避开会致命的同花�
   p.hp=2;
   const [bad,safe]=p.hand=[card(),card('闪','♥','3')];
   assert.equal(bot(g,{type:'reply',need:'闪',p,options:[bad,safe],other:q}),bad);
+  assert.equal(bot(g,{type:'reply',need:'闪',p,options:[bad,safe],other:q,useDodge:true}),safe);
   const options=[card('攻','♦','7'),card('攻','♥','3')];
   assert.equal(bot(g,{type:'reply',need:'攻',forced:true,p,options,other:q}),options[1]);
   p.hand=[card('整军','♦','3')];

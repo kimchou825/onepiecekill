@@ -338,7 +338,7 @@ test('原生火杀无视防具并加伤，酒加成只算一次，仍消耗出�
     const [g,p,,,,t]=table(true);
     const c=card('炎攻','♠');
     p.hand=[c];t.gear=[card(armor)];
-    g.wineTargets.add(p);
+    g.addWine(p);
     assert.ok(g.plan(p,c).targets.includes(t));
     run(g.play(p,c,[t]),s=>{
       assert.notEqual(s.title,'八卦阵');
@@ -358,7 +358,8 @@ test('缇娜在场时夺果①能把铁索当杀无距离使用，选项③遵�
   run(g.drawCards(t,1),s=>{
     if (s.type==='multi') {
       assert.ok(s.options.includes(far));
-      assert.ok(!s.options.includes(t));
+      assert.ok(s.options.includes(t));
+      assert.ok(!s.suggested.includes(t));
     }
     return pick(s,'①',far);
   });

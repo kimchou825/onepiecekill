@@ -243,7 +243,8 @@ test('头目同栏防具和船只替换，进攻船和防御船仍可各装一�
   run(g,g.equip(p,vine));
   assert.equal(p.hp,4);
   assert.ok(g.discard.includes(lion));
-  assert.ok(!g.plan(q,card('攻')).targets.includes(p));
+  assert.ok(g.plan(q,card('攻')).targets.includes(p));
+  assert.equal(g.plan(q,card('攻')).blocked.get(p),'藤甲');
   run(g,g.damage(p,q,2,'火'));
   assert.equal(p.hp,1);
   const defence=card('的卢'),offence=card('大宛');

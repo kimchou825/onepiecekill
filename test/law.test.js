@@ -61,14 +61,15 @@ test('只对 Room 出杀不计次，用完次数后不能再对 Room 出杀',()=
   assert.equal(r.slaughterMarks,2);
 });
 
-test('手术保留防具、寂静和藏孤的选人限制，方天画戟混选他人要计次数',()=>{
+test('手术可指定有防具的角色，保留寂静和藏孤的选人限制，方天画戟混选他人要计次数',()=>{
   const [g,p,q,,r]=table();
   g.room=r;
   const hit=card('攻');
   p.gear=[card('方天画戟')];
   p.hand=[hit];
   r.gear=[card('藤甲')];
-  assert.ok(!g.plan(p,hit).targets.includes(r));
+  assert.ok(g.plan(p,hit).targets.includes(r));
+  assert.equal(g.plan(p,hit).blocked.get(r),'藤甲');
   r.gear=[];
   g.silence={owner:q,group:[p,q]};
   assert.ok(!g.plan(p,hit).targets.includes(r));

@@ -43,7 +43,8 @@ test('布蕾开局全员有镜，双方用牌无视距离，座次、技能范�
   assert.ok(g.silenceGroups(p).every(group=>!group.includes(q)));
   for (const name of ['攻','夺粮','断粮','互市']) assert.ok(g.plan(p,card(name)).targets.includes(q),name);
   q.gear=[card('藤甲')];
-  assert.ok(!g.plan(p,card('攻')).targets.includes(q));
+  assert.ok(g.plan(p,card('攻')).targets.includes(q));
+  assert.equal(g.plan(p,card('攻')).blocked.get(q),'藤甲');
   assert.ok(g.plan(p,card('炎攻')).targets.includes(q));
   g.silence={owner:p,group:[p,b]};
   assert.ok(!g.plan(p,card('炎攻')).targets.includes(q));

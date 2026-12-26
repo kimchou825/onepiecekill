@@ -31,6 +31,26 @@ function table(role='主') {
   return {g,p,q,r,s,play,run,use};
 }
 
+test('人机不浪费杀、酒或群攻打已知免疫目标，刺杀可打藤甲，暗置防具不泄漏',()=>{
+  const {g,p,q,play}=table();
+  for (const t of g.players.slice(2)) t.alive=false;
+  q.support=-4;
+  const armor=card('藤甲'),slash=card('攻');
+  q.gear=[armor];
+  p.hand=[slash,card('酒'),card('伏兵'),card('箭雨')];
+  assert.equal(play(),null);
+  p.hand=[slash,card('刺攻')];
+  assert.equal(play().card.name,'刺攻');
+  p.hand=[slash];
+  g.concealed.set(armor,[q]);
+  assert.equal(play().card,slash);
+  q.gear=[card('仁王盾')];
+  p.hand=[{...card('雷攻'),suit:'♣'}];
+  assert.equal(play(),null);
+  p.hand.push({...card('攻'),suit:'♥'});
+  assert.equal(play().card,p.hand[1]);
+});
+
 test('赠折戟比较原武器，跳过队友、战象和不可选目标，能换掉敌方连弩',()=>{
   const {g,p,q,r,s,play,use}=table();
   p.hand=[card('折戟')];
@@ -86,6 +106,17 @@ test('避免帮敌人卸下负面装备，推心置腹只取有收益的牌，�
     assert.deepEqual(q.gear.map(c=>c.name),['折戟','引蜂衣','驽马']);
     if (name==='互市') assert.equal(q.hand[0].name,'攻');
   }
+});
+
+test('推心置腹人机可交还自己的负面装备，留下有价值的手牌',()=>{
+  const {g,p,q,run}=table();
+  const [bad]=p.gear=[card('引蜂衣')];
+  const [peach]=q.hand=[card('药')];
+  run(g.single(p,q,'互市'));
+  assert.deepEqual(p.gear,[]);
+  assert.deepEqual(p.hand,[peach]);
+  assert.deepEqual(q.hand,[bad]);
+  assert.deepEqual(q.gear,[]);
 });
 
 test('取牌只看公开牌，未知手牌按位置抽取，暗置折戟与暗置连弩同等处理',()=>{
@@ -179,6 +210,19 @@ test('树上开花和爆笑优先弃置负面装备，保留有益装备',()=>{
     assert.deepEqual(p.gear.map(c=>c.name),['木牛流马']);
     assert.equal(p.hand.length,4);
   }
+});
+
+test('人机不主动使用会被迫弃毒的树上开花，有负面装备可弃时只弃装备',()=>{
+  const {p,play,use}=table();
+  const [bloom,poison]=p.hand=[card('易装'),{...card('毒'),gift:false}];
+  p.hp=1;
+  assert.equal(play(),null);
+  p.gear=[card('引蜂衣')];
+  assert.equal(play().card,bloom);
+  use();
+  assert.equal(p.hp,1);
+  assert.ok(p.hand.includes(poison));
+  assert.equal(p.gear.length,0);
 });
 
 test('麒麟弓保留敌方驽马，寒冰剑不为拆除敌方负面装备而放弃伤害',()=>{

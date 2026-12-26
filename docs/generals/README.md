@@ -95,6 +95,6 @@
 | 一名角色的牌 | 手牌区、装备区 |
 | 一名角色区域内的牌 | 手牌区、装备区、判定区 |
 
-【木牛流马】、【坚城】和【存金】中的牌均不属于手牌。能否使用、打出及次数限制见[存牌和状态标记](../play.md#存牌和状态标记)。用语参考《三国杀官方规则集》V2.2 的公开整理本，见[区域定义](https://github.com/zz412000428/sgsrule/blob/master/Chapter2/Section3.md#L18-L53)与[角色的牌](https://github.com/zz412000428/sgsrule/blob/master/Chapter2/Section5.md#L21-L26)。
+【木牛流马】、【坚城】和【存金】中的牌均不属于手牌。【丈八蛇矛】允许选用【木牛流马】的存牌。存牌的使用、打出及次数限制见[存牌和状态标记](../play.md#存牌和状态标记)。用语参考《三国杀官方规则集》V2.2 的公开整理本，见[区域定义](https://github.com/zz412000428/sgsrule/blob/master/Chapter2/Section3.md#L18-L53)与[角色的牌](https://github.com/zz412000428/sgsrule/blob/master/Chapter2/Section5.md#L21-L26)。
 
 [返回扩展包目录](#扩展包) · [查看技能与选人规则](../play.md#技能与选人)

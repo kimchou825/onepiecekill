@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,bot,generals,skills}=require('../src/js/game');
+const {Game,bot,generals,skills,replyIsUse}=require('../src/js/game');
 const {haki,previewPacks}=require('../src/js/hero-profiles');
 
 const name='黑炭大蛇';
@@ -46,7 +46,7 @@ test('八岐按判定点数严格小于当前体力的两倍判断，杀无效�
     const [g,p,t]=table();
     p.hp=hp;
     const slash=card(),judge=card('闪',rank);
-    g.wineTargets.add(p);
+    g.addWine(p);
     p.hand=[slash];g.pile.push(judge);
     run(g.play(p,slash,[t]));
     assert.equal(t.hp,pass ? 2 : 4);
@@ -130,6 +130,49 @@ test('八岐与救援逐张判定，濒死自救时当前体力为零',()=>{
   p.hp=0;p.hand=[card('酒')];g.pile.push(card('攻','A'));
   run(g.dying(p,null),first);
   assert.equal(p.hp,1);
+});
+
+test('四种杀包括暗牌均要求使用闪并过八岐，万箭齐发只打出闪',()=>{
+  for (const name of ['攻','炎攻','雷攻','刺攻']) for (const hidden of [true,false]) {
+    const [g,p,t]=table();
+    g.active=t;
+    if (hidden) g.silence={owner:t,group:[t]};
+    const dodge=card('闪'),judge=g.pile.at(-1);
+    p.hand=[dodge];
+    run(g.strike(t,p,name,1,card(name)),r=>{
+      assert.equal(r.useDodge,true);
+      assert.equal(replyIsUse(r.need,r),true);
+      assert.equal(r.slash,hidden ? undefined : name);
+      assert.equal(bot(g,r),null);
+      return dodge;
+    });
+    assert.deepEqual([p.hp,p.hand,g.discard],[7,[judge],[dodge]]);
+    const response=card('闪');
+    p.hand=[response];
+    run(g.mass(t,'箭雨',[],[p]),r=>{
+      assert.equal(replyIsUse(r.need,r),false);
+      return first(r);
+    });
+    assert.deepEqual([p.hp,p.hand.length,g.pile.length],[7,0,19]);
+    assert.ok(g.log.some(e=>e.text.includes('使用「闪」')));
+    assert.ok(g.log.some(e=>e.text.includes('打出「闪」')));
+  }
+});
+
+test('八卦阵判红应对杀时视为使用闪，仍可能被八岐判无效，万箭只过一次判定',()=>{
+  for (const [attack,rank,loss] of [[true,'5',1],[true,'K',0],[false,'5',0]]) {
+    const [g,p,t]=table();
+    p.hp=4;
+    g.active=t;
+    p.gear=[card('八卦阵')];
+    const diagram=card('闪','3','♥'),yamata=card('攻',rank);
+    g.pile=[yamata,diagram];
+    run(attack ? g.strike(t,p,'攻',1,card()) : g.mass(t,'箭雨',[],[p]),first);
+    assert.equal(p.hp,4-loss);
+    assert.equal(p.hand.includes(yamata),!!loss);
+    assert.equal(g.pile.length,Number(!attack));
+    assert.ok(g.log.some(e=>e.text.includes(attack ? '八卦阵视为使用「闪」' : '八卦阵视为打出「闪」')));
+  }
 });
 
 test('八卦阵和丈八打出牌无需过八岐，借刀、技能杀和狂死视为使用的闪仍判定',()=>{

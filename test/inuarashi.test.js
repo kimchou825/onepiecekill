@@ -80,7 +80,7 @@ test('犬斩无视白银狮子，但不穿透护甲或龟龟的属性免疫',()=
   for (const [armor,shell,hp,left] of [[0,false,2,0],[1,false,3,0],[1,true,4,1]]) {
     const [g,p,q]=setup();
     p.hand=[card(),card()];
-    g.wineTargets.add(p);
+    g.addWine(p);
     q.gear=[card('白银狮子')];
     q.armor=armor;
     if (shell) q.skills=['龟龟'];

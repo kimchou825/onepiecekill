@@ -179,7 +179,9 @@ test('跳跃对手牌的杀和距离锦囊生效，保留防具、寂静、攻�
   }
   const hit=card('5','攻');p.hand=[hit];
   assert.equal(g.distance(p,t),3);
-  t.gear=[card('2','仁王盾')];assert.ok(!g.plan(p,hit).targets.includes(t));
+  t.gear=[card('2','仁王盾')];
+  assert.ok(g.plan(p,hit).targets.includes(t));
+  assert.equal(g.plan(p,hit).blocked.get(t),'仁王盾');
   t.gear=[];g.silence={owner:p,group:[p]};assert.ok(!g.plan(p,hit).targets.includes(t));
   g.silence=null;g.attacks=1;assert.ok(!g.plan(p,hit).targets.includes(t));
 });
@@ -458,6 +460,10 @@ test('第三次蓝波不会为失去形态后够不到、已能击倒或有白�
   p.hp=3;g.attacks=1;
   assert.equal(play(),null);
   g.attacks=0;
+  assert.equal(play().skill,'蓝波');
+  p.gear.push(card('3','引蜂衣'));
+  assert.equal(play().targets[0],t);
+  p.hp=4;
   assert.equal(play().skill,'蓝波');
 });
 

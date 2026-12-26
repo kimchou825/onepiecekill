@@ -97,7 +97,8 @@ test('电气只给雷杀加目标，方天画戟叠加，普通杀仍受藤甲�
   p.hand=[thunder,card('攻'),card('炎攻'),card('刺攻')];
   assert.deepEqual(p.hand.map(c=>g.plan(p,c).max),[2,1,1,1]);
   q.gear=[card('藤甲')];
-  assert.ok(!g.plan(p,p.hand[1]).targets.includes(q));
+  assert.ok(g.plan(p,p.hand[1]).targets.includes(q));
+  assert.equal(g.plan(p,p.hand[1]).blocked.get(q),'藤甲');
   p.hand=[thunder]; p.gear=[card('方天画戟')];
   assert.ok(validTargets(g.plan(p,thunder),[q,r,s,t]));
   run(g.play(p,thunder,[q,r,s,t]));

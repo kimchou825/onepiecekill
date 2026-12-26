@@ -104,7 +104,7 @@ test('狂死只选范围内合法目标，先交牌再出杀，可用收到的�
   g.attacks=0;
   assert.ok(!g.skillTargets(p,'狂死').includes(far));
   q.gear=[card('藤甲')];
-  assert.ok(!g.skillTargets(p,'狂死').includes(q));
+  assert.ok(g.skillTargets(p,'狂死').includes(q));
   q.gear=[];
   run(g.activate(p,'狂死',q));
   assert.ok(!g.frenzyUsed);

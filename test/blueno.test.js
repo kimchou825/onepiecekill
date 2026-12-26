@@ -43,7 +43,8 @@ test('布鲁诺入局，主动门门只弃手牌，取消不消耗，手牌越�
   assert.ok(!g.inAttackRange(p,t));
   assert.ok(!g.plan(p,stored).targets.includes(t));
   t.gear=[card('仁王盾')];
-  assert.ok(!g.plan(p,slash).targets.includes(t));
+  assert.ok(g.plan(p,slash).targets.includes(t));
+  assert.equal(g.plan(p,slash).blocked.get(t),'仁王盾');
   t.gear=[];
   g.silence={owner:p,group:[p]};
   assert.ok(!g.plan(p,slash).targets.includes(t));

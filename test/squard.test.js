@@ -98,7 +98,7 @@ test('蒙士无视赠牌人的攻击范围，尊重斯库亚德的范围、藏�
   g.active=c;
   t.resting=true;
   a.gear=[card('藤甲')];
-  assert.deepEqual(g.skillTargets(c,'蒙士'),[]);
+  assert.deepEqual(g.skillTargets(c,'蒙士'),[p]);
   g.concealed.set(a.gear[0],[a]);
   assert.deepEqual(g.misledTargets(p,c),[a]);
   run(g.activate(c,'蒙士',p),r=>r.options[0]);

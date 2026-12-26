@@ -259,16 +259,19 @@ test('背刺从手牌原始位置拿牌，不能选择角色牌上的牌',()=>{
   assert.deepEqual(t.fortress,[stored]);
 });
 
-test('推心置腹取牌被插入背刺后，按尚有的手牌数交还',()=>{
-  for (const n of [1,2]) {
+test('推心置腹取牌被插入背刺后，按剩余手牌和装备总数交还',()=>{
+  for (const [n,equipped] of [[1,false],[2,false],[1,true],[2,true]]) {
     const [g,p,t,u]=setup();
     g.active=t;p.hand=[card()];u.hand=[card('药'),card('酒')].slice(0,n);
+    if (equipped) t.gear=[card('白银狮子')];
+    const expected=n-1+Number(equipped);
     run(g.single(t,u,'互市'),req=>{
       if(req.name==='互市') return u.hand.map((_,handIndex)=>({handIndex}));
-      if(req.type==='multi') {assert.equal(req.count,1);return req.options.slice();}
+      if(req.type==='multi') {assert.equal(req.count,expected);return req.options.slice();}
       return stab(req);
     });
-    assert.deepEqual([p.hand.length,t.hand.length,u.hand.length],[1,0,n-1]);
+    assert.deepEqual([p.hand.length,t.hand.length,t.gear.length,u.hand.length],[1,0,0,expected]);
+    assert.equal(t.hp,t.max-1+Number(equipped));
   }
 });
 

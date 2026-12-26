@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, virtualCopy, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, virtualCopy, replyIsUse, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
   const {haki,previewPacks,derivedHeroes} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
@@ -380,7 +380,7 @@
       } else items.push({text:label+count,kind:'skill',pile});
     }
     if (detail && p.linked) statuses.push({text:'连环',kind:'status'});
-    if (game.hasWine(p)) statuses.unshift({text:'酒',kind:'status'});
+    if (game.hasWine(p)) statuses.unshift({text:game.wineBonus(p)>1 ? '酒+'+game.wineBonus(p) : '酒',kind:'status'});
     if (p.inspired) statuses.unshift({text:'鼓舞+'+p.inspired,kind:'status'});
     return [...items,...statuses];
   }
@@ -438,7 +438,7 @@
     const indicators=seatMarks(p), delays=delayNames(p);
     const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'抵挡此【杀】，不可选',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
+      p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'可抵挡此【杀】，仍可指定',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
     return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
       ${revealed(p)?'':'aria-keyshortcuts="M"'}
@@ -446,7 +446,7 @@
       ${general(p)}
       ${markRail(indicators)}
       ${delayStrip(delays)}
-      ${blocked ? `<span class="reach outside">${blocked} ×</span>` : ''}
+      ${blocked ? `<span class="reach">${blocked}挡</span>` : ''}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
     </button>`;
@@ -556,7 +556,7 @@
 
   function cardEffect(name) {
     if (name==='药' && game?.peachesChanged && !gameBoard.hidden) {
-      return '牌堆已首次耗尽。此牌只能当普通【杀】使用或打出，或当【闪】打出，不能回血或救援。';
+      return '牌堆已首次耗尽。此牌只能当普通【杀】或【闪】使用或打出，不能回血或救援。';
     }
     return cards[name].text;
   }
@@ -685,7 +685,7 @@
       return [mode,cost+(target===me ? '自己' : target.name)+'本回合下一张【杀】伤害 +1'];
     }
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
-        game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可指定装备藤甲的角色'];
+        game.modes(me,c).includes('朱雀羽扇')) return ['朱雀羽扇','点「转火杀」可穿透【藤甲】'];
     if (!mode && !choice.reason && !choice.min && me.skills.includes('黒槛') && game.playName(me,c)==='连营') {
       const title=game.cageName(me,c)==='连营' ? '羽槛 · 铁索连环' : '铁索连环';
       return [title,choice.recastOnly ? '仅可重铸，摸 2 张牌' :
@@ -696,8 +696,8 @@
       return ['羽槛 · 铁索连环',choice.reason || (targets.length ? '目标 · '+targets.map(t=>t.name).join('、') : '选择一至两名角色，不选目标可重铸')];
     }
     if (!mode && game.canDose(me,c)) {
-      const loss = game.doseCost(me);
-      const cost = loss ? '自己先失去 '+loss+' 体力' : '暗用不扣体力';
+      const loss = game.doseCost(me,c);
+      const cost = loss ? '自己先失去 '+loss+' 体力' : me.hand.includes(c) ? '暗用不扣体力' : '存牌不扣体力';
       return ['服毒',cost+' · '+(targets.length ? '桃 → '+targets[0].name : '选择【桃】的目标')];
     }
     if (!mode && me.hand.includes(c)) {
@@ -717,7 +717,8 @@
         (targets.some(t=>t!==me) || cards[c.name].replyWith || ['分粮','休整'].includes(c.name))) {
       return ['出窍','将取消其他目标'+(['♥','♦'].includes(game.suit(me,c)) ? '，随后解除出窍' : '，保留出窍')];
     }
-    if (mode==='朱雀羽扇') return ['朱雀羽扇',targets.length ? '火杀 · '+targets[0].name : '以火杀选择目标'];
+    const targetHint=choice.max>1 ? `选择 1 至 ${choice.max} 名目标` : '选择目标';
+    if (mode==='朱雀羽扇') return ['朱雀羽扇',targets.length ? '火杀 · '+targets.map(t=>t.name).join('、') : '火杀 · '+targetHint];
     if (choice.victims) {
       const [holder,victim] = targets;
       return ['借刀杀人',!holder ? '① 选择武器可见的其他角色' :
@@ -743,12 +744,11 @@
     }
     if ((!mode || mode==='丈八蛇矛') && me.skills.includes('火拳') && game.playName(me,c,mode)==='炎攻') {
       const native=!mode && game.nativeFire(me,c);
-      const effect=native ? '无视防具 · 伤害 +1 · 无距离限制' : '选择高亮角色'+(mode ? '，再选一张手牌' : '');
+      const effect=native ? '无视防具 · 伤害 +1 · 无距离限制' : targetHint+(mode ? '，再选一张牌' : '');
       return [native ? '火拳 · 火杀' : '火拳 · 视为火杀',targets.length ? '目标 · '+targets.map(t=>t.name).join('、') : effect];
     }
     if (!mode && game.slashOrDodge(me,c)) {
-      const hint = targets.length ? '目标 · '+targets.map(t=>t.name).join('、') :
-        choice.max===3 ? '请选择一至三名角色' : '请选择一名高亮角色';
+      const hint = targets.length ? '目标 · '+targets.map(t=>t.name).join('、') : targetHint;
       return [c.name==='连营' ? '羽槛 · 铁索作杀' : '桃作杀',hint];
     }
     if (!mode && me.skills.includes('庸医') && (choice.healing || c.name==='解毒')) {
@@ -759,9 +759,9 @@
     if (targets.length) return [mode || cardName(selected[0].name),'目标 · ' + targets.map(t => t.name).join('、')];
     if (mode === '赠予') return ['赠予','请选择接受者，装备会直接穿戴'];
     if (mode === '木牛流马') return [mode,'暗存后可转移宝具和存牌，不能交给休整中的角色'];
-    if (mode === '铁拳') return [mode,'普通【杀】伤害 +1，选择目标后再选第二张手牌'];
-    if (mode === '垂击') return [mode,'无距离限制，选择目标后再选第二张手牌'];
-    if (mode === '丈八蛇矛') return [mode,'选择攻击目标，确认后再选第二张牌'];
+    if (mode === '铁拳') return [mode,'普通【杀】伤害 +1，'+targetHint+'后再选第二张手牌'];
+    if (mode === '垂击') return [mode,'无距离限制，'+targetHint+'后再选第二张手牌'];
+    if (mode === '丈八蛇矛') return [mode,targetHint+'，确认后再选第二张牌'];
     if (choice.healing !== undefined) {
       const converted = choice.healing && selected[0].name === '酒';
       const title = converted ? '鼓舞 · 酒视为桃' : cardName(selected[0].name);
@@ -858,14 +858,15 @@
     $('accept').hidden = !!(modes.length && !mode && plan()?.reason);
     $('accept').disabled = !ready() && !game.winner;
     $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
+    const replyAction=step.type==='reply' && replyIsUse(step.need,step) ? '使用' : '打出';
     $('accept').textContent = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
-      step.type === 'reply' ? '打出' : mode ? '确认' : selected.length && game.playName(me,selected[0])==='连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
+      step.type === 'reply' ? replyAction : mode ? '确认' : selected.length && game.playName(me,selected[0])==='连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
     if (canSkipCounters) $('pass').textContent = '本次放弃';
     if (myTurn() && selected.length && !mode && game.slashOrDodge(me,selected[0])) {
       if (step.type==='play') $('accept').textContent = '当杀使用';
-      if (step.type==='reply') $('accept').textContent = '当'+cardName(step.need)+(step.forced?'使用':'打出');
+      if (step.type==='reply') $('accept').textContent = '当'+cardName(step.need)+replyAction;
     }
     if (!mode && myTurn() && step.type==='play' && selected.length && game.canDose(me,selected[0])) {
       $('accept').textContent = '服毒';
@@ -1310,7 +1311,7 @@
     return `<div class="choice-head"><p>${skillInline(tableText(reason))}</p><small>${hint}</small></div>`;
   }
   function showMulti() {
-    const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : me.fortress.includes(c) ? '坚城' : ''));
+    const choices = step.options.map((c,i) => cardOption('option',i,c,me.gear.includes(c) ? '装备区' : me.fortress.includes(c) ? '坚城' : me.cargo.includes(c) ? '木牛存牌' : ''));
     const decline=step.title==='花魁' ? '不弃牌' : '取消';
     modal(step.title,`${cardHeading(step.reason)}
       <div class="share-cards">${choices.join('')}</div>
@@ -1478,7 +1479,7 @@
     if (step.options[0]?.name && cards[step.options[0].name]) {
       const choices = step.options.map((c,i)=>{
         const owner = game.players.find(t=>t.delays.includes(c));
-        const caption = step.title==='忍术' ? (i ? '替换判定' : '保留原判定') : c.writing ? writingCaption(c) : owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : '';
+        const caption = step.title==='忍术' ? (i ? '替换判定' : '保留原判定') : c.writing ? writingCaption(c) : owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : me.cargo.includes(c) ? '木牛存牌' : '';
         return cardOption('pick',i,c,caption);
       });
       cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
@@ -1511,7 +1512,7 @@
       target.gear.includes(c) ? equippedCaption(c) : '判定区')));
     const hint = (handCount ? '手牌按原顺序编号。' : '') + (name==='夺粮' ? '取牌时不公开牌面。' : '');
     const reason = name==='瞭望' ? `选择 ${step.count} 张手牌查看，仅你可见。` : name==='龙爪' ? '可先弃置一张装备牌。无论是否弃置，对方均摸一张牌。' :
-      multi ? '可选至多两张牌，再交还等量手牌。' : `选择要${action}的牌。`;
+      name==='互市' ? '选取一至两张牌，再交还等量的手牌或装备区里的牌。' : `选择要${action}的牌。`;
     cardDialog(cardName(name)+' · '+tableText(target.name),reason+hint,choices,
       step.optional ? '<button class="skip-card" data-take="stop">'+(name==='龙爪' ? '不弃装备' : '不取牌')+'</button>' : '',false,
       multi ? [...backs,...visible] : null);
@@ -1630,7 +1631,7 @@
       : `<p>${roles[shownRole(p)].goal}</p>`}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.openDoor===p ? '<p>门门 · 本回合使用手牌无距离限制。</p>' : ''}
-      ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一次【杀】伤害 +1')+'</p>' : ''}
+      ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一张【杀】伤害 +'+game.wineBonus(p))+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
       ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${virtualCopy(c) || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
@@ -1712,12 +1713,12 @@
       `],
       ['出牌响应', `
         ${topic('选牌与目标',
-          '点手牌，选择高亮目标，再点「出牌」。再次点已选的牌或目标可取消。需要响应时，选亮起的牌点「打出」，或点「放弃」。',
-          '【借刀杀人】先选武器对你可见的角色，再选其攻击范围内的目标。重选第一人会清空第二人。')}
+          '点手牌，选择高亮目标，再点「出牌」。再次点已选的牌或目标可取消。需要响应时，选亮起的牌点「使用」或「打出」，也可点「放弃」。',
+          '【借刀杀人】先选武器对你可见的角色，再选其攻击范围内的目标。重选第一人会清空第二人。借刀或【青龙偃月刀】追击时，若有多选目标的效果，可在原目标之外追加目标。')}
         ${topic('杀、闪与酒',
           '技能中的【杀】包括普通【杀】、火【杀】、雷【杀】和刺【杀】。属性【杀】指火【杀】和雷【杀】。',
-          '【杀】通常造成 1 点伤害，可用【闪】抵消。普通【杀】和刺【杀】通常造成非属性伤害。闪避刺【杀】后若还有手牌，须再弃一张手牌，否则仍会被命中。',
-          '【酒】令本回合下一张【杀】伤害 +1，通常每回合限用一次。自己濒死时也可用【酒】自救。')}
+          '抵消【杀】要使用【闪】，响应【万箭齐发】要打出【闪】。只有前者会触发「使用牌时」的技能。未被抵消的【杀】通常造成 1 点伤害。普通【杀】和刺【杀】通常造成非属性伤害。闪避刺【杀】后若还有手牌，须再弃一张手牌，否则仍会被命中。',
+          '主动饮酒通常每回合限一次。若能多次饮酒，每次都令本回合下一张【杀】伤害 +1。濒死时用【酒】自救只回复体力。')}
         ${topic('用牌次数与顺序',
           '<b>不计入使用次数</b>　须有剩余次数，使用后保留次数。小紫和南子通常先用♣【杀】，再用其他花色的【杀】。',
           '<b>无次数限制</b>　次数用完仍能使用，用后照常计次。贝波和佩德洛可以先正常出杀，再分别发动【求药】和【自陨】。',
@@ -1731,7 +1732,7 @@
       ['判定状态', `
         <article><h3>判定区 · 后放先判</h3>
           <p>判定区放置尚未结算的延时锦囊，同名牌最多一张。角色牌下方的标记从左到右依次结算，最左边的牌先判。看不到牌面的暗牌标为「暗」。</p>
-          <p>需要判定时，从牌堆顶翻开一张牌作为判定牌，按其颜色、花色或点数决定结果。</p>
+          <p>需要判定时，从牌堆顶翻开一张牌作为判定牌，按其颜色、花色或点数决定结果。【闪电】若绕回原角色，等其下个判定阶段再判。</p>
           ${['落雷','断粮','围城'].map((key,i)=>`<div class="rule-delay"><span>${['雷','兵','乐'][i]}</span>
             <div><b>${cardName(key)}</b>　${cards[key].text}</div></div>`).join('')}
         </article>
@@ -1759,9 +1760,9 @@
         ${topic('五个装备栏',
           '武器、防具、进攻船、防御船、宝具通常各限一件。进攻船使你到别人的距离 −1，防御船使别人到你的距离 +1。两艘船可以同时生效。',
           '通常只替换同栏装备。【七星宝刀】还会清空其余装备和判定区。点角色可查各栏牌效。')}
-        ${topic('为什么目标显示「×」？',
-          '可见防具能抵挡当前的【杀】时，目标不可选。暗置防具在结算时仍会生效。',
-          '【仁王盾】挡黑色的【杀】，【藤甲】挡普通【杀】和刺【杀】。【黑枪】和【电气】只改变普通【杀】的伤害属性，仍会被【藤甲】挡住。【青釭剑】忽略防具。装备【朱雀羽扇】后可先点「转火杀」再选人。')}
+        ${topic('防具何时生效？',
+          '可以指定装备防具的角色。先处理指定目标时的技能，再结算防具效果。选人时只提示可见防具，暗置防具在结算时仍会生效。',
+          '【仁王盾】挡黑色的【杀】，包括黑色刺【杀】。【藤甲】挡普通【杀】、【南蛮入侵】和【万箭齐发】，挡不住刺【杀】。【黑枪】和【电气】只改变普通【杀】的伤害属性，仍会被【藤甲】挡住。【青釭剑】忽略防具。装备【朱雀羽扇】后可先点「转火杀」再选人。')}
         ${topic('贝基的多把武器',
           '【头目】只允许武器叠加。各武器范围减 1 后取最大值，最低为 0，空手时为 1。【坦克】再按每张【坚城】存牌增加 1 点攻击范围。')}
       `],
@@ -1775,7 +1776,7 @@
           '“每回合限一次”在额外出牌阶段不重置。“出牌阶段限一次”在新的出牌阶段可以再用。')}
         ${topic('哪些牌可以选',
           '“手牌”只指手牌区。“一名角色的牌”包括手牌和装备。“一名角色区域内的牌”还包括判定区的牌。',
-          '【木牛流马】【坚城】【存金】中的存牌不计入手牌数，不能代替要求弃置的手牌。')}
+          '【木牛流马】【坚城】【存金】中的存牌不计入手牌数，不能代替要求弃置的手牌。【丈八蛇矛】可用手牌或木牛存牌凑足两张。')}
         ${topic('对局中会变化的标签',
           '乔巴未变形时按动物结算，【人兽】兼有人类和动物标签。萨博首次通过【夺果】选项①获得【火拳】后才有“能力者”标签。')}
       `],
@@ -1789,10 +1790,10 @@
           '选带「赠」的手牌，点「赠予」，选人并确认。装备直接进入对方装备区。',
           '装备【信鸽】后，选一张手牌，点「信鸽」再选人确认。每个出牌阶段可暗送一次，无需「赠」标记。')}
         ${topic('毒与转交',
-          '起手或摸到【毒】时，可点亮起的角色再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌时，每张【毒】令你失去 1 点体力。',
-          '用【信鸽】暗送【毒】，或在【寂静】下暗中赠予或弃置【毒】，均不失去体力。希鲁鲁克出牌阶段可对自己使用【毒】发动【服毒】，视为对一名角色使用【桃】。公开使用【毒】先失去体力。')}
+          '起手或摸到【毒】时，可点亮起的角色再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌或拼点亮出【毒】时，每张失去 1 点体力。【引蜂衣】每次额外加 1 点，同时移出两张共失去 3 点。',
+          '用【信鸽】暗送、因【趁火打劫】交出、在【寂静】下暗中赠予或弃置【毒】，均不失去体力。希鲁鲁克出牌阶段可对自己使用【毒】发动【服毒】，视为对一名角色使用【桃】。公开使用手牌中的【毒】先失去体力，使用存牌中的【毒】不扣体力。')}
         ${topic('木牛流马与存牌',
-          '装备后选手牌，点「木牛流马」暗存，再决定是否将宝具连同存牌移给宝具栏为空且未休整的其他角色。存牌可使用或打出。每公开弃置一张存牌中的【毒】，当时的装备者失去 1 点体力。')}
+          '装备后选手牌，点「木牛流马」暗存，再决定是否将宝具连同存牌移给宝具栏为空且未休整的其他角色。存牌可使用或打出。失去宝具后重置存牌次数。若宝具未转移至其他角色的装备区，弃置所有存牌，其中的【毒】不会令你失去体力。')}
       `],
       ['操作设置', `
         ${topic('查看牌效与角色',
@@ -2021,6 +2022,18 @@
       if (box.top >= h+14) {
         tip.style.top = box.top-h-8+'px';
         return;
+      }
+      // Use the empty side of a short row before covering the selection instructions.
+      const row=el.closest('.share-cards');
+      if (row?.nextElementSibling?.matches('.share-actions')) {
+        const bounds=[...row.children].map(option=>option.getBoundingClientRect());
+        const bottom=row.nextElementSibling.getBoundingClientRect().top;
+        const left=Math.min(...bounds.map(b=>b.left)), right=Math.max(...bounds.map(b=>b.right));
+        if (bottom-h>box.top+50 && (right+w+20<=innerWidth || left>=w+20)) {
+          tip.style.left=(right+w+20<=innerWidth ? innerWidth-w-8 : 8)+'px';
+          tip.style.top=bottom-h-4+'px';
+          return;
+        }
       }
       // Leave the confirmation button clear on short landscape displays.
       if (rect.top < h+18 && innerWidth >= 2*w+32) {

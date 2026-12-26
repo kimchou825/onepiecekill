@@ -74,11 +74,11 @@ for (const key of ['箭雨','伏兵']) test('仁义可取消一名'+key+'目标�
     assert.notEqual(req.type,'reply');
     if (req.title==='仁义') {
       assert.equal(req.optional,true);
-      assert.deepEqual(req.options,[q,r]);
+      assert.deepEqual(req.options,[q,r,...others]);
       picks++;
       return q;
     }
-    if (req.cue?.kind==='use') assert.deepEqual(req.cue.targets,[r.id]);
+    if (req.cue?.kind==='use') assert.deepEqual(req.cue.targets,[r,...others].map(t=>t.id));
   });
   assert.deepEqual([picks,q.hp,r.hp,q.hand.length,g.discard.length],[1,4,3,2,1]);
 });
