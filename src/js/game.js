@@ -39,6 +39,7 @@ const ZhuLu = (() => {
     求药:'游戏开始前，将牌堆顶的第一张牌正面朝上置于你的角色牌上。出牌阶段每回合限一次，你可以翻开牌堆顶的第一张牌并替换角色牌上的牌。每次替换后，若可以，视为你使用一张与新牌同名的虚拟牌，此牌没有次数限制。',
     护主:'限定技，当有其他角色进入濒死状态时，你可以弃置所有手牌并摸X张牌，令其回复一点体力，然后你增加一点体力上限并回复一点体力，获得技能“月神”、“月力”。（X为你角色牌上牌的点数的一半，向下取整）',
     犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】，此雷【杀】无视目标的防具。',
+    猫笑:'出牌阶段每回合限一次，你可以弃置两张牌。若如此做，你可以摸一张牌，然后本回合你使用的【杀】无视防具且没有次数限制。',
     月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
     月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力并翻面，然后失去所有包含“月”字的技能。',
@@ -433,6 +434,12 @@ const ZhuLu = (() => {
     tags:['毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
     skills:['犬斩','月狮'], derived:['月神','月力']
   });
+  generals.push({
+    name:'猫蝮蛇【月狮】', alias:'黑夜之王', portrait:'assets/generals/nekomamushi_sulong.jpg',
+    pack:'生命游行', faction:'民', baseHp:3, gender:'男',
+    tags:['毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
+    skills:['猫笑','月狮'], derived:['月神','月力']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -499,7 +506,8 @@ const ZhuLu = (() => {
     if (p.kindnessRange) return p.kindnessRange;
     return baseRange(p)+(p.skills.includes('坦克') ? p.fortress.length : 0);
   }
-  const limit = p => has(p,'诸葛连弩') ? Infinity : 1;
+  const limit = p => p.catLaugh || has(p,'诸葛连弩') ? Infinity : 1;
+  const ignoresSlashArmor = p => p.catLaugh || has(p,'青釭剑');
   const cardName = key => cards[key]?.label || key;
   // In rules and prompts, bare 【杀】 means any Slash. Keep printed card labels unchanged.
   const slashRefs = {攻:'普通【杀】',炎攻:'火【杀】',雷攻:'雷【杀】',刺攻:'刺【杀】'};
@@ -637,6 +645,7 @@ const ZhuLu = (() => {
         p.appealUsed = false;
         p.shipDoctorUsed = false;
         p.canineSlashUsed = false;
+        p.catLaugh = false;
         p.freedomUsed = false;
         p.writingUsed = false;
         p.lastHandName = null;
@@ -1082,6 +1091,7 @@ const ZhuLu = (() => {
       }
       if (skill==='瞭望' && !this.lookout && p.hp>0) return this.skillRecipients(p).filter(t=>t!==p && t.hand.length);
       if (skill==='求药' && !this.medicineUsed && p.medicine.length && (this.pile.length || this.discard.length)) return [p];
+      if (skill==='猫笑' && !p.catLaugh && p.hand.length+p.gear.length>=2) return [p];
       if (skill==='月神' && !this.moonUsed) return [p];
       if (skill==='卧薪' && !this.enduring) return [p];
       if (skill==='狂死' && !this.frenzyUsed && p.hand.length && this.canAttackAgain(p)) {
@@ -1136,6 +1146,7 @@ const ZhuLu = (() => {
       }
       if (skill==='瞭望') return yield* this.observeHand(p,target);
       if (skill==='求药') return yield* this.seekMedicine(p);
+      if (skill==='猫笑') return yield* this.catLaugh(p);
       if (skill==='月神') return yield* this.moonVolley(p);
       if (skill==='狂死') return yield* this.frenzy(p,target);
       if (skill === '爆笑') return yield* this.laugh(p);
@@ -1727,7 +1738,7 @@ const ZhuLu = (() => {
     misledTargets(owner,giver) {
       // The giver chooses, but range and legality belong to the actual attacker.
       return this.living.filter(t=>t!==owner && this.inAttackRange(owner,t) && this.canTarget(owner,t,'攻') &&
-        (!this.visibleEffect(t,'藤甲',giver) || has(owner,'青釭剑') || has(owner,'朱雀羽扇')));
+        (!this.visibleEffect(t,'藤甲',giver) || ignoresSlashArmor(owner) || has(owner,'朱雀羽扇')));
     }
     *incite(giver,owner) {
       const pool=this.transferable(giver);
@@ -1862,6 +1873,20 @@ const ZhuLu = (() => {
         return;
       }
       yield* this.useVirtual(p,copy,plan);
+    }
+
+    *catLaugh(p) {
+      const pool=[...p.hand,...p.gear];
+      const reason='弃置两张手牌或装备牌。本回合使用【杀】无视防具且没有次数限制。';
+      const pay=yield* this.chooseMany(p,'猫笑',reason,pool,2,catLaughPlan(this,p),true);
+      if (!pay.length) return;
+      yield* this.drop(p,pay,{message:p.name+' 发动【猫笑】，弃置两张牌'});
+      if (!p.alive || this.winner) return;
+      const draw=yield* this.choose(p,'猫笑','是否摸一张牌？两种选择均保留本回合的出杀效果。',['摸一张牌','不摸牌']);
+      if (draw==='摸一张牌') yield* this.drawCards(p,1,'猫笑');
+      if (!p.alive || this.winner) return;
+      p.catLaugh=true;
+      yield this.event(p.name+' 本回合使用【杀】无视防具且没有次数限制',p,null,{kind:'status',label:'猫笑'});
     }
 
     *moonVolley(p) {
@@ -2080,7 +2105,7 @@ const ZhuLu = (() => {
       return p.gear.some(c=>gearName(p,c)===name && !this.isHidden(c,viewer));
     }
     slashBlocker(p,q,name,suit,visibleOnly=false) {
-      if (has(p,'青釭剑')) return null;
+      if (ignoresSlashArmor(p)) return null;
       return q.gear.find(c=>(!visibleOnly || !this.isHidden(c,p)) && blocksSlash(c.name,name,suit));
     }
     equipmentName(p,name,viewer = this.players[0]) {
@@ -4422,7 +4447,7 @@ const ZhuLu = (() => {
 
     *strike(p,q,name,n,card,soleTarget = true,unanswerable=false,dodges=1,confirmed=false,enhanced=false,redirected=false) {
       if (!confirmed && (yield* this.avoidCard(q,p,name))) return;
-      const ignore = card?.ignoreDefense || enhanced || has(p,'青釭剑');
+      const ignore = card?.ignoreDefense || enhanced || ignoresSlashArmor(p);
       const element = cards[name].attack;
       if (has(p,'雌雄双股剑') && p.gender !== q.gender &&
           (yield* this.confirm(p,'雌雄双股剑','令对方弃一张手牌或让你摸一张牌？'))) {
@@ -5164,6 +5189,7 @@ const ZhuLu = (() => {
         }
       } finally {
         p.kindnessRange=0;
+        p.catLaugh=false;
         this.enduring=null;
         this.brotherGuard=null;
         this.restoreDarkWater();
@@ -5830,7 +5856,7 @@ const ZhuLu = (() => {
     const t=play.targets[0];
     // Both the form's distance bonus and Jump disappear on transformation.
     if (def.attack && !g.mirrorReach(p,t) && g.distance(p,t,[])>range(p)) return false;
-    const shields=def.attack && has(p,'青釭剑') ? [] : g.visibleGears(t,'防具',p);
+    const shields=def.attack && ignoresSlashArmor(p) ? [] : g.visibleGears(t,'防具',p);
     if (shields.some(c=>c.name==='白银狮子')) return false;
     const base=1+p.inspired+Number(!!def.attack && g.hasWine(p))+
       shields.filter(c=>def.attack==='火' && c.name==='藤甲' || name==='单挑' && c.name==='引蜂衣').length;
@@ -5925,6 +5951,24 @@ const ZhuLu = (() => {
     const score=c=>value(g,p,c)+Number(g.canBartend(p,c))*2;
     return options.slice().sort((a,b)=>score(a)-score(b))[0];
   }
+  function catLaughPlan(g,p) {
+    // Keep usable Slashes, range equipment and rescue cards. Do not inspect the draw pile.
+    const enemies=g.living.filter(t=>t!==p && threat(g,p,t)>0);
+    const slashes=playable(p).filter(c=>attack(c) && !g.blockedHand(p,c) &&
+      enemies.some(t=>g.inAttackRange(p,t) && g.canTarget(p,t,c.name) && !immuneToHit(g,p,t,attack(c),c.name)));
+    const costs=[...p.hand,...p.gear].filter(c=>!slashes.includes(c) && !g.handPoison(p,c) &&
+      !['药','木牛流马'].includes(c.name) && !(p.gear.includes(c) && ['武器','进攻船'].includes(cards[c.name].slot)))
+      .sort(byCost(g,p)).slice(0,2);
+    if (costs.length<2 || costs.reduce((sum,c)=>sum+value(g,p,c),0)>8) return null;
+    if (slashes.length && g.attacks+slashes.length>limit(p)) return costs;
+    if (ignoresSlashArmor(p)) return null;
+    const moon=p.skills.includes('月神') && !g.moonUsed && (p.fatigue<2 || p.hp>1);
+    const guarded=enemies.some(t=>g.visibleGears(t,'防具',p).some(c=>
+      ['八卦阵','仁王盾','藤甲'].includes(c.name) && (moon || (g.inAttackRange(p,t) &&
+        slashes.some(s=>c.name==='八卦阵' || blocksSlash(c.name,s.name,g.suit(p,s)))))));
+    return guarded ? costs : null;
+  }
+
   function doorPlan(g,p) {
     if (g.openDoor===p || p.hand.length<2) return null;
     // Keep the card that needs the extra reach, and never pay a public poison.
@@ -5999,7 +6043,7 @@ const ZhuLu = (() => {
     const known=captain || Math.abs(t.support)>=1.5 || g.living.length===2;
     if (!known && (p.role!=='内' || g.living.length>4)) return null;
     const valuable=t.gear.some(c=>!virtualCopy(c) && loss(g,p,t,c)>=5);
-    const guarded=g.visibleEffect(t,'八卦阵',p) && !has(p,'青釭剑');
+    const guarded=g.visibleEffect(t,'八卦阵',p) && !ignoresSlashArmor(p);
     // A known threat with an ordinary hand is worth a spare Slash. When an
     // active ability user is drawing up, even 八卦阵 can't undo the seal.
     const hitBudget=3+Number(exposed)+Number(valuable)+Number(captain || finishing)
@@ -6400,6 +6444,10 @@ const ZhuLu = (() => {
         const score=t=>threat(g,p,t)+Number(g.inAttackRange(p,t))+Math.min(p.hp,t.hand.length)*.3;
         const target=targets.sort((a,b)=>score(b)-score(a))[0];
         if (target) return {skill,target};
+        continue;
+      }
+      if (skill==='猫笑') {
+        if (g.skillTargets(p,skill).length && catLaughPlan(g,p)) return {skill,target:p};
         continue;
       }
       if (skill==='求药') {

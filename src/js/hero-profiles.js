@@ -39,10 +39,6 @@ const HeroProfiles = (() => {
       {name:'偎取', portrait:'assets/generals/kumadori.jpg', alias:'雄狮', faction:'幻', baseHp:4, gender:'男', ability:'打',
         tags:['人类','CP'], keywords:['幻·偎取','4.10']}
     ]},
-    {name:'生命游行',heroes:[
-      {name:'猫蝮蛇【月狮】', portrait:'assets/generals/nekomamushi_sulong.jpg', alias:'黑夜之王', faction:'民', baseHp:3, gender:'男', rarity:'史诗', ability:'斩',
-        tags:['毛茸茸公国','赤鞘九侠','毛皮族']}
-    ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
       {name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', faction:'政', baseHp:3, gender:'男', ability:'特',
         tags:['五老星','天龙人','深深海契约','人类','能力者']},

@@ -608,7 +608,7 @@ test('213 张保留原牌序，按印刷花色点数补入标准 EX 和军争木
     const g = new Game({role,random:seeded(16)});
     if (role!=='随机') assert.equal(g.players[0].role,role);
     assert.ok(g.players.every(p=>p.hand.length===4));
-    const all = g.players.flatMap(p=>p.hand).concat(g.pile);
+    const all = g.players.flatMap(p=>p.hand.concat(p.medicine)).concat(g.pile);
     assert.deepEqual(all.sort((a,b)=>a.id-b.id),deck);
     assert.ok(g.pile.every(c => deck[c.id] === c));
   }

@@ -820,7 +820,7 @@
     const abilities=[...me.skills,...shared];
     $('skills').innerHTML = me.alive ? abilities.filter(name =>
       shared.includes(name) || name==='慈爱' || name==='魅惑' ||
-      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','瞭望','求药','月神','书室','文书','时间'].includes(name) || (!['解放','永生','霸王','护主'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
+      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','瞭望','求药','猫笑','月神','书室','文书','时间'].includes(name) || (!['解放','永生','霸王','护主'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
@@ -837,6 +837,7 @@
         name==='卧薪' ? (game.enduring===me ? '已用' : ready ? '可用' : '每回合') :
         name==='瞭望' ? (game.lookout ? '已用' : '看牌') :
         name==='求药' ? (game.medicineUsed ? '已用' : '换牌') :
+        name==='猫笑' ? (me.catLaugh ? '已发动' : '弃两张') :
         name==='月神' ? (game.moonUsed ? '已用' : '疲 '+me.fatigue+'/3') :
         name==='狂死' ? (game.frenzyUsed ? '已用' : '交牌') :
         name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
@@ -951,7 +952,7 @@
     const current=listed.map(name => `<section class="skill-copy"><b>${name}</b>
       ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) ? '<small>本回合已发动</small>' : ''}
+      ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) || (name === '猫笑' && h.catLaugh) ? '<small>本回合已发动</small>' : ''}
       ${name==='黑炭' && h.clanProtected ? '<small>已失去【八岐】【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
@@ -1275,7 +1276,7 @@
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
     }
-    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='时间' || name==='门门' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options[0]===me) || name==='文书' || name==='时间' || name==='门门' || name==='猫笑' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
     beginSeats({type:'pick',title:name,skill:name,options});
   }
   function askSkill(action = 'data-begin') {

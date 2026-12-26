@@ -1,0 +1,154 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot,limit,skills}=require('../src/js/game');
+const {haki,previewPacks}=require('../src/js/hero-profiles');
+const {tierFor}=require('../src/js/hero-history');
+const name='猫蝮蛇【月狮】';
+const card=(name='闪',suit='♠')=>({name,suit,rank:'7'});
+function setup(role='忠') {
+  const g=new Game({general:name,role,random:()=>.42});
+  for (const t of g.players) {
+    t.hand=[];
+    if (!t.id) continue;
+    t.hp=t.max=4;
+    t.armor=0;
+    t.skills=[];
+  }
+  g.active=g.players[0];
+  g.phase='出牌';
+  g.pile=Array.from({length:20},()=>card());
+  return [g,...g.players];
+}
+function run(gen,answer=()=>null) {
+  let step=gen.next();
+  while (!step.done) step=gen.next(answer(step.value));
+}
+function laugh(g,p,draw=false) {
+  run(g.activate(p,'猫笑',p),r=>{
+    if (r.type==='multi') return r.options.slice(0,2);
+    if (r.type==='pick') return draw?'摸一张牌':'不摸牌';
+  });
+}
+
+test('猫蝮蛇开放选用，沿用预告资料，五榜待评，船长加一点体力',()=>{
+  const [,p]=setup();
+  assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],
+    ['生命游行','黑夜之王','男','民','史诗','斩',3,3]);
+  assert.deepEqual(p.tags,['毛茸茸公国','赤鞘九侠','毛皮族']);
+  assert.equal(haki[name],'见武');
+  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
+  for (const role of ['all','主','忠','反','内']) assert.equal(tierFor(name,role),'待评');
+  assert.deepEqual(p.skills,['猫笑','月狮']);
+  assert.deepEqual(p.derived,['月神','月力']);
+  assert.match(skills.猫笑,/出牌阶段每回合限一次/);
+  assert.equal(setup('主')[1].max,4);
+});
+
+test('猫笑仅自己出牌阶段可用，可取消，手牌与装备合计须有两张，弃置后可选是否摸牌',()=>{
+  for (const draw of [true,false]) {
+    const [g,p,q]=setup();
+    p.hand=[card()];
+    p.delays=[card('围城')];
+    assert.deepEqual(g.skillTargets(p,'猫笑'),[]);
+    p.gear=[card('仁王盾')];
+    g.active=q;
+    assert.deepEqual(g.skillTargets(p,'猫笑'),[]);
+    g.active=p;
+    g.phase='准备';
+    assert.deepEqual(g.skillTargets(p,'猫笑'),[]);
+    g.phase='出牌';
+    run(g.activate(p,'猫笑',p),r=>{
+      assert.deepEqual([r.optional,r.min,r.count],[true,2,2]);
+      assert.deepEqual(r.options,[...p.hand,...p.gear]);
+    });
+    assert.equal(p.catLaugh,false);
+    const cost=[...p.hand,...p.gear];
+    laugh(g,p,draw);
+    assert.ok(cost.every(c=>g.discard.includes(c)));
+    assert.deepEqual([p.hand.length,p.gear.length,p.catLaugh,limit(p)],[Number(draw),0,true,Infinity]);
+    p.hand.push(card(),card());
+    g.extraPlay=true;
+    g.phaseUsed.clear();
+    assert.deepEqual(g.skillTargets(p,'猫笑'),[]);
+    g.resetTurn();
+    assert.equal(limit(p),1);
+    assert.deepEqual(g.skillTargets(p,'猫笑'),[p]);
+  }
+});
+
+test('猫笑在出杀次数用完后仍可发动，四种杀无视防具并逐张计次，不能越过距离',()=>{
+  for (const key of ['攻','雷攻','炎攻','刺攻']) {
+    const [g,p,q,far]=setup();
+    const slash=card(key);
+    p.hand=[card(),card(),slash,card('攻')];
+    q.gear=[card('仁王盾')];
+    assert.ok(!g.plan(p,slash).targets.includes(q));
+    g.attacks=1;
+    laugh(g,p);
+    assert.ok(!g.plan(p,slash).targets.includes(far));
+    for (const c of p.hand.slice()) {
+      assert.ok(g.plan(p,c).targets.includes(q));
+      run(g.play(p,c,[q]));
+    }
+    assert.deepEqual([q.hp,g.attacks],[2,3]);
+    g.resetTurn();
+    assert.ok(!g.plan(p,slash).targets.includes(q));
+  }
+});
+
+test('猫笑无视八卦阵、白银狮子和藤甲，不影响手牌闪、护甲或雷伤免疫',()=>{
+  for (const [gear,kind,hp] of [['八卦阵','无闪',3],['八卦阵','闪',4],['白银狮子','酒',2],
+    ['藤甲','火',3],['藤甲','护甲',4],['仁王盾','橡胶',4]]) {
+    const [g,p,q]=setup();
+    const slash=card(kind==='火'?'炎攻':kind==='橡胶'?'雷攻':'攻');
+    p.hand=[card(),card(),slash];
+    q.gear=[card(gear)];
+    if (kind==='闪') q.hand=[card()];
+    if (kind==='护甲') q.armor=1;
+    if (kind==='橡胶') q.skills=['橡胶'];
+    if (kind==='酒') g.wineTargets.add(p);
+    laugh(g,p);
+    run(g.play(p,slash,[q]),r=>{
+      assert.notEqual(r.title,'八卦阵');
+      if (r.type==='reply') return r.options[0];
+    });
+    assert.deepEqual([q.hp,q.armor,q.hand.length],[hp,0,0],kind);
+  }
+});
+
+test('猫笑配合月神无视防具，月神不计次，三疲后保留猫笑',()=>{
+  const [g,p,,far]=setup();
+  run(g.offerSulong(p));
+  assert.equal(g.pile.length,20);
+  run(g.offerSulong(p),r=>r.suggested);
+  assert.deepEqual([p.hp,p.max,p.skills],[4,4,['猫笑','月神','月力']]);
+  far.gear=[card('仁王盾')];
+  p.hand=[card(),card()];
+  laugh(g,p);
+  p.fatigue=2;
+  g.attacks=1;
+  g.pile.push(...['雷攻','刺攻','炎攻','攻','闪'].map(n=>card(n)));
+  run(g.activate(p,'月神',p),r=>r.type==='multi'?[far]:null);
+  assert.deepEqual([far.hp,g.attacks,p.hp,p.faceDown,p.skills],[2,1,3,true,['猫笑']]);
+  assert.equal(p.catLaugh,true);
+});
+
+test('猫笑弃毒阵亡时停止结算',()=>{
+  const [g,p]=setup();
+  p.hp=1;
+  p.hand=[card('毒'),card()];
+  laugh(g,p,true);
+  assert.deepEqual([p.alive,p.catLaugh,p.hand.length],[false,false,0]);
+});
+
+test('猫笑人机保留可用的杀和救命牌，不提前查看牌堆',()=>{
+  const [g,p,q]=setup('反');
+  q.support=5;
+  p.hand=['攻','雷攻','药','拆营','夺粮'].map(n=>card(n));
+  const action=bot(g,{p,type:'play'});
+  assert.equal(action.skill,'猫笑');
+  run(g.activate(p,action.skill,action.target),r=>bot(g,r));
+  assert.deepEqual(p.hand.map(c=>c.name),['攻','雷攻','药','闪']);
+  assert.equal(p.catLaugh,true);
+});
