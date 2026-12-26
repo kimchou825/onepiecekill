@@ -123,7 +123,7 @@
 
 ## 波特卡斯·D·露玖
 
-温慈母亲 · 女 · 稀有 · 人类 · [查看插画](../../assets/generals/rouge.jpg)
+温慈母亲 · 女 · 稀有 · 人类 / 巴特利拉 · [查看插画](../../assets/generals/rouge.jpg)
 
 ### 藏子
 

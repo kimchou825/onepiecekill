@@ -2463,7 +2463,7 @@ test('燃烧生命的露玖资料与立绘随所选角色入局，时标记按�
   assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
     ['温慈母亲','燃烧生命','民',4,'女','知','稀有']);
   assert.deepEqual(p.skills,['藏子']);
-  assert.deepEqual(p.tags,['人类']);
+  assert.deepEqual(p.tags,['人类','巴特利拉']);
   assert.equal(p.portrait,'assets/generals/rouge.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));
   p.timeMarks=3;

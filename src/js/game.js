@@ -193,7 +193,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'波特卡斯·D·露玖', alias:'温慈母亲', portrait:'assets/generals/rouge.jpg',
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
-    tags:['人类'], ability:'知', rarity:'稀有', skills:['藏子']
+    tags:['人类','巴特利拉'], ability:'知', rarity:'稀有', skills:['藏子']
   });
   generals.push({
     name:'贝尔梅尔', alias:'橘子守护', portrait:'assets/generals/bellemere.jpg',
