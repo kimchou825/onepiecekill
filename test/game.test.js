@@ -637,20 +637,20 @@ test('213 张保留原牌序，按印刷花色点数补入标准 EX 和军争木
   }
 });
 
-test('用间三件装备按正式牌名展示，实体牌编号和内部名保持不变', () => {
-  for (const [id,print,name,label] of [
-    [87,'♥9','女装','水手服'],[107,'♣A','折戟','断剑'],[155,'♣K','驽马','庸驴']
+test('用间女装、折戟和驽马沿用本项目牌名、编号、花色点数和赠予标记', () => {
+  for (const [id,print,name] of [
+    [87,'♥9','女装'],[107,'♣A','折戟'],[155,'♣K','驽马']
   ]) {
     const c=deck[id];
-    assert.deepEqual([c.id,c.pack,c.suit+c.rank,c.name,c.label,c.gift],[id,'用间',print,name,label,true]);
-    assert.equal(cards[name].label,label);
+    assert.deepEqual([c.id,c.pack,c.suit+c.rank,c.name,c.label,c.gift],[id,'用间',print,name,name,true]);
+    assert.equal(cards[name].label,name);
   }
 });
 
-test('用间水手服可赠予，男性成为杀的目标时判黑加伤，判定记录使用正式牌名',()=>{
+test('用间女装可赠予，男性成为杀的目标时判黑加伤，判定记录使用正式牌名',()=>{
   for (const [gender,suit,damage] of [['男','♠',2],['男','♥',1],['女','♠',1]]) {
     const g=setup(), [p,q]=g.players;
-    const uniform=deck.find(c=>c.label==='水手服'), slash=card('攻');
+    const uniform=deck.find(c=>c.label==='女装'), slash=card('攻');
     p.hand=[uniform,slash];
     q.gender=gender;
     g.pile.push({...card('闪'),suit});
@@ -658,14 +658,13 @@ test('用间水手服可赠予，男性成为杀的目标时判黑加伤，判�
     assert.ok(q.gear.includes(uniform));
     exhaust(g.play(p,slash,[q]));
     assert.equal(q.hp,q.max-damage);
-    assert.equal(g.log.some(e=>e.text.includes('水手服判定')),gender==='男');
-    assert.ok(g.log.every(e=>!e.text.includes('女装')));
+    assert.equal(g.log.some(e=>e.text.includes('女装判定')),gender==='男');
   }
 });
 
-test('用间断剑和庸驴可以自行装备，攻击范围与两个方向的距离分别计算',()=>{
+test('用间折戟和驽马可以自行装备，攻击范围与两个方向的距离分别计算',()=>{
   const g=setup(), [p,,,q]=g.players;
-  const sword=deck.find(c=>c.label==='断剑'), donkey=deck.find(c=>c.label==='庸驴');
+  const sword=deck.find(c=>c.label==='折戟'), donkey=deck.find(c=>c.label==='驽马');
   p.hand=[sword,donkey];
   for (const c of [sword,donkey]) {
     assert.ok(g.modes(p,c).includes('赠予'));

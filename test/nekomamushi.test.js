@@ -35,7 +35,7 @@ test('猫蝮蛇基础体力为四，五榜待评，船长加一点体力',()=>{
   const [,p]=setup();
   assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],
     ['生命游行','黑夜之王','男','民','史诗','斩',4,4]);
-  assert.deepEqual(p.tags,['毛茸茸公国','赤鞘九侠','毛皮族']);
+  assert.deepEqual(p.tags,['佐乌','毛茸茸公国','赤鞘九侠','毛皮族']);
   assert.equal(haki[name],'见武');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   for (const role of ['all','主','忠','反','内']) assert.equal(tierFor(name,role),'待评');

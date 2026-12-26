@@ -34,7 +34,7 @@ function transformed() {
 test('加洛特沿用生命游行预告资料，月狮判红可下回合再试，判黑只变身一次',()=>{
   const [g,p]=setup('主');
   assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','王之鸟','女','民','稀有','特',4,4]);
-  assert.deepEqual(p.tags,['毛茸茸公国','火枪队','毛皮族']);
+  assert.deepEqual(p.tags,['佐乌','毛茸茸公国','火枪队','毛皮族']);
   assert.deepEqual(p.derived,['月神','月力']);
   assert.equal(haki[name],'');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(t=>t.name===name)));

@@ -25,6 +25,11 @@ function run(g,stream,answer=req=>bot(g,req)) {
   return step.value;
 }
 
+test('赛尼奥尔·皮克的德雷斯罗萨地区和堂吉诃德家族归属同时保留',()=>{
+  const [,p]=table();
+  assert.deepEqual(p.tags,['德雷斯罗萨','堂吉诃德家族','人类','能力者']);
+});
+
 test('游泳只放宽用牌距离，不改实际距离、攻击范围和杀的次数',()=>{
   const [g,p,,,far]=table();
   far.hand=[card('闪')];

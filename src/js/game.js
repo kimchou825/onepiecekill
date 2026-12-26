@@ -297,7 +297,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'赛尼奥尔·皮克', alias:'粉红先生', portrait:'assets/generals/senor_pink.jpg',
     pack:'异世之旅', faction:'贼', baseHp:4, gender:'男',
-    tags:['堂吉诃德家族','人类','能力者'], ability:'特', rarity:'稀有', skills:['游泳','硬汉']
+    tags:['德雷斯罗萨','堂吉诃德家族','人类','能力者'], ability:'特', rarity:'稀有', skills:['游泳','硬汉']
   });
   generals.push({
     name:'光月时', alias:'时夫人', portrait:'assets/generals/toki.jpg',
@@ -307,7 +307,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'雷藏', alias:'雾之雷藏', portrait:'assets/generals/raizo.jpg',
     pack:'囚徒困境', faction:'民', baseHp:3, gender:'男',
-    tags:['和之国','佐乌','人类','赤鞘九侠','能力者'], ability:'特', rarity:'史诗', skills:['卷卷','缚身','忍术']
+    tags:['和之国','人类','赤鞘九侠','能力者'], ability:'特', rarity:'史诗', skills:['卷卷','缚身','忍术']
   });
   generals.push({
     name:'福禄寿', alias:'御庭番众队长', portrait:'assets/generals/fukurokuju.jpg',
@@ -412,7 +412,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'加洛特【月狮】', alias:'王之鸟', portrait:'assets/generals/carrot_sulong.jpg',
     pack:'生命游行', faction:'民', baseHp:3, gender:'女',
-    tags:['毛茸茸公国','火枪队','毛皮族'], ability:'特', rarity:'稀有',
+    tags:['佐乌','毛茸茸公国','火枪队','毛皮族'], ability:'特', rarity:'稀有',
     skills:['瞭望','电气','月狮'], derived:['月神','月力']
   });
   generals.push({
@@ -430,13 +430,13 @@ const ZhuLu = (() => {
   generals.push({
     name:'犬岚【月狮】', alias:'白昼之王', portrait:'assets/generals/inuarashi_sulong.jpg',
     pack:'生命游行', faction:'民', baseHp:4, gender:'男',
-    tags:['毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
+    tags:['佐乌','毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
     skills:['犬斩','月狮'], derived:['月神','月力']
   });
   generals.push({
     name:'猫蝮蛇【月狮】', alias:'黑夜之王', portrait:'assets/generals/nekomamushi_sulong.jpg',
     pack:'生命游行', faction:'民', baseHp:4, gender:'男',
-    tags:['毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
+    tags:['佐乌','毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
     skills:['猫笑','月狮'], derived:['月神','月力']
   });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');

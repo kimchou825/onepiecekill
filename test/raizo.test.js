@@ -25,7 +25,7 @@ test('雷藏开放选用，缚身禁止乐、兵粮指定和移入，不妨碍�
   const [g,p,q,t]=setup();
   assert.deepEqual([p.alias,p.pack,p.faction,p.hp,p.gender,p.ability,p.rarity],
     ['雾之雷藏','囚徒困境','民',3,'男','特','史诗']);
-  assert.deepEqual(p.tags,['和之国','佐乌','人类','赤鞘九侠','能力者']);
+  assert.deepEqual(p.tags,['和之国','人类','赤鞘九侠','能力者']);
   assert.deepEqual(p.skills,['卷卷','缚身','忍术']);
   for (const name of ['围城','断粮']) {
     const c=card(name);
