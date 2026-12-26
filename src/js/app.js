@@ -2262,10 +2262,29 @@
   $('log').onclick = showLog;
   $('replay').onclick = showReplay;
   panel.addEventListener('cancel',e=>{ e.preventDefault(); close(); });
-  panel.onclick = e=>{
-    if (e.target !== panel) return;
+  function onBackdrop(e) {
+    if (e.target !== panel) return false;
     const rect = panel.getBoundingClientRect();
-    if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) close();
+    return e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom;
+  }
+  // 滑出的牌归位后，触屏补发的 click 可能落在背景。只认从空白处开始的轻点。
+  let backdropPress;
+  panel.onpointerdown = e=>{
+    backdropPress = e.isPrimary && e.button===0 && onBackdrop(e) && panel.querySelector('.hero-stack')
+      ? {id:e.pointerId,x:e.clientX,y:e.clientY} : null;
+  };
+  panel.onpointermove = panel.onpointerup = e=>{
+    if (!backdropPress) return;
+    const {id,x,y}=backdropPress;
+    if (e.pointerId!==id || Math.hypot(e.clientX-x,e.clientY-y)>=8 || !onBackdrop(e)) backdropPress=null;
+    else if (e.type==='pointerup') backdropPress.released=true;
+  };
+  panel.onpointercancel = ()=>{ backdropPress=null; };
+  panel.onclick = e=>{
+    if (!onBackdrop(e)) return;
+    if (panel.querySelector('.hero-stack') && !backdropPress?.released) return;
+    backdropPress=null;
+    close();
   };
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') hideTip();
