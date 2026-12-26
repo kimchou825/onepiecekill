@@ -1640,29 +1640,33 @@
       const first = prints[0];
       const tags = prints.map(c =>
         `<span class="print${red(c) ? ' red' : ''}" data-inspect="${c.id}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('');
-      return `<article class="entry" data-key="${name}">
+      return `<article class="entry">
         <div class="sample" aria-hidden="true">${face(first)}</div>
-        <div><b>${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
-        <p>${cardEffect(name)}</p>
+        <div><b class="entry-name">${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
+        <p class="entry-effect">${cardEffect(name)}</p>
         <div class="prints">${tags}</div></div></article>`;
     }).join('');
     modal('牌库 · 共 '+deck.length+' 张',`
       <div class="library-head">
         ${backToRules ? '<button id="back-rules">‹ 返回规则</button>' : ''}
         <div class="packs">${tabs}</div>
-        <input id="filter" type="search" placeholder="按牌名检索，如刺杀、顺手牵羊" aria-label="检索牌名">
+        <input id="filter" type="search" placeholder="搜索牌名或牌效，如桃园、回复" aria-label="搜索牌名或牌效">
       </div>
       <div class="entries">${rows}</div>
-      <p id="empty-search" hidden>没有匹配的牌，请换个名称或牌包。</p>`);
+      <p id="empty-search" hidden>没有匹配的牌，请换个关键词或牌包。</p>`);
     if (backToRules) $('back-rules').onclick=backToRules;
     for (const button of panel.querySelectorAll('[data-pack]')) {
       button.onclick=()=>catalog(button.dataset.pack,backToRules);
     }
+    const entries = [...panel.querySelectorAll('.entry')].map(row => ({
+      row,
+      name: row.querySelector('.entry-name').textContent,
+      effect: row.querySelector('.entry-effect').textContent
+    }));
     $('filter').oninput = () => {
       const query = $('filter').value.trim();
-      const rows = [...panel.querySelectorAll('.entry')];
-      for (const row of rows) row.hidden = !row.dataset.key.includes(query) && !row.querySelector('div > b').textContent.includes(query);
-      $('empty-search').hidden = rows.some(row => !row.hidden);
+      for (const {row,name,effect} of entries) row.hidden = !name.includes(query) && !effect.includes(query);
+      $('empty-search').hidden = entries.some(({row}) => !row.hidden);
     };
   }
   function showRules(chapter=0, query='', scroll=0) {
@@ -1770,7 +1774,7 @@
       `],
       ['牌库赠予', `
         ${topic('混合牌库 · 共 '+deck.length+' 张',
-          '标准 108 张（含 4 张 EX）、军争 53 张（含【木牛流马】）、用间 52 张。点牌堆可按来源查牌名、花色、点数和效果，点弃牌堆可查看弃牌。')}
+          '标准 108 张（含 4 张 EX）、军争 53 张（含【木牛流马】）、用间 52 张。点牌堆可按牌包筛选，用牌名或牌效搜索，查看花色和点数。点弃牌堆可查看弃牌。')}
         ${topic('牌堆耗尽后，桃还能救人吗？',
           '首次取走牌堆最后一张牌时，所有实体【桃】立即改作普通【杀】或【闪】，不能再回血或救人。轮次旁会显示「桃→杀/闪」。继续摸牌时会洗回弃牌，【桃】的原效果本局不再恢复。',
           '【鼓舞】和【服毒】转化的【桃】仍可回血。发动【自陨】后，手牌和存牌中的【桃】仍只能当【闪】。')}
