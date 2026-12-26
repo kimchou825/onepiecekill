@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=42ac5e30de90">
+  <link rel="stylesheet" href="src/css/style.css?v=3918b2fea40b">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -46,27 +46,616 @@
           M21 7l2.4 4M30.5 7L28 11M19 11h14v10H19zM26 11v10M21.6 14l1.7 4M30.5 14l-1.7 4
           M20 33v-9h12v9M20 28.5h12M20 33h12"/>
       </symbol>
-      <symbol id="frost" viewBox="0 0 64 64">
-        <path id="ice-arm" d="M32 2v60M24 7l8 8 8-8M24 57l8-8 8 8M26 19l6 6 6-6M26 45l6-6 6 6"/>
-        <use href="#ice-arm" transform="rotate(60 32 32)"/>
-        <use href="#ice-arm" transform="rotate(120 32 32)"/>
-        <path d="M32 19l11 6.5v13L32 45l-11-6.5v-13Z" fill="currentColor" fill-opacity=".2"/>
+      <!-- A common cutlass keeps all three elemental attacks recognisable at hand size. -->
+      <g id="sea-cutlass" stroke="#19283f" stroke-width="2.4" stroke-linejoin="round">
+        <path fill="#91bed4" d="M21 42C44 33 55 19 65 3C68 25 47 43 29 49Z"/>
+        <path fill="#fffdf0" stroke="none" d="M29 44Q55 30 63 10Q59 33 30 47Z"/>
+        <path fill="#ad392a" d="M26 46 12 60 7 54 22 41Z"/>
+        <path fill="#ffbc43" d="M13 36Q24 35 32 47L30 53 25 49Q23 66 9 60L5 55 9 51Q17 60 21 45L13 41Z"/>
+        <path stroke="#fff9c8" stroke-width="2" d="m16 39 6 2m-12 14 4 3"/>
+      </g>
+      <symbol id="sea-slash" data-card-art="攻" viewBox="0 0 80 64" stroke="none">
+        <path fill="#157796" d="M8 47Q10 21 56 5Q31 16 25 27L41 17Q18 34 8 47M36 56Q65 42 71 17Q72 31 63 40L73 31Q62 49 36 56"/>
+        <path fill="#41d7ef" d="M14 36Q25 17 48 10L29 22 33 21ZM48 49 67 33Q60 44 48 49"/>
+        <use href="#sea-cutlass"/>
       </symbol>
-      <symbol id="guardian" viewBox="0 0 64 64">
-        <path d="M32 3Q20 12 7 12Q6 46 32 61Q58 46 57 12Q44 12 32 3Z" fill="currentColor" fill-opacity=".18"/>
-        <path d="M32 9Q22 16 12 16Q13 43 32 55Q51 43 52 16Q42 16 32 9Z"/>
-        <path d="M21 22h22M23 31h18M21 41h22M32 22v19" stroke-width="3.5"/>
+      <symbol id="sea-fire" data-card-art="炎攻" viewBox="0 0 80 64" stroke="none">
+        <path fill="#b92f24" d="M20 46Q8 43 12 27Q14 32 17 31C12 19 29 19 24 10Q33 14 31 21C40 17 36 6 51 3Q44 10 47 15L56 10 52 34Q64 32 72 16Q76 35 64 42L73 40Q60 58 29 54Z"/>
+        <path fill="#ff821d" d="M20 43Q14 35 25 22L24 30Q34 29 43 11L42 25 48 21 51 38 68 29 55 46 64 45Q45 54 28 51Z"/>
+        <path fill="#ffdf44" d="M23 45 34 30 32 36 46 25 45 42 59 39 33 51Z"/>
+        <use href="#sea-cutlass"/>
       </symbol>
-      <symbol id="cart" viewBox="0 0 72 64">
-        <path d="M10 38L6 22h41l-4 16M4 22h46M11 30h34M16 23l2 14m9-14v14m11-14-2 14M11 21V11h16v10m0 0V6h15v15" fill="currentColor" fill-opacity=".17"/>
-        <path d="M5 39h44l18-12M48 39l7 12" stroke-width="3.5"/>
-        <circle cx="26" cy="45" r="14" fill="#f6e8cc" stroke-width="4"/>
-        <path d="M12 45h28M26 31v28M16 35l20 20M16 55l20-20"/>
-        <circle cx="26" cy="45" r="3" fill="currentColor"/>
+      <symbol id="sea-bolt" data-card-art="雷攻" viewBox="0 0 80 64" stroke="none">
+        <path fill="#4d46b5" d="m10 42 11-14-9-2L48 3 35 20 45 19 22 42ZM34 47 65 25 61 33 78 22 59 43 67 45 31 62 44 48Z"/>
+        <path fill="#59dcff" d="M9 49 28 27 19 25 39 12 29 24 39 22ZM39 56 54 40 50 40 66 32 56 43 61 44Z"/>
+        <path fill="#fff" d="m15 42 17-16-6-1 7-6-3 5 5 1ZM45 51 56 40 53 45 57 45Z"/>
+        <use href="#sea-cutlass"/>
       </symbol>
-      <symbol id="crest" viewBox="0 0 48 48">
-        <path d="M24 1 46 23 24 45 2 23Z M24 7 40 23 24 39 8 23Z" stroke="currentColor" fill="none" stroke-width="1.7"/>
-        <path d="M24 0 27 6 24 12 21 6ZM0 23 6 20 12 23 6 26ZM48 23 42 26 36 23 42 20ZM24 47 20 40 24 35 28 40Z M13 18l9 4v12l-3-3v-7l-6-3Zm22 0-9 4v12l3-3v-7l6-3ZM24 12l5 5-5 3-5-3Z" fill="currentColor"/>
+      <symbol id="sea-stab" data-card-art="刺攻" viewBox="0 0 80 64" stroke="none">
+        <path fill="#de4839" d="M8 43 49 11 23 37ZM31 59 47 44 76 27Z"/>
+        <path fill="#ffc74b" d="m13 33 21-17-8 10ZM48 52 66 41 60 49Z"/>
+        <g stroke="#1a2840" stroke-width="2.4" stroke-linejoin="round">
+          <path fill="#b83c39" d="m7 51 22-14 5 7-22 15Z"/>
+          <path fill="#8ab0ca" d="m21 35 49-26-33 40Z"/>
+          <path fill="#fffdf3" stroke="none" d="m25 35 39-21-34 26Z"/>
+          <path fill="#ffc147" d="m20 28 23 22-6 3-20-19ZM9 49l6 7-4 5-7-8Z"/>
+        </g>
+      </symbol>
+      <symbol id="sea-dodge" data-card-art="闪" viewBox="0 0 80 64" stroke="none">
+        <path fill="#0e839b" d="M5 47Q35 43 47 28Q44 36 37 40Q58 34 70 24Q51 50 5 47M14 55Q44 54 56 47Q39 59 14 55"/>
+        <path fill="#b9eaee" stroke="#1b3953" stroke-width="2.6" d="M12 44C14 14 47 25 71 4Q69 17 56 24L66 21Q57 35 32 38L37 33Q28 42 12 44Z"/>
+        <path fill="#fffdf1" d="M16 38C21 19 48 26 67 10Q61 22 39 27L56 26Q29 32 16 38"/>
+        <path fill="#309eb7" d="M9 47Q27 30 48 30Q33 34 27 39Z"/>
+        <path fill="#ffbb31" stroke="#91511a" stroke-width="1.4" d="m24 6 3 8 8 3-8 2-3 8-2-8-8-2 8-3Z"/>
+      </symbol>
+      <symbol id="sea-peach" data-card-art="药" viewBox="0 0 80 64" stroke="none">
+        <path fill="#52953f" stroke="#243832" stroke-width="2.2" d="M40 52Q15 63 7 31Q25 32 33 40 52 26 72 36 60 59 40 52Z"/>
+        <path fill="#b5df52" d="M12 35Q16 43 24 46ZM68 37 50 46Q56 38 68 37"/>
+        <path fill="#ee5761" stroke="#672b34" stroke-width="2.5" d="M42 4C35 14 18 15 18 34C18 61 60 61 62 36Q64 23 49 15Z"/>
+        <path fill="#ffad7e" d="M42 8C36 17 22 18 21 33C19 52 43 53 51 37Q56 27 42 8"/>
+        <path fill="#ffdf9b" d="M42 10Q38 16 31 20Q36 19 40 24L46 21Z"/>
+        <path fill="none" stroke="#c23b45" stroke-width="2" d="M43 12Q56 34 41 45"/>
+        <ellipse cx="29" cy="28" rx="3" ry="5" transform="rotate(33 29 28)" fill="#fff9da"/>
+        <path fill="#d58b19" d="m61 7 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+      </symbol>
+      <symbol id="sea-rum" data-card-art="酒" viewBox="0 0 80 64" stroke="none">
+        <g transform="rotate(17 40 32)" stroke="#252537" stroke-width="2.3">
+          <path fill="#a24e26" d="M23 10Q12 32 23 55Q40 61 57 55Q68 32 57 10Z"/>
+          <path fill="#ed9339" d="M24 12Q16 32 25 53L45 54Q49 35 44 13Z" stroke="none"/>
+          <path fill="none" stroke="#663524" stroke-width="1.8" d="M31 14Q25 32 31 54M42 14V54M52 13Q58 31 51 54"/>
+          <path fill="#62929e" d="M21 13Q41 20 59 13L61 20Q40 27 19 20ZM19 42Q40 49 61 42L59 50Q40 57 21 50Z"/>
+          <path fill="#e2f8fc" d="m24 16 12 2v4l-13-3ZM23 45l13 2v4l-12-2Z" stroke="none"/>
+          <ellipse cx="40" cy="11" rx="18" ry="6" fill="#ffc057"/>
+          <ellipse cx="40" cy="11" rx="11" ry="2.6" fill="#7e412a" stroke="none"/>
+          <circle cx="40" cy="34" r="7.8" fill="#ffc045"/>
+          <circle cx="40" cy="34" r="3" fill="#995726" stroke="none"/>
+        </g>
+      </symbol>
+      <symbol id="sea-poison" data-card-art="毒" viewBox="0 0 80 64" stroke="none">
+        <g stroke="#21253d" stroke-width="2.4">
+          <path fill="#bd7245" d="m33 4 15 0-2 12H35Z"/>
+          <path fill="#c6e6ec" d="M31 10H50V16H47L48 21C69 28 66 58 46 58H34C14 58 12 28 33 21L34 16H31Z"/>
+          <path fill="#8140aa" d="M23 33Q31 29 41 33T58 32Q64 51 46 55H34Q18 51 23 33" stroke="none"/>
+          <path fill="#fff2c7" d="M34 47C24 31 56 31 46 47V51H34Z" stroke-width="1.8"/>
+        </g>
+        <path fill="#f7ffff" d="M24 30Q28 22 36 23L30 29ZM34 12H43V14H34Z"/>
+        <g fill="#27243b"><circle cx="36.5" cy="42" r="2.6"/><circle cx="43.5" cy="42" r="2.6"/></g>
+        <g fill="#a473cf" stroke="#562582" stroke-width="1.5"><circle cx="58" cy="18" r="3.4"/><circle cx="65" cy="10" r="1.9"/></g>
+      </symbol>
+      <!-- Shared inked details for tricks and delayed tricks. -->
+      <g id="trick-coin" stroke="#743b1b" stroke-width="2.5">
+        <circle r="13" fill="#ef9125"/>
+        <circle cy="-2" r="11.5" fill="#ffda53"/>
+        <path fill="#ee991d" stroke="none" d="M0-10 2-4 8-2 2 0 0 6-2 0-8-2-2-4Z"/>
+      </g>
+      <path id="trick-glint" fill="#ffc32e" stroke="#ae6018" stroke-width="1.3" d="M0-9 2-2 8 0 2 2 0 9-2 2-8 0-2-2Z"/>
+      <g id="trick-flame" stroke="none">
+        <path fill="#f85622" stroke="#982320" stroke-width="2.3" d="M40 60Q9 54 22 22L27 32Q40 20 35 3Q53 12 50 30L59 21Q69 53 40 60Z"/>
+        <path fill="#ffb116" d="M40 58Q24 54 28 37L31 40Q43 30 43 17Q50 24 46 41L56 33Q57 54 40 58"/>
+        <path fill="#fff6a8" d="M40 58Q29 55 41 39L42 49 49 44Q50 54 40 58"/>
+      </g>
+      <g id="trick-ticket" stroke="#19283f" stroke-width="2.5">
+        <rect x="-13" y="-18" width="26" height="36" rx="3" fill="currentColor"/>
+        <path fill="#ffda65" stroke="none" d="M0-12 3-3 9 0 3 3 0 12-3 3-9 0-3-3Z"/>
+      </g>
+      <path id="trick-swell" fill="#2baed4" stroke="#105473" d="M6 54Q14 56 24 49Q36 57 48 49Q60 57 73 50Q64 62 46 57Q31 63 22 57Q15 60 6 54Z"/>
+      <g id="trick-petal" stroke="#8b2d4c" stroke-width="2.3">
+        <path fill="#fa7196" d="M0-11C6-28 24-13 11-4C30-5 23 17 8 9C16 27-10 28-6 10C-20 21-31-2-12-4C-28-14-6-30 0-11Z"/>
+        <circle r="6" fill="#ffdd67"/>
+      </g>
+      <symbol id="trick-wuzhong" data-card-art="整军" viewBox="0 0 80 64">
+        <use href="#trick-ticket" color="#245186" transform="translate(30 33) rotate(-23) scale(1.2)"/>
+        <use href="#trick-ticket" color="#c93435" transform="translate(46 32) rotate(14) scale(1.2)"/>
+        <use href="#trick-glint" transform="translate(63 14)"/>
+        <use href="#trick-glint" transform="translate(15 48) scale(.7)"/>
+      </symbol>
+      <symbol id="trick-guohe" data-card-art="拆营" viewBox="0 0 80 64" stroke="#452829" stroke-width="2.7">
+        <path fill="#b5612b" d="M11 51V24H6V14H30L34 24H22V51ZM61 51V34L48 38 44 29 70 21 74 31 70 32V51Z"/>
+        <path fill="none" stroke="#ffcb66" stroke-width="3" d="M9 17H27M49 31 68 25"/>
+        <path fill="#ffcc40" stroke="#ae3326" stroke-width="1.9" d="M39 4 37 23 27 35 42 28 56 10 45 16Z"/>
+        <path fill="#c0733c" d="M29 44 39 35 42 42 34 48Z"/>
+        <use href="#trick-swell"/>
+      </symbol>
+      <symbol id="trick-shunshou" data-card-art="夺粮" viewBox="0 0 80 64" stroke-linejoin="round">
+        <use href="#trick-coin" transform="translate(31 40) scale(1.35)"/>
+        <path stroke="#19283f" stroke-width="2.5" fill="#a2c1d4" d="M60 16C81 52 35 73 31 40L30 30 44 39 38 40C41 55 65 45 53 19Z"/>
+        <path fill="none" stroke="#fff" stroke-width="2" d="M59 23Q66 39 52 47"/>
+        <circle cx="55" cy="13" r="8" stroke="#19283f" stroke-width="2.6" fill="#f4b440"/>
+        <circle cx="55" cy="13" r="3" fill="#19283f" stroke="none"/>
+        <use href="#trick-glint" transform="translate(23 13) scale(.85)"/>
+      </symbol>
+      <symbol id="trick-juedou" data-card-art="单挑" viewBox="0 0 80 64" stroke="none">
+        <path fill="#f7952c" d="M24 7 36 13 40 2 43 16 59 10 48 26 74 27 48 36 48 53 38 42 24 57 28 37 7 31 33 24Z"/>
+        <use href="#sea-cutlass" transform="translate(80 0) scale(-1 1)"/>
+        <use href="#sea-cutlass"/>
+        <use href="#trick-glint" transform="translate(41 32)"/>
+      </symbol>
+      <g id="trick-arrow" stroke="#19283f" stroke-width="2.2">
+        <path fill="#e44c34" d="M0 17V-18L-5-26V-14L0-8 5-14V-26L0-18"/>
+        <path fill="#a4ccd8" d="M0 29-8 11 0 14 8 11Z"/>
+        <path fill="#fff" stroke="none" d="M0 24V15L5 14Z"/>
+      </g>
+      <symbol id="trick-wanjian" data-card-art="箭雨" viewBox="0 0 80 64">
+        <use href="#trick-arrow" transform="translate(24 32) rotate(36) scale(.83)"/>
+        <use href="#trick-arrow" transform="translate(42 32) rotate(36) scale(1.15)"/>
+        <use href="#trick-arrow" transform="translate(59 37) rotate(36) scale(.88)"/>
+      </symbol>
+      <symbol id="trick-nanman" data-card-art="伏兵" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.5">
+        <path fill="#ffc936" stroke="#b63521" d="M55 19 58 4 62 13 71 6 67 17 76 20 62 24Z"/>
+        <path fill="#466682" d="M13 34Q10 43 21 50L61 28 52 10Z"/>
+        <path fill="#27405d" d="M16 42 58 21 61 28 21 49Z" stroke="none"/>
+        <path stroke="#acdeed" d="M22 32 47 19"/>
+        <path fill="#7b9eaf" d="M45 11 51 7 64 28 57 32Z"/>
+        <path fill="#99502a" d="M14 45 46 34 54 50 13 56Z"/>
+        <circle cx="36" cy="47" r="13" fill="#da7732"/>
+        <circle cx="36" cy="47" r="6" fill="#ffd265"/>
+      </symbol>
+      <symbol id="trick-taoyuan" data-card-art="休整" viewBox="0 0 80 64" stroke="none">
+        <use href="#sea-peach" width="62" height="50" x="0" y="0"/>
+        <use href="#sea-peach" width="62" height="50" x="19" y="13"/>
+        <use href="#trick-petal" transform="translate(23 46) scale(.65)"/>
+      </symbol>
+      <symbol id="trick-wugu" data-card-art="分粮" viewBox="0 0 80 64" stroke="#502e26" stroke-width="2.4">
+        <path fill="#ad5729" d="M15 26 12 12Q34-1 58 10L63 24Z"/>
+        <path fill="#f9ae3a" d="M14 19 60 16 63 23 14 26Z"/>
+        <use href="#trick-coin" transform="translate(25 33)"/>
+        <use href="#trick-coin" transform="translate(53 32)"/>
+        <use href="#trick-coin" transform="translate(38 27)"/>
+        <path fill="#bb5827" d="M11 33H67L63 55H15Z"/>
+        <path fill="#ffbf42" d="M11 33H67V40H44V48H34V40H11Z"/>
+        <path d="M39 40V43M18 43V52M60 43V52"/>
+        <use href="#trick-glint" transform="translate(62 10)"/>
+      </symbol>
+      <symbol id="trick-jiedao" data-card-art="借势" viewBox="0 0 80 64" stroke="#273849" stroke-width="2.5">
+        <circle cx="52" cy="29" r="22" fill="#e64c37"/>
+        <circle cx="52" cy="29" r="15" fill="#fff4dc"/>
+        <circle cx="52" cy="29" r="8" fill="#de3c34" stroke="none"/>
+        <use href="#sea-cutlass" transform="translate(1 20) scale(.76 .68)"/>
+      </symbol>
+      <symbol id="trick-wuxie" data-card-art="驳令" viewBox="0 0 80 64" stroke="#162744" stroke-width="2.7">
+        <path fill="#ffbe41" d="M40 3Q50 11 65 11Q65 49 40 61Q15 49 15 11Q28 11 40 3Z"/>
+        <path fill="#226093" d="M40 11 58 17Q58 42 40 53Q22 42 22 17Z"/>
+        <path fill="#44b9cf" stroke="none" d="M40 13V51Q25 39 24 18Z"/>
+        <path fill="#fff6c9" stroke-width="1.8" d="M40 16 44 26 54 30 44 34 40 46 36 34 26 30 36 26Z"/>
+        <use href="#trick-glint" transform="translate(63 16) scale(.8)"/>
+      </symbol>
+      <symbol id="trick-tiesuo" data-card-art="连营" viewBox="0 0 80 64" fill="none">
+        <g transform="rotate(-37 40 32)" stroke-width="9" stroke="#19283f">
+          <rect x="4" y="21" width="33" height="22" rx="11"/>
+          <rect x="43" y="21" width="33" height="22" rx="11"/>
+          <g stroke="#9cbfd5" stroke-width="4.5">
+            <rect x="4" y="21" width="33" height="22" rx="11"/>
+            <rect x="43" y="21" width="33" height="22" rx="11"/>
+          </g>
+          <path d="M25 32H55"/>
+          <path d="M25 32H55" stroke="#f8bd4b" stroke-width="4.5"/>
+          <path d="M11 22H20M50 22H60" stroke="#fff" stroke-width="2"/>
+        </g>
+      </symbol>
+      <symbol id="trick-huogong" data-card-art="火计" viewBox="0 0 80 64">
+        <path fill="#ff9426" stroke="#d3381f" d="M10 22 17 32Q9 32 10 22M61 9Q68 17 58 21ZM67 40Q76 38 72 30Z"/>
+        <use href="#trick-flame"/>
+      </symbol>
+      <symbol id="trick-kaihua" data-card-art="易装" viewBox="0 0 80 64">
+        <path fill="#70b848" stroke="#234432" stroke-width="2.5" d="M37 37Q22 29 10 30Q11 51 35 53Q24 54 25 60Q52 59 48 46Q66 51 72 27Q57 27 37 37Z"/>
+        <path fill="#c2e665" stroke="none" d="M14 33 28 48 35 46ZM67 31 55 44 50 40Z"/>
+        <use href="#trick-petal" transform="translate(39 28) scale(1.2)"/>
+        <use href="#trick-glint" transform="translate(61 10) scale(.7)"/>
+      </symbol>
+      <symbol id="trick-guaguliaodu" data-card-art="解毒" viewBox="0 0 80 64" stroke="#143540" stroke-width="2.7">
+        <path fill="none" stroke-width="6" d="M31 21V12Q31 5 39 5H43Q50 5 50 12V21"/>
+        <rect x="13" y="16" width="55" height="40" rx="6" fill="#209a98"/>
+        <path fill="#64dbca" d="M13 32V22Q13 16 19 16H62Q68 16 68 22V32Z"/>
+        <circle cx="40" cy="36" r="16" fill="#fffae6" stroke-width="2"/>
+        <path fill="#df3d33" stroke="none" d="M36 25H44V32H51V40H44V47H36V40H29V32H36Z"/>
+      </symbol>
+      <symbol id="trick-tuixinzhifu" data-card-art="互市" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2">
+        <use href="#trick-ticket" color="#245186" transform="translate(23 25) rotate(-13) scale(.86)"/>
+        <use href="#trick-ticket" color="#c93435" transform="translate(57 39) rotate(13) scale(.86)"/>
+        <path fill="#35b9c5" d="M41 9H57V4L69 14 57 22V17H41ZM39 55H23V60L11 50 23 42V47H39Z"/>
+      </symbol>
+      <symbol id="trick-chenghuodajie" data-card-art="索贡" viewBox="0 0 80 64">
+        <use href="#trick-flame" transform="translate(18 1) scale(.88)"/>
+        <path fill="#ae592c" stroke="#432727" stroke-width="2.5" d="M21 25 15 11 27 13 35 9 43 12 36 25C80 71-10 71 21 25Z"/>
+        <path fill="#e99644" stroke="none" d="M24 27Q4 54 27 55Q43 54 33 27Z"/>
+        <path stroke="#46221e" stroke-width="7" d="M20 24H37"/>
+        <path stroke="#ffcd64" stroke-width="3" d="M20 24H37"/>
+        <use href="#trick-coin" transform="translate(43 45)"/>
+      </symbol>
+      <symbol id="trick-lebu" data-card-art="围城" viewBox="0 0 80 64" stroke-linejoin="round">
+        <path fill="#77439c" stroke="#38213f" stroke-width="2.5" d="M36 14 65 3V36A10 8-30 1 1 60 30V16L41 23V45A10 8-30 1 1 36 39Z"/>
+        <path fill="#a27bcb" stroke="none" d="M38 16 63 7V10L38 19Z"/>
+        <use href="#trick-petal" transform="translate(21 23) scale(.56)"/>
+        <use href="#trick-glint" transform="translate(51 52) scale(.8)"/>
+      </symbol>
+      <symbol id="trick-bingliang" data-card-art="断粮" viewBox="0 0 80 64" stroke="#3a2a26" stroke-width="2.6">
+        <path fill="#ae6835" d="M25 22 16 7 29 10 42 5 57 10 48 23Q83 60 39 59Q-7 59 25 22Z"/>
+        <path fill="#edbd68" stroke="none" d="M27 21 23 12 35 16 42 10 37 21Q53 56 31 55Q3 54 27 21Z"/>
+        <path d="M24 22H50" stroke-width="6"/>
+        <path d="M24 22H50" stroke="#ffe27f"/>
+        <path fill="#ed4637" d="M14 51 58 6 67 15 23 60Z" stroke="#7c211f"/>
+      </symbol>
+      <symbol id="trick-shandian" data-card-art="落雷" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.5">
+        <path fill="#52618f" d="M17 37C4 36 7 15 20 17C20 0 49-2 53 14C67 9 75 32 58 35Z"/>
+        <path fill="#9dbce1" stroke="none" d="M13 30Q11 17 24 20Q25 3 42 8Q29 9 29 23Q17 21 13 30"/>
+        <path fill="#ffce31" d="M39 14 24 42 36 39 30 62 59 27 44 30 52 14Z"/>
+        <path fill="#fff5ac" stroke="none" d="M40 16 29 37 36 34 46 16Z"/>
+      </symbol>
+      <!-- Weapon fittings shared by swords and polearms. -->
+      <g id="gear-hilt">
+        <path d="M-36-3.5H-12V3.5H-36Z"/>
+        <path fill="#ffbc43" d="M-39-3-34-5-31 0-34 5-39 3Z"/>
+        <path stroke="#fff1ab" stroke-width="1.8" d="m-28-2 2 4m4-4 2 4"/>
+      </g>
+      <g id="gear-pole">
+        <path d="M-40-3H11V3H-40Z"/>
+        <path stroke="none" fill="#ffe092" d="M-36-2H4L-36 0Z"/>
+        <path fill="#ffbc43" d="M-42-4H-36V4H-42ZM-7-4H-2V4H-7Z"/>
+      </g>
+      <path id="gear-glint" fill="#ffbf3c" stroke="#ac551e" stroke-width="1.2" d="M0-9 2-2 8 0 2 2 0 9-2 2-8 0-2-2Z"/>
+      <symbol id="gear-zhuge" data-card-art="诸葛连弩" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <g transform="translate(40 32) rotate(-38)">
+          <path fill="none" stroke-width="1.8" d="M-4-32-20 0-4 32"/>
+          <path fill="#b85727" d="M-38-4-17-6H18V6H-20L-37 9Z"/>
+          <path fill="#ffbd43" d="M-38-5H-33V9L-38 10ZM-6-32Q9-30 15-11L21 0 15 11Q9 30-6 32L0 27Q9 13 9 0T0-27Z"/>
+          <path stroke="none" fill="#fffbc0" d="M2-28Q14-16 13-6L15-9Q11-22 2-28"/>
+          <path fill="#ef9e42" d="M-17-9H5V9H-17Z"/>
+          <path fill="#b93c25" d="M-14-6H23V6H-14Z"/>
+          <path stroke="#fff2a5" stroke-width="2" d="M-12-3H25M-12 3H25"/>
+          <path fill="#c6f0ff" d="M22-10 36-4 22 0 26-4ZM22 0 36 4 22 10 26 4Z"/>
+          <path fill="#ffbc43" d="M-7-9H-1V9H-7Z"/>
+          <circle cx="-25" r="2.1" fill="#ffd46c" stroke="none"/>
+        </g>
+      </symbol>
+      <g id="gear-pair">
+        <use href="#gear-hilt"/>
+        <path fill="#94b9cf" d="M-14-5H26L39 0 26 5H-14Z"/>
+        <path fill="#ffffee" stroke="none" d="M-13-4H25L34 0H-13Z"/>
+        <path fill="#ffbd43" d="M-18-10-10-12-13-5-10 0-13 5-10 12-18 10Z"/>
+        <circle cx="-14" r="3.5" stroke-width="1.7"/>
+      </g>
+      <symbol id="gear-cixiong" data-card-art="雌雄双股剑" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <use href="#gear-pair" fill="#168fb9" transform="translate(40 33) rotate(39) scale(-1 1)"/>
+        <use href="#gear-pair" fill="#df4140" transform="translate(40 33) rotate(-39)"/>
+        <use href="#gear-glint" x="40" y="12"/>
+      </symbol>
+      <symbol id="gear-qinggang" data-card-art="青釭剑" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <path fill="#189684" stroke="none" d="M7 37Q14 14 49 6L32 14 36 15Q20 19 7 37M43 55Q65 45 74 25L70 39 73 37Q64 51 43 55"/>
+        <g transform="translate(40 32) rotate(-36)">
+          <use href="#gear-hilt" fill="#136666"/>
+          <path fill="#198291" d="M-15-7-3-8 31-6 43 0 31 6-3 8-15 7Z"/>
+          <path fill="#6bead6" stroke="none" d="M-13-6-3-7 30-5 39 0H-13Z"/>
+          <path fill="#fffdeb" stroke="none" d="M-6-6 28-5-3-3ZM-4 0 36-1 24 1Z"/>
+          <path fill="#ffc952" d="M-18-11-7-15-13-5-7 0-13 5-7 15-18 11Z"/>
+          <path fill="#0bb498" d="M-20 0-15-5-9 0-15 5Z"/>
+        </g>
+      </symbol>
+      <symbol id="gear-qinglong" data-card-art="青龙偃月刀" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <g transform="translate(40 32) rotate(-32)">
+          <use href="#gear-pole" fill="#158275"/>
+          <path fill="#cd3e2e" d="M6 3Q7 15-12 17L-7 12-20 13Q-6 11 0 2Z"/>
+          <path fill="#57b8aa" d="M1-6 10-6 13-12 18-7Q32-6 42-9C40 8 21 20 9 8L2 6Z"/>
+          <path fill="#eaffec" stroke="none" d="M12 8Q30 12 40-6C37 6 23 15 12 8"/>
+          <path fill="#166761" stroke="none" d="M10 2Q14-7 29-4L20-1 26 2 14 1 17 5Z"/>
+          <path fill="#ffc34c" d="M-1-6 8-9 5-4 10 0 6 4 8 8-1 6Z"/>
+        </g>
+      </symbol>
+      <symbol id="gear-zhangba" data-card-art="丈八蛇矛" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <g transform="translate(40 33) rotate(-36)">
+          <use href="#gear-pole" fill="#584276"/>
+          <path fill="#e64239" d="M5 3Q2 22-17 21L-10 16-25 13Q-9 13-3 3Z"/>
+          <path fill="#ff9862" stroke="none" d="M0 6Q-2 15-12 18L-8 15-14 14Z"/>
+          <path fill="#6963b0" d="M-1-6C9-13 11 2 20-4S32 1 43-3C37 9 28 3 22 8S10 2 0 6Z"/>
+          <path fill="#efeaff" stroke="none" d="M2-5C10-10 13 3 21-3S32 2 39-1C33 5 25-1 20 4S11-3 2 0Z"/>
+          <path fill="#ffbe3e" d="M-4-5 5-8 2 0 5 8-4 5Z"/>
+        </g>
+      </symbol>
+      <symbol id="gear-guanshi" data-card-art="贯石斧" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.4" stroke-linejoin="round">
+        <g transform="translate(39 34) rotate(-36)">
+          <path fill="#a94625" d="M-39-4H32V4H-39Z"/>
+          <path fill="#ffbe50" d="M-40-5H-34V5H-40ZM-19-5H-14V5H-19Z"/>
+          <path fill="#4d7790" d="M9-4 3-13 20-20 26-11 22-6 23 4 36 12Q17 33-4 20L6 13 0 12 9 5Z"/>
+          <path fill="#d5f7ff" stroke="none" d="M0 20Q16 24 33 11L34 12Q18 29 0 20M6-13 19-18 22-14 8-10Z"/>
+          <path fill="#ffc552" d="M7-7H25V6L16 11 7 6Z"/>
+          <path fill="#bc4741" d="M11 0 16-4 21 0 16 5Z"/>
+          <path stroke="#ffca74" stroke-width="2" d="M-32-2H-22M-12-2H4"/>
+        </g>
+      </symbol>
+      <path id="gear-crescent" fill="#97bbd1" d="M10-2V-9L3-15Q18-21 30-11L20-10V-2Z"/>
+      <symbol id="gear-fangtian" data-card-art="方天画戟" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <g transform="translate(40 32) rotate(-35)">
+          <use href="#gear-pole" fill="#b73328"/>
+          <use href="#gear-crescent"/>
+          <use href="#gear-crescent" transform="scale(1 -1)"/>
+          <path fill="#fffdef" stroke="none" d="M6-15Q16-19 26-13L10-12ZM6 15Q16 19 26 13L10 12Z"/>
+          <path fill="#ffc04d" d="M0-5H20L25 0 20 5H0Z"/>
+          <path fill="#8ab6c9" d="M14 0 23-6 44 0 23 6Z"/>
+          <path fill="#fffdef" stroke="none" d="M18 0 23-5 39 0Z"/>
+          <circle cx="6" r="4" fill="#ee4735" stroke-width="1.8"/>
+        </g>
+      </symbol>
+      <symbol id="gear-qilin" data-card-art="麒麟弓" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <g transform="translate(38 30) rotate(-37) scale(.95)">
+          <path fill="none" stroke-width="1.7" d="M-10-35-29 0-10 35"/>
+          <path fill="#ed8c22" d="M-11-35C-6-27 12-35 15-12L19 0 15 12C12 35-6 27-11 35L-9 29Q-7 26 0 24L-5 20Q7 21 7 0T-5-20L0-24Q-7-26-9-29Z"/>
+          <path fill="#ffe172" stroke="none" d="M-6-29Q10-29 13-15L8-21 8-19Q5-26-6-29M-6 29Q10 29 13 15L8 21 8 19Q5 26-6 29"/>
+          <path fill="#1fa187" d="M6-11H18L22 0 18 11H6Z"/>
+          <path fill="#ffd04b" d="M5-11H19V-6H5ZM5 6H19V11H5Z"/>
+          <path fill="#d64731" d="M-34-7-21-6-15 0-21 6-34 7-29 0Z"/>
+          <path d="M-29 0H35" stroke-width="3.5"/>
+          <path fill="#fff8bf" d="M26-7 45 0 26 7 30 0Z"/>
+        </g>
+      </symbol>
+      <symbol id="gear-guding" data-card-art="古锭刀" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.4" stroke-linejoin="round">
+        <g transform="translate(39 32) rotate(-33)">
+          <use href="#gear-hilt" fill="#b8372c"/>
+          <path fill="#3b4764" d="M-16-7 12-7 12-4 18-8 40-11Q36 15 1 12L-17 6Z"/>
+          <path fill="#d3efee" stroke="none" d="M-13 5Q23 15 38-7Q31 17-13 5"/>
+          <path fill="#7b92aa" stroke="none" d="M-9-6 8-6-1-3-10-2ZM7 3 20-6 33-8 20-3Z"/>
+          <path fill="#de8427" d="M-19-11-12-13-10 9-16 12Z"/>
+          <path fill="#ffcb5a" stroke="none" d="M-18-10-13-11-13-2-17 0Z"/>
+          <circle cx="-5" r="2" fill="#ffcb5a" stroke="none"/>
+        </g>
+      </symbol>
+      <g id="gear-plume">
+        <path d="M0 0Q-9-7-10-22L-6-19Q-10-33 0-44 11-31 7-22L10-25Q12-11 0 0Z"/>
+        <path fill="#ffcc41" stroke="none" d="M0-1-6-15-2-12 0-36 2-18 6-20Z"/>
+      </g>
+      <symbol id="gear-zhuque" data-card-art="朱雀羽扇" viewBox="0 0 80 64" stroke="#422339" stroke-width="2.1" stroke-linejoin="round">
+        <g transform="translate(38 45) rotate(10)">
+          <path fill="#ac3027" d="M-3-3H3L4 15H-4Z"/>
+          <use href="#gear-plume" fill="#c9322a" transform="rotate(-72) scale(.82)"/>
+          <use href="#gear-plume" fill="#c9322a" transform="rotate(72) scale(.82)"/>
+          <use href="#gear-plume" fill="#fa6730" transform="rotate(-39) scale(.93)"/>
+          <use href="#gear-plume" fill="#fa6730" transform="rotate(39) scale(.93)"/>
+          <use href="#gear-plume" fill="#e83735" transform="scale(.95)"/>
+          <path fill="#ffc041" d="M-5 5-12-6-6-4 0-12 6-4 12-6 5 5Z"/>
+          <circle cy="-2" r="3.6" fill="#22baa0"/>
+        </g>
+      </symbol>
+      <symbol id="gear-zheji" data-card-art="折戟" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <path fill="#d44a2b" stroke="none" d="M15 18 30 28 20 9ZM32 21 27 7 34 10ZM42 45 49 59 53 54ZM49 43 63 47 60 53Z"/>
+        <g transform="translate(39 34) rotate(-36)">
+          <path fill="#ab652d" d="M-38-4H-7L-11 0-4 0-9 4H-38Z"/>
+          <path fill="#ffc148" d="M-40-5H-33V5H-40ZM-21-5H-16V5H-21Z"/>
+        </g>
+        <g transform="translate(40 34) rotate(-22)">
+          <use href="#gear-crescent"/>
+          <path fill="#fffdef" stroke="none" d="M6-15Q16-19 26-13L10-12Z"/>
+          <path fill="#b76d30" d="M4-4H20V4H1L6 0H0Z"/>
+          <path fill="#ffb54b" d="M11-6H19V6H11Z"/>
+          <path fill="#8492a6" d="M18-5 26-8 31-4 35-6 39 1 21 6Z"/>
+          <path fill="#deebef" stroke="none" d="M20 1V-4L26-6 30-2Z"/>
+        </g>
+      </symbol>
+      <circle id="gear-star" r="2.2" stroke="none" fill="#ffe063"/>
+      <symbol id="gear-qixingbaodao" data-card-art="七星宝刀" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <use href="#gear-glint" x="21" y="16"/>
+        <use href="#gear-glint" x="65" y="44"/>
+        <g transform="translate(40 33) rotate(-32)">
+          <use href="#gear-hilt" fill="#992c55"/>
+          <path fill="#464787" d="M-17-6Q15-1 38-11Q32 17-16 8Z"/>
+          <path fill="#f4faff" stroke="none" d="M-13 7Q23 12 36-7Q30 13-13 7"/>
+          <use href="#gear-star" x="-9"/><use href="#gear-star" x="-3" y="2"/><use href="#gear-star" x="3" y="1"/>
+          <use href="#gear-star" x="9" y="2"/><use href="#gear-star" x="15" y="-1"/><use href="#gear-star" x="21"/><use href="#gear-star" x="26" y="-4"/>
+          <path fill="#ffc045" d="M-20-8-12-11-15 0-12 11-20 8Z"/>
+          <circle cx="-16" r="3.5" fill="#db284e" stroke-width="1.7"/>
+        </g>
+      </symbol>
+      <symbol id="gear-yitianjian" data-card-art="倚天剑" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <path fill="#dd7a15" stroke="none" d="M11 24 24 30 8 28ZM17 11 30 25 26 13ZM47 48 55 62 56 52ZM52 43 69 53 65 46Z"/>
+        <g transform="translate(40 32) rotate(-38)">
+          <use href="#gear-hilt" fill="#91325c"/>
+          <path fill="#f3aa35" d="M-17-6-1-9 30-6 43 0 30 6-1 9-17 6Z"/>
+          <path fill="#fff5ae" stroke="none" d="M-12-5-1-8 29-5 39 0H-12Z"/>
+          <path fill="#de6825" stroke="none" d="M-7 0 4-3 33 0 4 3Z"/>
+          <path fill="#fff0a7" d="M-19 6-17 14-7 18-10 13-4 13-13 4-10 0-13-4-4-13-10-13-7-18-17-14-19-6Z"/>
+          <path fill="#e53543" d="M-22 0-15-6-6 0-15 6Z"/>
+        </g>
+      </symbol>
+      <symbol id="gear-hanbing" data-card-art="寒冰剑" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <path fill="#48cbe7" stroke="none" d="M9 40 17 13 18 23 34 6ZM42 55 60 46 55 55 74 28 71 43Z"/>
+        <g transform="translate(40 32) rotate(-36)">
+          <use href="#gear-hilt" fill="#3f62a3"/>
+          <path fill="#3588d6" d="M-15-8 4-10 1-6 27-8 44 0 27 8 8 6 10 10-15 7Z"/>
+          <path fill="#7dedff" stroke="none" d="M-13-7 1-9-2-5 27-7 40 0-13 3Z"/>
+          <path fill="#fcffff" stroke="none" d="M-10-6-2-7-7-1ZM4-4 27-7 12-3 7 3 0 5ZM24 1 39 0 27 5Z"/>
+          <path fill="#acecff" d="M-19-16-12-13-9-6-6-8-9 0-6 8-10 6-12 13-19 16-16 6-21 0-16-6Z"/>
+          <path fill="#2e7cdc" d="M-19 0-14-5-8 0-14 5Z"/>
+        </g>
+        <path stroke="#238cbf" fill="none" stroke-width="2.6" d="M41 3V19M34 7 48 15M34 15 48 7M66 42V56M60 45 72 53M60 53 72 45"/>
+      </symbol>
+      <g id="mount-star" stroke="#8e501c" stroke-width="1.3" fill="#ffc342"><path d="m0-9 2 7 6 2-6 2-2 7-2-7-6-2 6-2Z"/></g>
+      <symbol id="gear-bagua" data-card-art="八卦阵" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.4" stroke-linejoin="round">
+        <path fill="#bb5725" d="M28 7H52L68 23V45L52 61H28L12 45V23Z"/>
+        <path fill="#ffc045" d="M28 3H52L68 19V41L52 57H28L12 41V19Z"/>
+        <path fill="#fff3aa" stroke="none" d="M14 37V20L29 5H50L32 11Z"/>
+        <g fill="none" stroke-width="1.7">
+          <path transform="rotate(0 40 30)" d="M34 8H46M34 11H46M34 14H46"/>
+          <path transform="rotate(45 40 30)" d="M34 8H38M42 8H46M34 11H46M34 14H46"/>
+          <path transform="rotate(90 40 30)" d="M34 8H38M42 8H46M34 11H46M34 14H38M42 14H46"/>
+          <path transform="rotate(135 40 30)" d="M34 8H38M42 8H46M34 11H38M42 11H46M34 14H46"/>
+          <path transform="rotate(180 40 30)" d="M34 8H38M42 8H46M34 11H38M42 11H46M34 14H38M42 14H46"/>
+          <path transform="rotate(225 40 30)" d="M34 8H46M34 11H38M42 11H46M34 14H38M42 14H46"/>
+          <path transform="rotate(270 40 30)" d="M34 8H46M34 11H38M42 11H46M34 14H46"/>
+          <path transform="rotate(315 40 30)" d="M34 8H46M34 11H46M34 14H38M42 14H46"/>
+        </g>
+        <circle cx="40" cy="30" r="13" fill="#fff8e6"/>
+        <path fill="#19283f" stroke="none" d="M40 17a13 13 0 0 1 0 26 6.5 6.5 0 0 1 0-13 6.5 6.5 0 0 0 0-13Z"/>
+        <circle cx="40" cy="23.5" r="2"/><circle cx="40" cy="36.5" r="2.5" fill="white" stroke="none"/>
+      </symbol>
+      <symbol id="gear-renwang" data-card-art="仁王盾" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.5" stroke-linejoin="round">
+        <path fill="#e99431" d="M40 3Q53 12 65 10Q65 47 40 61Q15 47 15 10Q27 12 40 3Z"/>
+        <path fill="#ffdf6b" stroke="none" d="M40 5V59Q18 46 17 12Q29 13 40 5"/>
+        <path fill="#304568" d="M40 11Q51 18 59 17Q58 40 40 53Q22 40 21 17Q29 18 40 11Z"/>
+        <path fill="#628ba4" stroke="none" d="M40 13V50Q25 38 23 19L32 17 30 29Z"/>
+        <path fill="#ffc03e" stroke-width="1.6" d="M38 25H32V29H38V38L32 34 34 32 25 30 29 39 30 37 40 45 50 37 51 39 55 30 46 32 48 34 42 38V29H48V25H42Z"/>
+        <circle cx="40" cy="22" r="4" fill="#ffd25a" stroke-width="1.6"/>
+        <use href="#mount-star" x="16" y="12"/>
+      </symbol>
+      <symbol id="gear-tengjia" data-card-art="藤甲" viewBox="0 0 80 64" stroke="#282838" stroke-width="2.5" stroke-linejoin="round">
+        <path fill="#a76833" d="M16 13 31 5H49L64 13 56 41 63 54Q40 64 17 54L24 41Z"/>
+        <path fill="#f0b642" d="M16 14 30 6Q40 19 50 6L64 14 56 42Q40 47 24 42Z"/>
+        <path fill="none" stroke="#87462a" stroke-width="2" d="M27 15 47 43M39 17 55 38M21 24 35 43M53 15 33 43M41 17 25 38M59 24 45 43M22 49Q40 55 58 49"/>
+        <path fill="#628f40" d="M30 5Q10 4 6 27Q16 30 25 24L23 21ZM50 5Q70 4 74 27Q64 30 55 24L57 21Z"/>
+        <path fill="#b3d84e" stroke="none" d="M25 8Q13 9 9 24L19 20 16 19ZM55 8Q67 9 71 24L61 20 64 19Z"/>
+        <path fill="#cc3e2b" d="M23 36Q40 41 57 36V43Q40 48 23 43Z"/>
+        <path fill="#ffda5d" d="m40 34 8 7-8 8-8-8Z"/>
+      </symbol>
+      <symbol id="gear-baiyin" data-card-art="白银狮子" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <g id="mount-half-lion">
+          <path fill="#89a9ca" d="M40 3 19 8 9 26 15 24 9 40 19 37 17 48 29 45 26 53 40 61"/>
+          <path fill="#e8f9ff" stroke="none" d="M40 5 21 10 13 22 21 16 14 35 27 24 23 41 40 30"/>
+          <path fill="#c5e5ed" d="M32 18Q25 7 18 14Q17 23 25 26"/>
+          <path fill="#d4ecf5" d="M40 12 28 16 22 27 28 41 34 47 34 52 40 55"/>
+          <path fill="#466592" stroke="none" d="M27 28 38 32 37 41 31 35 32 37Z"/>
+          <path fill="#ffc139" stroke-width="1.8" d="M25 23 37 29Q28 33 25 23Z"/>
+        </g>
+        <use href="#mount-half-lion" transform="translate(80 0) scale(-1 1)"/>
+        <path fill="#f8fffc" stroke="none" d="m40 13-8 5-2 5 10 4 8-4-2-5Z"/>
+        <path fill="#fcffff" d="M40 38C26 33 27 52 40 46C53 52 54 33 40 38Z"/>
+        <path fill="#203654" d="m36 37 4 4 4-4Z"/>
+        <path fill="#5fc8ed" stroke-width="1.7" d="m40 7 5 8-5 7-5-7Z"/>
+        <use href="#mount-star" x="66" y="12"/>
+      </symbol>
+      <symbol id="gear-nvzhuang" data-card-art="女装" viewBox="0 0 80 64" stroke="#32233b" stroke-width="2.4" stroke-linejoin="round">
+        <path fill="#cf3960" d="M25 6Q40 10 55 6L67 19Q65 27 55 26L50 32Q56 45 68 50Q58 61 40 59Q22 61 12 50Q24 45 30 32L25 26Q15 27 13 19Z"/>
+        <path fill="#ff8490" stroke="none" d="M25 8Q14 12 15 20L22 22 22 18 32 33 16 50Q21 55 27 55L34 41 32 56 47 57 45 42 55 55 60 52 46 34 55 12 62 21 64 18 55 8Z"/>
+        <path fill="#fff9da" d="M25 6 32 4 40 14 48 4 55 6 48 20 40 17 32 20Z"/>
+        <path fill="#b12647" d="M40 28 28 23 27 36 40 32 53 36 52 23Z"/>
+        <circle cx="40" cy="30" r="5" fill="#ffc74b"/>
+        <use href="#mount-star" x="13" y="34"/>
+      </symbol>
+      <symbol id="gear-yinfengyi" data-card-art="引蜂衣" viewBox="0 0 80 64" stroke="#20263e" stroke-width="2.5" stroke-linejoin="round">
+        <path fill="#f19c26" d="M28 6Q40 11 52 6L69 20 60 32 54 26 57 56Q40 61 23 56L26 26 20 32 11 20Z"/>
+        <path fill="#ffe15b" stroke="none" d="M28 8 14 20 20 26 28 18 26 55 44 57 48 11Z"/>
+        <path fill="#34354d" stroke="none" d="M28 6Q40 9 52 6Q40 30 28 6M26 23Q40 28 54 23V30Q40 35 26 30ZM25 38Q40 43 55 38V45Q40 50 25 45Z"/>
+        <g id="mount-bee" stroke-width="1.7">
+          <path fill="#dffaff" d="M12 48Q2 40 7 37Q11 34 14 44Q16 34 21 38Q24 43 16 48"/>
+          <ellipse fill="#ffbe28" cx="14" cy="49" rx="8" ry="5"/>
+          <path fill="#24324d" d="M11 45H13V53H11ZM18 46Q24 49 18 52Z"/>
+        </g>
+        <use href="#mount-bee" transform="translate(80 -32) scale(-1 1)"/>
+      </symbol>
+      <g id="mount-wake" stroke="none">
+        <path fill="#107da2" d="M3 53Q15 58 28 54L24 51Q50 58 64 50L62 54 77 50Q65 60 41 60L46 62Q20 62 3 53Z"/>
+        <path fill="#65e1e9" d="M15 56 30 56 28 54Q49 59 65 54L56 58 31 59Z"/>
+      </g>
+      <g id="mount-sloop" stroke="#19283f" stroke-width="2.4" stroke-linejoin="round">
+        <path fill="#ffbd3b" d="M30 3H34L39 45H34Z"/>
+        <path fill="#ef3833" d="M30 4 14 6 19 9 13 13 31 10Z"/>
+        <path fill="#fff7da" d="M47 12Q57 24 72 31L56 35Z"/>
+        <path d="M15 17 44 9Q56 20 52 35L13 39Q24 29 15 17Z"/>
+        <path stroke="none" fill="#fff" opacity=".45" d="M18 18 43 11 46 15 20 22Z"/>
+        <path stroke="none" fill="#19283f" opacity=".25" d="M18 37Q44 29 48 19Q53 23 51 34Z"/>
+        <path fill="#af3726" d="M8 40 23 41 25 45Q53 44 74 33L63 44Q60 51 51 56H23Z"/>
+        <path fill="#ffbd36" stroke-width="1.7" d="M8 40 23 41 25 44Q53 44 74 33L67 41Q43 51 14 46Z"/>
+        <path stroke="#fff2bb" stroke-width="2.5" d="M24 51H29M34 51H39M44 50 49 49"/>
+        <use href="#mount-wake"/>
+      </g>
+      <g id="mount-galleon" stroke="#19283f" stroke-width="2.4" stroke-linejoin="round">
+        <path stroke-width="3" d="M42 2V42M17 13V42"/>
+        <path fill="#2589c1" d="M42 3 25 3 29 6 25 9H42Z"/>
+        <path fill="#fff8dc" d="M8 17H28V34H6Q11 24 8 17ZM57 14 72 31H56Z"/>
+        <path d="M23 12H57Q66 22 59 36H23Q29 24 23 12Z"/>
+        <path stroke="none" fill="#fff" opacity=".5" d="M25 13H56L58 17H27Z"/>
+        <path stroke="none" fill="#19283f" opacity=".25" d="M25 35Q55 32 59 19Q62 27 58 35Z"/>
+        <path fill="#34678a" d="M7 33H24L28 39H58L63 34H73L69 47 59 56H19L10 48Z"/>
+        <path fill="#ffc33f" stroke-width="1.7" d="M7 33H24L28 38H58L63 34H73L71 39H65L60 43H26L22 38H8Z"/>
+        <path fill="#101e32" stroke="#ffdd78" stroke-width="1.6" d="M15 42H21V48H15ZM25 46H31V52H25ZM51 46H57V52H51ZM61 42H67V48H61Z"/>
+        <use href="#mount-wake"/>
+        <path fill="#ffb934" d="M32 38 41 35 50 38Q50 52 41 57Q32 52 32 38Z"/>
+        <path fill="#fff5b6" stroke="none" d="M35 40 41 38V54Q35 48 35 40Z"/>
+      </g>
+      <symbol id="gear-chitu" data-card-art="赤兔" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-sloop" fill="#f44534"/>
+        <path fill="#fff7df" d="M31 26Q22 15 30 19L35 25Q36 13 40 17L38 25Q47 32 35 34Q24 34 31 26"/>
+        <circle cx="37" cy="29" r="1.5" fill="#b13022"/>
+      </symbol>
+      <symbol id="gear-dawan" data-card-art="大宛" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-sloop" fill="#1fa792"/>
+        <path fill="#fff3aa" d="M33 16 36 22 44 21 39 26 42 32 34 29 28 34 29 27 23 24 31 22Z"/>
+      </symbol>
+      <symbol id="gear-zixin" data-card-art="紫骍" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-sloop" fill="#9151bd"/>
+        <path fill="#ffe29a" d="M32 16 44 24 35 34 23 26Z"/>
+        <path fill="#73469c" d="M33 21 39 24 35 30 29 26Z"/>
+      </symbol>
+      <symbol id="gear-jueying" data-card-art="绝影" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-galleon" fill="#39325d"/>
+        <path fill="#e6f2ff" d="M45 17A8 8 0 1 0 50 28Q36 31 45 17Z"/>
+        <path fill="#9adffe" d="m49 17 1 3 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+      </symbol>
+      <symbol id="gear-dilu" data-card-art="的卢" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-galleon" fill="#fff7de"/>
+        <path fill="#2389ac" d="M30 31Q36 18 55 17L49 23 42 24 48 26 43 29 38 28Z"/>
+      </symbol>
+      <symbol id="gear-zhuahuang" data-card-art="爪黄飞电" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-galleon" fill="#ffbf27"/>
+        <path fill="#99312b" d="M43 15H51L43 22H50L33 34 39 26H32Z"/>
+      </symbol>
+      <symbol id="gear-hualiu" data-card-art="骅骝" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-galleon" fill="#be4d29"/>
+        <path fill="#ffe194" d="M33 30 30 19 37 24 42 16 46 24 54 19 51 30Z"/>
+      </symbol>
+      <symbol id="gear-zhanxiang" data-card-art="战象" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-galleon" fill="#55afcd"/>
+        <path fill="#223154" d="M37 20Q26 15 32 29L37 26 39 28Q38 34 47 32L47 29 44 30 44 27 46 26 52 29Q57 15 46 20Q42 15 37 20"/>
+        <path fill="#fff3be" d="m37 25 3 1-4 4Zm9 0-2 1 4 4Z"/>
+      </symbol>
+      <symbol id="gear-numa" data-card-art="驽马" viewBox="0 0 80 64" stroke="none">
+        <use href="#mount-sloop" fill="#cf9969"/>
+        <path fill="#f5dfb6" stroke="#583832" stroke-width="1.8" d="M25 24 37 19 42 28 30 33ZM27 21 29 25M34 29 36 33M37 26 43 23M26 30 31 28"/>
+      </symbol>
+      <symbol id="gear-xinge" data-card-art="信鸽" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.3" stroke-linejoin="round">
+        <path fill="#96c4dc" d="M34 32Q25 17 34 4L39 16 41 9 52 30Z"/>
+        <path fill="#ffbe32" d="M63 21 76 28 65 31Z"/>
+        <path fill="#fffff3" d="M6 43 28 37Q36 28 49 29C50 13 71 17 67 31Q63 49 29 46L12 57 14 50Z"/>
+        <path fill="#add4e2" stroke="none" d="M13 45 25 41 22 46 34 40Q51 45 63 34Q55 46 28 45L15 53 18 48Z"/>
+        <path fill="#b6dcea" d="M44 35Q49 24 32 18L6 6Q7 18 19 23L11 21Q15 30 25 31L19 33Q30 42 44 35Z"/>
+        <path fill="#fffff3" stroke="none" d="M10 10Q14 20 33 26L19 25 31 31 26 33 42 33Q43 24 31 19Z"/>
+        <circle cx="60" cy="24.5" r="2.5" fill="#19283f" stroke="none"/>
+        <g transform="rotate(-12 54 49)">
+          <path fill="#ffcf66" d="M39 40H69V58H39Z"/>
+          <path fill="#fff4cb" d="m39 40 15 11 15-11Z"/>
+          <circle cx="54" cy="50" r="4" fill="#ec4835" stroke-width="1.5"/>
+        </g>
+      </symbol>
+      <symbol id="gear-muniu" data-card-art="木牛流马" viewBox="0 0 80 64" stroke="#19283f" stroke-width="2.4" stroke-linejoin="round">
+        <path fill="#a65025" d="M10 19Q12 6 26 6H43Q55 6 55 19L59 46H16Z"/>
+        <path fill="#ef9940" stroke="none" d="M13 18Q16 5 42 8L38 19ZM15 25H40V40H18Z"/>
+        <path fill="#ffbf3b" d="M8 18H55V24H9ZM13 39H61V46H14Z"/>
+        <path fill="#ffe386" d="M23 16H35V30H23Z"/>
+        <path stroke-width="3.5" d="M29 21V26"/>
+        <g id="mount-wheel">
+          <circle cx="22" cy="49" r="11" fill="#8e4221"/>
+          <circle cx="22" cy="49" r="7" fill="#efae49" stroke="none"/>
+          <path d="M15 49H29M22 42V56"/>
+          <circle cx="22" cy="49" r="3" fill="#ffd366" stroke-width="1.7"/>
+        </g>
+        <use href="#mount-wheel" x="29"/>
+        <path fill="#ffdf91" d="M50 24Q35 22 40 8Q44 17 54 14H62Q72 16 74 7Q78 22 64 24Z"/>
+        <path fill="#b6662c" d="m46 21 7-6H62L69 21 65 37H51Z"/>
+        <path fill="#19283f" d="m50 22 5 2m10-2-5 2"/>
+        <rect x="49" y="29" width="18" height="11" rx="5" fill="#ffc25a"/>
+        <path stroke-width="3" d="M54 33V36M62 33V36"/>
+      </symbol>
+      <symbol id="crest" viewBox="0 0 64 64">
+        <g fill="currentColor" stroke="#081d33" stroke-width="2.4">
+          <path id="crossbone" d="M5 13a4 4 0 0 1 5-6 4 4 0 0 1 7 4l37 35a4 4 0 0 1 5 6 4 4 0 0 1-6 5 4 4 0 0 1-6-5L10 18a4 4 0 0 1-5-5Z"/>
+          <use href="#crossbone" transform="translate(64) scale(-1 1)"/>
+          <path d="M20 43C3 34 10 9 32 9s29 25 12 34v8q-12 7-24 0Z"/>
+          <path fill="#d64235" d="M9 23Q12 4 32 5q18 0 22 13Q32 15 9 23Z"/>
+          <path d="M20 45q12 4 24 0m-16 3v5m8-5v5"/>
+        </g>
+        <g fill="#081d33" stroke="none">
+          <ellipse cx="23" cy="31" rx="6" ry="6.5"/><ellipse cx="41" cy="31" rx="6" ry="6.5"/>
+          <path d="m32 36 3 5h-6Z"/>
+        </g>
+      </symbol>
+      <symbol id="bearing" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="13"/><path d="M16 1v5m0 20v5M1 16h5m20 0h5"/>
+        <path d="m23 7-4 12-10 6 4-12Z"/><path d="m23 7-4 12-6-6Z" fill="currentColor"/>
       </symbol>
       <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
       <symbol id="restart" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
@@ -78,9 +667,9 @@
       <linearGradient id="gold" x1="0" x2=".32" y1="0" y2="1">
         <stop stop-color="#fff3be"/><stop offset=".3" stop-color="#c3994b"/><stop offset=".63" stop-color="#fae3a0"/><stop offset="1" stop-color="#8e5d2a"/>
       </linearGradient>
-      <radialGradient id="jade" cx=".35" cy=".29" r=".78">
-        <stop stop-color="#d3ffae"/><stop offset=".32" stop-color="#8cdf74"/><stop offset=".68" stop-color="#3d9d59"/><stop offset="1" stop-color="#0a4836"/>
-      </radialGradient>
+      <linearGradient id="heart" x2="0" y2="1">
+        <stop stop-color="#ff6652"/><stop offset=".55" stop-color="#ee3728"/><stop offset="1" stop-color="#aa1827"/>
+      </linearGradient>
       <symbol id="male" viewBox="0 0 24 24"><circle cx="9" cy="15" r="6.5"/><path d="M13.6 10.4 21 3m-7 0h7v7"/></symbol>
       <symbol id="female" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="6.5"/><path d="M12 15v7m-4-3.5h8"/></symbol>
       <linearGradient id="combined-gender-ink" gradientUnits="userSpaceOnUse" x1="14" y1="5" x2="9" y2="16">
@@ -95,11 +684,13 @@
         <path d="M12 3 21 6.5V12Q21 20 12 24.5 3 20 3 12V6.5Z" fill="#479bcd" stroke="#fff0b3" stroke-width="2"/>
         <path d="M12 4v19Q20 18 20 12V7Z" fill="#205989" stroke="none"/>
       </symbol>
-      <symbol id="vitality" viewBox="0 0 24 28">
-        <path d="M3 26c9 .3 19-5.1 19-15.2C22-1 3-2 2 10c-.4 5 3 9 8 9 4 0-.5 5.1-7 7Z" fill="currentColor" stroke="#253621" stroke-width="1.4"/>
-        <path d="M3 26c9 .3 19-5.1 19-15.2C22-1 3-2 2 10c-.4 5 3 9 8 9 4 0-.5 5.1-7 7Z" fill="url(#jade)" opacity="var(--life,1)" stroke="none"/>
-        <path d="M4.2 10a7.8 7.8 0 0 1 9-6.2" stroke="#fffdd4" stroke-width="1.9" opacity=".85"/>
-        <circle cx="11.6" cy="10.2" r="2.65" fill="#153b25" stroke="#e9edb6" stroke-width="1"/>
+      <symbol id="vitality" viewBox="0 0 24 24">
+        <defs><path id="life-shape" d="M12 22C8 18 1 13.5 1 8a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 5.5-7 10-11 14Z"/></defs>
+        <use href="#life-shape" fill="currentColor" stroke="#591924" stroke-width="1.7"/>
+        <g opacity="var(--life,1)">
+          <use href="#life-shape" fill="url(#heart)" stroke="none"/>
+          <path d="M4 8q.6-3.8 4-3" stroke="#fff5df" stroke-width="2.2"/>
+        </g>
       </symbol>
       <symbol id="haki-sight" viewBox="0 0 44 44" stroke="none">
         <path fill="#493315" d="M0 22Q9 4 22 4T44 22Q35 40 22 40T0 22Z"/>
@@ -123,11 +714,9 @@
         <path fill="#ac3540" d="M8 12 16 15 22 8 28 15 36 12 34 21 10 26 11 21Z"/>
         <path fill="#ffe4ac" d="M19 8l3-4 3 4-3 3zM18 35l4-2 4 2-4 3z"/>
       </symbol>
-      <symbol id="seal-rim" viewBox="0 0 100 100">
-        <path d="M50 1 62 8 80 9 91 20 92 38 99 50 92 62 91 80 80 91 62 92 50 99 38 92 20 91 9 80 8 62 1 50 8 38 9 20 20 9 38 8Z" fill="url(#gold)" stroke="#48341b" stroke-width="2"/>
-        <circle cx="50" cy="50" r="44" fill="currentColor" stroke="#543c1c" stroke-width="3"/>
-        <circle cx="50" cy="50" r="39" stroke="url(#gold)" stroke-width="2"/>
-        <path d="M17 15h9L15 26v-9ZM83 15h-9l11 11v-9ZM17 85h9L15 74v9ZM83 85h-9l11-11v9Z" fill="#633f1d" stroke="none"/>
+      <symbol id="pennant" viewBox="0 0 40 44">
+        <path d="M2 1h36v41l-18-6-18 6Z" fill="currentColor" stroke="#412211" stroke-width="2"/>
+        <path d="M5 3v35l15-5 15 5V3Z" stroke="#ffdc86" stroke-width="1.6"/>
       </symbol>
       <symbol id="cloud-border" viewBox="0 0 100 100">
         <g stroke="currentColor" stroke-width="1.2">
@@ -137,13 +726,9 @@
           <path d="M98 88C80 90 79 76 70 83s-18 10-30 6C21 83 16 99 0 97M101 94c-16 4-25-7-29-6-16 16-42-5-51 14"/>
         </g>
       </symbol>
-      <symbol id="fret" viewBox="0 0 24 24">
-        <path d="M2 22V2h20M5 18v-4h9V5h4v4H9v9h3v-3M5 5h3v3H5z" stroke="currentColor" stroke-width="1.45" stroke-linecap="square" stroke-linejoin="miter"/>
-      </symbol>
       <symbol id="fast" viewBox="0 0 24 24"><path d="m3 5 9 7-9 7Zm10 0 9 7-9 7Z" fill="currentColor" stroke="none"/></symbol>
       <symbol id="bot" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M12 7V3h-2M8 12v2m8-2v2m-6 3h4M1 12v4m22-4v4"/></symbol>
       <symbol id="close-icon" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
-      <symbol id="pile" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
       <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
       <symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
     </defs>
@@ -194,7 +779,6 @@
       </nav>
     </header>
     <section class="table" aria-label="牌桌">
-      <div class="rim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="field">
         <div id="dial" aria-hidden="true"></div>
         <div class="center">
@@ -261,14 +845,14 @@
   </dialog>
   <div id="tip" role="tooltip" hidden></div>
   <script src="src/js/deck.js?v=b74c5f31c5bd"></script>
-  <script src="src/js/hero-profiles.js?v=94172d11c5b1"></script>
+  <script src="src/js/hero-profiles.js?v=2108fa31c8f5"></script>
   <script src="src/js/game.js?v=370221c89815"></script>
-  <script src="src/js/motion.js?v=9123ec123086"></script>
+  <script src="src/js/motion.js?v=aa34b6f9fc3f"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>
   <script src="src/js/hero-history.js?v=1dbb222a7153"></script>
   <script src="src/js/hero-qa.js?v=ca01c9ac6212"></script>
-  <script src="src/js/app.js?v=91a921287e89"></script>
+  <script src="src/js/app.js?v=dbf12ba7120c"></script>
 </body>
 </html>

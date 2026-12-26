@@ -278,9 +278,78 @@ const TableMotion = (() => {
     if (to != null) pulse(to,'#ffda8b',390);
   }
 
+  // These emblems use only the public cue, never the art of a targeted player.
+  function emblem(disc,shapes) {
+    disc.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 200 200">${shapes}</svg>`);
+  }
+  const skillEmblems = {
+    room(disc) {
+      emblem(disc,`
+        <g opacity=".55">
+          <circle cx="100" cy="100" r="92"/><ellipse cx="100" cy="100" rx="45" ry="92"/>
+          <ellipse cx="100" cy="100" rx="92" ry="42"/><path d="M100 8V192M8 100H192"/>
+        </g>
+        <path class="heart" fill="#f14a65" stroke="white" stroke-width="4"
+          d="M100 150C84 136 48 113 48 84C48 56 82 47 100 72C118 47 152 56 152 84C152 113 116 136 100 150Z"/>
+        <path d="M13 105H66L78 93L89 116L100 81L114 123L125 105H187" stroke="#fff" stroke-width="5"/>
+        <ellipse class="scan" cx="100" cy="100" rx="94" ry="23" fill="#9cffff39" stroke="#99ffff" stroke-width="4"/>`);
+      animate(disc.querySelector('.heart'),[
+        {transform:'scale(.65)'},{transform:'scale(1.08)'},{transform:'scale(.94)'},{transform:'scale(1.04)'},{transform:'scale(1)'}
+      ],460,85);
+      animate(disc.querySelector('.scan'),[
+        {transform:'translateY(-41%) scaleX(.33)'},{transform:'none'},{transform:'translateY(41%) scaleX(.33)'}
+      ],590,100);
+    },
+    door(disc) {
+      emblem(disc,`
+        <g stroke="#baffc2">
+          <circle cx="100" cy="100" r="90" stroke-dasharray="2 16.85" stroke-width="6"/>
+          <circle cx="100" cy="100" r="78" stroke-width="4"/>
+          <path class="star" fill="#f7ffd1" d="M100 24L109 87L161 63L119 100L166 136L109 114L100 176L91 113L39 137L81 100L34 64L91 86Z"/>
+        </g>
+        <g class="hatch" stroke="#ffe299" stroke-width="4" fill="#115459">
+          <circle cx="100" cy="100" r="77"/><circle cx="100" cy="100" r="64" fill="#0b393d"/>
+          <path d="M64 49V151M100 36V164M136 49V151" opacity=".42"/>
+          <path d="M29 63H81L91 70 81 77H29Z M29 123H81L91 130 81 137H29Z" fill="#dd9937"/>
+          <circle cx="136" cy="100" r="11" fill="#ffb041"/>
+        </g>`);
+      animate(disc.querySelector('.hatch'),[
+        {transform:'scaleX(1)',easing:'ease-in-out'},{transform:'scaleX(.14) skewY(-14deg)'}
+      ],350,145);
+      animate(disc.querySelector('.star'),[{transform:'rotate(-68deg) scale(.2)'},{transform:'rotate(30deg) scale(1.12)'}],400,240);
+    },
+    vortex(disc) {
+      const streams=Array.from({length:5},(_,i)=>`
+        <g transform="rotate(${i*72} 100 100)">
+          <path fill="#9657f8" d="M87 65Q131 31 193 69Q137 10 87 65Z"/>
+          <path d="M62 80Q113 11 188 48" stroke="#fff3fd" stroke-width="3"/>
+          <path d="M67 61L56 69L59 57 75 48Z" fill="currentColor"/>
+        </g>`).join('');
+      emblem(disc,`<g class="whorl">${streams}</g>
+        <circle cx="100" cy="100" r="36" fill="#100822" stroke="#fff4ff" stroke-width="4"/>`);
+      animate(disc.querySelector('.whorl'),[{transform:'rotate(-210deg) scale(1.55)'},{transform:'rotate(60deg) scale(.9)'}],710);
+      animate(disc.querySelector('circle'),[{transform:'scale(.2)'},{transform:'scale(1.16)'},{transform:'scale(1)'}],390,55);
+    },
+    pyre(disc) {
+      emblem(disc,`
+        <path class="fire" fill="#ff691b" d="M34 143Q1 107 38 45Q40 75 63 79C59 48 102 43 96 0Q142 36 132 76Q153 65 154 35Q200 96 164 143Z"/>
+        <path class="flame" fill="#ffdc49" d="M54 142Q36 117 53 84Q74 109 88 92Q78 76 110 45Q105 75 124 99L151 78Q172 114 142 142Z"/>
+        <path stroke-width="6" d="M42 119H15Q15 141 43 141M158 119H185Q185 141 157 141"/>
+        <path fill="#241526" stroke-width="4" d="M34 100Q26 166 100 166T166 100Z"/>
+        <ellipse cx="100" cy="100" rx="72" ry="10" stroke-width="5" fill="#ff9a16"/>
+        <path stroke="white" stroke-width="5" d="M84 99Q95 89 82 85T79 66M114 102Q98 94 112 86T110 57"/>
+        <path d="M48 120Q100 134 152 120" stroke-width="6" stroke-dasharray="1 14"/>
+        <path d="M59 170L141 188M59 188L141 170" stroke-width="7"/>`);
+      for (const [i,fire] of disc.querySelectorAll('.fire,.flame').entries()) {
+        animate(fire,[{transform:'scaleY(.2)'},{transform:'scaleY(1.05) skewX(-6deg)'},
+          {transform:'scaleY(.81) skewX(7deg)'},{transform:'scaleY(1.08) skewX(-8deg)'}],590,70+i*65);
+      }
+    }
+  };
+
   // The cut-in fits in one normal action beat. All parts live on the effects
   // layer so changing speed, leaving play or reducing motion also stops it.
-  function transform(id,{theme,title,caption}) {
+  function cutIn(id,{theme,title,caption}) {
     const {middle,space}=tableSpace();
     const width=Math.min(690,layer.clientWidth*.97,Math.max(244,space*2.65));
     const burst=place('form-burst '+theme,middle);
@@ -302,8 +371,13 @@ const TableMotion = (() => {
     const label=burst.querySelector('.form-call');
     label.firstChild.textContent=caption;
     label.lastChild.textContent=title;
-    const art=seat(id).querySelector('.portrait img');
-    if (theme!=='moon' && art) disc.prepend(art.cloneNode());
+    if (skillEmblems[theme]) {
+      burst.classList.add('skill-cut');
+      skillEmblems[theme](disc);
+    } else if (theme!=='moon') {
+      const art=seat(id).querySelector('.portrait img');
+      if (art) disc.prepend(art.cloneNode());
+    }
     if (theme==='moon' || theme==='monster') {
       const bolt=document.createElement('div');
       bolt.className='form-bolt';
@@ -314,7 +388,7 @@ const TableMotion = (() => {
     animate(burst.querySelector('.form-ink'),[
       {clipPath:mask(-15)},{clipPath:mask(100),easing:'ease-out'}
     ],165);
-    animate(burst.querySelector('.form-orbit svg'),[
+    animate(burst.querySelector('.form-orbit > svg'),[
       {transform:'rotate(-98deg) scale(.55)'},{transform:'rotate(0) scale(1)',offset:.36},
       {transform:'rotate(28deg) scale(1.05)'}
     ],740);
@@ -330,7 +404,11 @@ const TableMotion = (() => {
       const spark=document.createElement('i');
       spark.className='form-spark';
       const angle=i*2.4, distance=width*(.23+.025*(i%5));
-      const travel=r=>`translate(${r*distance*Math.cos(angle)}px,${r*distance*Math.sin(angle)*.78}px) rotate(${angle+r*3}rad)`;
+      const travel=r=>{
+        if (theme==='vortex') r=1.38-r;
+        const x=r*distance*Math.cos(angle),y=r*distance*Math.sin(angle)*.78;
+        return `translate(${x}px,${theme==='pyre'?-Math.abs(y):y}px) rotate(${angle+r*3}rad)`;
+      };
       burst.append(spark);
       animate(spark,[{opacity:0,transform:travel(.38),easing:'ease-out'},
         {opacity:1,offset:.24},{opacity:.9,offset:.6},{opacity:0,transform:travel(1)}],460+i%4*48,54+i%5*25);
@@ -380,8 +458,9 @@ const TableMotion = (() => {
     if (!cue) return;
     if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) draw(focus.id,cue.count);
-    const form=cue.kind==='status' && !reduced.matches && HeroProfiles.transformationFor(focus,cue.label);
-    if (form) transform(focus.id,form);
+    const cut=cue.kind==='status' && !reduced.matches &&
+      (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label));
+    if (cut) cutIn(focus.id,cut);
     else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus.id,cue);
     if (reduced.matches) return;
     if (cue.flip) flipSeat(focus);

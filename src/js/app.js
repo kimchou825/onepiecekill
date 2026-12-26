@@ -25,24 +25,23 @@
   const quickMark = $('quick-mark');
 
   function dial() {
-    const lines = [];
-    for (let i=0; i<8; i++) {
-      const strokes = [0,1,2].map(n => {
-        const y = 17 + n*6;
-        return `<path stroke-width="3.6" d="M-18 ${y} ${i & 1<<n ? 'h14m8 0h14' : 'h36'}"/>`;
-      });
-      lines.push(`<g transform="rotate(${i*45}) translate(0 -235)">
-        <path d="M-78 46 -37 29h10m54 0h10l41 17M-59 50l34-13h50l34 13"/>
-        ${strokes.join('')}
-        <path d="m0 -8 7 7-7 7-7-7Z M-9 -1h-22m40 0h22"/>
-      </g>`);
-    }
-    for (let i=0; i<96; i++) {
-      lines.push(`<path transform="rotate(${i*3.75})" d="M0 247v-${i%3 ? 3 : 7}"/>`);
-    }
-    $('dial').innerHTML = `<svg viewBox="-255 -255 510 510" stroke="currentColor" fill="none">
-      ${[182,186,216,231,248,251].map(r=>`<circle r="${r}"/>`).join('')}
-      ${lines.join('')}</svg>`;
+    // Paired half points keep the compass rose legible behind the piles.
+    const points = Array.from({length:16},(_,i)=>{
+      const r = i%4===0 ? 247 : i%2===0 ? 196 : 142;
+      return `<g transform="rotate(${i*22.5})">
+        <path d="M0 -${r} -18 -48 0 -60Z" fill="currentColor"/>
+        <path d="M0 -${r} 18 -48 0 -60Z"/>
+      </g>`;
+    });
+    $('dial').innerHTML = `<svg viewBox="-255 -255 510 510">
+      <circle r="215" fill="#042744" fill-opacity=".84" stroke="none"/>
+      <g opacity=".68" stroke-linecap="butt">
+        <circle r="209" stroke-width="3"/><circle r="192"/><circle r="166" stroke-width="2"/>
+        <circle r="201" stroke-dasharray="2 6" stroke-width="9"/>
+        <circle r="177" stroke-dasharray="3 37" stroke-width="15"/>
+      </g>
+      <g opacity=".36">${points.join('')}<circle r="49"/><circle r="41" stroke-width="3"/></g>
+    </svg>`;
   }
 
   function tone(kind) {
@@ -403,9 +402,9 @@
       ${!detail && p.alive && (p.faceDown || (step.focus===p && step.cue?.flip)) ?
         `<span class="turn-back${p.faceDown?' down':''}" aria-hidden="true">${icon('crest')}<span>翻面</span></span>` : ''}
       ${p.linked ? '<svg class="chain-mark" aria-hidden="true"><use href="#chain-mark"/></svg>' : ''}
-      <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
+      <span class="bounty" aria-hidden="true">WANTED</span>
       <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}${armorLabel(p.armor)}">${hp}${('<i class="full">'+icon('armor')+'</i>').repeat(p.armor)}</span>
-      <span class="flag">${icon('seal-rim')}<span>${p.faction || '无'}</span></span>
+      <span class="flag">${icon('pennant')}<span>${p.faction || '无'}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
       ${p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
@@ -446,67 +445,9 @@
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
     </button>`;
   }
-  // Built-in card illustrations from noname; user-selected illustrations override them.
-  const defaultArt = {
-    攻: 'assets/cards/sha.png',
-    炎攻: 'assets/cards/sha.png',
-    雷攻: 'assets/cards/sha.png',
-    刺攻: 'assets/cards/cisha.png',
-    闪: 'assets/cards/shan.png',
-    药: 'assets/cards/tao.png',
-    酒: 'assets/cards/jiu.png',
-    毒: 'assets/cards/du.png',
-    整军: 'assets/cards/wuzhong.png',
-    拆营: 'assets/cards/guohe.png',
-    夺粮: 'assets/cards/shunshou.png',
-    单挑: 'assets/cards/juedou.png',
-    箭雨: 'assets/cards/wanjian.png',
-    伏兵: 'assets/cards/nanman.png',
-    休整: 'assets/cards/taoyuan.png',
-    分粮: 'assets/cards/wugu.png',
-    借势: 'assets/cards/jiedao.png',
-    驳令: 'assets/cards/wuxie.png',
-    连营: 'assets/cards/tiesuo.png',
-    火计: 'assets/cards/huogong.png',
-    易装: 'assets/cards/kaihua.png',
-    解毒: 'assets/cards/guaguliaodu.png',
-    互市: 'assets/cards/tuixinzhifu.png',
-    索贡: 'assets/cards/chenghuodajie.png',
-    围城: 'assets/cards/lebu.png',
-    断粮: 'assets/cards/bingliang.png',
-    落雷: 'assets/cards/shandian.png',
-    诸葛连弩: 'assets/cards/zhuge.png',
-    雌雄双股剑: 'assets/cards/cixiong.png',
-    青釭剑: 'assets/cards/qinggang.png',
-    青龙偃月刀: 'assets/cards/qinglong.png',
-    丈八蛇矛: 'assets/cards/zhangba.png',
-    贯石斧: 'assets/cards/guanshi.png',
-    方天画戟: 'assets/cards/fangtian.png',
-    麒麟弓: 'assets/cards/qilin.png',
-    古锭刀: 'assets/cards/guding.png',
-    朱雀羽扇: 'assets/cards/zhuque.png',
-    折戟: 'assets/cards/zheji.png',
-    七星宝刀: 'assets/cards/qixingbaodao.png',
-    倚天剑: 'assets/cards/yitianjian.png',
-    寒冰剑: 'assets/cards/hanbing.png',
-    八卦阵: 'assets/cards/bagua.png',
-    仁王盾: 'assets/cards/renwang.png',
-    藤甲: 'assets/cards/tengjia.png',
-    白银狮子: 'assets/cards/baiyin.png',
-    女装: 'assets/cards/nvzhuang.png',
-    引蜂衣: 'assets/cards/yinfengyi.png',
-    赤兔: 'assets/cards/chitu.png',
-    大宛: 'assets/cards/dawan.png',
-    紫骍: 'assets/cards/zixin.png',
-    绝影: 'assets/cards/jueying.png',
-    的卢: 'assets/cards/dilu.png',
-    爪黄飞电: 'assets/cards/zhuahuang.png',
-    骅骝: 'assets/cards/hualiu.png',
-    战象: 'assets/cards/zhanxiang.png',
-    驽马: 'assets/cards/numa.png',
-    信鸽: 'assets/cards/xinge.png',
-    木牛流马: 'assets/cards/muniu.png'
-  };
+  // Imported pictures override the bundled illustrations for this session.
+  const cardSymbols = new Map(Array.from(document.querySelectorAll('symbol[data-card-art]'),
+    symbol => [symbol.dataset.cardArt,symbol.id]));
   const art = new Map();
   function clearArt() {
     for (const url of art.values()) URL.revokeObjectURL(url);
@@ -557,9 +498,9 @@
   }
   function face(c, conversion = '') {
     const kind = cards[c.name].kind;
-    const img = art.get(c.name) || defaultArt[c.name];
+    const img = art.get(c.name);
     const label = cardName(c.name);
-    const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
+    const emblem = cardSymbols.get(c.name);
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
     const virtual = c.delaySkill || (c.timeCost ? '时间' : c.musician ? '乐师' : virtualCopy(c) ? c.pack : c.freedom ? '自由' : '');
@@ -567,7 +508,7 @@
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
-      ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
+      ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       <span class="ornament"></span>
     </span>`;
@@ -806,7 +747,7 @@
     $('peach-rule').hidden = !game.peachesChanged;
     $('draw').setAttribute('aria-label',game.peachesChanged ? '查看牌堆构成，桃已改为杀或闪' : '查看牌堆构成');
     if (inspectingTop) $('discard').querySelector(':scope > span:last-child b').textContent = game.discard.length;
-    else $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
+    else $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('bearing')+'</div>') +
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
@@ -992,9 +933,9 @@
   function heroLife(h, captain=false) {
     const hp = h.initialHp ?? h.baseHp;
     const label = `初始体力 ${hp} 点，体力上限 ${h.baseHp} 点`+(captain ? '，船长各增加 1 点' : '')+armorLabel(h.initialArmor);
-    const jade = icon('vitality');
-    const missing = hp<h.baseHp ? `<span class="unfilled">${jade.repeat(h.baseHp-hp)}</span>` : '';
-    return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(hp)}${missing}${captain ? '+'+jade : ''}${icon('armor').repeat(h.initialArmor || 0)}</span>`;
+    const heart = icon('vitality');
+    const missing = hp<h.baseHp ? `<span class="unfilled">${heart.repeat(h.baseHp-hp)}</span>` : '';
+    return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${heart.repeat(hp)}${missing}${captain ? '+'+heart : ''}${icon('armor').repeat(h.initialArmor || 0)}</span>`;
   }
   function portraitButton(h) {
     const form=h.rumble || h.form;

@@ -62,6 +62,16 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 
+test('每种牌有独立的内嵌插图，共用的图形引用完整',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+  const defined=new Set(ids);
+  assert.equal(defined.size,ids.length);
+  const names=[...html.matchAll(/<symbol [^>]*data-card-art="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(names.sort(),Object.keys(require('../src/js/game').cards).sort());
+  for (const [,id] of html.matchAll(/<use [^>]*href="#([^"]+)"/g)) assert.ok(defined.has(id),id);
+});
+
 test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝波通过护主触发',()=>{
   const {Game,generals}=require('../src/js/game');
   const {transformationFor}=require('../src/js/hero-profiles');
@@ -100,6 +110,47 @@ test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝�
       assert.deepEqual(effects(match.offerSulong(actor)),[['moon','月狮']],hero.name);
     }
   }
+});
+
+test('技能特效跟随结算焦点，取消、未封技和普通减伤不触发',()=>{
+  const {Game}=require('../src/js/game');
+  const {skillEffectFor}=require('../src/js/hero-profiles');
+  function table(general) {
+    const g=new Game({general,role:'主',random:()=>.32});
+    g.active=g.lord;
+    g.phase='出牌';
+    for (const p of g.players.slice(1)) {
+      p.skills=[]; p.tags=[]; p.hand=[];
+    }
+    return [g,g.lord,g.players[1]];
+  }
+  function effects(stream,answer=null) {
+    const result=[];
+    for (let item=stream.next();!item.done;item=stream.next(answer)) {
+      const {cue,focus}=item.value;
+      const effect=cue?.kind==='status' && skillEffectFor(cue.label);
+      if (effect) result.push([focus.id,effect.theme,effect.title]);
+    }
+    return result;
+  }
+  const [law,doctor,holder]=table('特拉法尔加·罗');
+  assert.deepEqual(effects(law.moveRoom(doctor)),[]);
+  assert.deepEqual(effects(law.moveRoom(doctor),holder),[[holder.id,'room','手术']]);
+
+  const [door,blueno]=table('布鲁诺'),card={name:'闪',suit:'♦',rank:'6'};
+  blueno.hand=[card];
+  assert.deepEqual(effects(door.activate(blueno,'门门',blueno)),[]);
+  assert.deepEqual(effects(door.activate(blueno,'门门',blueno),card),[[blueno.id,'door','门门']]);
+
+  const [dark,teach,target]=table('马歇尔·D·蒂奇');
+  target.tags.push('能力者');
+  assert.deepEqual(effects(dark.attackTargets(teach,[dark.players[2],target],'攻',1,{name:'攻',suit:'♠',rank:'7'})),
+    [[target.id,'vortex','暗水']]);
+  assert.equal(skillEffectFor('伤害 -1'),undefined);
+
+  const [pot,oden]=table('光月御田');
+  oden.cooking.push(card);
+  assert.deepEqual(effects(pot.resolveCooking(oden,card)),[[oden.id,'pyre','烹刑']]);
 });
 
 test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选将名单',()=>{

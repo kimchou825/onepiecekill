@@ -116,8 +116,18 @@ const HeroProfiles = (() => {
     }
   }
 
+  // Room 和暗水的焦点是标记持有者和被封技者，不能按焦点角色的技能判断。
+  function skillEffectFor(label) {
+    switch (label) {
+      case 'Room': return {theme:'room',title:'手术',caption:'罗 · ROOM'};
+      case '门门': return {theme:'door',title:label,caption:'布鲁诺 · 无视距离'};
+      case '暗水': return {theme:'vortex',title:label,caption:'蒂奇 · 封技'};
+      case '烹刑': return {theme:'pyre',title:label,caption:'光月御田'};
+    }
+  }
+
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,transformationFor};
+  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,transformationFor,skillEffectFor};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;
