@@ -73,13 +73,14 @@ test('八卦阵判出黑桃时，乐师提供虚拟酒的动画牌面，之后�
   assert.deepEqual(g.discard,[judgment,dodge]);
 });
 
-test('灵魂在救援失败后才询问，红桃复活后回复至两点，保留场上区域，不结算击杀和首死',()=>{
+test('灵魂在救援失败后才询问，复原后休整并结算红桃乐师，保留装备且不计击杀和首死',()=>{
   const g=table('主'),[p,q]=g.players;
   const old=card('♣'),armor=card('♣','仁王盾'),delay=card('♥','围城'),heart=card('♥');
   p.hp=1;
   p.hand=[old];
   p.gear=[armor];
   p.delays=[delay];
+  p.faceDown=p.linked=true;
   g.pile.push(heart);
   const prompts=[];
   run(g,g.damage(p,q,3),r=>{
@@ -89,9 +90,9 @@ test('灵魂在救援失败后才询问，红桃复活后回复至两点，保�
   assert.deepEqual(prompts,['灵魂']);
   assert.deepEqual([p.alive,p.resting,p.hp,p.max,p.deathOrder,p.killedBy,g.winner],[true,true,2,4,undefined,undefined,null]);
   assert.deepEqual(p.gear,[armor]);
-  assert.deepEqual(p.delays,[delay]);
+  assert.deepEqual([p.delays,p.faceDown,p.linked],[[],false,false]);
   assert.deepEqual(p.hand,[]);
-  assert.deepEqual(g.discard,[old]);
+  assert.deepEqual(g.discard,[old,delay]);
   assert.equal(p.souls.at(-1),heart);
   assert.equal(g.living.length,8);
   run(g,g.die(q,null));
@@ -115,7 +116,7 @@ test('灵魂可以放弃，若已被救活则不判定',()=>{
   }
 });
 
-test('方块复活后留一张新手牌，休整结束在翻面跳过之前按魂数补牌',()=>{
+test('方块复活后留一张新手牌，休整期间再次翻面仍先按魂数补牌再跳过回合',()=>{
   const g=table(),[p,q]=g.players;
   const old=card('♦'),next=card('♠'),diamond=card('♦');
   p.hand=[old];
@@ -126,6 +127,8 @@ test('方块复活后留一张新手牌，休整结束在翻面跳过之前按�
   assert.deepEqual([p.hp,p.max,p.resting,p.souls.length],[1,3,true,2]);
   assert.equal(p.souls[1],diamond);
   assert.deepEqual(g.discard,[old]);
+  assert.equal(p.faceDown,false);
+  p.faceDown=true;
   run(g,g.turn(p));
   assert.deepEqual([p.resting,p.hand.length,p.faceDown],[false,3,false]);
   assert.ok(!g.blockedHand(p,next));
@@ -142,8 +145,8 @@ test('花色重复正常阵亡，所有魂只弃一次，不发动乐师，照�
   assert.ok(!g.log.some(e=>e.text.includes('乐师')));
 });
 
-test('休整状态保留距离、连环、存牌和弃牌操作，禁用手牌和其他角色指定的手牌及技能',()=>{
-  const g=table(),[p,q,t]=g.players;
+test('休整仍计算距离且可弃牌，禁用手牌并排除其他角色的手牌和技能目标',()=>{
+  const g=table(),[p,q]=g.players;
   q.skills=['寻医','寂静','藏孤','消极','炸弹','书室','夺刀'];
   q.spirits=1;
   p.resting=true;
@@ -163,18 +166,66 @@ test('休整状态保留距离、连环、存牌和弃牌操作，禁用手牌�
   assert.ok(!g.canSelfRescue(p,aid));
   assert.match(g.plan(p,slash).reason,/休整/);
   assert.equal(run(g,g.reply(p,'闪','测试',q),()=>assert.fail('休整不能打出手牌')),false);
-  const stored=card('♥','攻');
-  q.cargo=[stored];
-  assert.ok(g.plan(q,stored).targets.includes(p));
   run(g,g.drop(p,[slash]));
   assert.ok(g.discard.includes(slash));
-  p.hp=3;
-  p.linked=t.linked=true;
+});
+
+test('休整期间不能成为他人木牛流马存牌、救援或转交宝具的目标，仍可自用存牌',()=>{
+  const g=table(),[p,q,t]=g.players;
+  const slash=card('♥','攻'),peach=card('♥','药'),extra=card('♣');
+  p.resting=true;
+  q.gear=[card('♠','木牛流马')];
+  q.cargo=[slash,peach];
+  q.hand=[extra];
+  const targets=g.plan(q,slash).targets;
+  assert.ok(!targets.includes(p) && targets.includes(t));
+  assert.throws(()=>g.play(q,slash,[p]).next(),/不能指定该角色/);
+  assert.deepEqual(q.cargo,[slash,peach]);
+  assert.ok(!g.canRescue(q,peach,p) && g.canRescue(q,peach,t));
+  run(g,g.play(q,extra,[],'木牛流马'),r=>{
+    assert.equal(r.title,'木牛流马');
+    assert.ok(!r.options.includes(p) && r.options.includes(t));
+    return null;
+  });
+  q.resting=true;
+  assert.ok(g.canSelfRescue(q,peach));
+});
+
+test('休整期间跳过木牛流马存牌的全体效果',()=>{
+  const g=table(),[p,q,t]=g.players;
+  const harvest=card('♥','分粮');
+  p.resting=true;
+  q.gear=[card('♠','木牛流马')];
+  q.cargo=[harvest];
+  run(g,g.play(q,harvest,[]));
+  assert.equal(p.hand.length,0);
+  assert.equal(t.hand.length,1);
+});
+
+test('休整免受直接、无来源和转移伤害，不扣护甲、消耗鼓舞或触发伤害技能',()=>{
+  const g=table(),[p,q]=g.players;
+  p.resting=p.mirror=true;
+  p.armor=1;
+  q.skills=['奋起'];
+  q.inspired=1;
+  const hp=q.hp;
+  for (const [source,element,options] of [[q,'普通'],[null,'雷'],[q,'火',{transferred:true}]]) {
+    assert.ok(!run(g,g.damage(p,source,1,element,options)));
+    assert.deepEqual([p.hp,p.armor,p.mirror,q.hp,q.inspired],[3,1,true,hp,1]);
+    assert.ok(!g.hurtThisTurn.has(p) && !g.dealtThisTurn.has(q));
+  }
+});
+
+test('连环伤害跳过休整角色，仍传给其他横置角色',()=>{
+  const g=table(),[p,q,t,r]=g.players;
+  p.resting=true;
+  p.linked=t.linked=r.linked=true;
+  t.hp=r.hp=3;
+  t.armor=r.armor=0;
+  g.active=g.players[7];
   run(g,g.damage(t,q,1,'火'));
-  assert.equal(p.hp,2);
-  run(g,g.play(q,stored,[p]));
-  assert.equal(p.hp,1);
-  assert.ok(p.hand.includes(dodge));
+  assert.deepEqual([p.hp,t.hp,r.hp],[3,2,2]);
+  assert.ok(!g.hurtThisTurn.has(p) && !t.linked && !r.linked);
 });
 
 test('乐师梅花须有出杀次数，回合外不受当前角色次数影响，黑桃占用酒次数',()=>{

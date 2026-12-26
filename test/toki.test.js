@@ -186,17 +186,45 @@ test('托志可放弃，已休整者不可选，复活阻止死亡时不发动',
   assert.ok(t.alive);
 });
 
-test('托志立刻休整，下次轮到受托者先加上限、回复并摸至新上限，再处理翻面跳过',()=>{
+test('托志先复原再休整，下次轮到受托者先加上限、回复并补牌，再正常摸牌和出牌',()=>{
   const [g,p,t,q]=table();
-  t.hp=2; t.faceDown=true; t.hand=[card('闪')];
-  run(g.die(p,null),()=>t);
+  const delays=[card('围城'),card('断粮')],armor=card('仁王盾');
+  t.hp=2; t.faceDown=t.linked=true; t.hand=[card('闪')];
+  t.delays=delays.slice(); t.gear=[armor];
+  const death=g.die(p,null);
+  let step=death.next();
+  while (!step.done && step.value.cue?.label!=='复原') step=death.next(step.value.title==='托志'?t:null);
+  assert.ok(!step.done && !t.resting);
+  assert.deepEqual([t.faceDown,t.linked,t.delays,t.gear],[false,false,[],[armor]]);
+  assert.deepEqual(g.discard,delays);
+  run(death);
   assert.ok(t.resting && t.alive && t.entrusted);
   assert.ok(g.blockedHand(t,t.hand[0]) && !g.canTarget(q,t) && !g.skillRecipients(q).includes(t));
   assert.deepEqual([t.hp,t.max,t.hand.length],[2,4,1]);
-  run(g.turn(t));
-  assert.deepEqual([t.hp,t.max,t.hand.length,t.resting,t.faceDown],[3,5,5,false,false]);
-  run(g.turn(t),r=>r.type==='discard' ? t.hand.slice(0,r.count) : null);
+  const answer=r=>r.type==='discard' ? t.hand.slice(0,r.count) : null;
+  let handAtPlay;
+  run(g.turn(t),r=>{
+    if (r.type==='play') handAtPlay=t.hand.length;
+    return answer(r);
+  });
+  assert.deepEqual([t.hp,t.max,handAtPlay,t.resting,t.entrusted],[3,5,7,false,false]);
+  assert.ok(g.canTarget(q,t));
+  run(g.damage(t,q));
+  assert.equal(t.hp,2);
+  run(g.turn(t),answer);
   assert.equal(t.max,5);
+});
+
+test('义愤反击使光月时阵亡，原伤害目标被托志后免受尚未结算的伤害',()=>{
+  const [g,p,t,ace]=table();
+  p.hp=1;
+  p.hand=[card('攻','♦','2')];
+  ace.skills=['义愤'];
+  ace.hand=[card('攻','♦','K')];
+  const dealt=run(g.damage(t,p),r=>r.title==='义愤'?r.options[0]:r.title==='托志'?t:null);
+  assert.ok(!p.alive && t.entrusted && t.resting);
+  assert.ok(!dealt && !g.hurtThisTurn.has(t));
+  assert.equal(t.hp,4);
 });
 
 test('人机会用时间复制无中生有并从牌堆底摸两张',()=>{

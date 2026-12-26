@@ -166,7 +166,7 @@ test('橡胶不能获得丈八的虚拟杀，仍占该来源第一次时机',()=
   assert.deepEqual(p.gear,[cost]);
   assert.deepEqual(g.discard,materials);
   const slash=card();
-  run(g.attackTargets(q,[p],'攻',1,slash,false,[],false,{material:slash}),()=>assert.fail('第二张不能再收'));
+  run(g.attackTargets(q,[p],'攻',1,slash,false,[],{material:slash}),()=>assert.fail('第二张不能再收'));
   assert.equal(p.hp,p.max-2);
   assert.ok(g.discard.includes(slash));
 });
