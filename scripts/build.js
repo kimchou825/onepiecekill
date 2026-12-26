@@ -32,6 +32,8 @@ function inlineScript(_, file) {
 const licenses = ['assets/OFL.txt','assets/OFL-ZhiMangXing.txt'].map(read).join('\n');
 const html = read('index.html')
   .replace(localAsset, '$1$2"')
+  .replace(/  <link rel="manifest" href="manifest\.webmanifest">\n/, '')
+  .replace(/href="(assets\/icons\/[^"]+\.png)"/g, (_, file) => 'href="' + data(file,'image/png') + '"')
   .replace(/<link rel="stylesheet" href="(src\/css\/[^"]+\.css)">/g, inlineStyle)
   .replace(/<script src="(src\/js\/[^"]+\.js)"><\/script>/g, inlineScript)
   .replace('</body>', () => '<script type="text/plain" id="font-license">\n' + licenses + '</script>\n</body>');

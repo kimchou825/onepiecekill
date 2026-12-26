@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname,'..');
-const localAsset = /((?:href|src)=")((?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"/g;
+const localAsset = /((?:href|src)=")((?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:js|css|png|webmanifest))(?:\?v=[a-f0-9]+)?"/g;
 
 function fileVersion(file) {
   return createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex').slice(0,12);

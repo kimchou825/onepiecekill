@@ -1,0 +1,15 @@
+{
+  "name": "沧海争锋",
+  "short_name": "沧海争锋",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#081a1b",
+  "background_color": "#081a1b",
+  "icons": [
+    { "src": "assets/icons/sail-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/sail-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/sail-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

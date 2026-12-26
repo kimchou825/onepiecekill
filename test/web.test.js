@@ -14,6 +14,30 @@ test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
 });
 
+test('网页、苹果主屏幕和安卓安装图标均有相应尺寸的 PNG，支持子目录部署', () => {
+  const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const base = new URL('https://example.org/onepiecekill/');
+  function checkIcon(src,sizes) {
+    const url = new URL(src,base);
+    assert.ok(url.href.startsWith(base.href));
+    const png = fs.readFileSync(path.join(__dirname,'..',url.pathname.slice(base.pathname.length)));
+    assert.equal(png.toString('ascii',1,4),'PNG');
+    assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes);
+  }
+  const links = [...html.matchAll(/<link rel="(icon|apple-touch-icon)"[^>]+sizes="([^"]+)" href="([^"]+)"/g)];
+  assert.ok(links.some(([,rel])=>rel==='icon'));
+  assert.ok(links.some(([,rel,size])=>rel==='apple-touch-icon' && size==='180x180'));
+  for (const [,,size,href] of links) checkIcon(href,size);
+  assert.match(html,/<link rel="manifest" href="manifest\.webmanifest\?/);
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname,'../manifest.webmanifest'),'utf8'));
+  assert.equal(new URL(manifest.start_url,base).href,base.href);
+  for (const {src,sizes} of manifest.icons) checkIcon(src,sizes);
+  for (const sizes of ['192x192','512x512']) {
+    assert.ok(manifest.icons.some(i=>i.sizes===sizes && (!i.purpose || i.purpose==='any')));
+  }
+  assert.ok(manifest.icons.some(i=>i.purpose==='maskable'));
+});
+
 test('同名立绘替换后按图片内容更新缓存，不改变对局规则版本', () => {
   const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const versions = JSON.parse(html.match(/id="portrait-versions">([^<]+)/)[1]);
@@ -31,6 +55,8 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   const html = fs.readFileSync(path.join(cwd,'game.html'),'utf8');
   assert.equal(/<script src=|<link rel="stylesheet"|url\("\.\.\//.test(html),false);
   assert.doesNotMatch(html,/assets\/generals\//,'图鉴与对局立绘均应内嵌');
+  assert.doesNotMatch(html,/assets\/icons\/|rel="manifest"/);
+  assert.match(html,/<link rel="icon"[^>]+href="data:image\/png;base64,/);
   assert.equal(html.split('<script>').length-1,10);
   assert.ok(html.includes('url("data:image/webp;base64,'));
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
