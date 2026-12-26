@@ -11,7 +11,9 @@ const MatchStats = (() => {
   const renamed = new Map([
     ['蒙奇·D·路飞（五档）','蒙奇·D·路飞【五档】'],
     ['幻·光月御田','光月御田'],
-    ['幻·马歇尔·D·蒂奇','马歇尔·D·蒂奇']
+    ['幻·马歇尔·D·蒂奇','马歇尔·D·蒂奇'],
+    ['南子','户子'],
+    ['缇娜','日奈']
   ]);
   const currentName = name => renamed.get(name) ?? name;
 

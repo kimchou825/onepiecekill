@@ -326,7 +326,9 @@ test('旧战绩不再入榜，只有在所有者验证和同步成功后才清�
 for (const [old,current] of [
   ['蒙奇·D·路飞（五档）','蒙奇·D·路飞【五档】'],
   ['幻·光月御田','光月御田'],
-  ['幻·马歇尔·D·蒂奇','马歇尔·D·蒂奇']
+  ['幻·马歇尔·D·蒂奇','马歇尔·D·蒂奇'],
+  ['南子','户子'],
+  ['缇娜','日奈']
 ]) test(current+'改名后合并新旧战绩且保留原始记录',()=>{
   const records=[old,current].map(name=>({winner:'反',seats:[[name,'反',3,1]]}));
   const data=totals(records);

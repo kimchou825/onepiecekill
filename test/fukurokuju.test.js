@@ -188,7 +188,7 @@ test('御庭仅船长对有任一指定特征的角色使用桃，自己须两�
 });
 
 test('黑炭大蛇的图鉴标签可触发御庭，假投复制大蛇后福禄寿不再满足自身条件',()=>{
-  const lineup=['福禄寿','黑炭大蛇','南子','随机','随机','随机','随机','随机']
+  const lineup=['福禄寿','黑炭大蛇','户子','随机','随机','随机','随机','随机']
     .map((general,i)=>({general,role:i===0 ? '主' : '随机'}));
   const g=new Game({lineup,human:0,random:()=>.32});
   const [p,orochi,toko]=g.players;

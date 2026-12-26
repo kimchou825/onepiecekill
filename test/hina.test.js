@@ -5,7 +5,7 @@ const {Game,bot}=require('../src/js/game');
 
 const card=(name,suit='♣',rank='7')=>({name,suit,rank});
 function setup(role='忠') {
-  const g=new Game({general:'缇娜',role,random:()=>.32});
+  const g=new Game({general:'日奈',role,random:()=>.32});
   for (const p of g.players) {
     p.hand=[];
     if (p.id) { p.skills=[]; p.hp=p.max=4; }
@@ -21,10 +21,10 @@ function run(stream,answer=req=>assert.fail('意外询问：'+(req.title || req.
   return step.value;
 }
 
-test('缇娜在囚徒困境正式选用，普通身份四血、船长五血',()=>{
+test('日奈在囚徒困境正式选用，普通身份四血、船长五血',()=>{
   const [,p]=setup();
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.ability,p.gender,p.rarity,p.hp,p.max],
-    ['缇娜','黑槛','囚徒困境','军','特','女','稀有',4,4]);
+    ['日奈','黑槛','囚徒困境','军','特','女','稀有',4,4]);
   assert.deepEqual(p.tags,['海军','人类','能力者']);
   assert.deepEqual(p.skills,['羽槛','黑枪','黒槛']);
   assert.equal(setup('主')[1].hp,5);
@@ -72,7 +72,7 @@ test('黒槛在实体铁索所有目标结算后只摸一次，被无懈抵消�
   assert.equal(g.log.filter(e=>e.text.includes('【黒槛】')).length,2);
 });
 
-test('缇娜使用铁索不会触发御田的烹刑，照常横置并因黒槛摸牌',()=>{
+test('日奈使用铁索不会触发御田的烹刑，照常横置并因黒槛摸牌',()=>{
   const [g,h]=setup('主');
   const q=g.players.find(t=>t.role==='反');
   q.skills=['烹刑'];
@@ -128,7 +128,7 @@ test('梅花毒摸到时可转交，不能重铸，公开弃置照常失去体�
   assert.equal(h.hp,3);
 });
 
-test('缇娜可以响应梅花杀和酒，梅花无懈只能作铁索，消极时只能重铸',()=>{
+test('日奈可以响应梅花杀和酒，梅花无懈只能作铁索，消极时只能重铸',()=>{
   const [g,h,q]=setup();
   const counter=card('驳令');
   h.hand=[card('攻'),counter,card('酒')];
@@ -177,7 +177,7 @@ test('羽槛对其他角色可当杀或闪打出，借刀受命出杀后仍按�
   assert.equal(q.gear.length,1);
 });
 
-test('羽槛只影响手牌，换手、缇娜离场即时失效，虚拟铁索及存牌不受影响',()=>{
+test('羽槛只影响手牌，换手、日奈离场即时失效，虚拟铁索及存牌不受影响',()=>{
   const [g,h,q]=setup();
   const c=card('连营','♠');
   h.hand=[c];

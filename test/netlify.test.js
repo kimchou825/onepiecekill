@@ -59,6 +59,10 @@ test('战绩后台只随校验输入或服务变化部署', t => {
   check(base,commit(),1);
   save('src/js/stats.js',stats.replace('seats[0].length===4','seats[0].length===5'));
   check(base,commit(),1);
+  save('src/js/stats.js',stats.replace("['南子','户子']","['旧名','户子']"));
+  check(base,commit(),1);
+  save('src/js/stats.js',stats.replace('renamed.get(name)','renamed.get(name.trim())'));
+  check(base,commit(),1);
   save('src/js/stats.js',stats.replace('entry.games++;','entry.games+=1;'));
   check(base,commit(),1);
   save('src/js/stats.js',stats);

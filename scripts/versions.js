@@ -29,7 +29,8 @@ function versionAssets(html) {
     '73d091f483bc':'816648b5c5c5', // 【电气】 wording
     '0ad3a6206c5b':'ba5448283af0', // 【杀】 terminology
     '3198b5c9632b':'12fac8affd60', // v2.2 terminology
-    'af610340327c':'72b7a156b04e'  // v2.3 魂汲 marker
+    'af610340327c':'72b7a156b04e', // v2.3 魂汲 marker
+    '6b9474aad3fa':'8b7664c6f7d6'  // 户子、日奈更名
   })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
   return html.replace(localAsset, (_, prefix, file) => {

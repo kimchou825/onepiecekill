@@ -6,7 +6,7 @@ const {previewPacks,haki}=require('../src/js/hero-profiles');
 
 const card=(name='攻',suit='♣')=>({name,suit,rank:'7'});
 function setup() {
-  const g=new Game({general:'南子',role:'忠',random:()=>.42});
+  const g=new Game({general:'户子',role:'忠',random:()=>.42});
   const [p]=g.players;
   for (const t of g.players) {
     t.hand=[];
@@ -22,10 +22,10 @@ function run(stream,answer=()=>null) {
   while(!s.done) s=stream.next(s.value.type==='event' ? undefined : answer(s.value));
 }
 
-test('南子从生命游行预告进入可选名单，保留立绘和未确认的霸气',()=>{
+test('户子从生命游行预告进入可选名单，保留立绘和未确认的霸气',()=>{
   const [,p]=setup();
   assert.deepEqual([p.name,p.alias,p.faction,p.pack,p.hp,p.max,p.gender,p.rarity,p.ability],
-    ['南子','见习游女','民','生命游行',4,4,'女','普通','知']);
+    ['户子','见习游女','民','生命游行',4,4,'女','普通','知']);
   assert.deepEqual(p.skills,['爆笑','花童']);
   assert.equal(haki[p.name],'');
   assert.equal(p.portrait,'assets/generals/toko.jpg');
@@ -64,7 +64,7 @@ test('花童只放宽梅花手牌的距离与次数，存牌、重复延时锦�
   assert.ok(g.plan(p,steal).reason);
 });
 
-test('南子的爆笑与康家共用出牌阶段时机，摸三弃一，额外出牌阶段不刷新',()=>{
+test('户子的爆笑与康家共用出牌阶段时机，摸三弃一，额外出牌阶段不刷新',()=>{
   const [g,p,q]=setup();
   assert.deepEqual(p.tags,['和之国','SMILE','人类']);
   g.active=q;
@@ -86,14 +86,14 @@ test('南子的爆笑与康家共用出牌阶段时机，摸三弃一，额外�
   assert.deepEqual(g.skillTargets(p,'爆笑'),[p]);
 });
 
-test('南子人机可发动爆笑，体力不足时保留体力',()=>{
+test('户子人机可发动爆笑，体力不足时保留体力',()=>{
   const [g,p]=setup();
   assert.equal(bot(g,{type:'play',p})?.skill,'爆笑');
   p.hp=1;
   assert.notEqual(bot(g,{type:'play',p})?.skill,'爆笑');
 });
 
-test('南子优先出能用的牌，三血不盲目爆笑，有桃或负面装备才值得换牌',()=>{
+test('户子优先出能用的牌，三血不盲目爆笑，有桃或负面装备才值得换牌',()=>{
   const [g,p]=setup();
   const draw=card('整军');
   p.hand=[draw];
@@ -114,7 +114,7 @@ test('南子优先出能用的牌，三血不盲目爆笑，有桃或负面装�
   assert.equal(next().skill,'爆笑');
 });
 
-test('南子尚有出杀次数时，爆笑优先保留梅花杀和桃',()=>{
+test('户子尚有出杀次数时，爆笑优先保留梅花杀和桃',()=>{
   const [g,p]=setup();
   const normal=card('攻','♠'),club=card('攻'),heal=card('药'),bad=card('折戟');
   p.hand=[normal,club,heal];
