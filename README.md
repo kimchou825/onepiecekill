@@ -4,11 +4,13 @@
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **10 个扩展包、48 名可选角色和 10 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **10 个扩展包、48 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
 [![v2.3 八人身份场，南子担任船长，凭【花童】用梅花雷【杀】选中五号位的黑炭大蛇](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
 ## 网页版更新
+
+「噩梦降临」新增[托特姆吉卡](docs/generals/nightmare.md#tot-musica)、[乌塔](docs/generals/nightmare.md#uta)、[拉斐特](docs/generals/nightmare.md#laffitte)、[赞高](docs/generals/nightmare.md#jango)四名预告角色，「幻」新增[利莫西弗·麒麟戈姆圣](docs/generals/phantom.md#killingham)预告。五名角色仅在图鉴中展示，立绘暂无。
 
 「噩梦降临」新增[卡文迪许](docs/generals/nightmare.md#cavendish)预告。打开图鉴详情，左右滑动或点露出的牌角，即可在 3 体力的「海贼贵公子」卡文迪许和 4 体力的「隆美尔的镰鼬」白马之间切换。
 

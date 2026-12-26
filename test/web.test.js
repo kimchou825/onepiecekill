@@ -89,6 +89,26 @@ test('噩梦降临预告卡文迪许，白马仅在其详情中作为衍生角�
   }
 });
 
+test('五名仅公开姓名的预告归入对应扩展包，不进入对局或战绩名单',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks,haki}=require('../src/js/hero-profiles');
+  const {active}=require('../src/data/generals.json');
+  const nightmare=previewPacks.find(p=>p.name==='噩梦降临');
+  const phantom=previewPacks.find(p=>p.name==='幻');
+  assert.ok(nightmare.keywords.includes('噩梦来临'));
+  for (const [pack,names] of [[nightmare,['托特姆吉卡','乌塔','拉斐特','赞高']],[phantom,['利莫西弗·麒麟戈姆圣']]]) {
+    for (const name of names) {
+      const hero=pack.heroes.find(h=>h.name===name);
+      assert.ok(hero,name);
+      if (pack===phantom) assert.ok(hero.keywords.includes('幻·'+name));
+      assert.deepEqual(hero.tags,[]);
+      assert.equal(haki[name],'');
+      for (const key of ['portrait','alias','gender','faction','baseHp','ability','rarity','skills']) assert.equal(hero[key],undefined);
+      assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
+    }
+  }
+});
+
 test('每个可选、预告和衍生角色都按版本登记霸气，未确认的留空',()=>{
   const {generals}=require('../src/js/game');
   const {haki,previewPacks,derivedHeroes}=require('../src/js/hero-profiles');

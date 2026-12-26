@@ -4,7 +4,7 @@
 const HeroProfiles = (() => {
   // 按剧情时期和形态核对角色拥有的霸气，无须在该形态下实际使用。空串表示暂未确认。
   const haki = {
-    '光月御田':'见武霸', '马歇尔·D·蒂奇':'见武', '偎取':'见武',
+    '光月御田':'见武霸', '马歇尔·D·蒂奇':'见武', '偎取':'见武', '利莫西弗·麒麟戈姆圣':'',
 
     '唐吉诃德·罗西南迪':'', '文斯莫克·索拉':'', '佩德洛':'见武',
     '波特卡斯·D·露玖':'', '贝尔梅尔':'', '希鲁鲁克':'', '乙姬':'见',
@@ -21,6 +21,7 @@ const HeroProfiles = (() => {
     '杰伊戈路西亚·萨坦圣':'见霸', '安普里奥·伊万科夫':'', '哗哗【MMA】':'', '噩梦路飞':'霸', '月光·莫利亚':'', '僵尸':'',
     // 《生命卡》0849 将两个人格记在同一张卡上，图鉴共用其霸气资料。
     '卡文迪许':'见武', '白马':'见武',
+    '托特姆吉卡':'', '乌塔':'', '拉斐特':'', '赞高':'',
 
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
@@ -43,9 +44,10 @@ const HeroProfiles = (() => {
   const previewPacks = [
     {name:'幻',heroes:[
       {name:'偎取', portrait:'assets/generals/kumadori.jpg', alias:'雄狮', faction:'幻', baseHp:4, gender:'男', ability:'打',
-        tags:['人类','CP'], keywords:['幻·偎取','4.10']}
+        tags:['人类','CP'], keywords:['幻·偎取','4.10']},
+      {name:'利莫西弗·麒麟戈姆圣', tags:[], keywords:['幻·利莫西弗·麒麟戈姆圣']}
     ]},
-    {name:'噩梦降临',after:'生命游行',heroes:[
+    {name:'噩梦降临',after:'生命游行',keywords:['噩梦来临'],heroes:[
       {name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', faction:'政', baseHp:3, gender:'男', ability:'特',
         tags:['五老星','天龙人','深深海契约','人类','能力者']},
       {name:'安普里奥·伊万科夫', alias:'人妖王', faction:'革', baseHp:4, gender:'人妖', ability:'特',
@@ -55,7 +57,11 @@ const HeroProfiles = (() => {
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
       {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
         tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
-      {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish']}
+      {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish']},
+      {name:'托特姆吉卡', tags:[]},
+      {name:'乌塔', tags:[]},
+      {name:'拉斐特', tags:[]},
+      {name:'赞高', tags:[]}
     ]},
     {name:'永恒青绿',after:'答案回答',heroes:[
       {name:'荒牧', portrait:'assets/generals/aramaki.jpg', alias:'绿牛', faction:'军', baseHp:3, gender:'男', rarity:'史诗', ability:'特',

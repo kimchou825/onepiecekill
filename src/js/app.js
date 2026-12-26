@@ -1032,16 +1032,22 @@
   function missingArt() {
     return `<small class="missing-art">${icon('crest')}立绘暂无</small>`;
   }
+  function factionBadge(h) {
+    return h.faction ? `<i>${h.faction}</i>` : '';
+  }
   function heroHeader(h,library=false,{derived=false,placeholder=false}={}) {
     const badges=hakiBadges(h.name);
-    return `<header class="hero-title ${faction[h.faction]}">
+    const life = h.baseHp == null ? '' : heroLife(h,!library && selectedRole==='主');
+    const meta = factionBadge(h)+(h.alias || '')+life;
+    return `<header class="hero-title ${faction[h.faction] || 'unaffiliated'}">
       ${portraitButton(h) || (placeholder ? `<div class="portrait-slot">${missingArt()}</div>` : '')}
       <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击角色选用</small>' : ''}
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
-        <div class="hero-meta"><i>${h.faction}</i>${h.alias || ''}${heroLife(h,!library && selectedRole==='主')}</div>
+        ${meta ? `<div class="hero-meta">${meta}</div>` : ''}
         ${badges ? '<div class="hero-haki">霸气'+badges+'</div>' : ''}
       </div></header>
-      ${heroTags(h,library)}${library && !derived ? heroTiers(h.name) : ''}`;
+      ${!library || h.ability || h.tags.length ? heroTags(h,library) : ''}
+      ${library && !derived && meta ? heroTiers(h.name) : ''}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -1061,10 +1067,10 @@
     const attrs = h.preview
       ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
       : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
-    return `<button class="${faction[h.faction]}${showFrame ? ' art-choice' : ''}" ${attrs}>
+    return `<button class="${faction[h.faction] || 'unaffiliated'}${showFrame ? ' art-choice' : ''}" ${attrs}>
       ${h.portrait ? `<img src="${portraitSrc(h)}" alt="" draggable="false" loading="lazy">` : ''}
       ${h.preview && !h.portrait ? missingArt() : ''}
-      <i>${h.faction}</i>${h.preview ? '<strong>即将推出</strong>' : ''}
+      ${factionBadge(h)}${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${titleWidth}">${title}</span>
       ${rank ? `<strong class="draft-tier" data-tier="${rank}" title="${hint}">${rank}</strong>` : ''}
       ${showFrame && !library ? icon('check') : ''}</button>`;
@@ -2503,7 +2509,7 @@
     const pack = previewPacks.find(p=>p.name===name);
     const active = generals.filter(h=>h.pack===name);
     const upcoming = (pack?.heroes || []).map(h=>({
-      ...h,pack:name,preview:true,skills:[],keywords:[...(h.keywords || []),pack.type,h.portrait ? '' : '立绘暂无']
+      ...h,pack:name,preview:true,skills:[],keywords:[...(h.keywords || []),...(pack.keywords || []),pack.type,h.portrait ? '' : '立绘暂无']
     }));
     return {name,type:pack?.type,preview:!active.length,heroes:active.concat(upcoming)};
   });
