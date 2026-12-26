@@ -94,6 +94,7 @@ const HeroProfiles = (() => {
       毛皮:'assets/generals/chopper_guard.jpg',
       腕力:'assets/generals/chopper_arm.jpg',
       头脑:'assets/generals/chopper_brain.jpg',
+      鹿角:'assets/generals/chopper_horn.jpg',
       脚力:'assets/generals/chopper_walk.jpg',
       怪物:'assets/generals/chopper_monster.jpg'
     }
@@ -103,8 +104,20 @@ const HeroProfiles = (() => {
     return portraitForms[name]?.[rumble || form] || portrait;
   }
 
+  // 只响应获得形态的公开事件。普通技能同名或判定未成功时不播放。
+  function transformationFor(p,label) {
+    if (portraitForms[p.name] && label && label===(p.rumble || p.form)) {
+      if (label==='怪物') return {theme:'monster',title:label,caption:'乔巴 · 第三次蓝波'};
+      return {theme:p.rumble?'rumble':'blossom',title:label,caption:p.rumble?'乔巴 · 蓝波':'乔巴 · 变形'};
+    }
+    if ((label==='月狮' || label==='护主') && p.name.endsWith('【月狮】') && p.skills.includes('月神')) {
+      const name=p.name.split('【')[0];
+      return {theme:'moon',title:'月狮',caption:name+' · '+(label==='护主'?'护主':'觉醒')};
+    }
+  }
+
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms};
+  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,transformationFor};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;

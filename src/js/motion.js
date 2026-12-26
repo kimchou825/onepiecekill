@@ -278,6 +278,68 @@ const TableMotion = (() => {
     if (to != null) pulse(to,'#ffda8b',390);
   }
 
+  // The cut-in fits in one normal action beat. All parts live on the effects
+  // layer so changing speed, leaving play or reducing motion also stops it.
+  function transform(id,{theme,title,caption}) {
+    const {middle,space}=tableSpace();
+    const width=Math.min(690,layer.clientWidth*.97,Math.max(244,space*2.65));
+    const burst=place('form-burst '+theme,middle);
+    burst.style.width=width+'px';
+    burst.innerHTML=`
+      <div class="form-ink"></div>
+      <div class="form-orbit">
+        <div class="form-medallion"><i></i></div>
+        <svg viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="97" stroke-dasharray="1 5.35" stroke-width="4"/>
+          <circle cx="100" cy="100" r="92" stroke-width="1"/>
+          <path d="M0 103A100 100 0 0 1 104 0Q14 13 0 103 M200 97A100 100 0 0 1 96 200Q186 187 200 97" fill="currentColor"/>
+          <path d="M100 -5L104 5 100 14 96 5Z M100 205L104 195 100 186 96 195Z" fill="#fffae3"/>
+        </svg>
+      </div>
+      <div class="form-call"><span></span><strong></strong></div>
+      <i class="form-streak"></i>`;
+    const disc=burst.querySelector('.form-medallion');
+    const label=burst.querySelector('.form-call');
+    label.firstChild.textContent=caption;
+    label.lastChild.textContent=title;
+    const art=seat(id).querySelector('.portrait img');
+    if (theme!=='moon' && art) disc.prepend(art.cloneNode());
+    if (theme==='moon' || theme==='monster') {
+      const bolt=document.createElement('div');
+      bolt.className='form-bolt';
+      burst.append(bolt);
+      animate(bolt,[{opacity:0},{opacity:1,offset:.16},{opacity:.72,offset:.54},{opacity:0}],490,95);
+    }
+    const mask=x=>`polygon(0 0,${x+14}% 0,${x}% 100%,0 100%)`;
+    animate(burst.querySelector('.form-ink'),[
+      {clipPath:mask(-15)},{clipPath:mask(100),easing:'ease-out'}
+    ],165);
+    animate(burst.querySelector('.form-orbit svg'),[
+      {transform:'rotate(-98deg) scale(.55)'},{transform:'rotate(0) scale(1)',offset:.36},
+      {transform:'rotate(28deg) scale(1.05)'}
+    ],740);
+    animate(disc,[{clipPath:'circle(0%)'},{clipPath:'circle(51%)',easing:'ease-out'}],145);
+    animate(disc.querySelector('i'),[{transform:'translateX(-105%)'},{transform:'translateX(105%)'}],295,70);
+    animate(label,[{opacity:0,transform:'translateX(26%)',easing:'ease-out'},
+      {opacity:1,transform:'translateX(-2%)',offset:.73},{transform:'translateX(0)'}],175,65);
+    animate(burst.querySelector('.form-streak'),[
+      {opacity:0,transform:'translateX(-28%) scaleX(.1)'},{opacity:1,offset:.3},
+      {opacity:0,transform:'translateX(35%) scaleX(1.4)'}
+    ],360,92);
+    for (let i=0;i<16;i++) {
+      const spark=document.createElement('i');
+      spark.className='form-spark';
+      const angle=i*2.4, distance=width*(.23+.025*(i%5));
+      const travel=r=>`translate(${r*distance*Math.cos(angle)}px,${r*distance*Math.sin(angle)*.78}px) rotate(${angle+r*3}rad)`;
+      burst.append(spark);
+      animate(spark,[{opacity:0,transform:travel(.38),easing:'ease-out'},
+        {opacity:1,offset:.24},{opacity:.9,offset:.6},{opacity:0,transform:travel(1)}],460+i%4*48,54+i%5*25);
+    }
+    pulse(id,getComputedStyle(burst).getPropertyValue('--flare'),35);
+    animate(burst,[{opacity:0},{opacity:1,offset:.09},{opacity:1,offset:.79},
+      {opacity:0,transform:'translateY(-6%)'}],780).onfinish=()=>burst.remove();
+  }
+
   function result(id,cue) {
     const at = point(seat(id),.6,.37);
     const badge = place('outcome '+cue.kind,at);
@@ -318,7 +380,9 @@ const TableMotion = (() => {
     if (!cue) return;
     if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) draw(focus.id,cue.count);
-    if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus.id,cue);
+    const form=cue.kind==='status' && !reduced.matches && HeroProfiles.transformationFor(focus,cue.label);
+    if (form) transform(focus.id,form);
+    else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus.id,cue);
     if (reduced.matches) return;
     if (cue.flip) flipSeat(focus);
     if (cue.kind === 'judge') judgment(card,face);

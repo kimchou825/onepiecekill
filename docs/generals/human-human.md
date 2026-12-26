@@ -21,7 +21,7 @@
 <summary>形态插画</summary>
 
 - 变形　[人兽](../../assets/generals/chopper.jpg) · [人类](../../assets/generals/chopper_human.jpg) · [兽类](../../assets/generals/chopper_beast.jpg)
-- 蓝波　[重量](../../assets/generals/chopper_heavy.jpg) · [跳跃](../../assets/generals/chopper_jump.jpg) · [毛皮](../../assets/generals/chopper_guard.jpg) · [腕力](../../assets/generals/chopper_arm.jpg) · [头脑](../../assets/generals/chopper_brain.jpg) · [脚力](../../assets/generals/chopper_walk.jpg)
+- 蓝波　[重量](../../assets/generals/chopper_heavy.jpg) · [跳跃](../../assets/generals/chopper_jump.jpg) · [毛皮](../../assets/generals/chopper_guard.jpg) · [腕力](../../assets/generals/chopper_arm.jpg) · [头脑](../../assets/generals/chopper_brain.jpg) · [鹿角](../../assets/generals/chopper_horn.jpg) · [脚力](../../assets/generals/chopper_walk.jpg)
 - 第三次蓝波　[怪物](../../assets/generals/chopper_monster.jpg)
 
 </details>

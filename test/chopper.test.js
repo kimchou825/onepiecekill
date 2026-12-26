@@ -111,10 +111,10 @@ test('乔巴的对局立绘随形态切换，蓝波期间优先使用临时形�
     run(g.changeForm(p),()=>form);
     assert.equal(portraitFor(p),file,form);
   }
-  for (const [rumble,file] of Object.entries({重量:'heavy',跳跃:'jump',毛皮:'guard',腕力:'arm',头脑:'brain',脚力:'walk',怪物:'monster'})) {
+  for (const [rumble,file] of Object.entries({重量:'heavy',跳跃:'jump',毛皮:'guard',腕力:'arm',头脑:'brain',鹿角:'horn',脚力:'walk',怪物:'monster'})) {
     assert.equal(portraitFor({...p,rumble}),'assets/generals/chopper_'+file+'.jpg',rumble);
   }
-  assert.equal(portraitFor({...p,rumble:'鹿角'}),base);
+  assert.equal(portraitFor({...p,rumble:'未知'}),base);
   blue(g,'K');
   assert.equal(portraitFor(p),'assets/generals/chopper_walk.jpg');
   run(g.turn(p));
@@ -127,10 +127,10 @@ test('乔巴的图鉴只收录有独立插画的形态，顺序与变形、蓝�
   const {portraitFor,portraitForms}=require('../src/js/hero-profiles');
   const hero=generals.find(h=>h.name===name);
   const gallery=Object.keys(portraitForms[name]);
-  assert.deepEqual(gallery,[...hero.derived.filter(s=>s!=='鹿角'),'怪物']);
+  assert.deepEqual(gallery,[...hero.derived,'怪物']);
   const paths=gallery.map(form=>portraitFor({...hero,form}));
   assert.equal(paths[0],hero.portrait);
-  assert.equal(new Set(paths).size,10);
+  assert.equal(new Set(paths).size,11);
   for (const file of paths) assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',file)),file);
   assert.equal(hero.form,undefined);
 });

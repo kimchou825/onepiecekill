@@ -1,6 +1,6 @@
 @font-face {
   font-family: Ma;
-  src: url("../../assets/ma.woff?v=7ead55f67ad7") format("woff");
+  src: url("../../assets/ma.woff?v=ac13c4ba830b") format("woff");
   font-display: swap;
 }
 @font-face {
@@ -1295,6 +1295,99 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   -webkit-text-stroke-color: #62431b;
   text-shadow: 0 2px 0 #492e0c,0 0 8px #302207;
 }
+/* 形态登场。底纹、罗盘和题字共用同一宽度基准，避免窄屏上遮住手牌。 */
+.form-burst {
+  --flare:#ffe294; --aura:#d88325; --ink:#481815;
+  position:absolute; translate:-50% -50%; aspect-ratio:2.7; container-type:inline-size;
+  isolation:isolate; color:var(--flare);
+}
+.form-burst.blossom { --flare:#ffcfdd; --aura:#ee648c; --ink:#451d38; }
+.form-burst.monster { --flare:#ff945e; --aura:#e9321c; --ink:#280f1d; }
+.form-burst.moon { --flare:#bcefff; --aura:#419eff; --ink:#102549; }
+.form-burst::before {
+  content:''; position:absolute; inset:-16% -9%;
+  background:radial-gradient(ellipse,#040810e6 24%,#040913ab 47%,transparent 71%);
+}
+.form-ink {
+  position:absolute; inset:3% 0; rotate:-4deg;
+  filter:drop-shadow(0 0 7px var(--aura));
+}
+.form-ink::before,.form-ink::after {
+  content:''; position:absolute; inset:0;
+  background:var(--grain),linear-gradient(5deg,transparent 13%,var(--ink) 37% 58%,transparent 90%),
+    linear-gradient(90deg,transparent,var(--aura) 28%,var(--ink) 68%,transparent);
+  clip-path:polygon(0 25%,30% 18%,14% 12%,91% 8%,80% 13%,100% 15%,87% 20%,100% 21%,
+    88% 28%,97% 31%,88% 40%,100% 44%,94% 57%,99% 61%,85% 69%,100% 71%,89% 78%,98% 80%,
+    48% 90%,58% 92%,7% 99%,19% 91%,0 90%,10% 84%,0 76%,9% 66%,0 61%,6% 50%,0 38%,16% 32%);
+}
+.form-ink::after {
+  inset:14% 1% 16%; background:linear-gradient(90deg,transparent,var(--flare) 42%,#fff7d1 68%,transparent);
+  clip-path:polygon(0 5%,92% 0,60% 3%,0 5%,4% 99%,100% 88%,68% 95%,90% 95%,4% 100%);
+}
+.form-orbit {
+  position:absolute; top:50%; left:31%; width:36%; aspect-ratio:1; translate:-50% -50%;
+  border-radius:50%; box-shadow:0 0 4cqw var(--aura);
+}
+.form-orbit svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.form-medallion {
+  position:absolute; inset:6%; border-radius:50%; overflow:hidden;
+  background:radial-gradient(circle,#fffdf8,#ffe3b1 56%,var(--aura)); box-shadow:0 0 0 2px var(--flare);
+}
+.form-burst:not(.moon) .form-medallion { background:radial-gradient(circle,var(--aura),var(--ink)); }
+.form-burst:not(.moon) .form-medallion::before {
+  content:''; position:absolute; inset:30%; rotate:45deg; background:#fff6db;
+  clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%);
+}
+.form-medallion img { position:relative; width:100%; height:100%; object-fit:cover; object-position:center 14%; }
+.form-burst.monster .form-medallion { background:#17162b; }
+.monster .form-medallion img {
+  object-position:center top; top:12%; mask-image:linear-gradient(transparent,#000 12%);
+}
+.form-medallion i {
+  position:absolute; inset:0; background:linear-gradient(115deg,transparent 28%,#fff7d685,transparent 68%);
+}
+.moon .form-medallion {
+  box-shadow:0 0 2cqw #fff,0 0 5cqw #42cfff;
+  background:var(--grain),radial-gradient(ellipse at 69% 70%,#769de67d,transparent 22%),
+    radial-gradient(ellipse at 26% 36%,#96bdf0c7,transparent 28%),
+    radial-gradient(circle at 60% 44%,#fff 10%,#dcf6ff 53%,#6c9edb 86%);
+}
+.moon .form-medallion::after {
+  content:''; position:absolute; inset:0; background:linear-gradient(58deg,#243569,#051a49 55%,#5588ba);
+  clip-path:polygon(4% 74%,29% 32%,70% 5%,38% 36%,4% 74%,13% 90%,43% 42%,92% 11%,53% 48%,13% 90%,34% 98%,61% 58%,98% 33%,70% 63%,34% 98%);
+}
+.form-call {
+  position:absolute; left:49%; top:49%; width:37%; translate:0 -50%; rotate:-5deg;
+  text-align:center; white-space:nowrap; text-shadow:0 2px 3px #180c10;
+}
+.form-call span { display:flex; align-items:center; gap:1.4cqw; font:700 3.1cqw/1.2 var(--serif); letter-spacing:.13em; }
+.form-call span::before,.form-call span::after { content:''; flex:1; height:1px; background:currentColor; }
+.form-call strong {
+  display:block; font:16cqw/.98 var(--brush); color:#fff7db;
+  text-shadow:0 .5cqw 0 var(--ink),0 0 1.8cqw var(--aura);
+}
+.form-streak {
+  position:absolute; left:5%; top:78%; width:90%; height:1.4%; rotate:-7deg;
+  background:linear-gradient(90deg,transparent,var(--flare),white,transparent);
+  filter:drop-shadow(0 0 4px var(--aura));
+}
+.form-bolt {
+  position:absolute; inset:-3% 0 0; filter:drop-shadow(0 0 .7cqw var(--aura));
+}
+.form-bolt::before,.form-bolt::after {
+  content:''; position:absolute; inset:0; background:#fff;
+  clip-path:polygon(1% 57%,13% 34%,11% 41%,27% 10%,23% 14%,40% 0,20% 15%,24% 14%,9% 46%,11% 41%);
+}
+.form-bolt::after { transform:rotate(180deg); }
+.form-spark {
+  position:absolute; left:31%; top:50%; width:1.2%; aspect-ratio:1;
+  background:var(--flare); clip-path:polygon(50% 0,64% 39%,100% 50%,65% 63%,50% 100%,35% 63%,0 50%,35% 39%);
+}
+.blossom .form-spark {
+  width:2.6%; clip-path:polygon(50% 15%,69% 0,93% 18%,92% 56%,50% 100%,10% 56%,8% 16%,30% 0);
+  background:linear-gradient(25deg,#fa6a93,#ffe1ef 72%);
+}
+.monster .form-spark { width:2%; clip-path:polygon(0 100%,46% 26%,92% 0,53% 73%); }
 .focus-ring,.played-card,.passing-card {
   position: absolute;
   translate: -50% -50%;

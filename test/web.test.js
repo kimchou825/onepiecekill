@@ -62,6 +62,46 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 
+test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝波通过护主触发',()=>{
+  const {Game,generals}=require('../src/js/game');
+  const {transformationFor}=require('../src/js/hero-profiles');
+  function effects(stream) {
+    const result=[];
+    for (let item=stream.next();!item.done;item=stream.next('发动')) {
+      const {focus,cue}=item.value;
+      if (cue?.kind!=='status') continue;
+      const effect=transformationFor(focus,cue.label);
+      if (effect) result.push([effect.theme,effect.title]);
+    }
+    return result;
+  }
+  const game=general=>new Game({general,role:'主',random:()=>.42});
+  const g=game('托尼·托尼·乔巴'),p=g.lord;
+  const choice=g.changeForm(p);
+  choice.next();
+  const {focus,cue}=choice.next('人兽').value;
+  assert.equal(transformationFor(focus,cue.label).theme,'blossom');
+  assert.equal(transformationFor(p,'翻回'),undefined);
+  for (const [rank,theme,title] of [['J','rumble','鹿角'],['7','rumble','腕力'],['2','monster','怪物']]) {
+    const card={rank,name:'闪',suit:'♠'};
+    p.hand.push(card);
+    assert.deepEqual(effects(g.takeRumble(p,card)),[[theme,title]]);
+  }
+  for (const hero of generals.filter(h=>h.derived?.includes('月神'))) {
+    const match=game(hero.name),actor=match.lord;
+    if (actor.skills.includes('护主')) {
+      const target=match.players[1];
+      target.hp=0;
+      assert.deepEqual(effects(match.offerProtection(target)),[['moon','月狮']]);
+    } else {
+      match.pile.push({name:'闪',suit:'♥',rank:'2'});
+      assert.deepEqual(effects(match.offerSulong(actor)),[]);
+      match.pile.push({name:'闪',suit:'♠',rank:'2'});
+      assert.deepEqual(effects(match.offerSulong(actor)),[['moon','月狮']],hero.name);
+    }
+  }
+});
+
 test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选将名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
