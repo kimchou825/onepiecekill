@@ -31,10 +31,10 @@ function laugh(g,p,draw=false) {
   });
 }
 
-test('猫蝮蛇开放选用，沿用预告资料，五榜待评，船长加一点体力',()=>{
+test('猫蝮蛇基础体力为四，五榜待评，船长加一点体力',()=>{
   const [,p]=setup();
   assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],
-    ['生命游行','黑夜之王','男','民','史诗','斩',3,3]);
+    ['生命游行','黑夜之王','男','民','史诗','斩',4,4]);
   assert.deepEqual(p.tags,['毛茸茸公国','赤鞘九侠','毛皮族']);
   assert.equal(haki[name],'见武');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
@@ -42,7 +42,10 @@ test('猫蝮蛇开放选用，沿用预告资料，五榜待评，船长加一�
   assert.deepEqual(p.skills,['猫笑','月狮']);
   assert.deepEqual(p.derived,['月神','月力']);
   assert.match(skills.猫笑,/出牌阶段每回合限一次/);
-  assert.equal(setup('主')[1].max,4);
+  const [g,lord]=setup('主');
+  assert.deepEqual([lord.hp,lord.max],[5,5]);
+  run(g.offerSulong(lord),r=>r.suggested);
+  assert.deepEqual([lord.hp,lord.max],[6,6]);
 });
 
 test('猫笑仅自己出牌阶段可用，可取消，手牌与装备合计须有两张，弃置后可选是否摸牌',()=>{
@@ -122,7 +125,7 @@ test('猫笑配合月神无视防具，月神不计次，三疲后保留猫笑',
   run(g.offerSulong(p));
   assert.equal(g.pile.length,20);
   run(g.offerSulong(p),r=>r.suggested);
-  assert.deepEqual([p.hp,p.max,p.skills],[4,4,['猫笑','月神','月力']]);
+  assert.deepEqual([p.hp,p.max,p.skills],[5,5,['猫笑','月神','月力']]);
   far.gear=[card('仁王盾')];
   p.hand=[card(),card()];
   laugh(g,p);
@@ -130,7 +133,7 @@ test('猫笑配合月神无视防具，月神不计次，三疲后保留猫笑',
   g.attacks=1;
   g.pile.push(...['雷攻','刺攻','炎攻','攻','闪'].map(n=>card(n)));
   run(g.activate(p,'月神',p),r=>r.type==='multi'?[far]:null);
-  assert.deepEqual([far.hp,g.attacks,p.hp,p.faceDown,p.skills],[2,1,3,true,['猫笑']]);
+  assert.deepEqual([far.hp,g.attacks,p.hp,p.faceDown,p.skills],[2,1,4,true,['猫笑']]);
   assert.equal(p.catLaugh,true);
 });
 

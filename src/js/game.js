@@ -435,7 +435,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'猫蝮蛇【月狮】', alias:'黑夜之王', portrait:'assets/generals/nekomamushi_sulong.jpg',
-    pack:'生命游行', faction:'民', baseHp:3, gender:'男',
+    pack:'生命游行', faction:'民', baseHp:4, gender:'男',
     tags:['毛茸茸公国','赤鞘九侠','毛皮族'], ability:'斩', rarity:'史诗',
     skills:['猫笑','月狮'], derived:['月神','月力']
   });

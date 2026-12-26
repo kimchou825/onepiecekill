@@ -12,7 +12,7 @@
 
 「噩梦降临」新增[卡文迪许](docs/generals/nightmare.md#cavendish)预告。打开图鉴详情，左右滑动或点露出的牌角，即可在 3 体力的「海贼贵公子」卡文迪许和 4 体力的「隆美尔的镰鼬」白马之间切换。
 
-「生命游行」的 10 名角色现已全部开放。[猫蝮蛇【月狮】](docs/generals/life-parade.md#nekomamushi-sulong)基础体力为 3，梯度待评。出牌阶段可发动【猫笑】弃置两张牌，自选是否摸一张牌。本回合使用的所有【杀】均无视防具且没有次数限制。
+「生命游行」的 10 名角色现已全部开放。[猫蝮蛇【月狮】](docs/generals/life-parade.md#nekomamushi-sulong)基础体力为 4，梯度待评。出牌阶段可发动【猫笑】弃置两张牌，自选是否摸一张牌。本回合使用的所有【杀】均无视防具且没有次数限制。
 
 「噩梦降临」新增[噩梦路飞](docs/generals/nightmare.md#nightmare-luffy)和[月光·莫利亚](docs/generals/nightmare.md#moria)预告。两人均为贼势力，能力为特，基础体力分别为 1 和 3。
 

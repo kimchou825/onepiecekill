@@ -15,7 +15,7 @@
 | [贝克慕斯【月狮】](#pekoms-sulong) | 贼 | 3 | 打 |
 | [贝波【月狮】](#bepo-sulong) | 贼 | 3 | 打 |
 | [犬岚【月狮】](#inuarashi-sulong) | 民 | 4 | 斩 |
-| [猫蝮蛇【月狮】](#nekomamushi-sulong) | 民 | 3 | 斩 |
+| [猫蝮蛇【月狮】](#nekomamushi-sulong) | 民 | 4 | 斩 |
 
 <a id="soul-king"></a>
 
