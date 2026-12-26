@@ -17,6 +17,15 @@
 
 船医 · 男 · 稀有 · 草帽一伙 / 磁鼓王国 / 动物 / 能力者 · [查看插画](../../assets/generals/chopper.jpg)
 
+<details>
+<summary>形态插画</summary>
+
+- 变形　[人兽](../../assets/generals/chopper.jpg) · [人类](../../assets/generals/chopper_human.jpg) · [兽类](../../assets/generals/chopper_beast.jpg)
+- 蓝波　[重量](../../assets/generals/chopper_heavy.jpg) · [跳跃](../../assets/generals/chopper_jump.jpg) · [毛皮](../../assets/generals/chopper_guard.jpg) · [腕力](../../assets/generals/chopper_arm.jpg) · [头脑](../../assets/generals/chopper_brain.jpg) · [脚力](../../assets/generals/chopper_walk.jpg)
+- 第三次蓝波　[怪物](../../assets/generals/chopper_monster.jpg)
+
+</details>
+
 ### 变形
 
 游戏开始时，你可以选择从“人兽”、“人类”、“兽类”三个技能中获得任意一个，你的回合开始前，你可以随意变换上述三个技能。当你的技能改变时，你对应的种族标签发生变化。

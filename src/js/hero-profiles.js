@@ -83,22 +83,28 @@ const HeroProfiles = (() => {
     ]
   };
 
-  const chopperPortraits = {
-    人类:'assets/generals/chopper_human.jpg',
-    兽类:'assets/generals/chopper_beast.jpg',
-    重量:'assets/generals/chopper_heavy.jpg',
-    毛皮:'assets/generals/chopper_guard.jpg',
-    头脑:'assets/generals/chopper_brain.jpg',
-    脚力:'assets/generals/chopper_walk.jpg'
+  // 键的顺序即图鉴翻牌顺序。人兽沿用角色原图，不重复内嵌离线资源。
+  const portraitForms = {
+    '托尼·托尼·乔巴': {
+      人兽:null,
+      人类:'assets/generals/chopper_human.jpg',
+      兽类:'assets/generals/chopper_beast.jpg',
+      重量:'assets/generals/chopper_heavy.jpg',
+      跳跃:'assets/generals/chopper_jump.jpg',
+      毛皮:'assets/generals/chopper_guard.jpg',
+      腕力:'assets/generals/chopper_arm.jpg',
+      头脑:'assets/generals/chopper_brain.jpg',
+      脚力:'assets/generals/chopper_walk.jpg',
+      怪物:'assets/generals/chopper_monster.jpg'
+    }
   };
   function portraitFor({name,portrait,form,rumble}) {
-    if (name!=='托尼·托尼·乔巴') return portrait;
     // 蓝波期间保留了基础形态，临时形态没有专属立绘时仍使用原图。
-    return chopperPortraits[rumble || form] || portrait;
+    return portraitForms[name]?.[rumble || form] || portrait;
   }
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor};
+  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;

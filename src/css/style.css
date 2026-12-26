@@ -2352,8 +2352,40 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   writing-mode:vertical-rl; letter-spacing:.1em; color:var(--ivory); background:var(--deep);
   font:600 14px/1.12 var(--serif); border:1px solid var(--brass); border-radius:4px;
 }
+.stack-card[data-front=true] .stack-edge { pointer-events:none; }
 .stack-card[data-front=true] .stack-edge, .hero-stack.swiping .stack-edge,
 .hero-stack:not(.swiping) .stack-card[data-front=false] .stack-text { opacity:0; }
+.form-card { height:min(712px,100dvh - 56px); }
+.form-card .hero-title { gap:5%; align-items:center; }
+#content .form-card .hero-title b { font-size:clamp(16px,4.2vw,22px); }
+.form-card .zoom-art { width:41%; }
+.form-card .hero-heading { padding-top:14px; }
+.form-card .hero-meta .hero-life { margin-left:0; }
+.form-card [data-close-stack] {
+  display:grid; place-items:center; width:32px; height:32px;
+  position:absolute; top:2px; right:4px; color:var(--umber);
+}
+.form-nav,.form-position { display:flex; align-items:center; justify-content:space-between; }
+.form-nav {
+  margin-top:16px; color:var(--ivory); background:var(--deep);
+  border-radius:4px; box-shadow:inset 0 0 0 1px var(--brass);
+}
+.form-nav strong { font-size:18px; letter-spacing:.12em; }
+.form-nav button { width:36px; height:36px; display:grid; place-items:center; color:var(--gold); }
+.form-nav button:hover { color:white; background:#fff2; }
+.form-nav [data-turn="1"] svg { transform:rotate(180deg); }
+.form-position { font-size:13px; color:var(--umber); margin-top:5px; flex-wrap:wrap; }
+.form-position span { color:var(--faded); font:600 13px Georgia,serif; }
+.form-card .hero-launch button { width:min(100%,200px); }
+@media (max-width:450px), (max-height:560px) {
+  .form-card .zoom-art { width:37%; }
+  .form-card .hero-title { gap:10px; }
+  .form-card .hero-heading { padding-top:18px; }
+  .form-nav { margin-top:8px; }
+  .form-nav strong { font-size:16px; }
+  .form-nav button { width:32px; height:32px; }
+  .form-position { font-size:12px; }
+}
 @media (prefers-reduced-motion:no-preference) {
   .stack-text,.stack-edge { transition:opacity .12s; }
   .hero-stack:not(.swiping) .stack-card[data-front=false] :is(.stack-text,.stack-edge) { transition-delay:.15s; }

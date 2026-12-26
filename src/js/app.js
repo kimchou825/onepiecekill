@@ -2,7 +2,7 @@
 
 (() => {
   const { Game, bot, virtualCopy, replyIsUse, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
-  const {haki,previewPacks,derivedHeroes,portraitFor} = HeroProfiles;
+  const {haki,previewPacks,derivedHeroes,portraitFor,portraitForms} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   function portraitSrc(hero) {
@@ -997,8 +997,10 @@
     return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(hp)}${missing}${captain ? '+'+jade : ''}${icon('armor').repeat(h.initialArmor || 0)}</span>`;
   }
   function portraitButton(h) {
-    return h.portrait ? `<button class="zoom-art" aria-label="放大${h.name}卡图">
-        <img class="hero-art" src="${portraitSrc(h)}" alt="${h.name}插画">
+    const form=h.rumble || h.form;
+    const title=h.name+(form ? ' · '+form : '');
+    return h.portrait ? `<button class="zoom-art" aria-label="放大${title}卡图">
+        <img class="hero-art" draggable="false" src="${portraitSrc(h)}" alt="${title}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : '';
   }
   const genderSymbols = {男:'male', 女:'female', 人妖:'combined-gender'};
@@ -1032,7 +1034,7 @@
   function factionBadge(h) {
     return h.faction ? `<i>${h.faction}</i>` : '';
   }
-  function heroHeader(h,library=false,{derived=false,placeholder=false}={}) {
+  function heroHeader(h,library=false,{derived=false,placeholder=false,formNav=''}={}) {
     const badges=hakiBadges(h.name);
     const life = h.baseHp == null ? '' : heroLife(h,!library && selectedRole==='主');
     const meta = factionBadge(h)+(h.alias || '')+life;
@@ -1042,9 +1044,10 @@
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         ${meta ? `<div class="hero-meta">${meta}</div>` : ''}
         ${badges ? '<div class="hero-haki">霸气'+badges+'</div>' : ''}
+        ${formNav}
       </div></header>
       ${!library || h.ability || h.tags.length ? heroTags(h,library) : ''}
-      ${library && !derived && meta ? heroTiers(h.name) : ''}`;
+      ${library && !derived && !formNav && meta ? heroTiers(h.name) : ''}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -2650,56 +2653,92 @@
   }
 
   function showHeroStack(owner,derived) {
-    const card=h=>`
-      <article class="stack-card preview-detail ${faction[h.faction]}" aria-label="${h.name}">
-        <div class="stack-text">
-          ${heroHeader(h,true,{derived:h===derived,placeholder:true})}
-          <p>${h===owner ? '暂未开放对局选用。' : owner.name+'的衍生角色。'}</p>
-        </div>
-        <span class="stack-edge" aria-hidden="true">${h.name}</span>
+    showCardStack(owner.name+'与'+derived.name,[owner,derived].map(h=>({
+      label:h.name, style:'preview-detail '+faction[h.faction],
+      body:heroHeader(h,true,{derived:h===derived,placeholder:true})+
+        `<p>${h===owner ? '暂未开放对局选用。' : owner.name+'的衍生角色。'}</p>`
+    })));
+  }
+
+  function showCardStack(title,entries,shared='') {
+    const card=({label,style,body},i)=>`
+      <article class="stack-card ${style}" aria-label="${label}" aria-hidden="${i!==0}" data-front="${i===0}" ${i>1?'hidden':''}>
+        <div class="stack-text" ${i?'inert':''}>${body}</div>
+        <span class="stack-edge" aria-hidden="true">${label}</span>
       </article>`;
-    modal(owner.name+'与'+derived.name,`
+    modal(title,`
       <section class="hero-stack" tabindex="0" aria-live="polite" aria-label="左右滑动或按方向键切换角色牌，点击空白处或按 Esc 关闭">
-        ${card(owner)}${card(derived)}
+        ${entries.map(card).join('')}
       </section>`);
     const stack=panel.querySelector('.hero-stack');
     const cards=[...stack.children];
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
     let front=cards[0], back=cards[1], drag;
+    // 各形态共用一份完整角色资料，翻牌时保留展开状态和按钮事件。
+    const details=document.createElement('div');
+    details.innerHTML=shared;
+    const adjacent=step=>cards[(cards.indexOf(front)+step+cards.length)%cards.length];
+    function prepare(step) {
+      const target=adjacent(step);
+      if (target===back) return;
+      back.hidden=true;
+      back=target;
+      back.hidden=false;
+      back.querySelector('.stack-edge').textContent=adjacent(1).getAttribute('aria-label');
+    }
     function finishSlide() {
       cards.forEach(c=>c.getAnimations().forEach(a=>a.finish()));
     }
     function update() {
-      for (const card of cards) {
+      if (shared) front.querySelector('.stack-text').append(details);
+      front.scrollTop=back.scrollTop=0;
+      for (const card of [front,back]) {
         card.dataset.front=card===front;
         card.setAttribute('aria-hidden',card!==front);
-        card.querySelectorAll('button').forEach(button=>button.disabled=card!==front);
+        card.querySelector('.stack-text').inert=card!==front;
       }
+      back.querySelector('.stack-edge').textContent=adjacent(1).getAttribute('aria-label');
     }
     function slide(sign) {
       finishSlide();
+      prepare(-sign);
+      const focused=document.activeElement.dataset.turn;
+      stack.focus({preventScroll:true});
       const start=front.style.transform || 'none';
       front.style.transform='';
       [front,back]=[back,front];
       update();
-      if (reduced.matches) return;
+      if (focused) front.querySelector(`[data-turn="${focused}"]`).focus({preventScroll:true});
+      if (reduced.matches) return prepare(1);
       const rear=getComputedStyle(back).transform;
       const away=`translateX(${sign*92}%) rotate(${sign*10}deg)`;
       const timing={duration:380,easing:'ease-in-out'};
       // 前牌先从叠牌中抽出，再从另一张牌下方归位。
       back.animate([{transform:start,zIndex:3},{transform:away,zIndex:3,offset:.48},
         {transform:away,zIndex:1,offset:.49},{transform:rear,zIndex:1}],timing);
-      front.animate([{transform:rear},{transform:'none'}],timing);
+      front.animate([{transform:rear},{transform:'none'}],timing).onfinish=()=>{
+        if (!drag && !front.getAnimations().length) prepare(1);
+      };
     }
+    stack.onclick=e=>{
+      const btn=e.target.closest('button');
+      if (btn?.dataset.turn && !drag) slide(Number(btn.dataset.turn));
+      if (btn?.hasAttribute('data-close-stack')) close();
+    };
     stack.onpointerdown=e=>{
-      if (!e.isPrimary || e.button!==0 || e.target.closest('button')) return;
+      if (!e.isPrimary || e.button!==0 || e.target.closest('button:not(.zoom-art),summary')) return;
       finishSlide();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,edge:back.contains(e.target)};
-      stack.setPointerCapture(e.pointerId);
+      // 在立绘上轻点仍可放大，横拖才由牌叠接管。
+      (e.target.closest('.zoom-art') || stack).setPointerCapture(e.pointerId);
     };
     stack.onpointermove=e=>{
       if (drag?.id!==e.pointerId) return;
       const dx=e.clientX-drag.x;
+      if (Math.abs(dx)>5) {
+        if (!stack.hasPointerCapture(e.pointerId)) stack.setPointerCapture(e.pointerId);
+        prepare(-Math.sign(dx));
+      }
       stack.classList.toggle('swiping',Math.abs(dx)>16);
       front.style.transform=Math.abs(dx)>5 ? `translateX(${dx}px) rotate(${dx/30}deg)` : '';
     };
@@ -2708,12 +2747,13 @@
       const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
       const swipe=Math.abs(dx)>Math.max(28,Math.abs(dy),front.offsetWidth*.12);
       if (swipe || (drag.edge && Math.hypot(dx,dy)<8)) slide(swipe ? Math.sign(dx) : -1);
-      else front.style.transform='';
+      else { front.style.transform=''; prepare(1); }
       drag=null;
     };
-    stack.onlostpointercapture=e=>{
+    stack.onpointercancel=stack.onlostpointercapture=e=>{
+      if (e.target!==stack && stack.hasPointerCapture(e.pointerId)) return;
       stack.classList.remove('swiping');
-      if (drag?.id===e.pointerId) { front.style.transform=''; drag=null; }
+      if (drag?.id===e.pointerId) { front.style.transform=''; prepare(1); drag=null; }
     };
     stack.onkeydown=e=>{
       if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
@@ -2731,12 +2771,31 @@
       <button class="hero-info ${id}" aria-haspopup="dialog" aria-controls="changes-view">
         ${icon(symbol)}${label}<small>${hint}</small>${icon('chevron')}
       </button>`;
-    modal('角色图鉴',heroHeader(h,true)+
+    const info=
       row('hero-history','history','调整记录',changes.length ? changes.length+' 条' : '暂无调整')+
       row('hero-questions','book','Q&A',count+' 问')+
-      row('hero-rates','chart','胜率','综合与各身份')+
-      skillSheet(h)+
-      `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`);
+      row('hero-rates','chart','胜率','综合与各身份');
+    const launch=`<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`;
+    if (portraitForms[h.name]) {
+      const forms=Object.keys(portraitForms[h.name]);
+      const cards=forms.map((form,i)=>{
+        const source=rumbleRanks[form] ? '蓝波 · '+rumbleRanks[form]+' 点' : form==='怪物' ? '第三次蓝波' : '变形';
+        const formNav=`<div class="form-nav">
+          <button data-turn="1" aria-label="上一形态">${icon('chevron')}</button>
+          <strong>${form}</strong>
+          <button data-turn="-1" aria-label="下一形态">${icon('chevron')}</button>
+        </div><div class="form-position">${source}<span>${i+1} / ${forms.length}</span></div>`;
+        const tags=h.tags.flatMap(tag=>tag==='动物' ? formTags[form] || [tag] : [tag]);
+        return {label:form,style:'form-card '+faction[h.faction],body:
+          `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+
+          heroHeader({...h,form,tags},true,{formNav})+
+          `<section class="skill-copy">${skillText(form)}</section>`};
+      });
+      showCardStack(h.name+' · 形态',cards,
+        `<details class="derived-skills"><summary>全部技能</summary>${skillSheet(h)}</details>`+heroTiers(h.name)+info+launch);
+    } else {
+      modal('角色图鉴',heroHeader(h,true)+info+skillSheet(h)+launch);
+    }
     panel.querySelector('.hero-history').onclick = ()=>showChanges(h.name);
     panel.querySelector('.hero-questions').onclick = ()=>showQuestions(h.name);
     panel.querySelector('.hero-rates').onclick = ()=>showRates(h);
