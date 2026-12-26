@@ -138,14 +138,8 @@
       const automated = auto || game.active !== me || (actor!=null && actor!==me.id);
       const delay = step.type === 'event' && step.text.includes('阵亡') ? 2400 :
         automated ? (step.text?.length > 24 ? 2300 : 1800) : step.cue?.kind==='judge' ? 1650 : 810;
-      timer = setTimeout(() => {
-        const answer = bot(game,step);
-        if (step.type === 'play' && step.p === me && !answer) {
-          auto = false;
-          return resetChoice();
-        }
-        advance(answer);
-      }, delay / speed);
+      // A null play ends the phase, just like pressing the pass button.
+      timer = setTimeout(() => advance(bot(game,step)), delay / speed);
     }
   }
   function myTurn() {
@@ -1704,7 +1698,7 @@
             <li><b>判定</b>从左到右结算角色牌下方的延时锦囊。</li>
             <li><b>摸牌</b>通常从牌堆顶摸 2 张牌。</li>
             <li><b>出牌</b>使用手牌或发动技能。每个出牌阶段通常限用一张【杀】。</li>
-            <li><b>弃牌</b>点「结束回合」，按提示弃至手牌上限。即使无牌可出也要点。</li>
+            <li><b>弃牌</b>手动操作时，即使无牌可出也要点「结束回合」，再按提示弃至手牌上限。托管时由电脑完成。</li>
             <li><b>结束</b>结算结束阶段的技能与回合结束时的效果。</li>
           </ol>
         </article>
@@ -1802,7 +1796,7 @@
         ${topic('取牌与暗牌',
           '他人手牌按原顺序显示牌背，点第几张就选第几张。装备和判定牌通常公开，【寂静】等技能暗置的牌按技能规则显示。')}
         ${topic('托管、暂停与回放',
-          '右下角可切换 '+speeds.map(n=>n+'×').join('、')+' 倍速或开启托管。托管出牌完毕后，由你结束回合。',
+          '右下角可切换 '+speeds.map(n=>n+'×').join('、')+' 倍速。开启托管后，电脑会代你出牌、响应、弃牌并结束回合。电脑会根据局势决定是否发动技能，并代你选牌和选目标。托管会持续到你点「取消托管」或对局结束。',
           '点弹窗外空白处暂收操作提示，点「继续」恢复。打开记录、回放或规则会暂停对局。回放可逐步查看，也可点记录或拖动进度条跳转。刷新或新开一局会清空当前对局和回放。')}
         <article><h3>自备牌图</h3>
           <p>用牌名命名图片，如「顺手牵羊.png」。可多选 PNG、JPG、WebP，仅在本页生效，刷新后清空。</p>
