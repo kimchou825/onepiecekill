@@ -98,9 +98,8 @@
       return;
     }
     if (step.type === 'event' && audio) tone(step.cue?.kind === 'loss' ? 'damage' : 'play');
-    render();
     // A failed visual effect must not strand the current decision or event.
-    try { TableMotion.play(step,face); }
+    try { render(true); }
     finally { schedule(); }
   }
   function schedule() {
@@ -796,7 +795,7 @@
       }
     }
   }
-  function render() {
+  function render(animate = false) {
     const top = game.discard.at(-1);
     // Keep the preview and its touch target stable across unrelated bot actions.
     const inspectingTop = top && !game.isHidden(top) && top===topPreview;
@@ -850,7 +849,6 @@
     $('hand').classList.toggle('crowded',available.length > 7);
     $('hand').innerHTML = me.alive ? available.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
       : '<div class="spectate">你已阵亡 · 正在观战</div>';
-    renderHarvest();
     renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     $('modes').innerHTML = mode ? '<button class="secondary" data-mode="">取消</button>' :
@@ -898,6 +896,9 @@
     $('speed').innerHTML = icon('fast') + speed + '×';
     previewAttack();
     if (hoverTarget && !$('tip').hidden) showSeatTip();
+    // 飞牌先读取亮牌区的原位置，最后一张被取走时也能立即收起窗口。
+    try { if (animate) TableMotion.play(step,face); }
+    finally { renderHarvest(); }
   }
 
   function modal(name, body, lock = false) {
@@ -1399,22 +1400,22 @@
   }
   function renderHarvest() {
     const view = $('harvest'), pool = game.harvest;
-    view.hidden = !pool?.size || !!seatRequest;
+    const remaining = pool ? [...pool.values()].filter(owner=>!owner).length : 0;
+    view.hidden = !remaining || !!seatRequest;
     if (view.hidden) {
+      if (pool?.has(previewCard)) hideTip();
       view.replaceChildren();
       return;
     }
     view.style.setProperty('--wide-columns',pool.size);
     const picking = pickingHarvest();
-    let remaining = 0;
     const slots = Array.from(pool,([card,owner],i)=>{
-      if (!owner) remaining++;
       const index = picking ? step.options.indexOf(card) : -1;
       const label = !owner ? '' : owner===me ? '我' : seatNumber(owner)+'号位';
       return cardOption(index<0 ? null : 'harvest',index<0 ? i : index,card,label);
     });
     const title = game.quietFor() ? '静 · 暗牌' : '五谷丰登';
-    const hint = picking ? '轮到你选牌' : step.type==='reply' && step.need==='驳令' ? '等待无懈可击' : remaining ? '依次选牌' : '选牌结束';
+    const hint = picking ? '轮到你选牌' : step.type==='reply' && step.need==='驳令' ? '等待无懈可击' : '依次选牌';
     view.innerHTML = `<div class="harvest-head"><strong>${title}</strong><span>${hint}</span>
       <small>剩余 ${remaining} / ${pool.size}</small></div>
       <div class="choice-grid" style="--columns:${Math.min(pool.size,4)}">${slots.join('')}</div>`;
