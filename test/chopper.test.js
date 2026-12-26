@@ -101,6 +101,28 @@ test('变形先于判定，跳过出牌阶段也可从兽类切换到人类并�
   assert.deepEqual([p.form,p.hand.length,g.skipPlay],['人类',3,true]);
 });
 
+test('乔巴的对局立绘随形态切换，蓝波期间优先使用临时形态，不改原立绘',()=>{
+  const {portraitFor}=require('../src/js/hero-profiles');
+  const g=setup(),[p,other]=g.players,hero=generals.find(h=>h.name===name);
+  const base='assets/generals/chopper.jpg';
+  assert.equal(portraitFor(p),base);
+  assert.equal(portraitFor({...other,form:'人类'}),other.portrait);
+  for (const [form,file] of [['人兽',base],['人类','assets/generals/chopper_human.jpg'],['兽类','assets/generals/chopper_beast.jpg']]) {
+    run(g.changeForm(p),()=>form);
+    assert.equal(portraitFor(p),file,form);
+  }
+  for (const [rumble,file] of Object.entries({重量:'heavy',毛皮:'guard',头脑:'brain',脚力:'walk'})) {
+    assert.equal(portraitFor({...p,rumble}),'assets/generals/chopper_'+file+'.jpg',rumble);
+  }
+  for (const rumble of ['跳跃','腕力','鹿角','怪物']) assert.equal(portraitFor({...p,rumble}),base,rumble);
+  blue(g,'K');
+  assert.equal(portraitFor(p),'assets/generals/chopper_walk.jpg');
+  run(g.turn(p));
+  assert.equal(portraitFor(p),'assets/generals/chopper_beast.jpg');
+  assert.equal(p.portrait,base);
+  assert.equal(portraitFor(hero),base);
+});
+
 test('蓝波到期先恢复原形态，再选择本回合形态',()=>{
   const g=setup(),p=g.lord;
   run(g.changeForm(p),()=> '兽类');

@@ -2,10 +2,11 @@
 
 (() => {
   const { Game, bot, virtualCopy, replyIsUse, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
-  const {haki,previewPacks,derivedHeroes} = HeroProfiles;
+  const {haki,previewPacks,derivedHeroes,portraitFor} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
-  function portraitSrc({portrait}) {
+  function portraitSrc(hero) {
+    const portrait = portraitFor(hero);
     if (portrait.startsWith('data:')) return portrait;
     const version = portraitVersions[portrait.split('/').pop()];
     return version ? portrait+'?v='+version : portrait;
