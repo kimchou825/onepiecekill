@@ -127,6 +127,7 @@ const ZhuLu = (() => {
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
     笑颜: '锁定技，你的出牌阶段开始时，你回复所有体力，并将手牌摸至体力上限。在你的回合内，你免疫所有伤害。出牌阶段结束时，将体力流失至与回合开始前相同。',
     信念: '当你受到大于1的伤害时，若你没有手牌，则此伤害-1，然后你可以弃X张牌令伤害-X。',
+    护伴: '领袖技，当其他含“草帽一伙”特征的角色被翻面，横置或成为【乐不思蜀】和【兵粮寸断】的目标时，你可以弃一张牌，取消之。',
     夺刀: '出牌阶段，你可以选择一名装备了武器牌的角色进行拼点。若你赢，你获得其装备区的武器牌。若你没赢，你本回合失去此技能，且若你的装备区有武器牌，其获得该武器牌。',
     秋水: '锁定技，你装备区中装备的武器牌均视为【秋水】。',
     佛陀: '锁定技，你不会被翻面，被横置，你不能成为其他角色使用的非伤害性锦囊的目标。',
@@ -146,7 +147,7 @@ const ZhuLu = (() => {
     头脑: '锁定技，你造成伤害后，你可以摸一张牌。',
     鹿角: '出牌阶段限一次，你可以弃置一张牌，令与你距离为1的所有角色交给你一张牌。',
     脚力: '锁定技，别人计算与你的距离+1，本回合你手牌上限+3。',
-    解放: '限定技，每轮游戏开始时，你可以选择任意数量的角色，弃置其判定区所有牌并令其角色牌复原，然后你摸X张牌。（X为此法成功复原的角色数+弃置判定区牌数）',
+    解放: '限定技，每轮游戏开始时，你可以选择任意数量的角色，将其角色牌复原，然后你摸X张牌。（X为此法成功复原的角色数）',
     不屈: '锁定技，当你濒死时，词条中含“人类”的角色使用的【桃】对你无效。词条中不含“人类”的角色对你使用【桃】回复量+1。',
     除烙: '领袖技，当标签含“天龙人奴隶”或“太阳海贼团”的角色跳过一个阶段时，你可以弃置一张牌，令其在本回合额外执行一个出牌阶段。',
     爆笑: '你的出牌阶段，每回合限一次，你可以失去一点体力并摸三张牌，然后弃两张牌。',
@@ -245,9 +246,7 @@ const ZhuLu = (() => {
     name:'蒙奇·D·路飞【五档】', alias:'草帽小子', portrait:'assets/generals/luffy_gear5.jpg',
     pack:'人人果实', faction:'贼', baseHp:5, initialHp:3, gender:'男',
     tags:['草帽一伙','超新星','人类','能力者'], ability:'打', rarity:'史诗',
-    skills:['自由','笑颜','信念','解放'], keywords:['五档路飞','路飞五档','五挡','Luffy'],
-    // The captain skill shares its displayed name with Tiger's limited skill.
-    leaderSkills:{解放:'领袖技，当其他含“草帽一伙”特征的角色被翻面，横置或成为【乐不思蜀】和【兵粮寸断】的目标时，你可以弃一张牌，取消之。'}
+    skills:['自由','笑颜','信念','护伴'], keywords:['五档路飞','路飞五档','五挡','Luffy']
   });
   generals.push({
     name:'光月御田', alias:'千熬百煮', portrait:'assets/generals/oden.jpg', highPortrait:true,
@@ -443,7 +442,8 @@ const ZhuLu = (() => {
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
-  const roundLiberator = p => p.skills.includes('解放') && !p.leaderSkills?.解放;
+  const roundLiberator = p => p.skills.includes('解放');
+  const needsRestoration = p => p.alive && (p.faceDown || p.linked || p.delays.length>0);
   const { hasConquerorHaki } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
   const { cards, deck } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const equipmentSlots = Object.freeze(['武器','防具','进攻船','防御船','宝具']);
@@ -768,7 +768,7 @@ const ZhuLu = (() => {
       if (p.hand.length) yield* this.drop(p,p.hand.slice(),{message:p.name+' 发动【永生】，弃置所有手牌'});
       else yield this.event(p.name+' 发动【永生】',p);
       if (!target.alive || this.winner) return true;
-      yield* this.restore(target);
+      yield* this.restore(target,p);
       if (target.hp<hp) yield* this.heal(target,p,target.name+' 因【永生】恢复至 '+hp+' 点体力',null,{kind:'recover'},hp-target.hp);
       if (target.alive && !this.winner) yield* this.drawCards(target,3,'永生');
       if (p.alive && !this.winner) {
@@ -1455,21 +1455,24 @@ const ZhuLu = (() => {
       p.faceDown = !p.faceDown;
       return true;
     }
-    *restore(p) {
-      if (!p.alive || !(p.linked || p.faceDown)) return false;
+    *restore(p,actor=p) {
+      if (!needsRestoration(p)) return false;
       const flip = p.faceDown;
       p.linked = p.faceDown = false;
+      if (p.delays.length) {
+        yield* this.drop(p,p.delays.slice(),{actor,message:`复原 · ${p.name}弃置判定区的 ${p.delays.length} 张牌`});
+      }
       yield this.event(p.name+' 复原角色牌',p,null,{kind:'status',label:'复原',flip});
       return true;
     }
 
     liberationCount(targets) {
-      return targets.reduce((n,t)=>n+t.delays.length+Number(t.linked || t.faceDown),0);
+      return targets.filter(needsRestoration).length;
     }
 
     *protectCrew(target,effect) {
       const leader=this.lord;
-      if (target===leader || target.resting || !leader.alive || !leader.leaderSkills?.解放 || !leader.skills.includes('解放') ||
+      if (target===leader || target.resting || !leader.alive || !leader.skills.includes('护伴') ||
           !target.alive || !target.tags.includes('草帽一伙') || this.winner) return false;
       const pool=[...leader.hand,...leader.gear];
       if (!pool.length) return false;
@@ -1477,35 +1480,30 @@ const ZhuLu = (() => {
       const help=threat(this,leader,target)<0 && value(this,leader,cost)<(effect==='横置' ? 5 : 9);
       const describe=viewer=>cards[effect]?.kind==='延时'
         ? '成为'+(this.quietFor(viewer) ? '暗置延时锦囊' : cardRef(effect))+'的目标' : effect;
-      if (!(yield* this.confirm(leader,'解放',target.name+'即将'+describe(leader)+'。是否弃置一张手牌或装备牌，取消此效果？',help))) return false;
-      const pick=yield* this.choose(leader,'解放','弃置一张手牌或装备牌。',pool,cost);
-      yield* this.drop(leader,[pick],{message:leader.name+' 发动【解放】，取消'+target.name+describe()});
+      if (!(yield* this.confirm(leader,'护伴',target.name+'即将'+describe(leader)+'。是否弃置一张手牌或装备牌，取消此效果？',help))) return false;
+      const pick=yield* this.choose(leader,'护伴','弃置一张手牌或装备牌。',pool,cost);
+      yield* this.drop(leader,[pick],{message:leader.name+' 发动【护伴】，取消'+target.name+describe()});
       return true;
     }
 
     *offerLiberation(p) {
       if (!p.alive || !roundLiberator(p) || p.used.has('解放')) return;
       const seats = this.skillRecipients(p,this.order(p));
-      const helpful = seats.filter(t=>threat(this,p,t)<0 && (t.delays.length || t.linked || t.faceDown));
+      const helpful = seats.filter(t=>threat(this,p,t)<0 && needsRestoration(t));
       const possible = this.liberationCount(seats);
-      const reason = possible ? '选择任意名角色，弃置其判定区所有牌并复原角色牌。每弃一张牌或成功复原一人，你摸一张牌。每局限一次。'
-        : '当前没有判定牌或需要复原的角色。此时发动不会摸牌，且会消耗本局唯一一次机会。';
+      const reason = possible ? '选择任意数量的角色，清空其判定区、翻回正面并解除横置。每成功复原一名角色，你摸一张牌。每局限一次。'
+        : '当前没有需要复原的角色。此时发动不会摸牌，且会消耗本局唯一一次机会。';
       const targets = yield* this.chooseMany(p,'解放',reason,seats,seats.length,helpful.length ? helpful : null,true,1);
       if (!targets.length) return;
       p.used.add('解放');
       const exempt=yield* this.reflected(p,'解放',targets);
-      let discarded=0, restored=0;
+      let restored=0;
       for (const t of seats) {
         if (!targets.includes(t) || exempt.includes(t)) continue;
-        const count=t.delays.length;
-        if (count) {
-          discarded+=count;
-          yield* this.drop(t,t.delays.slice(),{actor:p,message:`解放 · ${t.name}弃置 ${count} 张判定牌`});
-        }
-        if (yield* this.restore(t)) restored++;
+        if (yield* this.restore(t,p)) restored++;
       }
-      yield this.event(`解放 · 复原 ${restored} 人，弃置 ${discarded} 张判定牌`,p,null,{kind:'status',label:'解放'});
-      if (discarded+restored) yield* this.drawCards(p,discarded+restored);
+      yield this.event(`解放 · 成功复原 ${restored} 人`,p,null,{kind:'status',label:'解放'});
+      if (restored) yield* this.drawCards(p,restored,'解放');
     }
 
     *skippedPhase(p) {
@@ -2650,7 +2648,7 @@ const ZhuLu = (() => {
         if (!this.quietFor()) yield this.event(`${p.name} 发动服毒，视为对${target===p?'自己':target.name}使用【桃】`,
           target,null,{kind:'status',label:'桃'});
         if (!(yield* this.avoidCard(target,p,'药'))) yield* this.usePeach(p,target);
-        if (!this.winner) yield* this.restore(target);
+        if (!this.winner) yield* this.restore(target,p);
         yield* this.gainPoisonMark(p,'服毒');
       }
       yield* this.discardCards([card]);
@@ -5593,7 +5591,7 @@ const ZhuLu = (() => {
     });
     const support=allies.some(q=>q.skills.includes('船医') && !q.shipDoctorUsed &&
       (q.hand.length || q.gear.length));
-    const heal=allies.some(q=>(q.hp<q.max || q.linked || q.faceDown) && (!acting || g.canTarget(t,q)));
+    const heal=allies.some(q=>(q.hp<q.max || needsRestoration(q)) && (!acting || g.canTarget(t,q)));
     let score=reserve>=4 ? 6.5 : reserve===3 ? 5 : 2;
     if (support) score+=2;
     if (heal && reserve>=3) score+=1.5;

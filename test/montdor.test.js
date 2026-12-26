@@ -142,9 +142,11 @@ test('书室一次火伤只弃一本，没有书时翻面角色仍可各自选�
   const g=table(2),[p,a,b,c]=g.players;
   a.faceDown=b.faceDown=true;
   a.linked=c.linked=true;
+  for (const t of [a,b,c]) t.delays=[card('围城')];
   run(g.damage(p,null,2,'火'),r=>r.p===a ? '发动' : null);
   assert.equal(p.books.length,1);
   assert.deepEqual([a.faceDown,a.linked,b.faceDown,c.linked],[false,false,true,true]);
+  assert.deepEqual([a,b,c].map(t=>t.delays.length),[0,1,1]);
   run(g.damage(p,null,1,'普通'),()=>assert.fail());
   assert.equal(p.books.length,1);
   p.hp=p.max;
@@ -160,7 +162,8 @@ test('书室一次火伤只弃一本，没有书时翻面角色仍可各自选�
   });
   assert.deepEqual(asked,[a,b]);
   assert.deepEqual([a.faceDown,b.faceDown,c.linked],[true,false,true]);
-  assert.equal(g.discard.length,2);
+  assert.deepEqual([a,b,c].map(t=>t.delays.length),[0,0,1]);
+  assert.equal(g.discard.length,4);
   assert.ok(!g.log.some(e=>e.text.includes('移去 0 张')));
 });
 test('文书重复先受火伤，即使用完最后两本书也能复原，再结算虚拟牌',()=>{

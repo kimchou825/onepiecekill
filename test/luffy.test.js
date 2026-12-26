@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, bot, generals, cards } = require('../src/js/game');
+const { Game, bot, generals, cards, skills } = require('../src/js/game');
 
 const name = '蒙奇·D·路飞【五档】';
 const card = name => ({name,rank:'7',suit:'♠'});
@@ -49,11 +49,13 @@ test('五档路飞普通身份开局3/5，船长4/6，笑颜补至上限后恢�
   }
 });
 
-test('五档路飞归入人人果实，船长体力上限为6，与泰格各自结算同名技能',()=>{
+test('五档路飞归入人人果实，船长体力上限为6，领袖技护伴与泰格的限定技解放各自结算',()=>{
   const {g,p,q}=table();
   assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability],['草帽小子','人人果实','贼',5,6,'打']);
   assert.deepEqual(p.tags,['草帽一伙','超新星','人类','能力者']);
-  assert.deepEqual(p.skills,['自由','笑颜','信念','解放']);
+  assert.deepEqual(p.skills,['自由','笑颜','信念','护伴']);
+  assert.match(skills.护伴,/^领袖技，.*草帽一伙/);
+  assert.equal(skills.解放,'限定技，每轮游戏开始时，你可以选择任意数量的角色，将其角色牌复原，然后你摸X张牌。（X为此法成功复原的角色数）');
   assert.equal(g.offerLiberation(p).next().done,true);
   Object.assign(q,generals.find(h=>h.name==='费舍尔·泰格'));
   p.linked=true;
@@ -253,12 +255,12 @@ test('自由的虚拟铁索不能重铸，借刀杀人依次指定持刀者和�
   assert.equal(g.discard.length,0);
 });
 
-test('船长解放不能取消自己的延时锦囊、横置或书室翻面，即使有牌可弃',()=>{
+test('船长护伴不能取消自己的延时锦囊、横置或书室翻面，即使有牌可弃',()=>{
   const {g,p,q}=table();
   g.active=q;
   p.hand=[card('闪'),card('闪')];
   const accept=req=>{
-    assert.notEqual(req.title,'解放');
+    assert.notEqual(req.title,'护伴');
     return req.options?.[0];
   };
   for (const name of ['围城','断粮']) {
@@ -274,12 +276,15 @@ test('船长解放不能取消自己的延时锦囊、横置或书室翻面，�
   assert.equal(p.hand.length,1);
 });
 
-test('船长解放可取消其他草帽一伙的乐、兵粮和横置，解除连环不触发',()=>{
+test('船长护伴可取消其他草帽一伙的乐、兵粮和横置，解除连环不触发',()=>{
   const {g,p,q,r}=table();
   g.active=q;
   r.tags=['草帽一伙'];
   p.hand=Array.from({length:3},()=>card('闪'));
-  const accept=req=>req.options?.[0];
+  const accept=req=>{
+    if (req.type==='pick' && req.p===p && req.title!=='自由') assert.equal(req.title,'护伴');
+    return req.options?.[0];
+  };
   for (const name of ['围城','断粮']) {
     q.hand=[card(name)];
     run(g,g.play(q,q.hand[0],[r]),accept);
@@ -294,10 +299,11 @@ test('船长解放可取消其他草帽一伙的乐、兵粮和横置，解除�
   assert.ok(!r.linked);
   assert.ok(p.freedomUsed);
   assert.equal(p.hand.length,1);
-  assert.equal(p.used.has('解放'),false);
+  assert.equal(p.used.has('护伴'),false);
+  assert.equal(g.log.filter(e=>e.text.includes('发动【护伴】')).length,3);
 });
 
-test('解放取消乔巴的怪物翻面，保留加上限、补牌及怪物状态',()=>{
+test('护伴取消乔巴的怪物翻面，保留加上限、补牌及怪物状态',()=>{
   const {g,p,q}=table();
   Object.assign(q,generals.find(h=>h.name==='托尼·托尼·乔巴'));
   g.active=q;
@@ -309,7 +315,7 @@ test('解放取消乔巴的怪物翻面，保留加上限、补牌及怪物状�
   assert.deepEqual([q.faceDown,q.rumble,q.max,q.hand.length],[false,'怪物',5,5]);
 });
 
-test('非船长、非草帽一伙以及没有可弃牌时均不能发动解放',()=>{
+test('非船长、非草帽一伙以及没有可弃牌时均不能发动护伴',()=>{
   const {g,p}=table('忠');
   p.hand=[card('闪')];
   assert.equal(g.protectCrew(p,'横置').next().value,false);

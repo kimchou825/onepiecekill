@@ -302,14 +302,25 @@ test('解放复原和摸牌只计入未被反射的目标，限定技仍然消�
   const g=table(),[b,p,q]=g.players;
   b.hand=[card()];
   p.skills=['解放'];
-  p.leaderSkills=null;
   p.mirror=q.mirror=false;
   b.linked=q.linked=true;
   b.delays=[card('断粮')];
   q.delays=[card('围城')];
   resolve(g.offerLiberation(p),r=>r.title==='解放'?[b,q]:r.options?.[0]);
   assert.ok(p.used.has('解放'));
-  assert.deepEqual([b.linked,q.linked,b.delays.length,q.delays.length,p.hand.length],[true,false,1,0,2]);
+  assert.deepEqual([b.linked,q.linked,b.delays.length,q.delays.length,p.hand.length],[true,false,1,0,1]);
+});
+
+test('反射改指解放后，按新目标是否实际复原摸牌',()=>{
+  for (const changed of [true,false]) {
+    const g=table(),[b,p,q]=g.players;
+    b.hand=[card()];
+    p.skills=['解放'];
+    q.linked=!changed;
+    if (changed) b.delays=[card('断粮')];
+    resolve(g.offerLiberation(p),r=>r.title==='解放'?[q]:r.options?.includes(b)?b:r.options?.[0]);
+    assert.deepEqual([q.linked,b.delays.length,p.hand.length],[!changed,0,Number(changed)]);
+  }
 });
 
 test('每轮各限一次，持镜者用牌也能反射，同轮两项须分别弃牌，轮内换人不刷新',()=>{

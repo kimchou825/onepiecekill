@@ -23,7 +23,7 @@
 
 | 角色 | 如何区分 |
 | --- | --- |
-| 路飞 | [噩梦路飞](nightmare.md#nightmare-luffy)是恐怖三桅帆船篇的预告角色，基础体力为 1。[兄弟团圆](brothers-reunion.md#luffy)用【橡胶】【乱打】迎击对手。[顶上战争](answers.md#marineford-luffy)靠【援兄】【霸王】保护队友。[五档](human-human.md#luffy-gear5)初始体力 3、上限 5，拥有【自由】【笑颜】【信念】【解放】。 |
+| 路飞 | [噩梦路飞](nightmare.md#nightmare-luffy)是恐怖三桅帆船篇的预告角色，基础体力为 1。[兄弟团圆](brothers-reunion.md#luffy)用【橡胶】【乱打】迎击对手。[顶上战争](answers.md#marineford-luffy)靠【援兄】【霸王】保护队友。[五档](human-human.md#luffy-gear5)初始体力 3、上限 5，拥有【自由】【笑颜】【信念】【护伴】。 |
 | 艾斯 | [少年](answers.md#young-ace)为民势力，以【指梦】【存金】【侠盗】为主。[火拳艾斯](brothers-reunion.md#ace)为贼势力，属于白胡子海贼团。 |
 | 布鲁克 | [异世之旅](otherworld-journey.md#brook)的“魂”是存牌。[灵魂之王](life-parade.md#soul-king)的“魄”只记数量，用于【魂汲】判定。 |
 

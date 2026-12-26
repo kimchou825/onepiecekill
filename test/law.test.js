@@ -159,13 +159,15 @@ test('手术每人各移去一枚屠，Room 持有者暂缓，屠宰按实际流
   assert.equal(p.hand.length,3);
 });
 
-test('空手永生在死亡之前救船长，复原且保留原牌，整局仅限一次',()=>{
+test('空手永生在死亡之前救船长，复原清空判定区且保留手牌和装备，整局仅限一次',()=>{
   const [g,p,q]=table('忠');
   const captain=g.lord;
   const keep=card('闪');
   captain.linked=captain.faceDown=true;
   captain.hand=[keep];
   captain.gear=[card('藤甲')];
+  const delay=card('断粮');
+  captain.delays=[delay];
   run(g,g.damage(captain,q,5),req=>{
     assert.equal(req.title,'永生');
     return '发动';
@@ -175,6 +177,7 @@ test('空手永生在死亡之前救船长，复原且保留原牌，整局仅�
   assert.equal(captain.hand.length,4);
   assert.ok(captain.hand.includes(keep));
   assert.equal(captain.gear.length,1);
+  assert.ok(!captain.delays.length && g.discard.includes(delay));
   assert.ok(captain.alive && !captain.linked && !captain.faceDown);
   assert.equal(captain.deathOrder,undefined);
   assert.equal(captain.killedBy,undefined);

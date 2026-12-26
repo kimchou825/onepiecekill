@@ -225,11 +225,13 @@ test('翻面、到回合翻回与提前复原都有动画提示，仅解除连�
   q.hand=[cost];
   assert.ok(resolve(g.takeRumble(q,cost)).events.some(r=>r.cue?.flip));
   assert.ok(q.faceDown);
+  q.linked=true; q.delays=[card('断粮')];
   const {events}=resolve(g.turn(q));
   assert.ok(events.some(r=>r.cue?.flip && r.text.includes('翻回正面并跳过该回合')));
-  assert.ok(!q.faceDown);
+  assert.ok(!q.faceDown && q.linked && q.delays.length===1);
   g.turnOver(q);
-  assert.ok(resolve(g.restore(q)).events[0].cue.flip);
+  assert.ok(resolve(g.restore(q)).events.some(r=>r.cue?.flip));
+  assert.ok(!q.linked && !q.delays.length);
   q.linked=true;
   assert.ok(!resolve(g.restore(q)).events[0].cue.flip);
 });

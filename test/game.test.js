@@ -3157,7 +3157,7 @@ test('梅花由回复者弃置手牌，不含装备和木牛存牌，先发动�
   assert.ok(g.discard.includes(b));
 });
 
-test('服毒对自己用毒，桃可给满体力角色，复原但保留判定区，同阶段可重复使用',()=>{
+test('服毒对自己用毒，桃可给满体力角色，复原时清空判定区，同阶段可重复使用',()=>{
   const g=doctorGame('♣'),[p,q,r]=g.players;
   q.linked=q.faceDown=true;
   q.hand=[card('攻')]; q.gear=[card('赤兔')]; q.delays=[card('围城')];
@@ -3170,7 +3170,8 @@ test('服毒对自己用毒，桃可给满体力角色，复原但保留判定�
   assert.throws(()=>exhaust(g.play(p,a,[r])),/不能指定/);
   exhaust(g.play(p,a,[q]));
   assert.deepEqual([q.hp,q.linked,q.faceDown,q.hand.length,q.gear.length,q.delays.length],
-    [q.max,false,false,1,1,1]);
+    [q.max,false,false,1,1,0]);
+  assert.ok(g.discard.some(c=>c.name==='围城'));
   assert.deepEqual([p.hp,p.drank,p.poisonMarks],[p.max-1,false,1]);
   assert.ok(g.peachesChanged);
   g.pile=[{...card('攻'),suit:'♥'}];
@@ -4050,7 +4051,59 @@ test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种�
   assert.deepEqual(y.skills,['爆笑','失感','隐居']);
 });
 
-test('解放在每轮开始可选自己等任意多人，弃判定牌加实际复原人数，发动一次后不再询问',()=>{
+test('复原清空判定区、翻回正面、解除横置，休整不变，同一人只计一次',()=>{
+  for (let mask=0;mask<16;mask++) {
+    const g=setup(),[p]=g.players;
+    const resting=!!(mask&8),changed=!!(mask&7);
+    p.resting=resting;
+    p.faceDown=!!(mask&4);
+    p.linked=!!(mask&2);
+    const delays=mask&1 ? [card('落雷'),card('围城')] : [];
+    p.delays=delays.slice();
+    const before=g.pile.length;
+    assert.equal(g.liberationCount([p]),Number(changed));
+    assert.equal(exhaust(g.restore(p)),changed);
+    assert.deepEqual([p.faceDown,p.linked,p.resting,p.delays.length],[false,false,resting,0]);
+    assert.deepEqual(g.discard,delays);
+    assert.equal(g.pile.length,before);
+    assert.equal(g.liberationCount([p]),0);
+    assert.equal(exhaust(g.restore(p)),false);
+  }
+});
+
+test('复原时虚拟延时锦囊消失，转换牌以原牌进入弃牌堆，卷卷只能获得实体牌',()=>{
+  const g=setup(),[p,q,r]=g.players;
+  g.active=p;
+  const original=card('闪');
+  q.delays=[{...card('围城'),delayCost:original},{...card('断粮'),medicineCopy:true},{...card('落雷'),writing:true}];
+  r.skills=['卷卷'];
+  const cost=card('攻');
+  r.hand=[cost];
+  const options=[];
+  assert.equal(exhaust(g.restore(q,p),req=>{
+    if (req.type==='event') return;
+    assert.equal(req.title,'卷卷');
+    options.push(req.options.slice());
+    return req.options[0];
+  }),true);
+  assert.deepEqual(options,[[original],[cost]]);
+  assert.deepEqual([q.delays,r.hand,g.discard],[[],[original],[cost]]);
+});
+
+test('解放不能选休整中的其他角色，选到无需复原的角色不摸牌',()=>{
+  const g=burningGame('费舍尔·泰格'),[p,q]=g.players;
+  q.resting=q.faceDown=true;
+  q.delays=[card('围城')];
+  const before=p.hand.length;
+  exhaust(g.offerLiberation(p),req=>{
+    if (req.type==='event') return;
+    assert.ok(!req.options.includes(q));
+    return [p];
+  });
+  assert.deepEqual([p.used.has('解放'),p.hand.length,q.resting,q.faceDown,q.delays.length],[true,before,true,true,1]);
+});
+
+test('解放在每轮开始可选自己等任意多人，按成功复原人数摸牌，发动一次后不再询问',()=>{
   const g=burningGame('费舍尔·泰格'),[p,q,r,s,t]=g.players;
   const run=g.run(), first=run.next().value;
   assert.equal(first.title,'解放');
@@ -4067,11 +4120,11 @@ test('解放在每轮开始可选自己等任意多人，弃判定牌加实际�
   t.delays=[card('围城')];
   q.gear=[card('绝影')];
   const answer=seatSelection(state.value,[p,q,r,s]).answer;
-  assert.equal(g.liberationCount(answer),5);
+  assert.equal(g.liberationCount(answer),3);
   const before=p.hand.length;
   state=run.next(answer);
   while (state.value.cue?.kind!=='draw') state=run.next();
-  assert.equal(p.hand.length,before+5);
+  assert.equal(p.hand.length,before+3);
   assert.ok(delays.every(c=>g.discard.includes(c)));
   assert.deepEqual([p.linked,p.faceDown,q.linked,q.gear.length,q.delays.length,r.delays.length,t.faceDown,t.delays.length],
     [false,false,false,1,0,0,true,1]);

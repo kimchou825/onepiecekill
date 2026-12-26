@@ -77,12 +77,12 @@ test('恐怖三桅帆船的地点标签与海贼团归属分开',()=>{
   }
 });
 
-test('技能描述统一称角色',()=>{
+test('所有角色和衍生技共用技能表，描述统一称角色',()=>{
   const {skills,generals}=require('../src/js/game');
   for (const [name,text] of Object.entries(skills)) assert.doesNotMatch(text,/玩家/,name);
   for (const h of generals) {
-    for (const [name,text] of Object.entries(h.leaderSkills || {})) {
-      assert.doesNotMatch(text,/玩家/,h.name+' · '+name);
+    for (const name of [...h.skills,...(h.derived || [])]) {
+      assert.ok(skills[name],h.name+' · '+name);
     }
   }
 });
