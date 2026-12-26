@@ -86,12 +86,15 @@ test('霸气按剧情时期区分艾斯和路飞，预告角色可有不连续�
 test('恐怖三桅帆船的地点标签与海贼团归属分开',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks}=require('../src/js/hero-profiles');
+  const {select}=require('../src/js/hero-history');
   const heroes=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
   for (const name of ['佩罗娜','月光·莫利亚','噩梦路飞']) {
     const {tags}=heroes.find(h=>h.name===name);
     assert.ok(tags.includes('恐怖三桅帆船'),name);
     assert.equal(tags.includes('恐怖三桅帆船海贼团'),name!=='噩梦路飞',name);
   }
+  const fix=select('佩罗娜','Bug 修复').find(c=>c.date==='2026-12-26');
+  assert.match(fix.items[0].text,/莫利亚海贼团.*恐怖三桅帆船海贼团/);
 });
 
 test('所有角色和衍生技共用技能表，描述统一称角色',()=>{
