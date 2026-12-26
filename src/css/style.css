@@ -2485,6 +2485,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   transform:scale(1.32); transform-origin:50% 22%;
 }
 .tier-heroes [data-hero="托尼·托尼·乔巴"] img { object-position:50% 40%; }
+.tier-heroes [data-hero="布鲁克"] img { transform:scale(2.1); transform-origin:66% 13%; }
+.tier-heroes [data-hero="布鲁克【灵魂之王】"] img { transform:scale(2.35); transform-origin:50% 66%; }
 .tier-heroes [data-hero="雷藏"] img {
   object-position:50% 92%; transform:scale(1.7); transform-origin:80% 42%;
 }
