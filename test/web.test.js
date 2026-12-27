@@ -14,6 +14,44 @@ test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
 });
 
+test('毛笔字体覆盖全部印刷牌名，不让个别字回退到系统字体', () => {
+  const { cards } = require('../src/js/deck');
+  const font = fs.readFileSync(path.join(__dirname,'../assets/ma.woff'));
+  const version = require('node:crypto').createHash('sha256').update(font).digest('hex').slice(0,12);
+  const css = fs.readFileSync(path.join(__dirname,'../src/css/style.css'),'utf8');
+  assert.ok(css.includes('assets/ma.woff?v='+version+'"'),'请同步更新牌名字体的缓存版本');
+
+  // Read this WOFF's Unicode cmap directly. Measuring text width cannot detect a full-width fallback.
+  assert.equal(font.toString('ascii',0,4),'wOFF');
+  const tables = Array.from({length:font.readUInt16BE(12)},(_,i)=>44+20*i);
+  const entry = tables.find(i=>font.toString('ascii',i,i+4)==='cmap');
+  assert.ok(entry,'缺少 cmap 表');
+  const offset = font.readUInt32BE(entry+4), length = font.readUInt32BE(entry+8);
+  const data = font.subarray(offset,offset+length);
+  const cmap = length===font.readUInt32BE(entry+12) ? data : require('node:zlib').inflateSync(data);
+  const records = Array.from({length:cmap.readUInt16BE(2)},(_,i)=>4+8*i);
+  const unicode = records.find(i=>cmap.readUInt16BE(i)===3 && cmap.readUInt16BE(i+2)===1);
+  assert.ok(unicode,'缺少 Unicode BMP 映射');
+  const map = cmap.subarray(cmap.readUInt32BE(unicode+4));
+  assert.equal(map.readUInt16BE(0),4,'牌名字体应使用 cmap 格式 4');
+  const size = map.readUInt16BE(6); // byte length of each segment array
+  function hasGlyph(char) {
+    const code = char.codePointAt(0);
+    for (let i=0;i<size;i+=2) {
+      if (code>map.readUInt16BE(14+i)) continue;
+      const start = map.readUInt16BE(16+size+i);
+      if (code<start) return false;
+      const delta = map.readInt16BE(16+2*size+i);
+      const pos = 16+3*size+i, range = map.readUInt16BE(pos);
+      const id = range ? map.readUInt16BE(pos+range+2*(code-start)) : code;
+      return id!==0 && ((id+delta)&0xffff)!==0;
+    }
+    return false;
+  }
+  const labels = Object.values(cards).map(c=>c.label);
+  assert.deepEqual(labels.filter(label=>![...label].every(hasGlyph)),[],'以下牌名缺少毛笔字形');
+});
+
 test('每个正式版都要为 README 和对局指南换一张实战封面', () => {
   const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   const version = read('index.html').match(/class="release-version">([^<]+)</)?.[1];

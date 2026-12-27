@@ -87,6 +87,8 @@ node scripts/build.js
 | 立绘、卡图与字体 | [assets](../assets/) · 字体许可 [Zhi Mang Xing](../assets/OFL-ZhiMangXing.txt) 和 [Ma Shan Zheng](../assets/OFL.txt) |
 | 构建与测试 | [构建脚本](../scripts/build.js) · [版本脚本](../scripts/versions.js) · [测试目录](../test/) |
 
+牌面使用的 [ma.woff](../assets/ma.woff) 是 Ma Shan Zheng 2.003 的子集。原字库缺少「骍」和「釭」，这两个字分别取自同款字体的「骝、锌」和「金、虹」的部件，按牌面字号调整了比例。重新裁减字库时请保留这两个补字。更新字体后，将 [style.css](../src/css/style.css) 中对应的 `?v=` 改为字体文件 SHA-256 的前 12 位，再运行 `node scripts/versions.js`。运行 `node --test test/web.test.js` 可检查所有印刷牌名是否缺字。
+
 ## 发布
 
 GitHub Pages 从 `main` 分支的根目录自动发布游戏。保留根目录的 `.nojekyll`，页面资源使用相对路径，以便在 `/onepiecekill/` 子路径下访问。
