@@ -4,17 +4,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname,'..');
-const localAsset = /((?:href|src)=")((?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:js|css|png|webmanifest))(?:\?v=[a-f0-9]+)?"/g;
+const localAsset = /((?:href|src)=")((?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:js|css|png|webp|webmanifest))(?:\?v=[a-f0-9]+)?"/g;
 
 function fileVersion(file) {
   return createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex').slice(0,12);
 }
 
-function versionAssets(html) {
+function versionAssets(html,{updatePreviews=false}={}) {
   const portraits = {};
   for (const name of fs.readdirSync(path.join(root,'assets/generals')).sort()) {
     if (/^[a-z0-9_-]+\.(jpe?g|png|webp)$/i.test(name)) portraits[name] = fileVersion('assets/generals/'+name);
   }
+  if (updatePreviews) require('./previews').updatePreviews(portraits,fileVersion('assets/voyage.webp'));
   html = html.replace(/(id="portrait-versions">)[^<]*/, (_, prefix) => prefix + JSON.stringify(portraits));
   // Of the profile data, only playable heroes’ 霸王色 affects game rules.
   const rules = createHash('sha256');
@@ -60,7 +61,7 @@ if (require.main === module) {
   if (!fs.existsSync(qa) || fs.readFileSync(qa,'utf8')!==script) fs.writeFileSync(qa,script);
   const entry = path.join(root,'index.html');
   const source = fs.readFileSync(entry,'utf8');
-  const updated = versionAssets(source);
+  const updated = versionAssets(source,{updatePreviews:true});
   if (updated !== source) fs.writeFileSync(entry,updated);
 }
 module.exports = { versionAssets, localAsset, rosterJSON };

@@ -5,11 +5,14 @@
   const {haki,previewPacks,derivedHeroes,portraitFor,sulongBase,formsFor,initialHpFor,matchesLibraryProfile} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
-  function portraitSrc(hero) {
+  function portraitSrc(hero,full=false) {
     const portrait = portraitFor(hero);
     if (portrait.startsWith('data:')) return portrait;
-    const version = portraitVersions[portrait.split('/').pop()];
-    return version ? portrait+'?v='+version : portrait;
+    const file = portrait.split('/').pop();
+    const version = portraitVersions[file];
+    if (!version) return portrait;
+    const preview = 'assets/previews/'+file.replace(/\.[^.]+$/,'.webp');
+    return (full ? portrait : preview)+'?v='+version;
   }
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
@@ -1059,9 +1062,11 @@
   function portraitButton(h) {
     const form=h.rumble || h.form;
     const title=h.name+(form ? ' · '+form : '');
-    return h.portrait ? `<button class="zoom-art" aria-label="放大${title}卡图">
-        <img class="hero-art" draggable="false" src="${portraitSrc(h)}" alt="${title}插画">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : '';
+    if (!h.portrait) return '';
+    const preview = portraitSrc(h), full = portraitSrc(h,true);
+    return `<button class="zoom-art" aria-label="放大${title}卡图">
+        <img class="hero-art" draggable="false" src="${preview}" ${full!==preview ? `data-full="${full}"` : ''} alt="${title}插画">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>`;
   }
   const genderSymbols = {男:'male', 女:'female', 人妖:'combined-gender', 无性别:'genderless'};
   function heroGender(gender) {
@@ -1115,6 +1120,17 @@
       '<div class="random-brief"><h3>随机角色</h3><p>开局时分配，角色不重复。</p></div>';
     $('brief').scrollTop = 0;
   }
+  // Native lazy loading may queue several screens of the gallery at once.
+  const galleryImages = typeof IntersectionObserver === 'undefined' ? null :
+    new IntersectionObserver(entries=>{
+      for (const {target,isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        galleryImages.unobserve(target);
+        target.src = target.dataset.previewSrc;
+        delete target.dataset.previewSrc;
+      }
+    },{rootMargin:'90px 0px'});
+
   function heroChoice(h,{library=false,role}={}) {
     const chars = [...h.name];
     const lines = library && (chars.length>11 || h.name.includes('&')) ? h.name.split(/(?=【|&)/) : [h.name];
@@ -1124,11 +1140,13 @@
     const rank = role && HeroHistory.tierFor(h.name,role);
     const hint = role ? `${roleNames[role]}参考梯度 ${rank}` : '';
     const showFrame = h.preview || h.portrait || h.skills.length;
+    const defer = library && galleryImages;
+    const imageAttr = defer ? 'data-preview-src' : 'src';
     const attrs = h.preview
       ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
       : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
     return `<button class="${faction[h.faction] || 'unaffiliated'}${showFrame ? ' art-choice' : ''}" ${attrs}>
-      ${h.portrait ? `<img src="${portraitSrc(h)}" alt="" draggable="false" loading="lazy">` : ''}
+      ${h.portrait ? `<img ${imageAttr}="${portraitSrc(h)}" alt="" draggable="false" ${role || defer ? '' : 'loading="lazy"'}>` : ''}
       ${h.preview && !h.portrait ? missingArt() : ''}
       ${factionBadge(h)}${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${titleWidth}">${title}</span>
@@ -2249,9 +2267,16 @@
       ? panel.querySelector('.choice-grid [aria-pressed=true]').dataset : btn.dataset;
     if (btn.classList.contains('zoom-art')) {
       const img = btn.querySelector('img');
-      artView.querySelector('img').src = img.src;
-      artView.querySelector('img').alt = img.alt;
+      const view = img.cloneNode();
+      view.removeAttribute('class');
+      artView.querySelector('img').replaceWith(view);
       artView.showModal();
+      if (img.dataset.full) {
+        const full = new Image();
+        full.alt = img.alt;
+        full.onload = ()=>view.replaceWith(full);
+        full.src = img.dataset.full;
+      }
       return;
     }
     if ('syncRun' in data) return syncNow(!!$('sync-secret'));
@@ -2414,6 +2439,11 @@
   const ongoing = () => game && !game.winner;
   const archive = $('archive-content');
   let page = 'home';
+  const libraryView = document.createDocumentFragment();
+  function leaveArchive() {
+    if (archive.querySelector('#hero-packs')) libraryView.append(...archive.children);
+    archive.replaceChildren();
+  }
 
   function openLobby(next='home') {
     clearTimeout(timer);
@@ -2431,7 +2461,7 @@
     $('open-tiers').hidden = next!=='library';
     $('archive-name').textContent = next==='library' ? '角色图鉴' : '对局数据分析';
     $('switch-page').textContent = next==='library' ? '对局数据' : '角色图鉴';
-    archive.replaceChildren();
+    leaveArchive();
     if (next==='library') showLibrary();
     if (next==='stats') {
       showStats();
@@ -2444,7 +2474,7 @@
     clearShared();
     $('lobby').hidden = true;
     gameBoard.hidden = false;
-    archive.replaceChildren();
+    leaveArchive();
     window.scrollTo(0,0);
   }
 
@@ -2597,6 +2627,10 @@
   const libraryHeroes = new Map(libraryPacks.flatMap(p=>p.heroes.map(h=>[h.name,h])));
 
   function showLibrary() {
+    if (libraryView.childElementCount) {
+      archive.append(libraryView);
+      return;
+    }
     const heroes = [...libraryHeroes.values()];
     const tags = [...new Set(heroes.flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     const selector = (id,label,options)=>`
@@ -2642,6 +2676,7 @@
         <div class="hero-picker pack-preview"></div>
         <p id="no-heroes" hidden>未找到匹配的角色，请调整关键词或筛选条件。</p>
       </div>`;
+    for (const img of archive.querySelectorAll('img[data-preview-src]')) galleryImages.observe(img);
     const search = $('hero-search'), filters = [...archive.querySelectorAll('.shelf-filter select')];
     const groups = $('hero-packs'), results = $('hero-results');
     const activeFilters = archive.querySelector('.active-filters');

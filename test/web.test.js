@@ -8,7 +8,7 @@ const { versionAssets } = require('../scripts/versions');
 test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const files = [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))(?:\?[^"]*)?"/g)].map(m => m[1]);
-  assert.deepEqual(files,['src/css/style.css',...['deck','hero-profiles','game','motion','stats','sync','community','hero-history','hero-qa','preload','app'].map(name=>'src/js/'+name+'.js')]);
+  assert.deepEqual(files,['src/css/style.css','src/css/previews.css',...['deck','hero-profiles','game','motion','stats','sync','community','hero-history','hero-qa','preload','app'].map(name=>'src/js/'+name+'.js')]);
   assert.match(html,/name="rules-version" content="[a-f0-9]{12}"/);
   assert.equal(versionAssets(html),html,'请运行 node scripts/versions.js 更新首页资源版本');
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
@@ -99,6 +99,26 @@ test('同名立绘替换后按图片内容更新缓存，不改变对局规则�
   assert.equal(versionAssets(html.replace(hash,'old-portrait')),html);
 });
 
+test('卡片预览图与当前原画同步，首页和图鉴起始形态有内嵌小图',()=>{
+  const root=path.join(__dirname,'..');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const versions=JSON.parse(html.match(/id="portrait-versions">([^<]+)/)[1]);
+  const css=fs.readFileSync(path.join(root,'src/css/previews.css'),'utf8');
+  const {portraitFor,previewPacks}=require('../src/js/hero-profiles');
+  const heroes=require('../src/js/game').generals.concat(previewPacks.flatMap(pack=>pack.heroes));
+  const primary=new Set(heroes.filter(h=>h.portrait).map(h=>path.basename(portraitFor(h))));
+  for (const [file,version] of Object.entries(versions)) {
+    const name=path.parse(file).name+'.webp';
+    const preview=fs.readFileSync(path.join(root,'assets/previews',name));
+    assert.equal(preview.toString('ascii',8,12),'WEBP',file);
+    const kind=primary.has(file) ? 'base' : 'form';
+    assert.ok(css.includes(`/* ${file} ${version} ${kind} */`),file);
+    assert.equal(css.includes(`assets/previews/${name}?v=${version}`),primary.has(file),file);
+  }
+  const voyage=html.match(/src="assets\/voyage\.webp\?v=([a-f0-9]+)"/)[1];
+  assert.ok(css.includes(`/* voyage ${voyage} */`));
+});
+
 test('离线打包从首页和样式文件所在目录加载脚本、图片和字体', t => {
   const cwd = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'offline-'));
   t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
@@ -110,7 +130,8 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.doesNotMatch(html,/assets\/icons\/|rel="manifest"/);
   assert.match(html,/<link rel="icon"[^>]+href="data:image\/png;base64,/);
   assert.equal(html.split('<script>').length-1,11);
-  assert.ok(html.includes('url("data:image/webp;base64,'));
+  assert.ok(html.includes('src="data:image/webp;base64,'));
+  assert.doesNotMatch(html,/src="assets\/voyage|src\/css\/previews\.css/);
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 

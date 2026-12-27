@@ -34,6 +34,7 @@ git diff --check
 | --- | --- |
 | [src/data/generals.json](../src/data/generals.json) | 游戏中可选的角色进入 `active`，改名或移除的旧名保留在 `retired`，供后台核对历史战绩。 |
 | [src/js/hero-qa.js](../src/js/hero-qa.js) | [问答脚本](../scripts/hero-qa.js)读取扩展包文档中的问答，按角色和技能分组。 |
+| [卡片预览图](../assets/previews/)和[首屏样式](../src/css/previews.css) | [预览图脚本](../scripts/previews.js)从原画生成 360 × 480 的 WebP。首页背景和图鉴默认立绘还会生成内嵌小图，下载期间先显示小图。点放大和离线版均使用原画。 |
 | [index.html](../index.html) 中的版本信息 | 脚本、样式和角色立绘各自按内容更新缓存版本。战绩筛选使用的规则版本取决于 `game.js`、`deck.js` 及可选角色中的霸王色名单。 |
 
 ## 维护角色资料
@@ -43,7 +44,7 @@ git diff --check
 - **新增预告**　在 [hero-profiles.js](../src/js/hero-profiles.js) 的 `previewPacks` 中填写资料，在[角色图鉴](generals/README.md#扩展包)和对应扩展包中标明「即将推出」。预告角色不进入对局名单。
 - **开放选用**　在 [game.js](../src/js/game.js) 中实现角色和技能，移除对应预告，补齐测试、图鉴索引和扩展包文档。检查入口页中的名单与开放状态。改名时同步检查 [stats.js](../src/js/stats.js) 中的旧名合并规则和[后台名单](community.md#改名与预告)。
 - **调整技能或属性**　同步修改扩展包中的原文、相关问答和测试。按[项目约定](../AGENTS.md#角色调整记录)在 [hero-history.js](../src/js/hero-history.js) 中记录调整，按北京时间合并同一角色当天的改动。
-- **更换立绘**　更新 [assets/generals](../assets/generals/) 下的图片。若文件名变化，还需更新角色配置和文档中的插画链接。即使同名替换也要运行版本脚本。
+- **更换立绘**　更新 [assets/generals](../assets/generals/) 下的图片。若文件名变化，还需更新角色配置和文档中的插画链接。即使同名替换也要运行版本脚本。新增或更换图片以及补齐缺失的预览图时需要 ImageMagick 7 的 `magick` 命令。预览图已随仓库提供，日常运行游戏和打包离线版无需安装 ImageMagick。
 
 ### 扩展包与问答格式
 
