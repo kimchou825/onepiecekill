@@ -1,0 +1,67 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {generals}=require('../src/js/game');
+const {previewPacks,matchesLibraryProfile}=require('../src/js/hero-profiles');
+
+const library=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
+const names=filters=>library.filter(h=>matchesLibraryProfile(h,filters)).map(h=>h.name).sort();
+
+test('图鉴筛选项省略或留空时保留所有可选和预告角色',()=>{
+  const all=library.map(h=>h.name).sort();
+  assert.deepEqual(names(),all);
+  assert.deepEqual(names({}),all);
+  assert.deepEqual(names({gender:'',hp:'',form:''}),all);
+});
+
+test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别分开',()=>{
+  const examples={男:'托尼·托尼·乔巴',女:'乌塔',人妖:'安普里奥·伊万科夫',无性别:'托特姆吉卡',unknown:'拉斐特'};
+  for (const gender of Object.keys(examples)) {
+    const selected=names({gender});
+    for (const [expected,name] of Object.entries(examples)) assert.equal(selected.includes(name),gender===expected,name);
+  }
+});
+
+test('初始体力与体力上限分开筛选，护甲不计入体力，预告未标体力可单独查找',()=>{
+  for (const [name,max] of [['布鲁克','4'],['布鲁克【灵魂之王】','4'],['蒙奇·D·路飞【五档】','5']]) {
+    const hero=library.find(h=>h.name===name);
+    assert.ok(matchesLibraryProfile(hero,{hp:'3'}),name);
+    assert.ok(matchesLibraryProfile(hero,{hp:'max:'+max}),name);
+    assert.ok(!matchesLibraryProfile(hero,{hp:max}),name);
+    assert.ok(!matchesLibraryProfile(hero,{hp:'max:3'}),name);
+  }
+  assert.ok(names({hp:'3'}).includes('战国'));
+  assert.ok(names({hp:'max:3'}).includes('战国'));
+  assert.deepEqual(names({hp:'unknown'}),library.filter(h=>h.baseHp==null).map(h=>h.name).sort());
+});
+
+test('多形态只有乔巴、伊万科夫和五名月狮，拥有衍生角色仍属单形态',()=>{
+  const multi=['托尼·托尼·乔巴','安普里奥·伊万科夫','加洛特【月狮】','贝克慕斯【月狮】',
+    '贝波【月狮】','犬岚【月狮】','猫蝮蛇【月狮】'];
+  assert.deepEqual(names({form:'multi'}),multi.sort());
+  const single=names({form:'single'});
+  assert.ok(single.includes('月光·莫利亚') && single.includes('卡文迪许'));
+  assert.deepEqual(single,library.map(h=>h.name).filter(name=>!multi.includes(name)).sort());
+});
+
+test('性别、体力和形态可与原筛选项组合，须同时满足全部条件',()=>{
+  assert.deepEqual(names({gender:'女',hp:'4',form:'multi'}),['加洛特【月狮】']);
+  const filters={gender:'男',hp:'max:4',form:'multi'};
+  assert.deepEqual(names(filters),['犬岚【月狮】','猫蝮蛇【月狮】']);
+  assert.deepEqual(names({...filters,haki:'霸'}),[]);
+  assert.ok(names({gender:'unknown',hp:'4',form:'single'}).includes('巴伦大男爵&莉莉康乃馨'));
+  assert.deepEqual(names({gender:'无性别',hp:'unknown'}),[]);
+});
+
+test('组合筛选保留多能力、标签和霸气原有匹配规则',()=>{
+  const filters={faction:'贼',tag:'狂欢岛',form:'single',haki:'none'};
+  for (const ability of ['射','特']) {
+    assert.deepEqual(names({...filters,ability}),['巴伦大男爵&莉莉康乃馨']);
+  }
+  assert.deepEqual(names({...filters,ability:'知'}),[]);
+  assert.deepEqual(names({...filters,haki:'any'}),[]);
+  const luffy='蒙奇·D·路飞【五档】';
+  for (const haki of ['见','武','霸','见武霸','any']) {
+    assert.ok(names({gender:'男',hp:'max:5',haki}).includes(luffy));
+  }
+});

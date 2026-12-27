@@ -2,7 +2,7 @@
 
 (() => {
   const { Game, bot, virtualCopy, replyIsUse, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
-  const {haki,previewPacks,derivedHeroes,portraitFor,portraitForms,sulongBase} = HeroProfiles;
+  const {haki,previewPacks,derivedHeroes,portraitFor,sulongBase,formsFor,initialHpFor,matchesLibraryProfile} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   function portraitSrc(hero) {
@@ -1017,7 +1017,7 @@
   // Changing a selection must never mutate or restart the running match.
   let selectedHero, selectedRole;
   function heroLife(h, captain=false) {
-    const hp = h.initialHp ?? h.baseHp;
+    const hp = initialHpFor(h);
     const label = `初始体力 ${hp} 点，体力上限 ${h.baseHp} 点`+(captain ? '，船长各增加 1 点' : '')+armorLabel(h.initialArmor);
     const jade = icon('vitality');
     const missing = hp<h.baseHp ? `<span class="unfilled">${jade.repeat(h.baseHp-hp)}</span>` : '';
@@ -2563,13 +2563,18 @@
   const libraryHeroes = new Map(libraryPacks.flatMap(p=>p.heroes.map(h=>[h.name,h])));
 
   function showLibrary() {
-    const tags = [...new Set([...libraryHeroes.values()].flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+    const heroes = [...libraryHeroes.values()];
+    const tags = [...new Set(heroes.flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     const selector = (id,label,options)=>`
       <label class="shelf-filter">
-        <select id="${id}-filter" aria-label="${label}"><option value="">全部${label}</option>${options}</select>
+        <select id="${id}-filter" name="${id}" aria-label="${label}"><option value="">全部${label}</option>${options}</select>
         <span aria-hidden="true">${label}${icon('chevron')}</span>
       </label>`;
     const options = values=>values.map(value=>`<option>${value}</option>`).join('');
+    const hpOptions = (label,getHp,prefix='')=>{
+      const values = [...new Set(heroes.map(getHp).filter(Number.isFinite))].sort((a,b)=>a-b);
+      return `<optgroup label="${label}">${values.map(n=>`<option value="${prefix}${n}">${n} 点</option>`).join('')}</optgroup>`;
+    };
     archive.innerHTML = `<div class="shelf-tools">
       <div class="shelf-search">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -2582,6 +2587,12 @@
         ${Object.entries(hakiTypes).map(([mark,type])=>`<option value="${mark}">${type.name}</option>`).join('')}
         <option value="见武霸">三色齐全</option>
         <option value="any">已标霸气</option><option value="none">未标霸气</option>`)}
+      ${selector('gender','性别',options(Object.keys(genderSymbols))+'<option value="unknown">未标性别</option>')}
+      ${selector('hp','体力',`
+        ${hpOptions('初始体力',initialHpFor)}
+        ${hpOptions('体力上限',h=>h.baseHp,'max:')}
+        <option value="unknown">未标体力</option>`)}
+      ${selector('form','形态','<option value="multi">多形态</option><option value="single">单形态</option>')}
       </div>
       <div class="active-filters"></div>
       <button id="open-changes">${icon('history')}角色调整记录
@@ -2597,8 +2608,7 @@
         <div class="hero-picker pack-preview"></div>
         <p id="no-heroes" hidden>未找到匹配的角色，请调整关键词或筛选条件。</p>
       </div>`;
-    const search = $('hero-search'), camp = $('faction-filter'), ability = $('ability-filter');
-    const tag = $('tag-filter'), power = $('haki-filter'), filters = [camp,ability,tag,power];
+    const search = $('hero-search'), filters = [...archive.querySelectorAll('.shelf-filter select')];
     const groups = $('hero-packs'), results = $('hero-results');
     const activeFilters = archive.querySelector('.active-filters');
     const clearButtons = filters.map(select=>{
@@ -2619,34 +2629,31 @@
       const marks = haki[h.name] || '';
       const powers = [...marks].map(mark=>hakiTypes[mark].name+'霸气');
       const keywords = [h.name,h.alias,h.pack,h.ability,status,...powers,...(h.keywords || []),...h.skills,...(h.derived || []),...h.tags];
-      return {button,grid:button.parentElement,h,marks,text:keywords.join(' ').toLowerCase()};
+      return {button,grid:button.parentElement,h,text:keywords.join(' ').toLowerCase()};
     });
-    const matchesHaki = marks=>{
-      if (power.value==='any') return !!marks;
-      if (power.value==='none') return !marks;
-      return !power.value || marks.includes(power.value);
-    };
     const filter = ()=>{
       const query = search.value.trim().toLowerCase();
+      const criteria = {};
       filters.forEach((select,i)=>{
         const button = clearButtons[i];
         button.hidden = !select.value;
         select.parentElement.classList.toggle('selected',!!select.value);
         if (!button.hidden) {
-          const value = select.selectedOptions[0].text;
+          criteria[select.name] = select.value;
+          const option = select.selectedOptions[0];
+          const group = option.closest('optgroup');
+          const value = group ? group.label+' '+option.text : option.text;
           button.textContent = value;
           button.setAttribute('aria-label','清除'+select.getAttribute('aria-label')+'筛选「'+value+'」');
         }
       });
-      groups.hidden = !!query || filters.some(select=>select.value);
+      groups.hidden = !!query || Object.keys(criteria).length>0;
       results.hidden = !groups.hidden;
       if (results.hidden) {
         for (const {grid,button} of cards) grid.append(button);
         return;
       }
-      const matches = cards.filter(({h,marks,text})=>text.includes(query) && matchesHaki(marks) &&
-        (!camp.value || h.faction===camp.value) && (!tag.value || h.tags.includes(tag.value)) &&
-        (!ability.value || h.ability?.split('/').includes(ability.value)));
+      const matches = cards.filter(({h,text})=>text.includes(query) && matchesLibraryProfile(h,criteria));
       results.querySelector('.hero-picker').replaceChildren(...matches.map(c=>c.button));
       results.querySelector('[role="status"]').textContent = `共 ${matches.length} 名角色`;
       $('no-heroes').hidden = matches.length>0;
@@ -2823,9 +2830,9 @@
       row('hero-questions','book','Q&A',count+' 问')+
       row('hero-rates','chart','胜率','综合与各身份');
     const launch=`<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`;
-    const sulong=!!sulongBase[h.name];
-    if (sulong || portraitForms[h.name]) {
-      const forms=sulong ? ['常态','月狮'] : Object.keys(portraitForms[h.name]);
+    const forms=formsFor(h.name);
+    if (forms.length>1) {
+      const sulong=!!sulongBase[h.name];
       const protection=sulong && h.skills.includes('护主');
       const transformed=sulong && {...h,
         skills:h.skills.filter(s=>s!=='月狮').concat(h.derived),
@@ -3177,8 +3184,8 @@
     if (btn?.dataset.preview) {
       const h = libraryHeroes.get(btn.dataset.preview);
       if (derivedHeroes[h.name]) return showHeroStack(h,derivedHeroes[h.name][0]);
-      if (portraitForms[h.name]) {
-        const forms=Object.keys(portraitForms[h.name]);
+      const forms=formsFor(h.name);
+      if (forms.length>1) {
         const cards=forms.map((form,i)=>formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},
           i,forms.length,'左右滑动切换','<p>暂未开放对局选用。</p>'));
         return showCardStack(h.name+' · 形态',cards);

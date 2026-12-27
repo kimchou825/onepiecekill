@@ -62,7 +62,7 @@
 
 [幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)
 
-在「角色图鉴」中可以按角色名、技能或标签搜索，还可同时筛选势力、能力、标签和霸气。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
+在「角色图鉴」中可以按角色名、技能或标签搜索，还可按势力、能力、标签、霸气、性别、体力和形态组合筛选。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 
 **梯度榜和我的胜率为什么不同？** 梯度榜来自[模拟对局](docs/generals/README.md)，「对局数据分析」默认统计本机和已同步的个人战绩。玩家汇总和匿名上传目前暂停。详见[计分规则与数据说明](docs/stats.md)。
 

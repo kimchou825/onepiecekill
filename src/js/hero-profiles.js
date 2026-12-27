@@ -109,6 +109,29 @@ const HeroProfiles = (() => {
     '犬岚【月狮】':'assets/generals/inuarashi.jpg',
     '猫蝮蛇【月狮】':'assets/generals/nekomamushi.jpg'
   };
+  // 图鉴只统计角色自身的形态，单独翻牌查看的衍生角色不算在内。
+  const formsFor = name => sulongBase[name] ? ['常态','月狮'] : Object.keys(portraitForms[name] || {});
+  const initialHpFor = h => h.initialHp ?? h.baseHp;
+
+  function matchesHaki(marks,power) {
+    if (power==='any') return !!marks;
+    if (power==='none') return !marks;
+    return !power || marks.includes(power);
+  }
+
+  function matchesLibraryProfile(h,{faction,ability,tag,haki:power,gender,hp,form}={}) {
+    if (faction && h.faction!==faction) return false;
+    if (ability && !h.ability?.split('/').includes(ability)) return false;
+    if (tag && !h.tags.includes(tag)) return false;
+    if (!matchesHaki(haki[h.name] || '',power)) return false;
+    if (gender && gender!==(h.gender || 'unknown')) return false;
+    if (hp?.startsWith('max:')) {
+      if (h.baseHp!==Number(hp.slice(4))) return false;
+    } else if (hp && hp!==String(initialHpFor(h) ?? 'unknown')) return false;
+    if (form && form!==(formsFor(h.name).length>1 ? 'multi' : 'single')) return false;
+    return true;
+  }
+
   function portraitFor({name,portrait,form,rumble,skills,darkWaterSkills,tankSkills}) {
     if (sulongBase[name]) {
       // 图鉴指定形态。对局里临时封技不改变外形，失去月神后恢复常态。
@@ -148,7 +171,8 @@ const HeroProfiles = (() => {
   }
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor};
+  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
+    formsFor,initialHpFor,matchesLibraryProfile};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;
