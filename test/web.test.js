@@ -254,7 +254,7 @@ test('噩梦降临预告区分托特姆吉卡的魔王标签与乌塔的人类�
   const uta=heroes.find(h=>h.name==='乌塔');
   assert.deepEqual([demon.alias,demon.faction,demon.baseHp,demon.ability],['禁断之歌','民',1,'特']);
   assert.deepEqual(demon.tags,['FILM','艾蕾吉亚王国','魔王']);
-  assert.deepEqual([uta.alias,uta.faction,uta.baseHp,uta.gender],['红发歌姬','民',4,'女']);
+  assert.deepEqual([uta.alias,uta.faction,uta.baseHp,uta.gender,uta.ability],['红发歌姬','民',4,'女','特']);
   assert.deepEqual(uta.tags,['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类']);
   for (const {name} of [demon,uta]) {
     assert.equal(haki[name],'');

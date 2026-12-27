@@ -60,7 +60,7 @@ const HeroProfiles = (() => {
       {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish']},
       {name:'托特姆吉卡', alias:'禁断之歌', faction:'民', baseHp:1, ability:'特',
         tags:['FILM','艾蕾吉亚王国','魔王'], keywords:['Tot Musica']},
-      {name:'乌塔', alias:'红发歌姬', faction:'民', baseHp:4, gender:'女',
+      {name:'乌塔', alias:'红发歌姬', faction:'民', baseHp:4, gender:'女', ability:'特',
         tags:['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类'], keywords:['Uta']},
       {name:'拉斐特', tags:[]},
       {name:'赞高', tags:[]}
