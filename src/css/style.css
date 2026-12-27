@@ -1636,11 +1636,13 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   border:1px solid #dec08d; border-radius:50%; padding:4px;
 }
 .hero-title { gap:14px; }
+/* 翻牌时弹窗会为后排卡片留出空间，立绘尺寸只随屏幕变化。 */
 .zoom-art,.portrait-slot {
-  flex:none; width:24%; aspect-ratio:3/4; display:block;
+  flex:none; width:min(27vw,30dvh,140px); aspect-ratio:3/4; display:block;
   border-radius:5px; border:2px solid #57391d; outline:1px solid #f3da95;
   box-shadow:0 2px 6px #4f33154d; position:relative; overflow:hidden;
 }
+#brief .zoom-art { width:24%; }
 .zoom-art { cursor:zoom-in; }
 .portrait-slot { container-type:inline-size; background:#b18b591a; }
 .hero-art { display:block; width:100%; height:100%; object-fit:cover; }
@@ -1683,7 +1685,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .hero-meta .hero-life { margin-left:auto; font-size:18px; }
 @media (max-height:560px), (max-width:430px) {
   .hero-title { gap:10px; }
-  .zoom-art,.portrait-slot { width:min(24%,68px); }
+  #brief .zoom-art { width:min(24%,68px); }
   .hero-meta { font-size:14px; margin-top:6px; gap:5px; }
   .hero-title i { padding:4px; font-size:14px; }
   .hero-meta .hero-life { font-size:15px; }
@@ -2636,7 +2638,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .form-card:not(.preview-detail) { height:min(712px,100dvh - 56px); }
 .form-card .hero-title { gap:5%; align-items:center; }
 #content .form-card .hero-title b { font-size:clamp(16px,4.2vw,22px); }
-.form-card .zoom-art { width:41%; }
 .form-card .hero-heading { padding-top:14px; }
 .form-card .hero-meta .hero-life { margin-left:0; }
 .form-card [data-close-stack] {
@@ -2656,7 +2657,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .form-position span { color:var(--faded); font:600 13px Georgia,serif; }
 .form-card .hero-launch button { width:min(100%,200px); }
 @media (max-width:450px), (max-height:560px) {
-  .form-card .zoom-art { width:min(37%,35dvh); }
   .form-card .hero-title { gap:10px; }
   .form-card .hero-heading { padding-top:18px; }
   .form-nav { margin-top:8px; }
@@ -2669,7 +2669,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   .hero-stack:not(.swiping) .stack-card[data-front=false] :is(.stack-text,.stack-edge) { transition-delay:.15s; }
 }
 @media (max-height:420px) {
-  .form-card.preview-detail .zoom-art { width:30dvh; }
   .stack-card { padding-block:8px; }
   .form-card .hero-heading { padding-top:0; }
   .form-card .hero-name { padding-right:22px; }
