@@ -2575,6 +2575,34 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 #panel:has(.preview-detail) { width:min(92vw,480px); }
 .modal-head:has(+ #content .preview-detail) h2 { font-size:clamp(16px,5vw,21px); letter-spacing:.03em; }
 #content .preview-detail p { border-top:1px solid var(--rule); padding-top:12px; margin:0; font-size:14px; }
+.hero-pager {
+  position:fixed; z-index:4; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:min(96vw,700px); display:flex; justify-content:space-between; pointer-events:none;
+}
+.hero-pager button {
+  display:flex; align-items:center; justify-content:center; pointer-events:auto;
+  width:48px; height:48px; border-radius:50%; border:1px solid var(--gold);
+  color:var(--gold); background:var(--grain),#102f2b; background-blend-mode:soft-light;
+  box-shadow:0 0 0 3px #10201e,0 0 0 4px #a5895880,0 4px 16px #0008;
+}
+.hero-pager button:hover { background-color:#1b4841; color:var(--ivory); }
+.hero-pager svg { width:26px; height:26px; stroke-width:2; }
+.hero-pager button:first-child svg { transform:rotate(180deg); }
+.hero-pager span { display:none; }
+@media (max-width:695px) {
+  #panel:has(.hero-pager) {
+    --pager-space:calc(70px + env(safe-area-inset-bottom));
+    bottom:var(--pager-space); max-height:calc(100dvh - var(--pager-space) - 32px);
+  }
+  #panel:has(.hero-pager) .stack-card { max-height:calc(100dvh - var(--pager-space) - 56px); }
+  .hero-pager {
+    top:auto; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    width:min(88vw,360px);
+  }
+  .hero-pager button { width:46%; height:44px; border-radius:6px; gap:5px; }
+  .hero-pager span { display:block; font-weight:600; }
+  .hero-pager svg { width:20px; height:20px; }
+}
 /* Keep the native dialog for focus, Escape and backdrop dismissal. Only the cards are visible. */
 #panel:has(.hero-stack) {
   left:-36px; width:min(480px,100vw - 72px); max-height:none; overflow:visible;

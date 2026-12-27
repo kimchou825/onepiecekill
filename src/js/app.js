@@ -2456,7 +2456,7 @@
     for (const button of tabs.children) button.onclick = ()=>render(button.dataset.rank);
     list.onclick = e=>{
       const button = e.target.closest('[data-hero]');
-      if (button) showHero(generals.find(h=>h.name===button.dataset.hero));
+      if (button) browseHeroes(button,list);
     };
     tierView.showModal();
     render('all');
@@ -2715,7 +2715,7 @@
     const stack=panel.querySelector('.hero-stack');
     const cards=[...stack.children];
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
-    let front=cards[0], back=cards[1], drag;
+    let front=cards[0], back=cards[1], drag, turned=false;
     // 各形态共用一份完整角色资料，翻牌时保留展开状态和按钮事件。
     const details=document.createElement('div');
     details.innerHTML=shared;
@@ -2763,11 +2763,14 @@
       };
     }
     stack.onclick=e=>{
+      // 触屏翻牌后补发的点击可能命中移到指下的关闭或放大按钮。
+      if (turned && e.detail) return e.stopPropagation();
       const btn=e.target.closest('button');
       if (btn?.dataset.turn && !drag) slide(Number(btn.dataset.turn));
       if (btn?.hasAttribute('data-close-stack')) close();
     };
     stack.onpointerdown=e=>{
+      turned=false;
       if (!e.isPrimary || e.button!==0 || e.target.closest('button:not(.zoom-art),summary')) return;
       finishSlide();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,edge:back.contains(e.target)};
@@ -2788,7 +2791,8 @@
       if (drag?.id!==e.pointerId) return;
       const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
       const swipe=Math.abs(dx)>Math.max(28,Math.abs(dy),front.offsetWidth*.12);
-      if (swipe || (drag.edge && Math.hypot(dx,dy)<8)) slide(swipe ? Math.sign(dx) : -1);
+      turned=swipe || (drag.edge && Math.hypot(dx,dy)<8);
+      if (turned) slide(swipe ? Math.sign(dx) : -1);
       else { front.style.transform=''; prepare(1); }
       drag=null;
     };
@@ -2806,19 +2810,62 @@
     stack.focus({preventScroll:true});
   }
 
-  function formCard(h,i,total,source,copy) {
+  function formCard(h,copy,i,total,source) {
     const {form}=h;
-    const formNav=`<div class="form-nav">
+    const formNav=source ? `<div class="form-nav">
       <button data-turn="1" aria-label="上一形态">${icon('chevron')}</button>
       <strong>${form}</strong>
       <button data-turn="-1" aria-label="下一形态">${icon('chevron')}</button>
-    </div><div class="form-position">${source}<span>${i+1} / ${total}</span></div>`;
+    </div><div class="form-position">${source}<span>${i+1} / ${total}</span></div>` : '';
     return {label:form,style:'form-card '+(h.preview ? 'preview-detail ' : '')+faction[h.faction],body:
       `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+
       heroHeader(h,true,{formNav})+copy};
   }
 
+  function browseHeroes(button,list) {
+    // 以打开详情时可见的列表为准，保留筛选、折叠和排行顺序。
+    const buttons=[...list.querySelectorAll('button[data-hero],button[data-preview]')]
+      .filter(b=>!b.closest('[hidden],details:not([open])'));
+    const heroes=buttons.map(b=>libraryHeroes.get(b.dataset.hero || b.dataset.preview));
+    let index=buttons.indexOf(button);
+    const pager=document.createElement('div');
+    pager.className='hero-pager';
+    pager.innerHTML=`
+      <button aria-label="上一个角色">${icon('chevron')}<span>上一个角色</span></button>
+      <button aria-label="下一个角色"><span>下一个角色</span>${icon('chevron')}</button>`;
+    const [prev,next]=pager.children;
+    const adjacent=step=>(index+step+heroes.length)%heroes.length;
+    function show(step) {
+      index=adjacent(step);
+      showHero(heroes[index]);
+      if (heroes.length<2) return;
+      prev.title=heroes[adjacent(-1)].name;
+      next.title=heroes[adjacent(1)].name;
+      $('content').append(pager);
+      if (step) (step<0 ? prev : next).focus({preventScroll:true});
+    }
+    prev.onclick=()=>show(-1);
+    next.onclick=()=>show(1);
+    show(0);
+  }
+
+  function showPreview(h) {
+    if (derivedHeroes[h.name]) return showHeroStack(h,derivedHeroes[h.name][0]);
+    const forms=formsFor(h.name);
+    if (forms.length>1) {
+      const cards=forms.map(form=>
+        formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},'<p>暂未开放对局选用。</p>'));
+      return showCardStack(h.name+' · 形态',cards);
+    }
+    modal(h.pack+' · 即将推出',`
+      <section class="preview-detail">
+        ${heroHeader(h,true)}
+        <p>${h.portrait ? '' : '立绘暂无，'}暂未开放对局选用。</p>
+      </section>`);
+  }
+
   function showHero(h) {
+    if (h.preview) return showPreview(h);
     const changes = HeroHistory.select(h.name);
     const count = Object.values(HeroQA[h.name]).flat().length;
     const row = (id,symbol,label,hint)=>`
@@ -2845,7 +2892,7 @@
         const copy=sulong
           ? skillSheet(form==='常态' ? h : transformed,true)
           : `<section class="skill-copy">${skillText(form)}</section>`;
-        return formCard({...h,form,tags},i,forms.length,source,copy);
+        return formCard({...h,form,tags},copy,i,forms.length,source);
       });
       const allSkills=sulong ? '' : `<details class="derived-skills"><summary>全部技能</summary>${skillSheet(h)}</details>`;
       showCardStack(h.name+' · 形态',cards,allSkills+info+launch);
@@ -3181,22 +3228,7 @@
   $('home-rules').onclick = ()=>showRules();
   archive.onclick = e=>{
     const btn = e.target.closest('button');
-    if (btn?.dataset.preview) {
-      const h = libraryHeroes.get(btn.dataset.preview);
-      if (derivedHeroes[h.name]) return showHeroStack(h,derivedHeroes[h.name][0]);
-      const forms=formsFor(h.name);
-      if (forms.length>1) {
-        const cards=forms.map((form,i)=>formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},
-          i,forms.length,'左右滑动切换','<p>暂未开放对局选用。</p>'));
-        return showCardStack(h.name+' · 形态',cards);
-      }
-      modal(h.pack+' · 即将推出',`
-        <section class="preview-detail">
-          ${heroHeader(h,true)}
-          <p>${h.portrait ? '' : '立绘暂无，'}暂未开放对局选用。</p>
-        </section>`);
-    }
-    if (btn?.dataset.hero) showHero(generals.find(h=>h.name===btn.dataset.hero));
+    if (btn?.dataset.preview || btn?.dataset.hero) return browseHeroes(btn,archive);
     if (btn?.hasAttribute('data-play')) playFromLobby();
   };
   renderAudio();
