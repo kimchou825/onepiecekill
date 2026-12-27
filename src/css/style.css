@@ -1428,9 +1428,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .form-burst.skill-cut .form-medallion::before { display:none; }
 .skill-cut .form-medallion :is(.heart,.scan,.star,.whorl,circle) { transform-origin:50% 50%; }
 .form-burst.room .form-medallion { background:radial-gradient(circle at 40% 37%,#059ace,#062863 56%,#3de8ff 73%); }
-.room .scan,.door .star,.vortex .form-medallion circle { filter:drop-shadow(0 0 5px currentColor); }
-.form-burst.door .form-medallion { background:radial-gradient(circle,#fff2bf,#38e09d 23%,#06433e 55%,#0b252b 60%); }
-.door .form-medallion .hatch { transform-origin:12% 50%; }
+.room .scan,.vortex .form-medallion circle { filter:drop-shadow(0 0 5px currentColor); }
+.form-burst.door .form-medallion { background:radial-gradient(circle,#65f8c3,#16766d 59%,#0b252b 76%); }
 .form-burst.vortex .form-medallion { background:radial-gradient(circle,#190921 21%,#8b51df 30%,#2d125a 44%,#0c081f 68%); }
 .vortex .form-spark { width:2.5%; clip-path:polygon(0 52%,95% 12%,55% 85%,31% 100%); }
 .form-burst.pyre .form-medallion { background:radial-gradient(ellipse at bottom,#ffae17,#a72012 45%,#490f20 75%); }
@@ -1470,21 +1469,39 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   filter:drop-shadow(0 2px 3px #001b1bbd);
 }
 .seat-prop svg { display:block; width:100%; height:100%; stroke:none; overflow:visible; }
-.forecast-mark svg { stroke:#f6d989; }
-.gold-guard svg { stroke:#ffeba1; }
-.verdict svg { stroke:currentColor; }
-.forecast-mark .needle,.gold-guard .chime { transform-origin:center; }
+.outcome.status.legend {
+  --silk:#15514c; --shade:#04222b;
+  line-height:1.42; color:#fff6d9; letter-spacing:0;
+  text-shadow:0 1px 2px #100b05,0 0 5px #241508;
+  -webkit-text-stroke:0;
+  filter:drop-shadow(0 2px 2px #001219bf);
+}
+.outcome.status.legend.failed { --silk:#9f2922; --shade:#440f22; }
+.legend::before,.legend::after {
+  content:''; position:absolute; inset:0; z-index:-1;
+  background:var(--bronze); clip-path:polygon(0 50%,7% 0,93% 0,100% 50%,93% 100%,7% 100%);
+}
+.legend::after {
+  inset:1.5px 2px;
+  background:var(--grain),linear-gradient(90deg,var(--shade),var(--silk) 48%,var(--shade));
+}
+#effects .glint { filter:drop-shadow(0 0 3px #ffe27a); }
+.gold-guard,.forecast-mark,.verdict { background:radial-gradient(circle,#ffbf4499 26%,transparent 69%); }
+.forecast-mark .needle,.verdict .bezel,.gold-guard :is(.wings,.chime) { transform-origin:center; }
 .gold-guard .bell { transform-origin:50% 28%; }
-.verdict.fulfilled { color:#ffde75; }
-.verdict.broken { color:#ffab8d; }
-.gold-guard,.forecast-mark { background:radial-gradient(circle,#ffba3961,transparent 66%); }
+.verdict :is(.sun,.temple) { transform-origin:50% 66%; }
+.verdict.broken { background:radial-gradient(circle,#ff5527bd 24%,transparent 69%); }
+.verdict .fissure { filter:drop-shadow(0 0 4px #ff4713); }
 .passing-card.gift-flight { filter:drop-shadow(0 0 4px #ffe37c); }
 .door-shut { background:radial-gradient(circle,#56e8b07a,transparent 69%); }
-.tavern { background:radial-gradient(circle,#ffb23988,transparent 68%); }
-.door-shut :is(.portal,.shock),.tavern :is(.black-card,.glass) { transform-origin:center; }
-.door-shut .hatch { transform-origin:15% 50%; }
-.door-shut .seam { filter:drop-shadow(0 0 4px #52ffbe); }
-.tavern .surface,.tavern .splash { transform-origin:50% 46%; }
+.tavern { background:radial-gradient(circle at 50% 56%,#ffaf29a8,transparent 65%); }
+.tavern :is(.black-card,.glass) { transform-origin:center; }
+.tavern .splash { transform-origin:50% 47%; }
+:is(.form-burst.door,.door-shut) .hatch { transform-origin:24% 50%; }
+:is(.form-burst.door,.door-shut) .shock { transform-origin:center; }
+:is(.form-burst.door,.door-shut) .rift { transform-origin:50% 56%; }
+:is(.form-burst.door,.door-shut) :is(.seam,.rift) { filter:drop-shadow(0 0 4px #52ffbe); }
+#effects .hatch .knocker { transform-origin:50% 54%; }
 .serpent-cut {
   aspect-ratio:3/2; transform-origin:50% 85%;
   background:radial-gradient(ellipse at 50% 66%,#8b3fa5bf,transparent 66%);

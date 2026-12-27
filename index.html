@@ -14,11 +14,27 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=96605199a86b">
+  <link rel="stylesheet" href="src/css/style.css?v=533ae374922b">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
     <defs>
+      <!-- 技能插画共用的金属、珐琅和闪光。 -->
+      <linearGradient id="fx-gold" x2=".18" y2="1">
+        <stop stop-color="#fffed0"/><stop offset=".27" stop-color="#ffce61"/>
+        <stop offset=".46" stop-color="#bd5f1a"/><stop offset=".53" stop-color="#ffdb77"/>
+        <stop offset=".75" stop-color="#fff5b1"/><stop offset="1" stop-color="#c07729"/>
+      </linearGradient>
+      <linearGradient id="fx-brass">
+        <stop stop-color="#8b3c11"/><stop offset=".18" stop-color="#ffbd3e"/>
+        <stop offset=".34" stop-color="#ffffc4"/><stop offset=".55" stop-color="#ffbe36"/>
+        <stop offset=".82" stop-color="#bb5717"/><stop offset="1" stop-color="#ffde72"/>
+      </linearGradient>
+      <radialGradient id="fx-jade" cx=".4" cy=".3" r=".65">
+        <stop stop-color="#41dbb1"/><stop offset=".46" stop-color="#087a72"/>
+        <stop offset=".9" stop-color="#062c40"/><stop offset="1" stop-color="#031626"/>
+      </radialGradient>
+      <path id="fx-gleam" d="M0 -16Q1 -1 11 0Q1 1 0 16Q-1 1 -11 0Q-1 -1 0 -16Z" fill="#fffedf"/>
       <linearGradient id="chain-steel" x2="0" y2="1">
         <stop stop-color="#f5fbff"/><stop offset=".5" stop-color="#889aaf"/><stop offset="1" stop-color="#dce7ed"/>
       </linearGradient>
@@ -264,7 +280,7 @@
   <script src="src/js/deck.js?v=b74c5f31c5bd"></script>
   <script src="src/js/hero-profiles.js?v=71304abbb000"></script>
   <script src="src/js/game.js?v=3affb3de87ba"></script>
-  <script src="src/js/motion.js?v=88956c213aa1"></script>
+  <script src="src/js/motion.js?v=62168fec8b23"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>

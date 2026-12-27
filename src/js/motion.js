@@ -513,24 +513,7 @@ const TableMotion = (() => {
         {transform:'translateY(-41%) scaleX(.33)'},{transform:'none'},{transform:'translateY(41%) scaleX(.33)'}
       ],590,100);
     },
-    door(disc) {
-      emblem(disc,`
-        <g stroke="#baffc2">
-          <circle cx="100" cy="100" r="90" stroke-dasharray="2 16.85" stroke-width="6"/>
-          <circle cx="100" cy="100" r="78" stroke-width="4"/>
-          <path class="star" fill="#f7ffd1" d="M100 24L109 87L161 63L119 100L166 136L109 114L100 176L91 113L39 137L81 100L34 64L91 86Z"/>
-        </g>
-        <g class="hatch" stroke="#ffe299" stroke-width="4" fill="#115459">
-          <circle cx="100" cy="100" r="77"/><circle cx="100" cy="100" r="64" fill="#0b393d"/>
-          <path d="M64 49V151M100 36V164M136 49V151" opacity=".42"/>
-          <path d="M29 63H81L91 70 81 77H29Z M29 123H81L91 130 81 137H29Z" fill="#dd9937"/>
-          <circle cx="136" cy="100" r="11" fill="#ffb041"/>
-        </g>`);
-      animate(disc.querySelector('.hatch'),[
-        {transform:'scaleX(1)',easing:'ease-in-out'},{transform:'scaleX(.14) skewY(-14deg)'}
-      ],350,145);
-      animate(disc.querySelector('.star'),[{transform:'rotate(-68deg) scale(.2)'},{transform:'rotate(30deg) scale(1.12)'}],400,240);
-    },
+    door(disc) { portalDoor(disc,true); },
     vortex(disc) {
       const streams=Array.from({length:5},(_,i)=>`
         <g transform="rotate(${i*72} 100 100)">
@@ -663,23 +646,37 @@ const TableMotion = (() => {
       {opacity:0,transform:'translateY(-6%)'}],780).onfinish=()=>burst.remove();
   }
 
-  function resultProp(focus,cue) {
-    if (reduced.matches) return false;
-    if (cue.kind==='loss' && focus.name==='黑炭大蛇' && cue.amount>0) serpentCut(focus,cue.amount);
-    else if (cue.label==='大话' && cue.source!=null) forecastMark(focus.id);
-    else if (cue.label==='欺君' && typeof cue.correct==='boolean') forecastVerdict(focus.id,cue.correct);
-    else if (cue.skill==='大话' && cue.label==='护甲 +1') goldGuard(focus.id);
-    else return false;
+  // 减少动态效果时仍保留居中的结算文字。
+  function forecastResult(id,cue) {
+    const verdict=cue.label==='欺君' && typeof cue.correct==='boolean';
+    const effect=verdict ? forecastVerdict : cue.label==='大话' && cue.source!=null ? forecastMark :
+      cue.skill==='大话' && cue.label==='护甲 +1' ? goldGuard : null;
+    if (!effect) return false;
+    if (!reduced.matches) effect(id,cue.correct);
+    const at=point(seat(id),.5,.42);
+    const width=Math.min(160,at.w*1.14,2*Math.min(at.x,layer.clientWidth-at.x)-4);
+    if (!reduced.matches) at.y+=Math.min(at.h*.42,width*.52);
+    const badge=place('outcome status legend',at);
+    badge.style.width=width+'px';
+    badge.style.fontSize=width*(verdict ? .167 : .216)+'px';
+    badge.textContent=verdict ? (cue.correct ? '欺君·应验' : '欺君·落空') : cue.label;
+    badge.classList.toggle('failed',verdict && !cue.correct);
+    if (!reduced.matches) {
+      animate(badge,[{opacity:0,transform:'translateY(24%) scaleX(.6)'},{opacity:1,transform:'none',offset:.19},
+        {opacity:1,offset:.82},{opacity:0,transform:'translateY(-12%)'}],652,104).onfinish=()=>badge.remove();
+    }
     return true;
   }
 
   function result(focus,cue) {
-    const below=resultProp(focus,cue);
-    const at = point(seat(focus.id),below || cue.growth ? .5 : .6,below ? .78 : .37);
+    if (cue.kind==='status' && forecastResult(focus.id,cue)) return;
+    const cut=!reduced.matches && cue.kind==='loss' && focus.name==='黑炭大蛇' && cue.amount>0;
+    if (cut) serpentCut(focus,cue.amount);
+    const at = point(seat(focus.id),cut || cue.growth ? .5 : .6,cut ? .78 : .37);
     const badge = place('outcome '+cue.kind,at);
     if (cue.growth==='guard') badge.classList.add('guard');
-    if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*(below && cue.kind==='status' ? .28 : .34))+'px';
     badge.textContent = cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
+    if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
     if (cue.label==='疲 +1') {
       badge.classList.add('moon-fatigue');
       badge.textContent='疲 '+focus.fatigue+'/3';
@@ -704,143 +701,263 @@ const TableMotion = (() => {
     ],700).onfinish = () => badge.remove();
   }
 
-  // 道具偏向桌内，给边缘座位留出回弹和光晕的空间。
-  function seatProp(id,name,scale=1.35,aspect=1) {
+  // 图文与角色牌共用中线，边缘座位缩小留白，不横移图案。宽幅的八岐仍向桌内展开。
+  function seatProp(id,name,scale=1.3,aspect=1) {
     const at=point(seat(id),.5,.42);
     const w=layer.clientWidth,h=layer.clientHeight;
-    const size=Math.min(w*.9,h*.65*aspect,Math.max(76,Math.min(140,at.w))*scale);
+    const wide=aspect>1;
+    const room=wide ? w*.9 : 2*Math.min(at.x,w-at.x);
+    const size=Math.min(room,h*.65*aspect,Math.min(140,wide ? Math.max(76,at.w) : at.w)*scale);
     const inset=(v,span,extent)=>Math.max(extent*.54,Math.min(v,span-extent*.54));
     const el=place('seat-prop '+name,{
-      x:inset(at.x+at.w*.64*(.5-at.x/w),w,size),y:inset(at.y,h,size/aspect)
+      x:wide ? inset(at.x+at.w*.64*(.5-at.x/w),w,size) : at.x,y:inset(at.y,h,size/aspect)
     });
     el.style.width=size+'px';
     return el;
   }
 
-  // 大话的罗盘只锁定声明目标。每回合分牌和第一次阵亡的结算分别使用盾和印章。
+  // 在金属边缘依次掠过的高光。单独缩放星芒，不移动图案本身。
+  function glints(el,points,delay) {
+    const svg=el.querySelector('svg');
+    svg.insertAdjacentHTML('beforeend',points.map(([x,y,s])=>
+      `<g transform="translate(${x} ${y}) scale(${s})"><use class="glint" href="#fx-gleam"/></g>`).join(''));
+    for (const [i,star] of svg.querySelectorAll('.glint').entries()) {
+      animate(star,[{opacity:0,transform:'scale(.2) rotate(-45deg)'},{opacity:1,transform:'none',offset:.35},
+        {opacity:0,transform:'scale(.25) rotate(40deg)'}],240,delay+i*47);
+    }
+  }
+
+  // 声明时转动罗盘。结算时沿用同一枚外圈，里面换成黄金乡。
+  function compassDial(broken=false) {
+    return `
+      <circle cx="100" cy="100" r="73" fill="#5f290e" stroke="url(#fx-gold)" stroke-width="8"/>
+      <circle cx="100" cy="100" r="66" fill="${broken?'#621527':'url(#fx-jade)'}" stroke="#ffe7a0" stroke-width="2"/>
+      <g class="bezel">
+        <circle cx="100" cy="100" r="60" stroke="#ffe9a4" stroke-width="6" stroke-dasharray="1.3 6.55" stroke-linecap="butt"/>
+        ${[0,90,180,270].map(angle=>`<g transform="rotate(${angle} 100 100)">
+          <path d="M100 7L112 26 100 42 88 26Z" fill="url(#fx-brass)" stroke="#fff1a2"/>
+          <path d="M100 16L105 26 100 33 95 26Z" fill="${broken?'#a81d26':'#076052'}"/>
+        </g>`).join('')}
+      </g>`;
+  }
+
   function forecastMark(id) {
-    const el=seatProp(id,'forecast-mark',1.65);
-    el.innerHTML=`<svg viewBox="0 0 160 160">
-      <circle cx="80" cy="80" r="63" fill="#11363990" stroke-dasharray="62 8 3 8 10 8"/>
-      <circle cx="80" cy="80" r="55" stroke-dasharray="1 6.2" stroke-width="5" stroke-linecap="butt"/>
-      <path d="M80 7V37M80 123V153M6 80H36M124 80H154"/>
+    const el=seatProp(id,'forecast-mark');
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      ${compassDial()}
+      <path fill="#eec978" opacity=".7" d="M59 59L100 86 141 59 114 100 141 141 100 114 59 141 86 100Z"/>
+      <path d="M100 47V153M47 100H153" stroke="#fff1b1" stroke-width="2"/>
       <g class="needle">
-        <path fill="#ffc857" d="M80 15L93 81 80 142 67 81Z"/>
-        <path fill="#cc3c24" d="M80 15V81H67Z M80 142V81H93Z"/>
-        <circle cx="80" cy="81" r="8" fill="#123a43" stroke-width="3"/>
+        <path d="M100 21L114 100 100 178 86 100Z" fill="url(#fx-brass)" stroke="#fff9c4" stroke-width="2"/>
+        <path d="M100 21V100H86Z M100 178V100H114Z" fill="#e24b27"/>
+        <circle cx="100" cy="100" r="13" fill="url(#fx-jade)" stroke="url(#fx-gold)" stroke-width="5"/>
       </g>
     </svg>`;
     animate(el.querySelector('.needle'),[{transform:'rotate(-250deg)'},{transform:'rotate(44deg)',offset:.78},
       {transform:'rotate(31deg)'}],465);
-    animate(el,[{opacity:0,transform:'scale(1.32)'},{opacity:1,transform:'none',offset:.26},
-      {opacity:1,offset:.77},{opacity:0,transform:'scale(.83)'}],750).onfinish=()=>el.remove();
+    animate(el,[{opacity:0,transform:'scale(1.22)'},{opacity:1,transform:'none',offset:.26},
+      {opacity:1,offset:.8},{opacity:0,transform:'scale(.83)'}],760).onfinish=()=>el.remove();
+    glints(el,[[45,51,1],[100,20,.65],[142,59,.95],[174,100,.75]],222);
     pulse(id,'#f4cf73',376);
   }
 
   function forecastVerdict(id,correct) {
     const el=seatProp(id,'verdict '+(correct?'fulfilled':'broken'));
-    el.innerHTML=`<svg viewBox="0 0 160 160">
-      <circle cx="80" cy="80" r="61" stroke-dasharray="2 8" stroke-width="5"/>
-      <circle cx="80" cy="80" r="54" stroke-width="2" fill="${correct?'#155349':'#661f24'}"/>
-      <path fill="currentColor" d="M80 13L85 23 80 32 75 23ZM80 128L85 137 80 147 75 137Z"/>
-      <path class="seal-stroke" d="${correct?'M50 82L71 102 112 56':'M56 55L106 105M104 55L55 104'}"
-        stroke-width="10" pathLength="1" stroke-dasharray="1"/>
+    // 同一座阶梯神庙，应验时从地平线升起，落空时从裂口向两边坍塌。
+    const half=`
+      <path fill="url(#fx-gold)" stroke="#8a471c" d="M100 69H81V88H73V98H64V109H54V121H47V133H100Z"/>
+      <path fill="#9d461a" d="M100 85H82V81H100ZM100 97H74V93H100ZM100 108H65V104H100ZM100 120H55V116H100Z"/>
+      <path d="M100 81H94L79 132H100Z" fill="#fff5a6"/>
+      <path d="M100 84H97L85 132H100Z" fill="#bc6921"/>
+      <path d="M100 96H94M100 105H92M100 115H89M100 125H87" stroke="#ffec99" stroke-width="3"/>
+      <path fill="url(#fx-brass)" d="M100 60H74L81 70H100Z"/>
+      <path d="M100 81H94V72H100Z" fill="#543023"/>
+      <path d="M100 133H48L56 139H100Z" fill="url(#fx-brass)"/>`;
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      ${compassDial(!correct)}
+      <g class="sun" fill="${correct?'#ffe292':'#ff8446'}">
+        ${Array.from({length:13},(_,i)=>`<path transform="rotate(${i*15-90} 100 97)" d="M95 86L100 44 105 86Z"/>`).join('')}
+        <circle cx="100" cy="83" r="29" fill="#fffac9"/>
+      </g>
+      <g class="temple">${half}</g>
+      <g class="temple"><g transform="translate(200 0) scale(-1 1)">${half}</g></g>
+      ${correct ? '<path d="M47 141Q69 160 100 153T153 141Q103 151 76 143T47 141" fill="#8bfbe2"/>' :
+        '<path class="fissure" d="M119 26L88 79 112 84 78 123 100 119 82 168" stroke="#fffbdd" stroke-width="6" pathLength="1" stroke-dasharray="1"/>'}
     </svg>`;
-    animate(el.querySelector('.seal-stroke'),[{strokeDashoffset:1},{strokeDashoffset:0}],215,143);
-    animate(el,[{opacity:0,transform:'rotate(-30deg) scale(1.42)'},{opacity:1,transform:'rotate(-9deg) scale(.91)',offset:.2},
-      {transform:'none',offset:.32},{opacity:1,offset:.8},{opacity:0,transform:'translateY(-9%)'}],750).onfinish=()=>el.remove();
+    animate(el.querySelector('.bezel'),[{transform:'rotate(-48deg)'},{transform:'none'}],269);
+    animate(el.querySelector('.sun'),[{transform:'scale(.1)'},{transform:'scale(1.08)',opacity:1,offset:.48},
+      {transform:'scale(1)',opacity:correct ? .92 : .22}],442,65);
+    for (const [i,side] of el.querySelectorAll('.temple').entries()) {
+      const k=i?1:-1;
+      animate(side,correct ? [{transform:'translateY(25px)',opacity:0},{transform:'translateY(-5px)',opacity:1,offset:.73},
+        {transform:'none'}] : [{transform:'none'},{transform:`translate(${k*11}px,7px) rotate(${k*14}deg)`,offset:.42},
+        {transform:`translate(${k*9}px,11px) rotate(${k*10}deg)`}],260,correct?75:231);
+    }
+    if (!correct) animate(el.querySelector('.fissure'),[{strokeDashoffset:1},{strokeDashoffset:0}],149,170);
+    glints(el,correct ? [[45,67,.8],[78,62,1.1],[132,89,.67],[157,52,1.2],[111,136,.65]] :
+      [[108,54,.85],[92,92,1.2],[122,117,.75],[65,141,.6]],189);
+    pulse(id,correct?'#ffda64':'#ff6f49',277);
+    animate(el,[{opacity:0,transform:'scale(1.28)'},{opacity:1,transform:'scale(.92)',offset:.19},
+      {transform:'none',offset:.31},{opacity:1,offset:.81},{opacity:0,transform:'translateY(-6%)'}],760).onfinish=()=>el.remove();
   }
 
   function goldGuard(id) {
     const el=seatProp(id,'gold-guard');
-    el.innerHTML=`<svg viewBox="0 0 160 160">
-      <path fill="#b7701d" d="M80 9Q105 28 134 27L130 88Q123 126 80 150Q37 126 30 88L26 27Q55 28 80 9Z"/>
-      <path fill="#14403e" stroke-width="2" d="M80 19Q105 36 126 34L122 85Q118 117 80 140Q42 117 38 85L34 34Q55 36 80 19Z"/>
-      <path fill="#ffcf5e" opacity=".22" stroke="none" d="M80 19V140Q42 117 38 85L34 34Q55 36 80 19Z"/>
-      <g class="bell" fill="#efab2e">
-        <circle cx="80" cy="104" r="8"/>
-        <path d="M55 98Q61 94 62 71T80 45Q97 48 98 71T105 98Z"/>
-        <path d="M70 80Q70 60 77 56M53 97H107M66 63H94" stroke-width="5"/>
-        <circle cx="80" cy="44" r="6"/>
+    const wing=`
+      <path fill="url(#fx-gold)" stroke="#fff1ad" d="M60 72Q31 71 5 40Q6 64 25 79L10 72Q14 92 34 100L21 99Q29 117 56 121Z"/>
+      <path fill="#9b5017" d="M52 84Q25 73 12 56Q21 75 52 91ZM52 99L19 83Q32 98 52 105ZM52 111L31 105L55 117Z"/>`;
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      <g class="wings">${wing}<g transform="translate(200 0) scale(-1 1)">${wing}</g></g>
+      <path fill="url(#fx-gold)" stroke="#ffe9a8" stroke-width="2" d="M100 12Q125 34 161 34L156 102Q151 145 100 175Q49 145 44 102L39 34Q75 34 100 12Z"/>
+      <path fill="#793616" d="M100 18L100 168Q148 138 151 101L157 40Z"/>
+      <path fill="url(#fx-jade)" stroke="#fff8b8" stroke-width="2" d="M100 26Q122 43 150 43L145 100Q142 136 100 162Q58 136 55 100L50 43Q78 43 100 26Z"/>
+      <path d="M56 49L61 98Q63 133 100 155Q137 133 139 98L144 49" stroke="#75e4bd" opacity=".68"/>
+      <path d="M100 18L111 29 100 43 89 29Z M100 135L108 143 100 153 92 143Z" fill="url(#fx-brass)" stroke="#fff0a5"/>
+      <g class="bell">
+        <circle cx="100" cy="56" r="9" stroke="url(#fx-gold)" stroke-width="5"/>
+        <circle class="clapper" cx="100" cy="119" r="10" fill="url(#fx-brass)" stroke="#ffec9c"/>
+        <path fill="url(#fx-brass)" stroke="#ffec9c" d="M63 113Q72 104 74 86Q76 59 100 59Q124 59 126 86Q128 104 137 113Q100 130 63 113Z"/>
+        <path d="M65 113Q100 101 135 113Q100 124 65 113Z" fill="#703115" stroke="#fff2af" stroke-width="3"/>
+        <path d="M74 94Q100 86 126 94M76 83Q100 74 124 83" stroke="#974616" stroke-width="3"/>
+        <path d="M74 96Q100 88 126 96M78 85Q100 77 122 85M86 75Q88 68 95 67" stroke="#fff8c1" stroke-width="3"/>
+        <path d="M100 77L109 87 100 98 91 87Z" fill="url(#fx-jade)" stroke="#fffaa2" stroke-width="2"/>
       </g>
-      <path class="chime" d="M54 53Q40 69 50 84 M106 53Q120 69 110 84" stroke-width="3"/>
+      <g class="chime" stroke="#fff4a1" stroke-width="3">
+        <path d="M58 53Q34 75 52 108M142 53Q166 75 148 108"/>
+        <path d="M48 44Q14 74 40 120M152 44Q186 74 160 120"/>
+      </g>
     </svg>`;
-    animate(el.querySelector('.bell'),[{transform:'rotate(-17deg)'},{transform:'rotate(14deg)'},
-      {transform:'rotate(-8deg)'},{transform:'none'}],424,85);
-    animate(el.querySelector('.chime'),[{opacity:0},{opacity:1,offset:.28},{opacity:0,transform:'scale(1.34)'}],360,145);
-    animate(el,[{opacity:0,transform:'translateY(19%) scale(.7)'},{opacity:1,transform:'none',offset:.24},
-      {opacity:1,offset:.77},{opacity:0,transform:'translateY(-8%)'}],745).onfinish=()=>el.remove();
+    animate(el.querySelector('.wings'),[{transform:'scale(.22,.7)'},{transform:'scale(1.06)',offset:.77},{transform:'none'}],260,62);
+    animate(el.querySelector('.bell'),[{transform:'rotate(-12deg)'},{transform:'rotate(10deg)'},{transform:'rotate(-4deg)'},{transform:'none'}],297,51);
+    animate(el.querySelector('.clapper'),[{transform:'translateX(8px)'},{transform:'translateX(-8px)'},{transform:'none'}],255,125);
+    animate(el.querySelector('.chime'),[{opacity:0,transform:'scale(.8)'},{opacity:1,offset:.27},{opacity:0,transform:'scale(1.28)'}],380,175);
+    glints(el,[[46,36,1.2],[88,70,.82],[100,24,1],[131,104,.66],[153,38,1.2]],199);
+    pulse(id,'#ffe585',243);
+    animate(el,[{opacity:0,transform:'translateY(16%) scale(.63)'},{opacity:1,transform:'scale(1.04)',offset:.25},
+      {transform:'none',offset:.36},{opacity:1,offset:.79},{opacity:0,transform:'translateY(-7%)'}],760).onfinish=()=>el.remove();
+  }
+
+  // 主动开门和弃牌防御是同一扇门。门轴固定在左边，合闸时门环受惯性回摆。
+  function portalDoor(el,opening) {
+    const arch='M48 174V78A52 52 0 0 1 152 78V174Z';
+    const jamb=`<path fill="url(#fx-brass)" d="M30 86H44V171H30Z"/>
+      <path fill="url(#fx-gold)" stroke="#fff3aa" d="M26 76H48V90H26ZM26 159H48V174H26Z"/>
+      <path d="M37 97L43 124 37 151 31 124Z" fill="url(#fx-jade)"/>`;
+    emblem(el,`<g stroke="none">
+      <path d="${arch}" fill="#03292d" stroke="#432c14" stroke-width="22"/>
+      <path d="${arch}" fill="url(#fx-jade)" stroke="url(#fx-gold)" stroke-width="16"/>
+      <path d="M39 75A61 61 0 0 1 161 75" stroke="#622f1e" stroke-width="5" stroke-dasharray="1 12.5"/>
+      ${jamb}<g transform="translate(200 0) scale(-1 1)">${jamb}</g>
+      <path fill="url(#fx-gold)" stroke="#fff4b8" d="M100 3L116 18 100 36 84 18Z M27 172H173L182 183H18Z"/>
+      <path fill="#017265" d="M100 9L108 18 100 29 92 18Z"/>
+      <g class="portal" stroke="#84ffdb" stroke-width="3">
+        <path d="${arch}" stroke="#eaffc9" stroke-width="4"/>
+        <path d="${arch}" transform="translate(21 24) scale(.79)"/>
+        <path d="${arch}" transform="translate(41 47) scale(.59)"/>
+        <path d="M50 171L100 115 150 171M55 60L100 115 145 60" opacity=".56"/>
+        <path class="rift" fill="#fcffe0" stroke="none" d="M100 41L106 96 140 73 114 108 150 116 111 120 127 150 103 129 100 165 94 129 67 148 86 120 50 113 87 107 65 75 95 97Z"/>
+      </g>
+      <g class="hatch">
+        <path d="${arch}" fill="url(#fx-jade)" stroke="#ffda73" stroke-width="4"/>
+        <path d="M57 164V79A43 43 0 0 1 143 79V164Z" fill="#082936" stroke="url(#fx-gold)" stroke-width="3"/>
+        <path d="M62 79A38 38 0 0 1 138 79ZM62 85H138V157H62Z" fill="url(#fx-jade)"/>
+        <path d="M100 43V79M70 54L100 79 130 54M64 89H136M67 149H133" stroke="#64dcca" opacity=".7"/>
+        <path fill="url(#fx-brass)" stroke="#ffda86" d="M43 63H60L66 69 60 75H43Z M43 139H60L66 145 60 151H43Z"/>
+        <path fill="url(#fx-gold)" stroke="#ffe39a" d="M89 95Q68 91 66 68Q81 85 92 81H108Q120 85 134 68Q132 91 111 95L110 112 100 119 90 112Z"/>
+        <path d="M89 90L98 97 92 98ZM111 90L102 97 108 98Z" fill="#622814"/>
+        <circle class="knocker" cx="100" cy="123" r="15" stroke="url(#fx-gold)" stroke-width="7"/>
+        <circle cx="100" cy="109" r="7" fill="url(#fx-brass)" stroke="#fff7c4"/>
+      </g>
+      <g class="seam" stroke="#eeffce">
+        <path d="${arch}" stroke-width="4"/>
+        <path fill="#e4ffcf" stroke="none" d="M44 95L4 69 35 102 10 107 39 116 4 145 46 125ZM156 95L196 69 165 102 190 107 161 116 196 145 154 125Z"/>
+      </g>
+      <circle class="shock" cx="100" cy="104" r="77" stroke="#80ffe0" stroke-width="3" stroke-dasharray="83 5 7 26"/>
+    </g>`);
+    const swing='skewY(-22deg) scaleX(.13)';
+    const impact=opening ? 320 : 293;
+    animate(el.querySelector('.hatch'),opening ?
+      [{transform:'none',easing:'ease-in-out'},{transform:swing}] :
+      [{transform:swing,easing:'ease-in'},{transform:'none'}],opening?324:194,opening?133:99);
+    animate(el.querySelector('.knocker'),[{transform:'none'},{transform:'scaleY(.5)'},{transform:'none'}],212,opening?100:impact);
+    animate(el.querySelector('.rift'),[{transform:'scale(.35) rotate(-52deg)'},{transform:'scale(1.1) rotate(12deg)'}],opening?386:242,opening?246:20);
+    animate(el.querySelector('.seam'),[{opacity:0},{opacity:1,offset:.2},{opacity:0}],209,impact-36);
+    animate(el.querySelector('.shock'),[{opacity:1,transform:'scale(.74)'},{opacity:0,transform:'scale(1.44) rotate(45deg)'}],271,impact);
+    glints(el,[[42,70,.9],[104,16,.83],[128,79,1.2],[155,148,.93]],impact-45);
   }
 
   function shutDoor(id) {
-    const door=seatProp(id,'door-shut');
-    door.innerHTML=`<svg viewBox="0 0 160 160">
-      <circle cx="80" cy="80" r="62" fill="#062832" stroke="#76f7c5" stroke-width="3"/>
-      <circle cx="80" cy="80" r="57" stroke="#189784" stroke-width="6"/>
-      <g class="portal" stroke="#a7ffdb">
-        <circle cx="80" cy="80" r="48" stroke-dasharray="28 5 2 3"/>
-        <circle cx="80" cy="80" r="34" fill="#0f675c" stroke-dasharray="3 5"/>
-        <path fill="#f7ffd6" d="M80 26L87 70 119 54 94 80 119 106 87 90 80 134 73 90 41 106 66 80 41 54 73 70Z"/>
-      </g>
-      <g class="hatch" stroke="#ffdf96">
-        <circle cx="80" cy="80" r="55" fill="#154c50" stroke-width="3"/>
-        <circle cx="80" cy="80" r="50" stroke-dasharray="1 12.09" stroke-width="3"/>
-        <circle cx="80" cy="80" r="44" fill="#082f39"/>
-        <path d="M38 87A42 42 0 0 1 114 55L55 113Q42 106 38 87Z" fill="#166562" stroke="none"/>
-        <path d="M56 44V116M80 36V124M104 44V116" stroke="#7dcdb6" opacity=".55"/>
-        <path d="M24 51H66L74 57 66 63H24Z M24 97H66L74 103 66 109H24Z" fill="#b9752f"/>
-        <path d="M25 52H66M25 98H66" stroke="#fff3be" stroke-width="2"/>
-        <circle cx="106" cy="80" r="9" fill="#c47224"/><circle cx="104" cy="78" r="5" fill="#ffe590"/>
-      </g>
-      <g class="seam" stroke="#ebffdc">
-        <circle cx="80" cy="80" r="57" stroke-width="4"/>
-        <path d="M133 49L136 67 152 52 140 76 159 80 140 84 152 108 136 93 133 111 130 87 112 80 130 73Z" fill="#fffbd1" stroke="none"/>
-      </g>
-      <circle class="shock" cx="80" cy="80" r="60" stroke="#a7ffcd" stroke-width="2.5"/>
-    </svg>`;
-    animate(door.querySelector('.portal'),[{transform:'rotate(-96deg)'},{transform:'none'}],310);
-    animate(door.querySelector('.hatch'),[
-      {transform:'skewY(-27deg) scaleX(.11)',easing:'ease-in'},{transform:'none'}],208,102);
-    animate(door.querySelector('.seam'),[{opacity:0},{opacity:1,offset:.12},{opacity:0}],202,302);
-    animate(door.querySelector('.shock'),[{opacity:1,transform:'scale(.95)'},{opacity:0,transform:'scale(1.3)'}],245,310);
-    pulse(id,'#91ffce',310);
-    animate(door,[{opacity:0,transform:'scale(.62)'},{opacity:1,transform:'scale(1)',offset:.19},
-      {transform:'scale(1)',offset:.43},{transform:'scale(.93)',offset:.47},
-      {transform:'scale(1.06)',offset:.55},{opacity:1,transform:'scale(1)',offset:.78},
-      {opacity:0,transform:'scale(.8)'}],720).onfinish=()=>door.remove();
+    const door=seatProp(id,'door-shut',1.38);
+    portalDoor(door,false);
+    pulse(id,'#91ffce',293);
+    animate(door,[{opacity:0,transform:'scale(.64)'},{opacity:1,transform:'scale(1)',offset:.19},
+      {transform:'scale(1)',offset:.39},{transform:'scale(.93)',offset:.43},
+      {transform:'scale(1.06)',offset:.51},{transform:'none',offset:.62},
+      {opacity:1,offset:.81},{opacity:0,transform:'scale(.82)'}],746).onfinish=()=>door.remove();
   }
 
   function serveWine(id,suit) {
-    const el=seatProp(id,'tavern');
-    const pip=suit==='♣' ? 'M72 105L78 88C50 111 47 64 71 74C54 41 105 41 89 74C113 64 110 111 82 88L88 105Z'
-      : 'M80 48C75 60 57 67 57 81C57 96 71 97 78 88L72 107H88L82 88C89 97 103 96 103 81C103 67 85 60 80 48Z';
-    el.innerHTML=`<svg viewBox="0 0 160 160">
-      <g class="black-card" stroke="#ffdf98">
-        <rect x="44" y="28" width="72" height="104" rx="7" fill="#071419" stroke-width="2.5"/>
-        <rect x="49" y="33" width="62" height="94" rx="4" stroke="#846b43"/>
-        <path fill="#243b41" d="${pip}"/>
+    const el=seatProp(id,'tavern',1.35);
+    const pip=suit==='♣' ? 'M-10 34L-3 12C-37 39-42-17-13-7C-33-46 33-46 13-7C42-17 37 39 3 12L10 34Z'
+      : 'M0-39C-9-24-31-13-31 4C-31 23-10 24-3 12L-10 34H10L3 12C10 24 31 23 31 4C31-13 9-24 0-39Z';
+    const ice=(x,y,a)=>`<g transform="translate(${x} ${y}) rotate(${a})" stroke="#fcffff" stroke-width="2">
+      <path d="M-20-13L8-19 21-9 18 16-9 21-21 10Z" fill="#92edef"/>
+      <path d="M-20-13L-8-4 21-9 8-19Z" fill="#f3ffff"/>
+      <path d="M-8-4L21-9 18 16-9 21Z" fill="#89bfc7"/>
+      <path d="M-6-1L18-6 4 3-6 16Z" fill="#dcffff" stroke="none"/>
+      <path d="M-7 17L17 1 16 14Z" fill="#ffe5a3" stroke="none"/></g>`;
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="crystal-${id}"><stop stop-color="#dcffff"/><stop offset=".18" stop-color="#457485"/><stop offset=".44" stop-color="#e7ffff"/>
+          <stop offset=".68" stop-color="#5399aa"/><stop offset=".87" stop-color="#16384e"/><stop offset="1" stop-color="#bdffff"/></linearGradient>
+        <linearGradient id="amber-${id}" x2="0" y2="1"><stop stop-color="#ffca31"/><stop offset=".4" stop-color="#ff8206"/>
+          <stop offset=".8" stop-color="#a8370b"/><stop offset="1" stop-color="#ffb01a"/></linearGradient>
+      </defs>
+      <g class="black-card" stroke="url(#fx-gold)" stroke-width="3">
+        <rect x="48" y="26" width="104" height="148" rx="9" fill="#090f1b"/>
+        <rect x="54" y="32" width="92" height="136" rx="5" fill="#233040" stroke-width="1.5"/>
+        <path d="M55 103L145 42V60L55 121Z" fill="#3d4857" stroke="none"/>
+        <path d="${pip}" transform="translate(100 100)" fill="#070d15"/>
+        <path d="${pip}" transform="translate(67 48) scale(.27)" fill="url(#fx-gold)"/>
+        <path d="${pip}" transform="translate(133 152) scale(-.27)" fill="url(#fx-gold)"/>
       </g>
       <g class="glass">
-        <path d="M37 53L45 124Q80 140 115 124L123 53Z" fill="#2e443f" stroke="#fff2c9" stroke-width="3"/>
-        <path d="M42 73L48 117Q80 129 112 117L118 73Z" fill="#c5560d" stroke="#ffbe52"/>
-        <path d="M47 85Q78 101 115 86L111 115Q80 127 49 115Z" fill="#ff9a18" stroke="none"/>
-        <ellipse cx="80" cy="53" rx="43" ry="8" stroke="#fff6d4" stroke-width="3"/>
-        <ellipse class="surface" cx="80" cy="73" rx="38" ry="7" fill="#ffcf50" stroke="#fff59f" stroke-width="2"/>
-        <path d="M47 62L53 109M114 62L110 90M51 122Q80 131 109 122" stroke="#fffde3" stroke-width="3" opacity=".88"/>
-        <g fill="#fff6b5" stroke="none"><circle cx="69" cy="87" r="3"/><circle cx="75" cy="97" r="2"/><circle cx="96" cy="104" r="3"/></g>
-        <path class="splash" fill="#ffb424" stroke="#ffeb99" d="M54 73Q55 57 40 39Q61 47 65 62Q80 15 112 23Q86 29 83 61Q98 41 124 41Q99 49 98 73Z M39 27a4 4 0 1 0 0 8a4 4 0 1 0 0 -8M127 27a3 3 0 1 0 0 6a3 3 0 1 0 0 -6"/>
+        <path fill="url(#crystal-${id})" stroke="#e4ffff" stroke-width="3" d="M31 76Q100 49 169 76L159 169Q100 194 41 169Z"/>
+        <ellipse cx="100" cy="76" rx="69" ry="15" fill="#153e47" stroke="#d9fbff" stroke-width="3"/>
+        <g transform="translate(145 57) rotate(18)">
+          <circle r="31" fill="#ff6d09" stroke="#ffbd2f" stroke-width="5"/><circle r="27" fill="#ff9910" stroke="#fff2ad" stroke-width="4"/>
+          <path d="M-26 0H26M0-26V26M-18-18L18 18M-18 18L18-18" stroke="#fff3b7" stroke-width="3"/>
+        </g>
+        <path fill="url(#amber-${id})" d="M38 94Q100 77 162 94L155 154Q100 175 45 154Z"/>
+        <ellipse cx="100" cy="95" rx="62" ry="13" fill="#ffb814" stroke="#fff398" stroke-width="2"/>
+        <g class="splash" fill="url(#amber-${id})" stroke="#ffe48a" stroke-width="2">
+          <path d="M50 96Q57 72 30 54Q53 57 63 77C62 39 91 15 119 24Q75 28 84 74Q96 53 112 56Q93 76 109 96Z"/>
+          <path d="M69 64Q70 40 92 30" stroke="#fffccc" stroke-width="4"/>
+          <circle cx="47" cy="36" r="6"/><circle cx="69" cy="20" r="4"/><circle cx="28" cy="40" r="3"/>
+        </g>
+        <g class="cube">${ice(118,78,-12)}</g><g class="cube">${ice(78,88,21)}</g>
+        <path d="M39 94C73 81 96 121 161 91L155 153Q100 174 45 153Z" fill="url(#amber-${id})" fill-opacity=".78" stroke="#ffdf65" stroke-width="2"/>
+        <path fill="#802209" opacity=".64" d="M46 107L63 132 53 154Z M73 112L95 141 79 159Z M151 109L133 132 142 156Z M125 109L104 142 120 160Z"/>
+        <path fill="url(#fx-brass)" d="M52 153L67 121 71 158Z M84 160L100 132 116 160Z M130 158L132 121 147 153Z"/>
+        <path fill="#e8ffff" d="M44 160L66 166 57 172Z M79 168L100 178 119 168Z M132 166L157 159 145 172Z"/>
+        <path d="M31 76Q91 106 169 76M41 80L48 129M55 95L57 112M157 88L151 140M56 159Q100 174 144 159" stroke="white" stroke-width="3.5"/>
+        <path class="glint" fill="#fff" d="M48 54L52 76 70 80 52 84 48 106 44 84 26 80 44 76Z M151 116L154 129 166 132 154 135 151 148 148 135 136 132 148 129Z"/>
       </g>
     </svg>`;
-    animate(el.querySelector('.black-card'),[{transform:'translateY(14%) rotate(-24deg) scale(.65)'},
-      {transform:'rotate(-10deg)',opacity:1,offset:.52},{transform:'rotate(6deg) scaleX(0)',opacity:0}],249);
-    animate(el.querySelector('.glass'),[{transform:'scale(.04,.65) rotate(12deg)',opacity:0},
-      {transform:'scale(1.09) rotate(-5deg)',opacity:1,offset:.57},{transform:'none'}],246,207);
-    animate(el.querySelector('.surface'),[{transform:'rotate(-11deg)'},{transform:'rotate(7deg)'},{transform:'none'}],310,290);
-    animate(el.querySelector('.splash'),[{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.35},
-      {transform:'scaleY(0)',opacity:0}],288,305);
+    animate(el.querySelector('.black-card'),[{transform:'rotate(-23deg) scale(.6)'},
+      {transform:'rotate(-8deg)',opacity:1,offset:.55},{transform:'rotate(6deg) scaleX(0)',opacity:0}],230);
+    animate(el.querySelector('.glass'),[{transform:'scaleX(.04) rotate(10deg)',opacity:0},
+      {transform:'scale(1.04) rotate(-4deg)',opacity:1,offset:.6},{transform:'none'}],254,196);
+    for (const [i,cube] of el.querySelectorAll('.cube').entries()) {
+      animate(cube,[{transform:'translateY(-66px)',opacity:0,easing:'ease-in'},{opacity:1,offset:.28},
+        {transform:'translateY(9px)',offset:.56},{transform:'translateY(-4px)',offset:.79},{transform:'none'}],243,221+39*i);
+    }
+    animate(el.querySelector('.splash'),[{transform:'scaleY(.05)',easing:'ease-out'},
+      {transform:'scaleY(1)',offset:.42,easing:'ease-in'},{transform:'scaleY(.05)'}],340,286);
+    animate(el.querySelector('.glint'),[{opacity:0},{opacity:1},{opacity:.18},{opacity:1}],302,280);
     pulse(id,'#ffd077',330);
-    animate(el,[{opacity:0},{opacity:1,offset:.09},{opacity:1,offset:.8},
-      {opacity:0,transform:'translateY(-8%)'}],730).onfinish=()=>el.remove();
+    animate(el,[{opacity:0},{opacity:1,offset:.09},{opacity:1,offset:.82},
+      {opacity:0,transform:'translateY(-6%)'}],730).onfinish=()=>el.remove();
   }
 
   // 八岐以当前体力还原受创前的蛇群。每个损失点独立落刀，仍只结算一次伤害。
