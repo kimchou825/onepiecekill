@@ -36,7 +36,7 @@ test('犬岚沿用预告资料，月狮是可选觉醒技，判红可重试，�
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   assert.deepEqual(p.derived,['月神','月力']);
   assert.match(skills.月狮,/^觉醒技，回合开始时，你可以/);
-  assert.match(skills.月力,/失去一点体力上限并翻面，然后失去所有包含“月”字的技能/);
+  assert.match(skills.月力,/失去一点体力和一点体力上限并翻面，然后失去所有包含“月”字的技能/);
   assert.match(skills.犬斩,/此雷【杀】无视目标的防具/);
   run(g.offerSulong(p));
   assert.equal(g.pile.length,20);
@@ -50,24 +50,41 @@ test('犬岚沿用预告资料，月狮是可选觉醒技，判红可重试，�
   assert.deepEqual([p.hp,p.max,p.faceDown,p.skills],[4,4,true,['犬斩']]);
 });
 
-test('犬岚三疲减上限不触发船医、屠宰或愚君，剩一点体力也不求救',()=>{
-  for (const [hp,remaining] of [[1,1],[5,4]]) {
+test('犬岚三疲先流失体力，船医可阻止流失但不阻止降上限、翻面和失去技能',()=>{
+  for (const prevent of [false,true]) {
     const [g,p]=setup();
     run(g.offerSulong(p),r=>r.suggested);
     const [doctor,law]=g.players.filter(t=>t!==p && t!==g.lord);
     doctor.skills=['船医'];
-    doctor.hand=[card('药')];
+    doctor.hand=[card()];
     law.skills=['屠宰'];
     g.lord.skills=['愚君'];
     g.lord.hand=[card()];
-    p.hp=hp;
+    p.hp=2;
+    p.armor=1;
     p.fatigue=2;
+    let offered=false;
     run(g.activate(p,'月神',p),r=>{
-      assert.equal(r.type,'event',r.reason);
-      assert.notEqual(r.cue?.kind,'loss');
+      if (r.title==='船医' && prevent) return r.options.includes('发动') ? '发动' : r.options[0];
+      if (r.title==='愚君') offered=true;
+      return null;
     });
-    assert.deepEqual([p.alive,p.hp,p.max,p.faceDown,p.skills],[true,remaining,4,true,['犬斩']]);
-    assert.equal(law.hand.length,0);
+    assert.deepEqual([p.hp,p.max,p.armor,p.faceDown,p.skills],[prevent?2:1,4,1,true,['犬斩']]);
+    assert.deepEqual([offered,law.hand.length],[!prevent,prevent?0:1]);
+  }
+});
+
+test('三疲时若濒死，先求救，救回才继续降上限、翻面和移除月字技能',()=>{
+  for (const rescued of [true,false]) {
+    const [g,p]=setup();
+    run(g.offerSulong(p),r=>r.suggested);
+    p.hp=1;
+    if (rescued) p.hand=[card('药')];
+    p.fatigue=2;
+    run(g.activate(p,'月神',p),r=>bot(g,r));
+    assert.equal(p.alive,rescued);
+    if (rescued) assert.deepEqual([p.hp,p.max,p.faceDown,p.skills],[1,4,true,['犬斩']]);
+    else assert.deepEqual([p.max,p.faceDown],[5,false]);
   }
 });
 

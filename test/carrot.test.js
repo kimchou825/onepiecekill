@@ -171,7 +171,7 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   assert.deepEqual(attack,{kind:'attack',source:p.id,targets:[q.id],name:'攻'});
 });
 
-test('月神无目标或无杀也加疲，第三次先结算杀，再减体力上限、翻面并失去含月字的技能',()=>{
+test('月神无目标或无杀也加疲，第三次先结算杀，再减体力和体力上限、翻面并失去含月字的技能',()=>{
   const [g,p,q]=transformed();
   p.skills=[...p.skills,'明月'];
   g.pile.push(card('攻'));
@@ -188,6 +188,7 @@ test('月神无目标或无杀也加疲，第三次先结算杀，再减体力�
   run(g.activate(p,'月神',p),r=>{
     if (r.type==='multi') return [q];
     if (r.cue?.kind==='attack') assert.deepEqual([p.fatigue,p.faceDown,p.hp,p.max],[2,false,5,5]);
+    if (r.focus===p && r.cue?.kind==='loss') steps.push(['流失',p.hp,p.max]);
     if (r.cue?.kind==='status') {
       assert.deepEqual([q.hp,p.fatigue],[3,3]);
       if (r.cue.label==='翻面') assert.equal(r.cue.flip,true);
@@ -196,6 +197,7 @@ test('月神无目标或无杀也加疲，第三次先结算杀，再减体力�
   });
   assert.deepEqual(steps,[
     ['疲 +1',5,5,false,['月神','月力','明月']],
+    ['流失',4,5],
     ['上限 −1',4,4,false,['月神','月力','明月']],
     ['翻面',4,4,true,['月神','月力','明月']],
     ['月落',4,4,true,[]]
