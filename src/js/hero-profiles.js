@@ -57,7 +57,7 @@ const HeroProfiles = (() => {
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
       {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
         tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
-      {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish']},
+      {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish','白马']},
       {name:'托特姆吉卡', alias:'禁断之歌', faction:'民', baseHp:1, gender:'无性别', ability:'特',
         tags:['FILM','艾蕾吉亚王国','魔王'], keywords:['Tot Musica']},
       {name:'乌塔', alias:'红发歌姬', faction:'民', baseHp:4, gender:'女', ability:'特',
@@ -77,7 +77,7 @@ const HeroProfiles = (() => {
       {name:'僵尸', faction:'贼', baseHp:4, ability:'特', tags:['僵尸']}
     ],
     '卡文迪许': [
-      {...cavendish, name:'白马', alias:'隆美尔的镰鼬', baseHp:4}
+      {...cavendish, name:'白马', alias:'隆美尔的镰鼬', baseHp:4, isForm:true}
     ]
   };
 
@@ -109,8 +109,13 @@ const HeroProfiles = (() => {
     '犬岚【月狮】':'assets/generals/inuarashi.jpg',
     '猫蝮蛇【月狮】':'assets/generals/nekomamushi.jpg'
   };
-  // 图鉴只统计角色自身的形态，单独翻牌查看的衍生角色不算在内。
-  const formsFor = name => sulongBase[name] ? ['常态','月狮'] : Object.keys(portraitForms[name] || {});
+  function formsFor(name) {
+    if (sulongBase[name]) return ['常态','月狮'];
+    // 白马是卡文迪许的另一人格，既是衍生角色也算自身形态。莫利亚的僵尸仅算衍生角色。
+    const forms = derivedHeroes[name]?.filter(h=>h.isForm);
+    if (forms?.length) return [name,...forms.map(h=>h.name)];
+    return Object.keys(portraitForms[name] || {});
+  }
   const initialHpFor = h => h.initialHp ?? h.baseHp;
 
   function matchesHaki(marks,power) {
