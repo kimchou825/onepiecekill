@@ -2782,6 +2782,18 @@
     stack.focus({preventScroll:true});
   }
 
+  function formCard(h,i,total,source,copy) {
+    const {form}=h;
+    const formNav=`<div class="form-nav">
+      <button data-turn="1" aria-label="上一形态">${icon('chevron')}</button>
+      <strong>${form}</strong>
+      <button data-turn="-1" aria-label="下一形态">${icon('chevron')}</button>
+    </div><div class="form-position">${source}<span>${i+1} / ${total}</span></div>`;
+    return {label:form,style:'form-card '+(h.preview ? 'preview-detail ' : '')+faction[h.faction],body:
+      `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+
+      heroHeader(h,true,{formNav})+copy};
+  }
+
   function showHero(h) {
     const changes = HeroHistory.select(h.name);
     const count = Object.values(HeroQA[h.name]).flat().length;
@@ -2805,18 +2817,11 @@
       const cards=forms.map((form,i)=>{
         const source=sulong ? (protection ? '护主' : '觉醒')+(form==='常态' ? '前' : '后') :
           rumbleRanks[form] ? '蓝波 · '+rumbleRanks[form]+' 点' : form==='怪物' ? '第三次蓝波' : '变形';
-        const formNav=`<div class="form-nav">
-          <button data-turn="1" aria-label="上一形态">${icon('chevron')}</button>
-          <strong>${form}</strong>
-          <button data-turn="-1" aria-label="下一形态">${icon('chevron')}</button>
-        </div><div class="form-position">${source}<span>${i+1} / ${forms.length}</span></div>`;
         const tags=sulong ? h.tags : h.tags.flatMap(tag=>tag==='动物' ? formTags[form] || [tag] : [tag]);
         const copy=sulong
           ? skillSheet(form==='常态' ? h : transformed,true)
           : `<section class="skill-copy">${skillText(form)}</section>`;
-        return {label:form,style:'form-card '+faction[h.faction],body:
-          `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+
-          heroHeader({...h,form,tags},true,{formNav})+copy};
+        return formCard({...h,form,tags},i,forms.length,source,copy);
       });
       const allSkills=sulong ? '' : `<details class="derived-skills"><summary>全部技能</summary>${skillSheet(h)}</details>`;
       showCardStack(h.name+' · 形态',cards,allSkills+info+launch);
@@ -3155,6 +3160,12 @@
     if (btn?.dataset.preview) {
       const h = libraryHeroes.get(btn.dataset.preview);
       if (derivedHeroes[h.name]) return showHeroStack(h,derivedHeroes[h.name][0]);
+      if (portraitForms[h.name]) {
+        const forms=Object.keys(portraitForms[h.name]);
+        const cards=forms.map((form,i)=>formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},
+          i,forms.length,'左右滑动切换','<p>暂未开放对局选用。</p>'));
+        return showCardStack(h.name+' · 形态',cards);
+      }
       modal(h.pack+' · 即将推出',`
         <section class="preview-detail">
           ${heroHeader(h,true)}

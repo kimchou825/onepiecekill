@@ -2550,7 +2550,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .stack-card[data-front=true] .stack-edge { pointer-events:none; }
 .stack-card[data-front=true] .stack-edge, .hero-stack.swiping .stack-edge,
 .hero-stack:not(.swiping) .stack-card[data-front=false] .stack-text { opacity:0; }
-.form-card { height:min(712px,100dvh - 56px); }
+.form-card:not(.preview-detail) { height:min(712px,100dvh - 56px); }
 .form-card .hero-title { gap:5%; align-items:center; }
 #content .form-card .hero-title b { font-size:clamp(16px,4.2vw,22px); }
 .form-card .zoom-art { width:41%; }
@@ -2585,7 +2585,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   .stack-text,.stack-edge { transition:opacity .12s; }
   .hero-stack:not(.swiping) .stack-card[data-front=false] :is(.stack-text,.stack-edge) { transition-delay:.15s; }
 }
-@media (max-height:360px) {
+@media (max-height:420px) {
+  .form-card.preview-detail .zoom-art { width:30dvh; }
   .stack-card { padding-block:8px; }
   .form-card .hero-heading { padding-top:0; }
   .form-card .hero-name { padding-right:22px; }

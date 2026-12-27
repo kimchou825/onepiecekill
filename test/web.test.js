@@ -181,6 +181,34 @@ test('技能特效跟随结算焦点，取消、未封技和普通减伤不触�
   assert.deepEqual(effects(pot.resolveCooking(oden,card)),[[oden.id,'pyre','烹刑']]);
 });
 
+test('伊万科夫的预告图鉴默认显示人妖，翻牌仅在人妖和女之间切换',()=>{
+  const {previewPacks,portraitForms,portraitFor,transformationFor}=require('../src/js/hero-profiles');
+  const pack=previewPacks.find(p=>p.name==='噩梦降临');
+  const hero=pack.heroes.find(h=>h.name==='安普里奥·伊万科夫');
+  const forms=portraitForms[hero.name];
+  assert.deepEqual(Object.keys(forms || {}),['人妖','女']);
+  assert.equal(forms.人妖,null);
+  const base='assets/generals/ivankov.jpg', female='assets/generals/ivankov_female.jpg';
+  assert.equal(portraitFor(hero),base);
+  for (const [form,file] of [['人妖',base],['女',female]]) {
+    const card={...hero,form};
+    assert.equal(portraitFor(card),file);
+    assert.ok(fs.existsSync(path.join(__dirname,'..',file)),file);
+    assert.equal(transformationFor(card,form),undefined,'图鉴形态不应触发乔巴的变身特效');
+  }
+  assert.equal(hero.gender,'人妖');
+  assert.equal(hero.portrait,base);
+});
+
+test('哗哗【MMA】的预告图鉴只展示雨之神立绘',()=>{
+  const {previewPacks,portraitForms,portraitFor}=require('../src/js/hero-profiles');
+  const pack=previewPacks.find(p=>p.name==='噩梦降临');
+  const hero=pack.heroes.find(h=>h.name==='哗哗【MMA】');
+  assert.equal(portraitForms[hero.name],undefined);
+  assert.equal(portraitFor(hero),'assets/generals/zaza.jpg');
+  assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
+});
+
 test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选将名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,derivedHeroes}=require('../src/js/hero-profiles');

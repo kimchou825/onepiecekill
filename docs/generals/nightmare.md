@@ -27,13 +27,13 @@
 
 ## 安普里奥·伊万科夫
 
-人妖王 · 人妖 · 革命军 / 卡玛巴卡王国 / 人类 / 原天龙人奴隶 / 能力者 · 立绘暂无
+人妖王 · 人妖 · 革命军 / 卡玛巴卡王国 / 人类 / 原天龙人奴隶 / 能力者 · [人妖形态](../../assets/generals/ivankov.jpg) / [女性形态](../../assets/generals/ivankov_female.jpg)
 
 <a id="huahua-mma"></a>
 
 ## 哗哗【MMA】
 
-雨之神 · 女 · MMA · 立绘暂无
+雨之神 · 女 · MMA · [查看插画](../../assets/generals/zaza.jpg)
 
 <a id="nightmare-luffy"></a>
 

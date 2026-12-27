@@ -50,9 +50,9 @@ const HeroProfiles = (() => {
     {name:'噩梦降临',after:'生命游行',keywords:['噩梦来临'],heroes:[
       {name:'杰伊戈路西亚·萨坦圣', portrait:'assets/generals/saturn.jpg', alias:'科学防卫武神', faction:'政', baseHp:3, gender:'男', ability:'特',
         tags:['五老星','天龙人','深深海契约','人类','能力者']},
-      {name:'安普里奥·伊万科夫', alias:'人妖王', faction:'革', baseHp:4, gender:'人妖', ability:'特',
+      {name:'安普里奥·伊万科夫', portrait:'assets/generals/ivankov.jpg', alias:'人妖王', faction:'革', baseHp:4, gender:'人妖', ability:'特',
         tags:['革命军','卡玛巴卡王国','人类','原天龙人奴隶','能力者']},
-      {name:'哗哗【MMA】', alias:'雨之神', faction:'政', baseHp:3, gender:'女', ability:'特', tags:['MMA']},
+      {name:'哗哗【MMA】', portrait:'assets/generals/zaza.jpg', alias:'雨之神', faction:'政', baseHp:3, gender:'女', ability:'特', tags:['MMA']},
       {name:'噩梦路飞', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
       {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
@@ -79,8 +79,12 @@ const HeroProfiles = (() => {
     ]
   };
 
-  // 键的顺序即图鉴翻牌顺序。人兽沿用角色原图，不重复内嵌离线资源。
+  // 键的顺序即图鉴翻牌顺序。null 沿用角色原图，不重复内嵌离线资源。
   const portraitForms = {
+    '安普里奥·伊万科夫': {
+      人妖:null,
+      女:'assets/generals/ivankov_female.jpg'
+    },
     '托尼·托尼·乔巴': {
       人兽:null,
       人类:'assets/generals/chopper_human.jpg',
@@ -114,7 +118,7 @@ const HeroProfiles = (() => {
 
   // 只响应获得形态的公开事件。普通技能同名或判定未成功时不播放。
   function transformationFor(p,label) {
-    if (portraitForms[p.name] && label && label===(p.rumble || p.form)) {
+    if (p.name==='托尼·托尼·乔巴' && label && label===(p.rumble || p.form)) {
       if (label==='怪物') return {theme:'monster',title:label,caption:'乔巴 · 第三次蓝波'};
       return {theme:p.rumble?'rumble':'blossom',title:label,caption:p.rumble?'乔巴 · 蓝波':'乔巴 · 变形'};
     }
