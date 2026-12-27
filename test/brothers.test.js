@@ -116,61 +116,51 @@ test('草帽仅船长生效，两个方向每回合各一次，其他草帽成�
   assert.ok(!ally.alive);
 });
 
-test('橡胶按每名其他角色分别检查首次普通杀，放弃也消耗时机，下回合重置',()=>{
+test('橡胶空手也自动收杀，每回合按来源各一次，不同种类共用次数',()=>{
   const [g,p,q,r,s]=table();
   g.active=q;
   q.ability='打';
   r.ability='知';
   s.ability='特';
-  p.hand=[card('闪'),card('闪'),card('闪')];
-  let prompts=0;
-  const play=(from,claim)=>{
-    const c=card();
+  const play=(from,name,first)=>{
+    const c=card(name),before=p.hand.slice();
     from.hand=[c];
-    // 每次只测试本次受伤和收牌，保留同一回合的触发记录。
     p.hp=p.max;
-    run(g.play(from,c,[p]),req=>{
-      if (req.title!=='橡胶') return null;
-      if (req.options[0]==='发动') {
-        prompts++;
-        return claim?'发动':null;
-      }
-      return req.options.find(t=>t.name==='闪');
+    run(g.forcedStrike(from,p,'测试'),req=>{
+      assert.equal(req.need,'攻');
+      return c;
     });
-    assert.equal(p.hp,p.max-1);
-    assert.equal(p.hand.includes(c),!g.discard.includes(c));
-    return p.hand.includes(c);
+    assert.equal(p.hp,p.max-Number(name!=='雷攻'));
+    assert.deepEqual(p.hand,first ? [...before,c] : before);
+    assert.equal(g.discard.includes(c),!first);
   };
-  assert.equal(play(s,true),true);
-  assert.equal(play(q,false),false);
-  assert.equal(play(q,true),false);
-  assert.equal(play(r,true),true);
-  assert.equal(prompts,3);
+  play(q,'雷攻',true);
+  play(r,'刺攻',true);
+  play(q,'攻',false);
+  play(s,'炎攻',true);
+  play(r,'雷攻',false);
   g.resetTurn();
-  assert.equal(play(q,true),true);
-  assert.equal(prompts,4);
-  assert.equal(p.hp,p.max-1);
+  play(q,'攻',true);
+  play(s,'刺攻',true);
 });
 
-test('橡胶不收自己的杀，火杀、雷杀、刺杀都不占其他角色首次普通杀的机会',()=>{
-  const [g,p,q]=table();
+test('橡胶不收自己的杀',()=>{
+  const [g,p]=table();
+  const slash=card('炎攻');
+  run(g.attackTargets(p,[p],slash.name,1,slash,false,[],{material:slash}),()=>assert.fail('不能收自己的杀'));
+  assert.deepEqual(p.hand,[]);
+  assert.deepEqual(g.discard,[slash]);
+});
+
+test('反射令多目标杀对路飞无效，仍是本回合首次指定，橡胶只收一张',()=>{
+  const [g,p,q,r]=table();
+  const slash=card('炎攻');
   g.active=q;
-  q.ability='打';
-  const cost=card('赤兔');
-  p.gear=[cost];
-  const slash=card();
-  run(g.offerRubber(p,p,'攻',slash,{material:slash}),()=>assert.fail('不能收自己的杀'));
-  assert.equal(g.rubberSources.size,0);
-  for (const name of ['炎攻','雷攻','刺攻']) {
-    q.hand=[card(name)];
-    run(g.play(q,q.hand[0],[p]),req=>assert.notEqual(req.title,'橡胶'));
-    assert.ok(!g.rubberSources.has(q));
-  }
-  q.hand=[slash];
-  run(g.play(q,slash,[p]),req=>req.options[0]==='发动' ? '发动' : cost);
+  run(g.attackTargets(q,[p,r],slash.name,1,slash,false,[p],{material:slash}));
   assert.deepEqual(p.hand,[slash]);
-  assert.ok(g.discard.includes(cost));
-  assert.ok(!g.discard.includes(slash));
+  assert.equal(g.discard.includes(slash),false);
+  assert.deepEqual([p.hp,r.hp],[p.max,r.max-1]);
+  assert.ok(g.rubberSources.has(q));
 });
 
 for (const [ability,normal] of [['射',0],['斩',2],['特',1],['打',1]]) {
@@ -179,18 +169,13 @@ for (const [ability,normal] of [['射',0],['斩',2],['特',1],['打',1]]) {
       const [g,p,q]=table('忠');
       g.active=q;
       q.ability=ability;
-      const c=card(name),cost=card('赤兔');
-      p.gear=[cost];
+      const c=card(name);
       q.hand=[c];
       assert.ok(g.plan(q,c).targets.includes(p));
-      run(g.play(q,c,[p]),req=>{
-        if (req.title!=='橡胶') return null;
-        assert.equal(name,'攻');
-        return req.options[0]==='发动' ? '发动' : cost;
-      });
+      run(g.play(q,c,[p]),()=>assert.fail('橡胶无需确认或弃牌'));
       assert.deepEqual([p.hp,g.hurtThisTurn.has(p),g.dealtThisTurn.has(q)],[3-loss,loss>0,loss>0],name);
-      assert.deepEqual(p.hand,name==='攻' ? [c] : []);
-      assert.deepEqual(g.discard,name==='攻' ? [cost] : [c]);
+      assert.deepEqual(p.hand,name==='单挑' ? [] : [c]);
+      assert.deepEqual(g.discard,name==='单挑' ? [c] : []);
     }
   });
 }
@@ -208,21 +193,19 @@ test('普通杀仅转伤害属性仍区分射斩，雷免优先，白银狮子�
   }
 });
 
-test('羽扇把普通杀改成火杀时不触发橡胶，后续普通杀仍按出杀角色的属性结算',()=>{
+test('羽扇转火时橡胶收回实体牌，后续普通杀只按出杀角色的属性结算',()=>{
   const [g,p,q]=table();
   g.active=q;
   q.ability='斩';
   q.gear=[card('朱雀羽扇')];
-  const first=card(),second=card(),cost=card('赤兔');
-  p.gear=[cost];
+  const first=card(),second=card('攻','♣');
   q.hand=[first,second];
-  run(g.play(q,first,[p],'朱雀羽扇'),req=>{
-    assert.notEqual(req.title,'橡胶');
-    return null;
-  });
-  assert.deepEqual([p.hp,g.rubberSources.has(q)],[3,false]);
-  run(g.play(q,second,[p]),req=>req.title==='橡胶' ? req.options[0] : null);
-  assert.deepEqual(p.hand,[second]);
+  run(g.play(q,first,[p],'朱雀羽扇'));
+  assert.equal(p.hp,3);
+  assert.deepEqual(p.hand,[first]);
+  run(g.play(q,second,[p]));
+  assert.deepEqual(p.hand,[first]);
+  assert.deepEqual(g.discard,[second]);
   assert.equal(p.hp,1);
 });
 
@@ -270,15 +253,27 @@ test('橡胶不能获得丈八的虚拟杀，仍占该来源第一次时机',()=
   assert.ok(g.discard.includes(slash));
 });
 
-test('橡胶先弃装备收实体杀，再正常使用闪抵消',()=>{
+test('羽槛将铁索视为杀时，橡胶消耗首次机会但不获得铁索',()=>{
+  const [g,p,q,r]=table();
+  g.active=q;
+  r.skills=['羽槛'];
+  q.ability='打';
+  const chain=card('连营'),slash=card('炎攻');
+  q.hand=[chain,slash];
+  run(g.play(q,chain,[p]));
+  run(g.forcedStrike(q,p,'测试'),req=>req.options[0]);
+  assert.deepEqual([p.hp,p.hand],[p.max-2,[]]);
+  assert.deepEqual(g.discard,[chain,slash]);
+});
+
+test('橡胶先自动收实体杀，不弃手牌或装备，仍可正常使用闪抵消',()=>{
   const [g,p,q]=table();
   g.active=q;
   q.ability='打';
-  const slash=card(),dodge=card('闪'),cost=card('赤兔');
-  p.hand=[dodge];p.gear=[cost];q.hand=[slash];
+  const slash=card(),dodge=card('闪'),horse=card('赤兔');
+  p.hand=[dodge];p.gear=[horse];q.hand=[slash];
   let responded=false;
   run(g.play(q,slash,[p]),req=>{
-    if (req.title==='橡胶') return req.options[0]==='发动' ? '发动' : cost;
     assert.equal(req.need,'闪');
     assert.ok(p.hand.includes(slash));
     responded=true;
@@ -287,7 +282,8 @@ test('橡胶先弃装备收实体杀，再正常使用闪抵消',()=>{
   assert.ok(responded);
   assert.equal(p.hp,p.max);
   assert.deepEqual(p.hand,[slash]);
-  assert.deepEqual(g.discard,[cost,dodge]);
+  assert.deepEqual(p.gear,[horse]);
+  assert.deepEqual(g.discard,[dodge]);
 });
 
 test('借刀杀人中被橡胶获得的杀不触发卷卷，仍视为出杀，保留武器',()=>{
@@ -321,7 +317,7 @@ test('方天多目标杀被路飞获得后仍对所有目标结算且不重复�
   assert.deepEqual(p.hand,[c]);
   assert.equal(g.discard.includes(c),false);
   assert.equal(r.hp,r.max-1);
-  assert.equal(p.hp,p.max-1);
+  assert.equal(p.hp,p.max);
 });
 
 test('乱打可连续消耗手里的杀追击同一人，命中后停止，第一张酒杀不加成后续攻击',()=>{
@@ -344,63 +340,142 @@ test('乱打可连续消耗手里的杀追击同一人，命中后停止，第�
   for (const c of attacks) assert.equal(g.discard.filter(t=>t===c).length,1);
 });
 
-test('乱打普通杀被闪后只剩特殊杀也可直接补伤，手里仍有普通杀只能追击或放弃',()=>{
-  for (const chase of [true,false]) {
-    const [g,p,q]=table();
-    const special=[card('雷攻'),card('炎攻'),card('刺攻')];
-    p.hand=[card(),...special];
-    if(chase) p.hand.push(card());
-    q.hand=[card('闪'),card('闪')];
-    let asks=0;
-    run(g.play(p,p.hand[0],[q]),req=>{
-      if (req.title==='乱打') {
-        asks++;
-        assert.deepEqual(req.options,chase && asks===1 ? ['再使用一张普通【杀】'] :
-          ['失去 1 点体力，造成 1 点伤害','弃置 2 张牌，造成 1 点伤害']);
-      }
-      if (req.flurry) assert.deepEqual(req.options,[card()]);
-      return req.options[0];
-    });
-    assert.equal(asks,chase?2:1);
-    assert.equal(q.hp,q.max-1);
-    assert.equal(p.hp,p.max-1);
-    assert.deepEqual(p.hand,special);
-    assert.equal(g.attacks,1);
-  }
+test('乱打可依次使用雷、火、刺杀追击，手里还有任一杀就不能直接补伤',()=>{
+  const [g,p,q]=table();
+  const special=[card('雷攻'),card('炎攻'),card('刺攻')];
+  p.hand=[card(),...special,card('药'),card('闪')];
+  q.hand=[card('闪'),card('闪'),card('闪')];
+  let used=0;
+  run(g.play(p,p.hand[0],[q]),req=>{
+    if (req.title==='乱打') assert.deepEqual(req.options,['再使用一张【杀】']);
+    if (req.flurry) {
+      assert.equal(req.other,q);
+      assert.deepEqual(req.options,special.slice(used++));
+    }
+    return req.options[0];
+  });
+  assert.equal(used,3);
+  assert.deepEqual(p.hand,[card('药'),card('闪')]);
+  assert.deepEqual([p.hp,q.hp,g.attacks],[p.max,q.max-1,1]);
 });
 
-test('火杀、雷杀和刺杀被闪不触发乱打，朱雀羽扇转火亦然',()=>{
+test('火杀、雷杀、刺杀和羽扇转火被闪，手里无杀均可发动乱打补伤',()=>{
   for (const name of ['炎攻','雷攻','刺攻','攻']) {
     const [g,p,q]=table();
     if (name==='攻') p.gear=[card('朱雀羽扇')];
-    p.hand=[card(name),card()]; q.hand=[card('闪')];
-    run(g.play(p,p.hand[0],[q]),req=>{
-      assert.notEqual(req.title,'乱打');
+    p.hand=[card(name),card('药'),card('闪')];
+    q.hand=[card('闪')];
+    run(g.play(p,p.hand[0],[q],name==='攻'?'朱雀羽扇':null),req=>{
+      if (req.need==='闪') assert.equal(req.slash,name==='攻'?'炎攻':name);
+      else {
+        assert.equal(req.title,'乱打');
+        assert.deepEqual(req.options,['失去 1 点体力，造成 1 点伤害','弃置 2 张牌，造成 1 点伤害']);
+      }
       return req.options[0];
     });
-    assert.equal(q.hp,q.max);
-    assert.equal(p.hand.length,1);
-    assert.equal(q.hand.length,0);
+    assert.deepEqual([p.hp,q.hp,q.hand.length,g.attacks],[p.max-1,q.max-1,0,1]);
   }
 });
 
-test('暗藤甲挡杀、藏子防伤均不触发乱打，追击被防伤时也停止',()=>{
-  for (const mode of ['藤甲','藏子','追击']) {
+test('暗藤甲挡杀、藏子防伤、雷伤免疫均可乱打，追击被防伤仍可继续',()=>{
+  for (const mode of ['藤甲','藏子','免疫','追击']) {
     const [g,p,q]=table();
     if (mode==='藤甲') {
       q.gear=[card('藤甲')];
       g.concealed.set(q.gear[0],[q]);
-    } else q.skills=['藏子'];
-    p.hand=[card()];
-    if(mode==='追击') {p.hand.push(card()); q.hand=[card('闪')];}
+    } else q.skills=mode==='免疫' ? ['橡胶'] : ['藏子'];
+    p.hand=[card(mode==='免疫'?'雷攻':'攻')];
+    if (mode==='追击') {p.hand.push(card('炎攻')); q.hand=[card('闪')];}
+    let prompts=0;
+    run(g.play(p,p.hand[0],[q]),req=>{
+      if (req.title==='乱打') {
+        prompts++;
+        if (!p.hand.length) return null;
+      }
+      return req.options[0];
+    });
+    assert.equal(prompts,mode==='追击'?2:1,mode);
+    assert.equal(q.hp,q.max);
+    assert.equal(p.hp,p.max);
+  }
+});
+
+test('乱打只追击方天画戟未伤到的目标，木牛里的杀能追击但不占手牌',()=>{
+  const [g,p,q,r]=table();
+  const first=card('攻','♠'),stored=card('炎攻');
+  p.gear=[card('方天画戟'),card('木牛流马')];
+  p.hand=[first];
+  p.cargo=[stored];
+  q.gear=[card('仁王盾')];
+  assert.ok(g.plan(p,first).max>=2);
+  run(g.play(p,first,[q,r]),req=>{
+    if (req.flurry) {
+      assert.equal(req.other,q);
+      assert.deepEqual(req.options,[stored]);
+    } else {
+      assert.equal(req.title,'乱打');
+      assert.equal(req.options.length,3);
+      assert.equal(r.hp,r.max-1);
+    }
+    return req.options[0];
+  });
+  assert.deepEqual([p.hp,q.hp,r.hp,g.attacks],[p.max,q.max-1,r.max-1,1]);
+  assert.deepEqual(p.cargo,[]);
+});
+
+test('乱打追击的普通杀可用羽扇转火，穿过藤甲后正常增伤',()=>{
+  const [g,p,q]=table();
+  p.gear=[card('朱雀羽扇')];
+  p.hand=[card('雷攻'),card()];
+  q.gear=[card('藤甲')];
+  q.hand=[card('闪')];
+  run(g.play(p,p.hand[0],[q]),req=>req.options[0]);
+  assert.deepEqual([q.hp,p.hp,p.hand.length,g.attacks],[q.max-2,p.max,0,1]);
+});
+
+test('乱打追击被求援转给他人且再次被闪，后续只追击实际目标',()=>{
+  const [g,p,q,r]=table();
+  p.hand=[card(),card('雷攻'),card('炎攻')];
+  q.skills=['求援'];
+  q.delays=[card('围城')];
+  q.hand=[card('闪'),card('闪')];
+  const chased=[];
+  run(g.play(p,p.hand[0],[q]),req=>{
+    if (req.title==='求援') return chased.length ? r : null;
+    if (req.flurry) chased.push(req.other);
+    return req.options[0];
+  });
+  assert.deepEqual(chased,[q,r]);
+  assert.deepEqual([q.hp,r.hp,q.delays.length,g.attacks],[q.max,r.max-1,0,1]);
+});
+
+test('寒冰剑防止伤害后能乱打，贯石斧强制命中造成伤害后不能乱打',()=>{
+  for (const weapon of ['寒冰剑','贯石斧']) {
+    const [g,p,q]=table();
+    const ice=weapon==='寒冰剑';
+    p.gear=[card(weapon)];
+    p.hand=ice ? [card('雷攻'),card('炎攻')] : [card('雷攻'),card('药'),card('闪')];
+    q.hand=ice ? [card(),card()] : [card('闪')];
     let prompts=0;
     run(g.play(p,p.hand[0],[q]),req=>{
       if (req.title==='乱打') prompts++;
+      if (req.type==='take') return {handIndex:0};
       return req.options[0];
     });
-    assert.equal(prompts,Number(mode==='追击'));
-    assert.equal(q.hp,q.max);
-    assert.equal(p.hp,p.max);
+    assert.equal(prompts,Number(ice));
+    assert.deepEqual([p.hand.length,q.hand.length,p.hp,q.hp],[0,0,p.max,q.max-1]);
+  }
+});
+
+test('护甲抵扣全部体力损失，或托付转移后由他人受伤，均已造成伤害，不能乱打',()=>{
+  for (const transfer of [false,true]) {
+    const [g,p,q,r,s]=table();
+    p.hand=[card('炎攻'),card('雷攻')];
+    if (transfer) g.entrustment={owner:s,ward:q,proxy:r};
+    else q.armor=1;
+    run(g.play(p,p.hand[0],[q]),()=>assert.fail('已经造成伤害'));
+    assert.ok(g.hurtThisTurn.has(transfer?r:q));
+    assert.deepEqual([p.hand.length,q.hp,q.armor,r.hp],[1,q.max,0,r.max-Number(transfer)]);
   }
 });
 
@@ -415,21 +490,64 @@ test('青龙偃月刀已追击命中时，不能再借前一次闪发动乱打',
   assert.deepEqual([p.hp,q.hp],[p.max,q.max-1]);
 });
 
-test('乱打追击遵守明置防具，其他角色的决斗打出杀不触发',()=>{
+test('乱打的追击被反射后，继续追击实际未受伤的角色',()=>{
+  const [g,p,q,r,brulee]=table();
+  p.hand=[card('炎攻'),card('雷攻'),card('刺攻')];
+  q.mirror=r.mirror=true;
+  q.hand=[card('闪')];
+  r.hand=[card('闪')];
+  brulee.skills=['反射'];
+  brulee.hand=[card('闪')];
+  const targets=[];
+  run(g.play(p,p.hand[0],[q]),req=>{
+    if (req.flurry) targets.push(req.other);
+    if (req.title==='反射' && !targets.length) return null;
+    return req.options[0];
+  });
+  assert.deepEqual(targets.map(t=>t.id),[q.id,r.id]);
+  assert.deepEqual([q.hp,r.hp],[q.max,r.max-1]);
+});
+
+test('乱打人机优先使用能穿过明置防具或避开雷伤免疫的杀',()=>{
+  for (const immune of [false,true]) {
+    const [g,p,q]=table();
+    if (immune) q.skills=['茂盛'];
+    else q.gear=[card('藤甲')];
+    const weak=card(immune?'雷攻':'攻'), fire=card('炎攻');
+    p.hand=[card('刺攻'),weak,fire];
+    q.hand=[card('闪')];
+    run(g.play(p,p.hand[0],[q]),req=>req.p===p ? bot(g,req) : req.options[0]);
+    assert.deepEqual(p.hand,[weak]);
+    assert.ok(q.hp<q.max);
+  }
+});
+
+test('乱打追击可用朱雀羽扇转为火杀突破藤甲',()=>{
+  const [g,p,q]=table();
+  p.gear=[card('朱雀羽扇')];
+  q.gear=[card('藤甲')];
+  p.hand=[card('刺攻'),card()];
+  q.hand=[card('闪')];
+  run(g.play(p,p.hand[0],[q]),req=>req.p===p ? bot(g,req) : req.options[0]);
+  assert.deepEqual([p.hand.length,q.hp,g.attacks],[0,q.max-2,1]);
+});
+
+test('乱打追击仍受明置藤甲阻挡，决斗中仅打出杀不触发',()=>{
   const [g,p,q]=table();
   q.gear=[card('藤甲')];
   q.hand=[card('闪')];
   p.hand=[card('炎攻'),card('攻'),card('攻')];
+  let prompts=0;
   run(g.play(p,p.hand[0],[q]),req=>{
-    assert.equal(req.need,'闪');
+    if (req.title==='乱打' && ++prompts===2) return null;
     return req.options[0];
   });
-  assert.equal(p.hand.length,2);
+  assert.deepEqual([prompts,q.hp,p.hand.length],[2,q.max,1]);
   run(g.single(q,p,'单挑'),req=>{
     assert.equal(req.type,'reply');
     return req.options[0];
   });
-  assert.equal(p.hand.length,1);
+  assert.equal(p.hand.length,0);
 });
 
 test('草帽先结算失去体力造成的濒死，再完成原救援，拒绝不消耗机会',()=>{
@@ -519,9 +637,44 @@ test('乱打按手牌有效牌名判断，羽槛下有铁索只能追击或放�
   p.hand=[card(),card('连营'),card('闪')]; q.hand=[card('闪')];
   run(g.play(p,p.hand[0],[q]),req=>{
     if (req.need==='闪') return req.options[0];
-    assert.deepEqual(req.options,['再使用一张普通【杀】']);
+    assert.deepEqual(req.options,['再使用一张【杀】']);
     return null;
   });
   assert.equal(q.hp,q.max);
   assert.equal(p.hand.length,2);
+});
+
+test('有杀但手牌被禁用时，乱打既不能追击也不能改为直接补伤',()=>{
+  const [g,p,q]=table();
+  p.hand=[card('刺攻'),card('闪')];
+  g.negative=p;
+  q.hand=[card('闪')];
+  run(g.attackTargets(p,[q],'攻',1,card()),req=>{
+    assert.equal(req.need,'闪');
+    return req.options[0];
+  });
+  assert.deepEqual([p.hand.length,q.hand.length,p.hp,q.hp],[2,0,p.max,q.max]);
+});
+
+test('目标使用黑闪进入出窍，手里的杀不能追击，木牛存牌仍可指定该目标',()=>{
+  for (const stored of [false,true]) {
+    const [g,p,q]=table();
+    p.hand=[card(),card('雷攻')];
+    if (stored) {
+      p.gear=[card('木牛流马')];
+      p.cargo=[card('炎攻')];
+    }
+    q.skills=['出窍'];
+    q.hand=[card('闪','♠')];
+    run(g.play(p,p.hand[0],[q]),req=>{
+      if (req.flurry) assert.deepEqual(req.options,p.cargo);
+      else if (req.title==='乱打') {
+        assert.ok(stored);
+        assert.deepEqual(req.options,['再使用一张【杀】']);
+      }
+      return req.options[0];
+    });
+    assert.ok(q.astral);
+    assert.deepEqual([q.hp,p.hand,p.cargo],[q.max-Number(stored),[card('雷攻')],[]]);
+  }
 });

@@ -44,6 +44,16 @@ test('乱打只标记每次发动的追击，包括丈八蛇矛合成的普通�
   assert.equal(q.hp,3);
 });
 
+test('乱打被防具挡下也能连续追击，每次都保留实际杀的种类',()=>{
+  const [g,p,q]=table('蒙奇·D·路飞');
+  q.gear=[card('仁王盾')];
+  p.hand=[card(),card('雷攻'),card('刺攻'),{...card('炎攻'),suit:'♥'}];
+  const list=events(g.play(p,p.hand[0],[q]));
+  const follow=list.filter(e=>e.cue?.skill==='乱打').map(e=>e.cue.name);
+  assert.deepEqual(follow,['雷攻','刺攻','炎攻']);
+  assert.equal(q.hp,3);
+});
+
 test('乱打弃两张或失去体力只在付完代价后标记补伤，取消不触发',()=>{
   for (const action of ['弃置','失去','取消','放弃']) {
     const [g,p,q]=table('蒙奇·D·路飞');

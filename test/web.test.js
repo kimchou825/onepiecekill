@@ -423,9 +423,11 @@ test('技能和提示区分【杀】的牌种及伤害属性，实体牌名保�
   }
   assert.equal(cardRef('借势'),'【借刀杀人】');
   for (const text of Object.values(skills)) assert.doesNotMatch(text,/【(?:普通|火|雷|刺)杀】|无属性的?【杀】/);
-  for (const key of ['狂死','蒙士','背刺','欺君','遇害','乐师','羽槛','垂击','铁拳','乱打']) {
+  for (const key of ['狂死','蒙士','背刺','欺君','遇害','乐师','羽槛','垂击','铁拳']) {
     assert.match(skills[key],/普通【杀】/,key);
   }
+  assert.match(skills.橡胶,/每回合第一次对你使用【杀】时，你获得此【杀】/);
+  assert.match(skills.乱打,/【杀】未造成伤害时.*再使用一张【杀】.*手牌中没有【杀】/);
   assert.match(skills.月神,/普通【杀】和雷【杀】/);
   assert.match(skills.铁拳,/普通【杀】伤害\+1/);
   assert.match(skills.震震,/普通【杀】对其他角色造成的伤害值大于1/);

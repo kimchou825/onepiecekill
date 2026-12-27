@@ -116,7 +116,7 @@ test('猫笑无视八卦阵、白银狮子和藤甲，不影响手牌闪、护�
       assert.notEqual(r.title,'八卦阵');
       if (r.type==='reply') return r.options[0];
     });
-    assert.deepEqual([q.hp,q.armor,q.hand.length],[hp,0,0],kind);
+    assert.deepEqual([q.hp,q.armor,q.hand],[hp,0,kind==='橡胶' ? [slash] : []],kind);
   }
 });
 

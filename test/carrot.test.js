@@ -231,13 +231,18 @@ test('月神人机只剩友方时优先指定免疫雷伤者，寂静不公开�
   p.role='忠';q.support=r.support=5;
   q.skills=['橡胶'];
   g.silence={owner:r,group:[p,q,r]};
-  g.pile.push(card('雷攻'));
+  const thunder=card('雷攻');
+  g.pile.push(thunder);
+  const revealed=g.pile.slice(-5);
   run(g.activate(p,'月神',p),req=>{
     if (req.type==='multi') assert.deepEqual(req.suggested,[q]);
     return bot(g,req);
   });
   assert.deepEqual([q.hp,r.hp,p.fatigue],[4,4,1]);
-  assert.ok(g.discard.slice(-5).every(c=>g.isHidden(c,g.players[4])));
+  assert.deepEqual(q.hand,[thunder]);
+  assert.ok(!g.discard.includes(thunder));
+  assert.ok(revealed.slice(0,4).every(c=>g.discard.includes(c)));
+  assert.ok(revealed.every(c=>g.isHidden(c,g.players[4])));
 });
 
 test('加洛特人机先连近处可命中的目标和远处船长，再用普通杀传雷伤',()=>{
