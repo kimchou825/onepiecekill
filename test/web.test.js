@@ -102,24 +102,30 @@ test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝�
   }
 });
 
-test('毛皮族常态与月狮立绘随觉醒和月力切换，临时封技不切图',()=>{
+test('毛皮族立绘随月狮觉醒、护主和月力切换，临时封技不切图',()=>{
   const {Game,generals}=require('../src/js/game');
   const {portraitFor}=require('../src/js/hero-profiles');
   const play=events=>{
-    for (let step=events.next(); !step.done; step=events.next(step.value.suggested)) {}
+    for (let step=events.next(); !step.done; step=events.next('发动')) {}
   };
-  for (const slug of ['carrot','pekoms','inuarashi','nekomamushi']) {
+  for (const slug of ['carrot','pekoms','bepo','inuarashi','nekomamushi']) {
     const hero=generals.find(h=>h.portrait===`assets/generals/${slug}_sulong.jpg`);
     const base=`assets/generals/${slug}.jpg`;
     const g=new Game({general:hero.name,role:'主',random:()=>.42}), p=g.lord;
     assert.equal(portraitFor(hero),base);
     assert.equal(portraitFor({...hero,form:'月狮'}),hero.portrait);
     assert.equal(portraitFor(p),base);
-    g.pile.push({name:'闪',suit:'♥',rank:'2'});
-    play(g.offerSulong(p));
-    assert.equal(portraitFor(p),base);
-    g.pile.push({name:'闪',suit:'♣',rank:'2'});
-    play(g.offerSulong(p));
+    if (slug==='bepo') {
+      const target=g.players[1];
+      target.hp=0;
+      play(g.offerProtection(target));
+    } else {
+      g.pile.push({name:'闪',suit:'♥',rank:'2'});
+      play(g.offerSulong(p));
+      assert.equal(portraitFor(p),base);
+      g.pile.push({name:'闪',suit:'♣',rank:'2'});
+      play(g.offerSulong(p));
+    }
     assert.equal(portraitFor(p),hero.portrait);
     assert.equal(portraitFor({...p,darkWaterSkills:p.skills,skills:[]}),hero.portrait);
     assert.equal(portraitFor({...p,tankSkills:p.skills,skills:[]}),hero.portrait);
@@ -129,8 +135,6 @@ test('毛皮族常态与月狮立绘随觉醒和月力切换，临时封技不�
     assert.equal(p.fatigue,3);
     assert.equal(portraitFor(p),base);
   }
-  const bepo=generals.find(h=>h.name==='贝波【月狮】');
-  assert.equal(portraitFor(bepo),bepo.portrait);
 });
 
 test('技能特效跟随结算焦点，取消、未封技和普通减伤不触发',()=>{

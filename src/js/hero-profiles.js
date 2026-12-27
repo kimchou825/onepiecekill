@@ -102,6 +102,7 @@ const HeroProfiles = (() => {
   const sulongBase = {
     '加洛特【月狮】':'assets/generals/carrot.jpg',
     '贝克慕斯【月狮】':'assets/generals/pekoms.jpg',
+    '贝波【月狮】':'assets/generals/bepo.jpg',
     '犬岚【月狮】':'assets/generals/inuarashi.jpg',
     '猫蝮蛇【月狮】':'assets/generals/nekomamushi.jpg'
   };

@@ -2779,8 +2779,13 @@
     const sulong=!!sulongBase[h.name];
     if (sulong || portraitForms[h.name]) {
       const forms=sulong ? ['常态','月狮'] : Object.keys(portraitForms[h.name]);
+      const protection=sulong && h.skills.includes('护主');
+      const transformed=sulong && {...h,
+        skills:h.skills.filter(s=>s!=='月狮').concat(h.derived),
+        used:protection ? new Set(['护主']) : undefined
+      };
       const cards=forms.map((form,i)=>{
-        const source=sulong ? (form==='常态' ? '觉醒前' : '觉醒后') :
+        const source=sulong ? (protection ? '护主' : '觉醒')+(form==='常态' ? '前' : '后') :
           rumbleRanks[form] ? '蓝波 · '+rumbleRanks[form]+' 点' : form==='怪物' ? '第三次蓝波' : '变形';
         const formNav=`<div class="form-nav">
           <button data-turn="1" aria-label="上一形态">${icon('chevron')}</button>
@@ -2789,7 +2794,7 @@
         </div><div class="form-position">${source}<span>${i+1} / ${forms.length}</span></div>`;
         const tags=sulong ? h.tags : h.tags.flatMap(tag=>tag==='动物' ? formTags[form] || [tag] : [tag]);
         const copy=sulong
-          ? skillSheet(form==='常态' ? h : {...h,skills:h.skills.filter(s=>s!=='月狮').concat(h.derived)},true)
+          ? skillSheet(form==='常态' ? h : transformed,true)
           : `<section class="skill-copy">${skillText(form)}</section>`;
         return {label:form,style:'form-card '+faction[h.faction],body:
           `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+
