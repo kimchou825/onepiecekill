@@ -42,7 +42,7 @@ const ZhuLu = (() => {
     猫笑:'出牌阶段每回合限一次，你可以弃置两张牌。若如此做，你可以摸一张牌，然后本回合你使用的【杀】无视防具且没有次数限制。',
     月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
     月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
-    月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力并翻面，然后失去所有包含“月”字的技能。',
+    月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力上限并翻面，然后失去所有包含“月”字的技能。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
     卧薪:'每回合限一次，出牌阶段，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
     狂死:'每回合限一次，出牌阶段，你可以将一张手牌交给攻击范围内的一名其他角色，视为对其使用一张普通【杀】，此【杀】不计入使用次数。当其他角色需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
@@ -1911,8 +1911,9 @@ const ZhuLu = (() => {
       p.fatigue++;
       yield this.event(p.name+' 因【月力】获得一枚“疲”',p,null,{kind:'status',label:'疲 +1'});
       if (p.fatigue!==3) return;
-      yield* this.loseHp(p,1,'月力');
-      if (!p.alive || this.winner) return;
+      p.max--;
+      p.hp=Math.min(p.hp,p.max);
+      yield this.event(p.name+' 因【月力】失去 1 点体力上限',p,null,{kind:'status',label:'上限 −1'});
       yield* this.flipBySkill(p,'月力');
       p.skills=p.skills.filter(name=>!name.includes('月'));
       if (p.darkWaterSkills) p.darkWaterSkills=p.darkWaterSkills.filter(name=>!name.includes('月'));
@@ -6627,8 +6628,8 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill==='月神') {
-        if (!g.skillTargets(p,skill).length || (p.fatigue>=2 && p.hp<=1 && !p.hand.some(c=>g.canSelfRescue(p,c)))) continue;
-        // At two fatigue Carrot would lose HP and her next turn. Wait for a finishing opportunity.
+        if (!g.skillTargets(p,skill).length) continue;
+        // At two fatigue Carrot risks skipping her next turn. Wait for a finishing opportunity.
         const finish=p.skills.includes('电气') && p.fatigue===2 && !p.faceDown;
         if (g.living.some(t=>threat(g,p,t)>0 && (!finish || t.hp+t.armor<=1) &&
             !immuneToHit(g,p,t,'普通','攻') && g.canTarget(p,t,'攻'))) return {skill,target:p};

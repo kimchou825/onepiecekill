@@ -44,7 +44,7 @@ test('贝克慕斯沿用预告资料，判黑后与加洛特共用月狮规则�
       return [q];
     }
   });
-  assert.deepEqual([slashes,q.hp,p.fatigue,p.hp,p.faceDown,p.skills],[2,2,3,4,true,['仁义','龟龟']]);
+  assert.deepEqual([slashes,q.hp,p.fatigue,p.hp,p.max,p.faceDown,p.skills],[2,2,3,4,4,true,['仁义','龟龟']]);
 });
 
 test('仁义禁止成为借刀的持刀者，仍可成为后续杀的目标',()=>{
@@ -142,7 +142,7 @@ test('龟龟同回合可反复选择，旧甲先抵扣，新甲按选择时的�
   assert.deepEqual([p.hp,p.armor],[2,2]);
   hit(2);
   assert.deepEqual([p.hp,p.armor],[2,2]);
-  run(g.loseHp(p,1,'月力'));
+  run(g.loseHp(p,1,'毒'));
   assert.deepEqual([p.hp,p.armor],[1,2]);
   p.gear=[card('白银狮子')];
   hit(3);

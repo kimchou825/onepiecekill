@@ -129,11 +129,12 @@ test('猫笑配合月神无视防具，月神不计次，三疲后保留猫笑',
   far.gear=[card('仁王盾')];
   p.hand=[card(),card()];
   laugh(g,p);
+  p.hp=2;
   p.fatigue=2;
   g.attacks=1;
   g.pile.push(...['雷攻','刺攻','炎攻','攻','闪'].map(n=>card(n)));
   run(g.activate(p,'月神',p),r=>r.type==='multi'?[far]:null);
-  assert.deepEqual([far.hp,g.attacks,p.hp,p.faceDown,p.skills],[2,1,4,true,['猫笑']]);
+  assert.deepEqual([far.hp,g.attacks,p.hp,p.max,p.faceDown,p.skills],[2,1,2,4,true,['猫笑']]);
   assert.equal(p.catLaugh,true);
 });
 

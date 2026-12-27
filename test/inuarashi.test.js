@@ -36,6 +36,7 @@ test('犬岚沿用预告资料，月狮是可选觉醒技，判红可重试，�
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   assert.deepEqual(p.derived,['月神','月力']);
   assert.match(skills.月狮,/^觉醒技，回合开始时，你可以/);
+  assert.match(skills.月力,/失去一点体力上限并翻面，然后失去所有包含“月”字的技能/);
   assert.match(skills.犬斩,/此雷【杀】无视目标的防具/);
   run(g.offerSulong(p));
   assert.equal(g.pile.length,20);
@@ -46,7 +47,28 @@ test('犬岚沿用预告资料，月狮是可选觉醒技，判红可重试，�
   assert.deepEqual([p.hp,p.max,p.skills],[5,5,['犬斩','月神','月力']]);
   p.fatigue=2;
   run(g.activate(p,'月神',p));
-  assert.deepEqual([p.hp,p.faceDown,p.skills],[4,true,['犬斩']]);
+  assert.deepEqual([p.hp,p.max,p.faceDown,p.skills],[4,4,true,['犬斩']]);
+});
+
+test('犬岚三疲减上限不触发船医、屠宰或愚君，剩一点体力也不求救',()=>{
+  for (const [hp,remaining] of [[1,1],[5,4]]) {
+    const [g,p]=setup();
+    run(g.offerSulong(p),r=>r.suggested);
+    const [doctor,law]=g.players.filter(t=>t!==p && t!==g.lord);
+    doctor.skills=['船医'];
+    doctor.hand=[card('药')];
+    law.skills=['屠宰'];
+    g.lord.skills=['愚君'];
+    g.lord.hand=[card()];
+    p.hp=hp;
+    p.fatigue=2;
+    run(g.activate(p,'月神',p),r=>{
+      assert.equal(r.type,'event',r.reason);
+      assert.notEqual(r.cue?.kind,'loss');
+    });
+    assert.deepEqual([p.alive,p.hp,p.max,p.faceDown,p.skills],[true,remaining,4,true,['犬斩']]);
+    assert.equal(law.hand.length,0);
+  }
 });
 
 test('犬岚担任船长时五点体力开局，月狮觉醒后提升至六点',()=>{

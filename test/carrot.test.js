@@ -171,29 +171,36 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   assert.deepEqual(attack,{kind:'attack',source:p.id,targets:[q.id],name:'攻'});
 });
 
-test('月神没有可选目标及没有杀都加疲，第三次先结算杀，再流失体力翻面并失去月字技能',()=>{
+test('月神无目标或无杀也加疲，第三次先结算杀，再减体力上限、翻面并失去含月字的技能',()=>{
   const [g,p,q]=transformed();
-  p.skills.push('月光');
+  p.skills=[...p.skills,'明月'];
   g.pile.push(card('攻'));
   for (const t of g.players.slice(1)) t.resting=true;
   run(g.activate(p,'月神',p));
-  assert.equal(p.fatigue,1);
+  assert.deepEqual([p.fatigue,p.hp,p.max],[1,5,5]);
   g.resetTurn();
   run(g.activate(p,'月神',p));
-  assert.equal(p.fatigue,2);
+  assert.deepEqual([p.fatigue,p.hp,p.max],[2,5,5]);
   g.resetTurn();
   q.resting=false;
   g.pile.push(card('攻'));
-  const labels=[];
+  const steps=[];
   run(g.activate(p,'月神',p),r=>{
     if (r.type==='multi') return [q];
-    if (r.cue?.kind==='status') labels.push(r.cue.label);
-    if (r.cue?.kind==='attack') assert.deepEqual([p.fatigue,p.faceDown,p.hp],[2,false,5]);
-    if (r.cue?.flip) assert.deepEqual([p.fatigue,p.faceDown,p.hp,q.hp],[3,true,4,3]);
+    if (r.cue?.kind==='attack') assert.deepEqual([p.fatigue,p.faceDown,p.hp,p.max],[2,false,5,5]);
+    if (r.cue?.kind==='status') {
+      assert.deepEqual([q.hp,p.fatigue],[3,3]);
+      if (r.cue.label==='翻面') assert.equal(r.cue.flip,true);
+      steps.push([r.cue.label,p.hp,p.max,p.faceDown,p.skills.filter(s=>s.includes('月'))]);
+    }
   });
-  assert.deepEqual(labels,['疲 +1','翻面','月落']);
+  assert.deepEqual(steps,[
+    ['疲 +1',5,5,false,['月神','月力','明月']],
+    ['上限 −1',4,4,false,['月神','月力','明月']],
+    ['翻面',4,4,true,['月神','月力','明月']],
+    ['月落',4,4,true,[]]
+  ]);
   assert.deepEqual(p.skills,['瞭望','电气']);
-  assert.equal(p.faceDown,true);
   const count=g.pile.length;
   run(g.turn(p));
   assert.deepEqual([p.faceDown,g.pile.length],[false,count]);
@@ -296,7 +303,7 @@ test('瞭望人机优先查看能打到的敌人，只依据看过且仍在手�
   assert.equal(attack(),other);
 });
 
-test('加洛特人机两疲时等斩杀机会，手动月神和其他角色不受影响',()=>{
+test('加洛特人机两疲时等斩杀机会，自己仅一血且无救援牌也可发动月神',()=>{
   const [g,p,q]=transformed();
   p.fatigue=2;
   const next=()=>bot(g,{type:'play',p})?.skill;
@@ -306,6 +313,8 @@ test('加洛特人机两疲时等斩杀机会，手动月神和其他角色不�
   q.armor=1;
   assert.notEqual(next(),'月神');
   q.armor=0;
+  assert.equal(next(),'月神');
+  p.hp=1;
   assert.equal(next(),'月神');
   q.hp=4;
   p.skills=['月神','月力'];
