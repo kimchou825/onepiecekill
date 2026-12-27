@@ -181,14 +181,18 @@ const TableMotion = (() => {
       {opacity:1,offset:.84},{opacity:0,transform:'translateY(-6%)'}],1650).onfinish=()=>el.remove();
   }
 
+  // 摸牌和再生都把新牌追加到手牌末尾，后面的木牛存牌等不参与入手动画。
+  function handArrivals(count) {
+    const hand = document.getElementById('hand');
+    if (hand.scrollWidth > hand.clientWidth) hand.scrollLeft = hand.scrollWidth;
+    return [...hand.querySelectorAll('.card:not(.stored)')].slice(-count);
+  }
+
   function draw(id,count) {
     const pile = document.querySelector('#draw .back');
     const from = point(pile);
-    const hand = document.getElementById('hand');
-    const own = id === 0;
-    if (own && hand.scrollWidth > hand.clientWidth) hand.scrollLeft = hand.scrollWidth;
     const to = point(seat(id),.6,.48);
-    const landings = own ? [...hand.querySelectorAll('.card:not(.stored)')].slice(-count) : [];
+    const landings = id===0 ? handArrivals(count) : [];
     for (let i=0; i<count; i++) {
       const card = landings[i];
       const fan = i - (count-1)/2;
@@ -341,8 +345,14 @@ const TableMotion = (() => {
         {opacity:0,transform:`translate(${dx}px,${dy}px) scale(.35)`}
       ],555,i*60).onfinish = () => tile.remove();
     }
-    if (regrow) sprout(to,380);
-    else if (to != null) pulse(to,'#ffda8b',390);
+    if (regrow) {
+      // 飞牌最多显示四张，芽展开后按实际收回的数量一起亮牌。
+      const received=to===0 ? handArrivals(count) : [];
+      for (const tile of received) tile.classList.add('dealing');
+      sprout(to,380,()=>{
+        for (const tile of received) tile.classList.remove('dealing');
+      });
+    } else if (to != null) pulse(to,'#ffda8b',390);
   }
 
   // 再生：根从荒牧伸向弃牌堆，金光随牌沿根返回，最后在座位上发芽。
@@ -355,17 +365,17 @@ const TableMotion = (() => {
     root.style.height=Math.min(106,Math.max(56,length*.24))+'px';
     root.style.rotate=Math.atan2(dy,dx)+'rad';
     root.innerHTML=`<svg viewBox="0 -50 400 100" preserveAspectRatio="none">
-      <g fill="#965028" stroke="#ffcf76" stroke-width="1.3">
+      <g fill="#965028" stroke="#edb86a" stroke-width=".8">
         <path d="M39 7Q69 8 90 24C115 31 133 23 159 45Q142 33 122 34T83 30L99 38 109 47 77 33Q59 23 39 21Z"/>
         <path d="M119 6Q146 -5 164 -26Q202 -29 213 -43Q198 -33 172 -33L188 -47 160 -35Q145 -18 102 1Z"/>
         <path d="M206 0Q221 24 263 34L281 45 265 30 244 22Q275 20 299 31Q279 16 239 16L222 -5Z"/>
         <path d="M293 1Q316 -23 338 -24L370 -40 354 -28 381 -28 340 -20Q320 -19 304 3Z"/>
         <path d="M0 0Q20 3 38 -7Q33 4 67 -2T128 -7L165 2Q180 5 199 -7T249 -13Q299 2 332 -9L369 -2 400 0 368 2 332 -3 297 4Q310 13 344 14L366 26 341 18Q310 19 280 3L244 -5Q225 -8 204 4T163 13L126 5Q98 1 69 15T14 29L27 18Q10 15 0 0Z"/>
       </g>
-      <path stroke="#552c1d" stroke-width="3" d="M22 24Q32 19 76 5T139 4M160 9Q183 16 211 -5M35 14L77 25 88 26M133 -4L164 -28"/>
-      <path stroke="#ffb453" stroke-width="2" d="M14 7Q39 10 79 -2L111 -5M64 19L84 28 119 31M229 -9L286 1 330 -6"/>
-      <path stroke="#ffda85" stroke-width="1.4" d="M53 3Q69 -19 94 -17L118 -30M79 -16L88 -28 101 -31M118 32Q129 42 141 43M224 16L231 37 244 46M326 -21Q350 -43 357 -44M347 17L366 15 382 23"/>
-      <path class="sap" pathLength="1" stroke="#fffbc2" stroke-width="4" stroke-dasharray=".14 1"
+      <path stroke="#552c1d" stroke-width="2" d="M22 24Q32 19 76 5T139 4M160 9Q183 16 211 -5M35 14L77 25 88 26M133 -4L164 -28"/>
+      <path stroke="#ffb453" stroke-width="1.35" d="M14 7Q39 10 79 -2L111 -5M64 19L84 28 119 31M229 -9L286 1 330 -6"/>
+      <path stroke="#edc179" stroke-width="1" d="M53 3Q69 -19 94 -17L118 -30M79 -16L88 -28 101 -31M118 32Q129 42 141 43M224 16L231 37 244 46M326 -21Q350 -43 357 -44M347 17L366 15 382 23"/>
+      <path class="sap" pathLength="1" stroke="#fffbc2" stroke-width="2.6" stroke-dasharray=".14 1"
         d="M400 0L332 -6 292 1 245 -9Q220 -14 202 -2T164 8L126 0Q98 -5 68 6T0 0"/>
     </svg>`;
     animate(root.querySelector('.sap'),[{strokeDashoffset:.14},{strokeDashoffset:-1}],330,190);
@@ -421,20 +431,23 @@ const TableMotion = (() => {
     animate(vine,[{opacity:1,offset:.7},{opacity:0}],640,delay).onfinish=()=>vine.remove();
   }
 
-  function sprout(id,delay) {
+  function sprout(id,delay,onFinish) {
     const at=point(seat(id),.5,.44);
     const bud=place('leaf-burst',at);
     bud.style.width=at.w*.84+'px';
     bud.innerHTML=`<svg viewBox="0 0 100 100">
-      <ellipse cx="50" cy="76" rx="39" ry="9" stroke="#e6ffa4" stroke-width="3"/>
-      <path stroke="#efffb1" stroke-width="5" d="M50 76Q46 58 54 41"/>
+      <ellipse cx="50" cy="76" rx="39" ry="9" stroke="#e6ffa4" stroke-width="1.6"/>
+      <path stroke="#efffb1" stroke-width="3.5" d="M50 76Q46 58 54 41"/>
       ${leaf(50,60,226,1.9)}${leaf(51,51,-9,2.15)}
       <path fill="#fff6a0" stroke="none" d="M35 9L37 19 46 21 37 24 35 33 32 24 24 21 32 19Z"/>
     </svg>`;
     animate(bud,[{opacity:0,transform:'scale(.3) translateY(30%)'},
       {opacity:1,transform:'scale(1.08)',offset:.4},{opacity:1,transform:'scale(1)',offset:.66},
-      {opacity:0,transform:'translateY(-22%)'}],340,delay).onfinish=()=>bud.remove();
-    pulse(id,'#bcff80',delay);
+      {opacity:0,transform:'translateY(-22%)'}],370,delay).onfinish=()=>{
+      bud.remove();
+      onFinish?.();
+    };
+    pulse(id,'#bcff808c',delay);
   }
 
   // The shield sits behind the real immunity / HP result. Only the vines break.
