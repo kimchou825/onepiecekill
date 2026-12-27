@@ -1608,6 +1608,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .hero-gender { display:flex; flex:none; }
 .hero-gender.male { color:#166abe; }
 .hero-gender.female { color:#d5327b; }
+.hero-gender.genderless { color:#137265; }
 .hero-gender svg { width:23px; height:23px; stroke-width:2.6; }
 .hero-meta {
   display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:9px;

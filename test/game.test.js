@@ -921,7 +921,7 @@ test('扩展包、势力、人物标签和能力随所选角色入局，船长�
 test('每名角色的性别配置均带入对局', () => {
   const {generals} = require('../src/js/game');
   for (const hero of generals) {
-    assert.ok(['男','女'].includes(hero.gender),hero.name);
+    assert.ok(['男','女','人妖','无性别'].includes(hero.gender),hero.name);
     const g = new Game({general:hero.name,role:'主',random:seeded(15)});
     assert.equal(g.players[0].gender,hero.gender,hero.name);
   }

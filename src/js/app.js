@@ -1016,7 +1016,7 @@
         <img class="hero-art" draggable="false" src="${portraitSrc(h)}" alt="${title}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>` : '';
   }
-  const genderSymbols = {男:'male', 女:'female', 人妖:'combined-gender'};
+  const genderSymbols = {男:'male', 女:'female', 人妖:'combined-gender', 无性别:'genderless'};
   function heroGender(gender) {
     const symbol = genderSymbols[gender];
     return symbol ? `<span class="hero-gender ${symbol}" role="img" aria-label="${gender}" title="${gender}">${icon(symbol)}</span>` : '';
@@ -1783,6 +1783,9 @@
         ${topic('势力、身份与标签',
           '军、贼、民、革、政、幻是角色势力，胜负由本局身份决定。点角色牌查看当前标签，图鉴展示初始标签。',
           '技能写“标签含”时按关键词判断。斯库亚德的“白胡子海贼团旗下”符合【父爱】，“原天龙人奴隶”符合【除烙】。')}
+        ${topic('无性别',
+          '图鉴中用斜线圆环表示无性别。无性别角色不参与性别判定，不视为男性或女性，与任何角色都不构成同性或异性。',
+          '例如，无性别角色使用【杀】或成为【杀】的目标时，均不触发【雌雄双股剑】。')}
         ${topic('技能何时发动',
           '<b>领袖技、船长技</b>　只有本局船长能发动。每个<b>限定技</b>每局只能发动一次。出牌阶段可点发光的技能，再按提示选择目标。',
           '<b>锁定技</b>　系统自动处理触发条件，写有“可以”的部分仍由你选择。',

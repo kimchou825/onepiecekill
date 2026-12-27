@@ -58,7 +58,7 @@ const HeroProfiles = (() => {
       {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
         tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
       {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish']},
-      {name:'托特姆吉卡', alias:'禁断之歌', faction:'民', baseHp:1, ability:'特',
+      {name:'托特姆吉卡', alias:'禁断之歌', faction:'民', baseHp:1, gender:'无性别', ability:'特',
         tags:['FILM','艾蕾吉亚王国','魔王'], keywords:['Tot Musica']},
       {name:'乌塔', alias:'红发歌姬', faction:'民', baseHp:4, gender:'女', ability:'特',
         tags:['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类'], keywords:['Uta']},

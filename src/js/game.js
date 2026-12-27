@@ -458,6 +458,9 @@ const ZhuLu = (() => {
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
+  const hasGender = p => !!p?.gender && p.gender!=='无性别';
+  const oppositeGender = (p,q) => hasGender(p) && hasGender(q) && p.gender!==q.gender;
+  const lustBonus = (owner,other) => other?.gender==='女' && hasGender(owner) && owner.skills.includes('好色');
   const roundLiberator = p => p.skills.includes('解放');
   const protectedByRest = (actor,target) => actor!==target && target.resting;
   const needsRestoration = p => p.alive && (p.faceDown || p.linked || p.delays.length>0);
@@ -834,6 +837,7 @@ const ZhuLu = (() => {
       const needsHand=['书室','夺刀','隐居','瞭望','火计','索贡'].includes(name);
       const options=this.living.filter(x=>{
         if (x===t || !this.hasMirror(x) || x.resting) return false;
+        if (name==='魅惑' && !hasGender(x)) return false;
         if (cards[name] && !this.canTarget(actor,x,name,true)) return false;
         if (needsHand && (!x.hand.length || (x===owner && x.hand.length===1 && !x.gear.length))) return false;
         if (['借势','服药','缚身','求援','仁义','夺刀','心脏','狂死'].includes(name) && !legal?.includes(x)) return false;
@@ -3561,7 +3565,7 @@ const ZhuLu = (() => {
       yield* this.afterDiscard(fallen);
       if (p.gender==='女') {
         for (const t of this.living) {
-          if (!t.skills.includes('硬汉')) continue;
+          if (!t.skills.includes('硬汉') || !hasGender(t)) continue;
           t.max++;
           yield* this.heal(t,t,t.name+' 发动【硬汉】，体力上限增至 '+t.max+'，回复 1 点体力');
           t.toughCount++;
@@ -4027,7 +4031,7 @@ const ZhuLu = (() => {
       const poison = n>0 && original && source?.skills.includes('残生') ? source.poisonMarks : 0;
       const power = n>0 && source && original ?
         Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物' && !source.tankMuted && !source.darkWaterSkills) : 0;
-      if (n>0 && original && p.gender==='女' && source?.skills.includes('好色')) {
+      if (n>0 && original && lustBonus(source,p)) {
         n++;
         this.record(source.name+' 因【好色】对'+p.name+'造成的伤害 +1');
       }
@@ -4112,7 +4116,7 @@ const ZhuLu = (() => {
         }
       }
       if (n>0 && p.skills.includes('硬汉')) n+=p.toughCount;
-      if (n>0 && source?.gender==='女' && p.skills.includes('好色')) {
+      if (n>0 && lustBonus(p,source)) {
         n++;
         this.record(p.name+' 因【好色】受到的伤害 +1');
       }
@@ -4556,7 +4560,7 @@ const ZhuLu = (() => {
       if (!confirmed && (yield* this.avoidCard(q,p,name))) return;
       const ignore = card?.ignoreDefense || enhanced || ignoresSlashArmor(p);
       const element = cards[name].attack;
-      if (has(p,'雌雄双股剑') && p.gender !== q.gender &&
+      if (has(p,'雌雄双股剑') && oppositeGender(p,q) &&
           (yield* this.confirm(p,'雌雄双股剑','令对方弃一张手牌或让你摸一张牌？'))) {
         const card = yield* this.choose(q,this.equipmentName(p,'雌雄双股剑',q),'弃一张手牌，否则让对方摸一张。',q.hand,cheap(this,q,q.hand),true);
         if (card) yield* this.drop(q,[card]);
@@ -6543,7 +6547,7 @@ const ZhuLu = (() => {
     if (slashPower && !element) return false;
     if (p.linked && (element==='火' || element==='雷' || blackGun(other,slash))) return false;
     let damage=(slashPower || 1)+(other.inspired || 0);
-    if (p.skills.includes('好色') && other.gender==='女') damage++;
+    if (lustBonus(p,other)) damage++;
     if (other.skills.includes('残生')) damage+=other.poisonMarks;
     if (other.skills.includes('硬汉')) damage+=other.toughCount;
     if (other.skills.includes('腕力') || other.rumble==='怪物') damage++;
@@ -6902,10 +6906,10 @@ const ZhuLu = (() => {
         }
         continue;
       }
-      const bonusTarget=orochi && p.skills.includes('好色') && (def.attack || name==='单挑' || name==='火计');
+      const bonusTarget=orochi && (def.attack || name==='单挑' || name==='火计');
       if (name==='易装' && ![...p.hand,...p.gear].some(c=>c!==card && canSpareForBloom(g,p,c))) continue;
       const priority = t => threat(g,p,t) + (def.attack ? electricBonus(g,p,t,name)-lookoutPenalty(g,p,t) : 0) + (4-t.hp) * 0.45 - t.hand.length * 0.1 +
-        (bonusTarget && t.gender==='女' && !g.visibleEffect(t,'白银狮子',p) ? 2 : 0);
+        (bonusTarget && lustBonus(p,t) && !g.visibleEffect(t,'白银狮子',p) ? 2 : 0);
       if (['拆营','夺粮','互市'].includes(name)) {
         const choice=removalTarget(g,p,plan.targets,name==='互市' ? 2 : 1);
         if (choice) {
