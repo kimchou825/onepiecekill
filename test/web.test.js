@@ -236,6 +236,14 @@ test('噩梦降临预告卡文迪许，白马仅在其详情中作为衍生角�
   }
 });
 
+test('户子和日奈的旧名不再作为图鉴检索词',()=>{
+  const {generals}=require('../src/js/game');
+  for (const [name,old] of [['户子','南子'],['日奈','缇娜']]) {
+    assert.ok(generals.some(h=>h.name===name));
+    assert.ok(!generals.some(h=>h.name===old || h.keywords?.includes(old)));
+  }
+});
+
 test('宾兹开放选用后仍可按宾滋检索，图鉴中不重复显示预告',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks}=require('../src/js/hero-profiles');

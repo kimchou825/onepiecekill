@@ -32,7 +32,8 @@ function versionAssets(html) {
     'af610340327c':'72b7a156b04e', // v2.3 魂汲 marker
     '6b9474aad3fa':'8b7664c6f7d6', // 户子、日奈更名
     'aeaac3156b96':'8b7664c6f7d6', // 月神动画事件
-    '2be52a858ca4':'40b43fb182eb'  // 荒牧、宾兹动画事件
+    '2be52a858ca4':'40b43fb182eb', // 荒牧、宾兹动画事件
+    '74c57088d9a4':'2c9a6dbefd0b'  // 户子、日奈图鉴检索
   })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
   return html.replace(localAsset, (_, prefix, file) => {

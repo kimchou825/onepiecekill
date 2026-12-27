@@ -324,7 +324,7 @@ const ZhuLu = (() => {
     name:'日奈', alias:'黑槛', portrait:'assets/generals/hina.jpg',
     pack:'囚徒困境', faction:'军', baseHp:4, gender:'女',
     tags:['海军','人类','能力者'], ability:'特', rarity:'稀有',
-    skills:['羽槛','黑枪','黒槛'], keywords:['缇娜']
+    skills:['羽槛','黑枪','黒槛']
   });
   generals.push({
     name:'波特卡斯·D·艾斯', alias:'火拳', portrait:'assets/generals/ace.jpg',
@@ -400,7 +400,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'户子', alias:'见习游女', portrait:'assets/generals/toko.jpg',
     pack:'生命游行', faction:'民', baseHp:4, gender:'女',
-    tags:['和之国','SMILE','人类'], ability:'知', rarity:'普通', skills:['爆笑','花童'], keywords:['南子']
+    tags:['和之国','SMILE','人类'], ability:'知', rarity:'普通', skills:['爆笑','花童']
   });
   generals.push({
     name:'狂死郎', alias:'睡眠狂死郎', portrait:'assets/generals/kyoshiro.jpg',
