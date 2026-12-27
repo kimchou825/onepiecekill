@@ -324,6 +324,7 @@ const TableMotion = (() => {
     const pile = document.getElementById('discard');
     const start = point(regrow ? pile : origin || (from == null ? document.querySelector('.center') : seat(from)));
     const end = point(toPile ? document.querySelector('#draw .back') : to == null ? pile : seat(to));
+    if (regrow) rootTrail(end,start);
     // Cap the number of visual copies for large discards, never the game count.
     const copies = Math.min(4,count);
     for (let i=0; i<copies; i++) {
@@ -340,13 +341,39 @@ const TableMotion = (() => {
         {opacity:0,transform:`translate(${dx}px,${dy}px) scale(.35)`}
       ],555,i*60).onfinish = () => tile.remove();
     }
-    if (regrow) {
-      tendril(start,end,0);
-      sprout(to,380);
-    } else if (to != null) pulse(to,'#ffda8b',390);
+    if (regrow) sprout(to,380);
+    else if (to != null) pulse(to,'#ffda8b',390);
   }
 
-  // The same two-tone leaf unfurls along vines and breaks away on impact.
+  // 再生：根从荒牧伸向弃牌堆，金光随牌沿根返回，最后在座位上发芽。
+  function rootTrail(owner,pile) {
+    const dx=pile.x-owner.x, dy=pile.y-owner.y;
+    const length=Math.hypot(dx,dy);
+    if (!length) return;
+    const root=place('root-trail',owner);
+    root.style.width=length+'px';
+    root.style.height=Math.min(106,Math.max(56,length*.24))+'px';
+    root.style.rotate=Math.atan2(dy,dx)+'rad';
+    root.innerHTML=`<svg viewBox="0 -50 400 100" preserveAspectRatio="none">
+      <g fill="#965028" stroke="#ffcf76" stroke-width="1.3">
+        <path d="M39 7Q69 8 90 24C115 31 133 23 159 45Q142 33 122 34T83 30L99 38 109 47 77 33Q59 23 39 21Z"/>
+        <path d="M119 6Q146 -5 164 -26Q202 -29 213 -43Q198 -33 172 -33L188 -47 160 -35Q145 -18 102 1Z"/>
+        <path d="M206 0Q221 24 263 34L281 45 265 30 244 22Q275 20 299 31Q279 16 239 16L222 -5Z"/>
+        <path d="M293 1Q316 -23 338 -24L370 -40 354 -28 381 -28 340 -20Q320 -19 304 3Z"/>
+        <path d="M0 0Q20 3 38 -7Q33 4 67 -2T128 -7L165 2Q180 5 199 -7T249 -13Q299 2 332 -9L369 -2 400 0 368 2 332 -3 297 4Q310 13 344 14L366 26 341 18Q310 19 280 3L244 -5Q225 -8 204 4T163 13L126 5Q98 1 69 15T14 29L27 18Q10 15 0 0Z"/>
+      </g>
+      <path stroke="#552c1d" stroke-width="3" d="M22 24Q32 19 76 5T139 4M160 9Q183 16 211 -5M35 14L77 25 88 26M133 -4L164 -28"/>
+      <path stroke="#ffb453" stroke-width="2" d="M14 7Q39 10 79 -2L111 -5M64 19L84 28 119 31M229 -9L286 1 330 -6"/>
+      <path stroke="#ffda85" stroke-width="1.4" d="M53 3Q69 -19 94 -17L118 -30M79 -16L88 -28 101 -31M118 32Q129 42 141 43M224 16L231 37 244 46M326 -21Q350 -43 357 -44M347 17L366 15 382 23"/>
+      <path class="sap" pathLength="1" stroke="#fffbc2" stroke-width="4" stroke-dasharray=".14 1"
+        d="M400 0L332 -6 292 1 245 -9Q220 -14 202 -2T164 8L126 0Q98 -5 68 6T0 0"/>
+    </svg>`;
+    animate(root.querySelector('.sap'),[{strokeDashoffset:.14},{strokeDashoffset:-1}],330,190);
+    const open='inset(0 0% 0 0)', closed='inset(0 100% 0 0)';
+    animate(root,[{clipPath:closed,easing:'ease-out'},{clipPath:open,offset:.32},
+      {clipPath:open,opacity:1,offset:.64},{clipPath:closed,opacity:0}],620).onfinish=()=>root.remove();
+  }
+
   function leaf(x,y,angle,size) {
     return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${size})">
       <g class="leaf" stroke="none">
@@ -356,15 +383,19 @@ const TableMotion = (() => {
       </g></g>`;
   }
 
-  // Each tendril has a local coordinate system, including a self-target with no flight.
+  // 蔓生：藤须沿着主藤依次卷起，目标只亮边框。
   function tendril(start,end,delay) {
     const dx=end.x-start.x, dy=end.y-start.y;
     const length=Math.hypot(dx,dy);
     if (!length) return;
     const vine=place('vine-trail',start);
     vine.style.rotate=Math.atan2(dy,dx)+'rad';
-    const bend=Math.min(42,length*.16);
-    const d=`M0 0C${length*.35} ${-bend*2} ${length*.65} ${bend*2} ${length} 0`;
+    const bend=Math.min(84,length*.32);
+    // 同侧上下座位之间的藤蔓向桌内弯，避开中间的角色。
+    const vertical=Math.abs(dx)<start.w && length>start.w*2;
+    const arc=Math.sign((start.x-layer.clientWidth/2)*dy)*Math.min(start.w*1.4,length*.32);
+    const reach=length-Math.min(end.w*.35,length*.24);
+    const d=`M0 0C${length*.35} ${vertical?arc:-bend} ${length*.65} ${vertical?arc:bend} ${reach} 0`;
     vine.innerHTML=`<svg>
       <path d="${d}" pathLength="1" stroke="#064537" stroke-width="7"/>
       <path d="${d}" pathLength="1" stroke="#89dc64" stroke-width="4"/>
@@ -372,16 +403,20 @@ const TableMotion = (() => {
     </svg>`;
     const svg=vine.firstElementChild;
     const stem=svg.firstElementChild;
-    const count=Math.min(9,Math.floor(length/39));
+    const trace=[{strokeDashoffset:1},{strokeDashoffset:0}];
+    for (const path of svg.children) animate(path,trace,350,delay);
+    const count=Math.min(7,Math.floor(reach/68));
     const total=stem.getTotalLength();
     for (let i=1;i<=count;i++) {
       const t=i/(count+1);
       const {x,y}=stem.getPointAtLength(total*t);
-      svg.insertAdjacentHTML('beforeend',leaf(x,y,i%2 ? 92 : -35,.85));
-      animate(svg.lastElementChild.firstElementChild,[{transform:'scale(0)'},{transform:'scale(1.14)'},{transform:'scale(1)'}],140,delay+t*350);
-    }
-    for (const path of svg.querySelectorAll(':scope > path')) {
-      animate(path,[{strokeDashoffset:1},{strokeDashoffset:0}],350,delay);
+      const tip=stem.getPointAtLength(total*t+1);
+      const angle=Math.atan2(tip.y-y,tip.x-x)*180/Math.PI;
+      const scale=[.85,1,.65][i%3];
+      svg.insertAdjacentHTML('beforeend',`<path pathLength="1" stroke="#9df17b" stroke-width="2.8"
+        transform="translate(${x} ${y}) rotate(${angle}) scale(${scale} ${i%2?scale:-scale})"
+        d="M0 0C18 0 10 -22 27 -22C41 -22 39 -4 29 -7C22 -9 26 -17 31 -14"/>`);
+      animate(svg.lastElementChild,trace,165,delay+t*350);
     }
     animate(vine,[{opacity:1,offset:.7},{opacity:0}],640,delay).onfinish=()=>vine.remove();
   }
@@ -684,7 +719,7 @@ const TableMotion = (() => {
       cue.targets.forEach((id,i)=>{
         const delay=i*15;
         tendril(start,point(seat(id)),delay);
-        sprout(id,310+delay);
+        pulse(id,'#82f6a5',310+delay);
       });
     }
     if (cue.flip) flipSeat(focus);
