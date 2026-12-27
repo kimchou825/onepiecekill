@@ -126,8 +126,8 @@ test('酒保保留原牌用法和实体牌，酒次数共用，酒杀只加一�
   const black=card('单挑'),red=card('闪','♥'),club=card('攻','♣'),stored=card(),wine=card('酒');
   p.hand=[black,red,club,wine];p.cargo=[stored];
   assert.ok(g.plan(p,black).targets.includes(t));
-  for(const c of [red,club,stored])assert.ok(g.plan(p,c,'酒保').reason);
-  assert.ok(g.modes(p,black).includes('酒保'));
+  for(const c of [red,stored])assert.ok(g.plan(p,c,'酒保').reason);
+  for(const c of [black,club])assert.ok(g.modes(p,c).includes('酒保'));
   run(g.play(p,black,[],'酒保'));
   assert.equal(black.name,'单挑');
   assert.ok(g.discard.includes(black));
@@ -139,16 +139,16 @@ test('酒保保留原牌用法和实体牌，酒次数共用，酒杀只加一�
   assert.match(g.log.map(e=>e.text).join(' '),/决斗（酒保，视为酒）/);
 });
 
-test('酒保允许濒死自救、响应酒，不能救别人，消极和大佛照常限制手牌',()=>{
+for (const suit of ['♠','♣']) test(suit+'酒保允许濒死自救、响应酒，不能救别人，消极和大佛照常限制手牌',()=>{
   const g=table(),[p,t]=g.players;
-  const c=card('单挑'),other=card('闪');
+  const c=card('单挑',suit),other=card('闪',suit);
   p.hand=[c,other];p.hp=1;p.drank=true;
   assert.equal(g.canRescue(p,c,t),false);
   assert.ok(!g.modes(p,c).includes('酒保'));
   g.negative=p;
   assert.equal(g.canSelfRescue(p,c),false);
   g.negative=null;g.active=t;
-  g.buddhaSeals=[{suit:'♠',rank:'K',exempt:[]}];
+  g.buddhaSeals=[{suit,rank:'K',exempt:[]}];
   assert.equal(g.canSelfRescue(p,c),false);
   g.buddhaSeals=[];
   run(g.loseHp(p,1,'测试'),r=>r.options[0]);
@@ -264,4 +264,74 @@ test('布鲁诺人机一血保留最后一张可自救的黑桃，不为免疫�
   assert.notEqual(next()?.skill,'门门');
   far.skills=[];
   assert.equal(next()?.skill,'门门');
+});
+
+test('酒保可使用两种黑色手牌，饮酒仍限黑桃，非手牌不能转酒',()=>{
+  const g=table(),[p,t]=g.players;
+  t.skills=['饮酒'];
+  for (const suit of ['♠','♣','♥','♦']) {
+    const a=card('攻',suit),b=card('攻',suit),other=card('攻',suit);
+    p.hand=[a];t.hand=[b];
+    assert.equal(g.canBartend(p,a),['♠','♣'].includes(suit));
+    assert.equal(g.canBartend(t,b),suit==='♠');
+    assert.ok(!g.canBartend(p,other));
+  }
+});
+
+test('低血时主动门门保留最后可转酒的梅花，优先弃掉其他牌',()=>{
+  const g=table(),[p,,far]=g.players;
+  far.support=-6;
+  const a=card('雷攻','♥'),b=card('落雷','♣');
+  p.hp=2;p.hand=[a,b];
+  assert.notEqual(bot(g,{type:'play',p})?.skill,'门门');
+  p.hand.push(card('落雷','♥'));
+  assert.equal(bot(g,{type:'play',p})?.skill,'门门');
+  run(g.activate(p,'门门',p),r=>bot(g,r));
+  assert.deepEqual(p.hand,[a,b]);
+});
+
+test('低血弃牌保留最后可转酒的梅花',()=>{
+  const g=table(),[p]=g.players;
+  const c=card('单挑','♣');
+  p.hp=1;p.hand=[c,card('攻','♥'),card('雷攻','♦')];
+  assert.ok(!bot(g,{type:'discard',p,count:2}).includes(c));
+});
+
+test('两血人机仅在有机会以酒杀击杀时用最后一张自救牌',()=>{
+  const g=table(),[p,t]=g.players;
+  t.support=-6;t.hp=2;
+  const slash=card('攻','♥'),spare=card('落雷','♣');
+  p.hand=[slash,spare];p.hp=2;
+  const next=()=>bot(g,{type:'play',p});
+  t.armor=1;
+  assert.notEqual(next()?.mode,'酒保');
+  t.armor=0;
+  const action=next();
+  assert.equal(action.mode,'酒保');
+  assert.equal(action.card,spare);
+  run(g.play(p,spare,[],'酒保'));
+  assert.ok(g.hasWine(p));
+  assert.ok(g.discard.includes(spare));
+});
+
+test('门门人机有藤甲时不重复防御明牌南蛮万箭，暗牌不读取名称',()=>{
+  for (const name of ['伏兵','箭雨']) {
+    const g=table(),[p,t]=g.players;
+    p.gear=[card('藤甲')];p.hand=[card('落雷','♦')];g.active=t;t.support=-5;
+    assert.equal(run(g.avoidCard(p,t,name),r=>bot(g,r)),false);
+    assert.equal(p.hand.length,1);
+    g.silence={owner:t,group:[t]};
+    const get=n=>bot(g,g.avoidCard(p,t,n).next().value);
+    assert.equal(get(name),get('单挑'));
+  }
+});
+
+test('人机正常响应群攻可保留门门防备同一回合的后续牌',()=>{
+  for (const [mass,answer] of [['伏兵','攻'],['箭雨','闪']]) {
+    const g=table(),[p,t]=g.players;
+    p.hand=[card(answer,'♦')];g.active=t;t.support=-5;
+    assert.equal(run(g.avoidCard(p,t,mass),r=>bot(g,r)),false);
+    assert.equal(p.hand.length,1);
+    assert.equal(bot(g,g.avoidCard(p,t,'单挑').next().value),'发动');
+  }
 });

@@ -4143,7 +4143,7 @@ test('四号位相信八号位会首死，七号位先阵亡后距离恢复为�
   assert.ok(!g.silenceGroups(believer).flat().includes(target));
 });
 
-test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，随后正常摸两张',()=>{
+test('大话只在自己摸牌前摸存活相信人数加一，依次交牌后仅加一甲，随后正常摸两张',()=>{
   const g=nolandGame(), [p,q,r,s,t]=g.players;
   makeClaim(g,s,[q,r,t]);
   t.alive=false;
@@ -4151,9 +4151,11 @@ test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，�
   p.hand=[give];
   exhaust(g.turn(s));
   assert.deepEqual([p.hand.length,q.hand.length,s.hand.length],[1,0,2]);
+  assert.equal(p.armor,0);
   const events=[];
   exhaust(g.turn(p),req=>{
     if (req.cue?.kind==='draw') events.push(req.cue.count);
+    if (req.cue?.label==='护甲 +1') events.push('护甲');
     if (req.title==='大话') {
       assert.equal(req.p,p);
       events.push('交牌');
@@ -4161,12 +4163,28 @@ test('大话只在自己摸牌前摸存活相信人数加一，依次交牌，�
     }
     if (req.cue?.kind==='move') assert.equal(req.card,null);
   });
-  assert.deepEqual(events,[3,'交牌','交牌',2]);
+  assert.deepEqual(events,[3,'交牌','交牌','护甲',2]);
+  assert.equal(p.armor,1);
   assert.equal(q.hand[0],give);
   assert.deepEqual([p.hand.length,r.hand.length,t.hand.length],[4,1,0]);
   p.delays.push(card('断粮'));
   exhaust(g.turn(p),req=>assert.notEqual(req.title,'大话'));
   assert.deepEqual([p.hand.length,q.hand.length,r.hand.length],[4,1,1]);
+  assert.equal(p.armor,1);
+});
+
+test('无人相信仍获得护甲，多次大话可以累积，失去技能后已有护甲仍可抵挡伤害',()=>{
+  const g=nolandGame(), [p,q]=g.players;
+  makeClaim(g,q,[]);
+  exhaust(g.distributeClaim(p));
+  exhaust(g.distributeClaim(p));
+  assert.deepEqual([p.hp,p.max,p.armor,p.hand.length],[5,5,2,2]);
+  exhaust(g.loseHp(q,4,'测试'));
+  assert.ok(!p.skills.includes('大话'));
+  exhaust(g.distributeClaim(p));
+  assert.deepEqual([p.hp,p.max,p.armor,p.hand.length],[5,6,2,2]);
+  exhaust(g.damage(p,null,1));
+  assert.deepEqual([p.hp,p.armor],[5,1]);
 });
 
 test('获救不计死亡，猜中首死获得故友，发动后正常摸牌改为三张',()=>{

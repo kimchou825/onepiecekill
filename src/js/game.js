@@ -36,6 +36,7 @@ const ZhuLu = (() => {
     好色:'锁定技，你对女性角色造成的伤害+1，女性角色对你造成的伤害+1。',
     八岐:'锁定技，当你使用牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效，然后你获得此判定牌。',
     大蛇:'锁定技，你的手牌上限等于你的体力上限。',
+    假死:'出牌阶段，你可以失去一点体力，若如此做，直到你的下个回合开始时，你失去技能“八岐”，“大蛇”。',
     黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“八岐”，“大蛇”。',
     仁义:'锁定技，其他角色无法对你使用【借刀杀人】，当你使用【万箭齐发】或【南蛮入侵】时，可以选择一名其他角色，取消其成为【万箭齐发】或【南蛮入侵】的目标。',
     龟龟:'锁定技，若你有护甲，你免疫属性伤害。当你受到伤害时，若伤害值大于1，你可以令此伤害值-1，或于此伤害结算后获得等同于此伤害值的护甲。',
@@ -103,7 +104,7 @@ const ZhuLu = (() => {
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的角色牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的角色牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
     乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不计入使用次数的普通【杀】；\n♠，视为使用一张【酒】。',
     门门:'出牌阶段，你可以弃置一张手牌，然后此回合你使用手牌没有距离限制。其他角色的回合限一次，当你成为其他角色使用非基本牌的目标时，你可以弃置一张手牌，令此牌对你无效。',
-    酒保:'你可以将一张♠手牌视为【酒】使用或打出。',
+    酒保:'你可以将一张黑色手牌视为【酒】使用或打出。',
     幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得一枚“灵”标记。',
     消极:'出牌阶段限一次，你可以将一个“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为黑色，则其在出牌阶段不能使用或打出手牌。',
     炸弹:'出牌阶段限一次，你可以弃置一枚“灵”标记，令本回合“幽灵”失效，然后进行一次判定，若结果为红色，则你可以对一名攻击范围内的角色造成一点火焰伤害。',
@@ -168,7 +169,7 @@ const ZhuLu = (() => {
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一个“毒”标记，若此时为濒死状态，将体力恢复至2。然后进行一次判定，若为♥，此次回复的体力值+1，若为♦️，你获得一个“毒”标记，若为♣，回复体力的角色需弃置一张手牌，若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一个“毒”标记。',
     残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
-    大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌。（X为选择“相信”的人数）',
+    大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌，然后获得一枚护甲。（X为选择“相信”的人数）',
     欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的普通【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限，获得“故友”。然后你失去“大话”。',
     故友: '摸牌阶段，你可以多摸一张牌。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
@@ -411,7 +412,7 @@ const ZhuLu = (() => {
     name:'黑炭大蛇', alias:'黑炭将军', portrait:'assets/generals/orochi.jpg',
     pack:'生命游行', faction:'民', baseHp:8, gender:'男',
     tags:['和之国','黑炭家','大蛇','人类','能力者'], ability:'知', rarity:'稀有',
-    skills:['好色','八岐','大蛇','黑炭']
+    skills:['好色','八岐','大蛇','假死','黑炭']
   });
   generals.push({
     name:'加洛特【月狮】', alias:'王之鸟', portrait:'assets/generals/carrot_sulong.jpg',
@@ -1118,6 +1119,7 @@ const ZhuLu = (() => {
       }
       if (skill==='瞭望' && !this.lookout && p.hp>0) return this.skillRecipients(p).filter(t=>t!==p && t.hand.length);
       if (skill==='求药' && !this.medicineUsed && p.medicine.length && (this.pile.length || this.discard.length)) return [p];
+      if (skill==='假死') return [p];
       if (skill==='猫笑' && !p.catLaugh && p.hand.length+p.gear.length>=2) return [p];
       if (skill==='月神' && !this.moonUsed) return [p];
       if (skill==='卧薪' && !this.enduring) return [p];
@@ -1172,6 +1174,13 @@ const ZhuLu = (() => {
       }
       if (skill==='瞭望') return yield* this.observeHand(p,target);
       if (skill==='求药') return yield* this.seekMedicine(p);
+      if (skill==='假死') {
+        if (!(yield* this.loseHp(p,1,skill)) || !p.alive || this.winner) return;
+        p.feigning=true;
+        this.syncSerpentSkills(p);
+        yield this.event(p.name+' 发动【假死】，直到下回合开始失去【八岐】【大蛇】',p,null,{kind:'status',label:'假死'});
+        return;
+      }
       if (skill==='猫笑') return yield* this.catLaugh(p);
       if (skill==='月神') return yield* this.moonVolley(p);
       if (skill==='狂死') return yield* this.frenzy(p,target);
@@ -1862,12 +1871,17 @@ const ZhuLu = (() => {
       const protectedByClan=this.players.some(t=>t!==p && t.alive && t.tags.includes('黑炭家'));
       if (protectedByClan===!!p.clanProtected) return;
       p.clanProtected=protectedByClan;
+      if (p.feigning) return;
+      this.syncSerpentSkills(p);
+      this.record(p.name+' 因【黑炭】'+(protectedByClan?'失去':'恢复')+'【八岐】【大蛇】');
+    }
+    syncSerpentSkills(p) {
+      const skills=p.darkWaterSkills || p.tankSkills || p.skills;
       const next=skills.filter(s=>s!=='大蛇' && s!=='八岐');
-      if (!protectedByClan) next.splice(next.indexOf('好色')+1,0,'八岐','大蛇');
+      if (!p.feigning && !p.clanProtected) next.splice(next.indexOf('好色')+1,0,'八岐','大蛇');
       if (p.darkWaterSkills) p.darkWaterSkills=next;
       else if (p.tankSkills) p.tankSkills=next;
       else p.skills=next;
-      this.record(p.name+' 因【黑炭】'+(protectedByClan?'失去':'恢复')+'【八岐】【大蛇】');
     }
 
     *observeHand(p,target) {
@@ -2155,7 +2169,7 @@ const ZhuLu = (() => {
         if (card.delayCost) entry.delaySkill = card.delaySkill;
       }
       if (focus && (cue?.kind==='loss' || cue?.kind==='recover' || cue?.absorbed)) {
-        entry.health = focus.hp+' / '+focus.max+(focus.initialArmor ? ' · 护甲 '+focus.armor : '');
+        entry.health = focus.hp+' / '+focus.max+(focus.initialArmor || focus.armor || cue.absorbed ? ' · 护甲 '+focus.armor : '');
       }
       if (discarded?.length) {
         // Only keep the faces visible at discard time. Never recheck a reshuffled card.
@@ -2465,7 +2479,7 @@ const ZhuLu = (() => {
     }
     canBartend(p,c) {
       return !!this.wineSkill(p) && c.name!=='酒' && p.hand.includes(c) &&
-        this.suit(p,c)==='♠' && !this.blockedHand(p,c);
+        (p.skills.includes('酒保') ? black(this.suit(p,c)) : this.suit(p,c)==='♠') && !this.blockedHand(p,c);
     }
     goldWineReply(p,c,need,other) {
       return p.gold.includes(c) && c.name!=='酒' && (need==='酒' ||
@@ -3037,7 +3051,7 @@ const ZhuLu = (() => {
       const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
       yield this.event(statement,target,null,{kind:'status',label:'大话'});
       for (const voter of seats.slice(1)) {
-        const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。猜中时声明者增加1点体力上限并获得【故友】。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的普通【杀】并摸一张牌。首名角色阵亡并结算后，声明者失去【大话】。';
+        const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。声明者每次分牌结束后获得1点护甲，无人相信时也能获得。猜中时声明者增加1点体力上限并获得【故友】。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的普通【杀】并摸一张牌。首名角色阵亡并结算后，声明者失去【大话】。';
         const chance = voter===target ? 0 : threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
         const vote = yield* this.choose(voter,'大话',reason,['相信','怀疑'],this.random()<chance?'相信':'怀疑');
         (vote==='相信' ? believers : doubters).add(voter);
@@ -3066,6 +3080,10 @@ const ZhuLu = (() => {
         yield this.event(`大话 · ${owner.name}交给${t.name}一张手牌`,t,null,moveCue(owner,t));
         yield* this.afterHandGain(t,[pick]);
         yield* this.goldenLand(owner,t);
+      }
+      if (owner.alive && !this.winner) {
+        owner.armor++;
+        yield this.event(owner.name+' 因【大话】获得 1 点护甲',owner,null,{kind:'status',label:'护甲 +1'});
       }
     }
 
@@ -4258,7 +4276,7 @@ const ZhuLu = (() => {
         const remaining=amount-1;
         const prompt=`${who}将因【${reason}】失去 ${amount} 点体力。你可以弃一张手牌或装备牌，将本次体力流失减至 ${remaining} 点。`;
         const saveForRansom=this.ransomDue && amount<p.hp && threat(this,doctor,this.active)<0;
-        const recommend=!saveForRansom && threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp ? 10 : 7);
+        const recommend=(reason!=='假死' || amount>=p.hp) && !saveForRansom && threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp ? 10 : 7);
         if (yield* this.confirm(doctor,'船医',prompt,recommend)) {
           const cost=yield* this.choose(doctor,'船医','弃置一张手牌或装备牌。',pool,suggested);
           // Spend the turn's use before a discarded poison can cause another loss.
@@ -4281,6 +4299,7 @@ const ZhuLu = (() => {
         if (surgeon) yield* this.drawCards(surgeon,1,'屠宰');
       }
       if (p.alive && !this.winner) yield* this.offerRestitution(p);
+      return true;
     }
 
     *poison(p,count) {
@@ -5385,6 +5404,11 @@ const ZhuLu = (() => {
     }
     *resolveTurn(p) {
       this.phase = '准备';
+      if (p.feigning) {
+        delete p.feigning;
+        this.syncSerpentSkills(p);
+        this.record(p.name+' 的【假死】结束');
+      }
       if (this.entrustment?.owner===p) this.entrustment=null;
       if (this.silence?.owner === p) this.silence = null;
       if (p.resting) {
@@ -6199,12 +6223,26 @@ const ZhuLu = (() => {
   }
 
   function doorCost(g,p,options) {
-    // Keep a spade for a possible drink or rescue when other costs are equally cheap.
-    const score=c=>value(g,p,c)+Number(g.canBartend(p,c))*2;
+    // Keep the last safe drink or rescue, and avoid paying with a card needed next turn.
+    const score=c=>value(g,p,c)+Number(g.canBartend(p,c))*2+
+      Number(p.hp<=2 && lastDoorRescue(g,p,c))*5+Number(['整军','药','闪'].includes(c.name))*2;
     return options.slice().sort((a,b)=>score(a)-score(b))[0];
   }
 
+  function lastDoorRescue(g,p,c,play) {
+    return c.name!=='毒' && g.canSelfRescue(p,c) &&
+      !playable(p).some(t=>t!==play && t!==c && t.name!=='毒' && g.canSelfRescue(p,t));
+  }
+
   function shouldCloseDoor(g,p,source,name,cost) {
+    if (['伏兵','箭雨'].includes(name)) {
+      if (has(p,'藤甲')) return false;
+      // If the cheapest cost is already a legal response, retain the door for a second threat.
+      if (!g.blockedHand(p,cost) && !g.cageName(p,cost) && !g.asDodge(p,cost) &&
+          (name==='箭雨' ? cost.name==='闪' : !!cards[g.playName(p,cost)].attack)) return false;
+    }
+    if (['火计','连营','断粮','落雷'].includes(name) &&
+        (cost.name==='药' || p.hp<=2 && lastDoorRescue(g,p,cost))) return false;
     if (['分粮','休整','整军','解毒','易装'].includes(name)) return false;
     if (name==='连营' && (p.linked || p.hand.length===1)) return false;
     if (name==='火计' && !source.hand.length) return false;
@@ -6229,11 +6267,19 @@ const ZhuLu = (() => {
     return costs;
   }
 
-  // Keep one safe rescue at one HP, excluding the card we are about to play.
+  // Keep one safe rescue at low HP, excluding the card we are about to play.
   function spareForDoor(g,p,c,play) {
     if (c===play || c.name==='毒' || c.name==='整军' || value(g,p,c)>3) return false;
-    return p.hp>1 || !g.canSelfRescue(p,c) ||
-      playable(p).some(t=>t!==play && t!==c && t.name!=='毒' && g.canSelfRescue(p,t));
+    return p.hp>2 || !lastDoorRescue(g,p,c,play);
+  }
+
+  function spareForWine(g,p,c,play) {
+    if (c===play.card || c.name==='毒' || value(g,p,c)>3) return false;
+    if (!p.skills.includes('酒保')) return true;
+    // At two HP, a finishing attack can justify spending the last rescue.
+    const target=play.targets[0];
+    if (p.hp===2 && target?.hp<=2 && target.armor===0) return true;
+    return spareForDoor(g,p,c,play.card);
   }
 
   function doorPlan(g,p) {
@@ -6664,6 +6710,11 @@ const ZhuLu = (() => {
     }
     if (type === 'discard') {
       if (p.skills.includes('八岐')) return orochiDiscard(g,p,request.count);
+      if (p.skills.includes('酒保') && p.hp<=2) {
+        const reserve=playable(p).filter(c=>c.name!=='毒' && g.canSelfRescue(p,c)).sort(byCost(g,p)).at(-1);
+        if (reserve && p.hand.includes(reserve) && request.count<p.hand.length)
+          return p.hand.filter(c=>c!==reserve).sort(byCost(g,p)).slice(0,request.count);
+      }
       return p.hand.slice().sort(byCost(g,p)).slice(0,request.count);
     }
     if (type === 'take') return takeCards(g,request);
@@ -6688,6 +6739,11 @@ const ZhuLu = (() => {
     });
     let deferredSkill=null;
     for (const skill of p.skills) {
+      if (skill==='假死') {
+        if (p.hp>=4 && p.skills.includes('八岐') && g.skillTargets(p,skill).length &&
+            playable(p).some(c=>!g.plan(p,c).reason && !g.handPoison(p,c) && c.name!=='酒' && c.name!=='连营')) return {skill,target:p};
+        continue;
+      }
       if (skill==='森森') continue; // Keep the draw and recovery skills until dying.
       if (skill==='魅惑') continue; // Spend useful cards before checking the hand deficit.
       if (skill==='慈爱') continue; // Finish useful plays before fixing the range or distributing surplus.
@@ -7063,8 +7119,7 @@ const ZhuLu = (() => {
     }
     if (best && g.wineSkill(p) && !p.drank && !g.hasWine(p) && g.canTarget(p,p) &&
         cards[g.playName(p,best.card,best.mode)].attack && (!best.mode || best.mode==='朱雀羽扇')) {
-      const spare=p.hand.filter(c=>g.canBartend(p,c) && (p.skills.includes('酒保') ?
-        spareForDoor(g,p,c,best.card) : c!==best.card && c.name!=='毒' && value(g,p,c)<=3));
+      const spare=p.hand.filter(c=>g.canBartend(p,c) && spareForWine(g,p,c,best));
       const card=cheap(g,p,spare);
       if (card) return {card,targets:[],mode:g.wineSkill(p)};
     }

@@ -29,12 +29,12 @@ function run(gen,answer=()=>null) {
 }
 const first=s=>s.options[0];
 
-test('黑炭大蛇的四项技能、标签和初始体力',()=>{
+test('黑炭大蛇的五项技能、标签和初始体力',()=>{
   const [,p]=table();
   assert.deepEqual([p.alias,p.pack,p.faction,p.hp,p.max,p.gender,p.rarity,p.ability],
     ['黑炭将军','生命游行','民',8,8,'男','稀有','知']);
   assert.deepEqual(p.tags,['和之国','黑炭家','大蛇','人类','能力者']);
-  assert.deepEqual(p.skills,['好色','八岐','大蛇','黑炭']);
+  assert.deepEqual(p.skills,['好色','八岐','大蛇','假死','黑炭']);
   assert.equal(skills.八岐,'锁定技，当你使用牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效，然后你获得此判定牌。');
   assert.equal(haki[name],'');
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(t=>t.name===name)));
@@ -260,7 +260,7 @@ test('船长黑炭随狂死郎觉醒、假投和阵亡动态生效，同时失�
   q.skills=['附身'];q.hp=1;
   assert.ok(p.skills.includes('大蛇'));
   run(g.playPhase(q));
-  assert.deepEqual(p.skills,['好色','黑炭']);
+  assert.deepEqual(p.skills,['好色','假死','黑炭']);
   assert.equal(run(g.yamataFails(p)),false);
   p.hand=[card()];
   run(g.damage(p,q));
@@ -272,7 +272,7 @@ test('船长黑炭随狂死郎觉醒、假投和阵亡动态生效，同时失�
   run(g.die(q,null));
   assert.ok(!p.skills.includes('大蛇'));
   run(g.offerDefection(t,null),first);
-  assert.deepEqual(p.skills,['好色','八岐','大蛇','黑炭']);
+  assert.deepEqual(p.skills,['好色','八岐','大蛇','假死','黑炭']);
   assert.equal(g.handLimit(p),9);
   assert.ok(generals.find(h=>h.name===name).skills.includes('大蛇'));
 });
@@ -285,15 +285,89 @@ test('技能被暂时封锁时黑炭更新待恢复的技能列表',()=>{
     q.tags=['黑炭家'];
     g.refreshKurozumi();
     assert.deepEqual(p.skills,[]);
-    assert.deepEqual(p[field],['好色','黑炭']);
+    assert.deepEqual(p[field],['好色','假死','黑炭']);
     q.alive=false;
     g.refreshKurozumi();
-    assert.deepEqual(p[field],['好色','八岐','大蛇','黑炭']);
+    assert.deepEqual(p[field],['好色','八岐','大蛇','假死','黑炭']);
   }
 });
 
-test('人机用高血量必定失败的装备换牌，同回合不反复使用洗回的同一张牌',()=>{
+test('假死可重复发动，人机只发动一次，护甲不抵体力流失，下回合翻面也恢复两技能',()=>{
+  const [g,p,q]=table();
+  p.hand=[card()];
+  p.armor=1;
+  const next=()=>bot(g,{type:'play',p});
+  assert.deepEqual(next(),{skill:'假死',target:p});
+  run(g.activate(p,'假死',p));
+  assert.deepEqual([p.hp,p.armor,g.handLimit(p),p.skills],[7,1,7,['好色','假死','黑炭']]);
+  assert.equal(next().card,p.hand[0]);
+  assert.deepEqual(g.skillTargets(p,'假死'),[p]);
+  run(g.activate(p,'假死',p));
+  assert.deepEqual([p.hp,g.handLimit(p),p.skills],[6,6,['好色','假死','黑炭']]);
+  run(g.play(p,p.hand[0],[q]));
+  assert.deepEqual([q.hp,g.pile.length],[3,20]);
+  q.faceDown=true;
+  run(g.turn(q));
+  assert.equal(g.handLimit(p),6);
+  assert.deepEqual(g.skillTargets(p,'假死'),[]);
+  p.faceDown=true;
+  run(g.turn(p));
+  assert.deepEqual(p.skills,['好色','八岐','大蛇','假死','黑炭']);
+  assert.equal(g.handLimit(p),8);
+});
+
+test('船医抵消假死的流失时，不失去技能',()=>{
+  const [g,p,q]=table();
+  q.skills=['船医'];
+  q.hand=[card()];
+  run(g.activate(p,'假死',p),first);
+  assert.equal(q.shipDoctorUsed,true);
+  assert.deepEqual([p.hp,p.skills],[8,['好色','八岐','大蛇','假死','黑炭']]);
+  assert.ok(!p.feigning);
+});
+
+test('黑炭家变化和暂时封技不提前结束假死，假死结束后仍看黑炭的条件',()=>{
+  for (const field of ['darkWaterSkills','tankSkills']) {
+    const [g,p,q]=table('主');
+    for (const t of g.players.slice(1)) t.tags=[];
+    g.refreshKurozumi();
+    run(g.activate(p,'假死',p));
+    p[field]=p.skills;
+    p.skills=[];
+    q.tags=['黑炭家'];
+    g.refreshKurozumi();
+    q.tags=[];
+    g.refreshKurozumi();
+    assert.deepEqual(p[field],['好色','假死','黑炭']);
+    p.skills=p[field];
+    p[field]=null;
+    q.tags=['黑炭家'];
+    g.refreshKurozumi();
+    p.faceDown=true;
+    run(g.turn(p));
+    assert.deepEqual(p.skills,['好色','假死','黑炭']);
+    assert.ok(!p.feigning);
+    q.tags=[];
+    g.refreshKurozumi();
+    assert.deepEqual(p.skills,['好色','八岐','大蛇','假死','黑炭']);
+  }
+});
+
+test('只剩闪或三血时人机不假死，手动一血仍可发动并进入濒死',()=>{
   const [g,p]=table();
+  p.hand=[card('闪')];
+  assert.notEqual(bot(g,{type:'play',p})?.skill,'假死');
+  p.hp=3;
+  p.hand=[card()];
+  assert.notEqual(bot(g,{type:'play',p})?.skill,'假死');
+  p.hp=1;
+  run(g.activate(p,'假死',p));
+  assert.ok(!p.alive && !p.feigning);
+});
+
+test('没有假死时人机用高血量必定失败的装备换牌，同回合不反复使用洗回的同一张牌',()=>{
+  const [g,p]=table();
+  p.skills=p.skills.filter(s=>s!=='假死');
   const equip=card('青釭剑'),draw=card('整军');
   p.hand=[draw,equip];
   const next=()=>bot(g,{type:'play',p});
@@ -307,13 +381,15 @@ test('人机用高血量必定失败的装备换牌，同回合不反复使用�
   assert.equal(next().card,equip);
 });
 
-test('非船长保留大蛇，八岐必败时人机会保留普通牌并优先重铸铁索',()=>{
+test('非船长保留大蛇，八岐必败时优先假死，没有假死时保留普通牌并重铸铁索',()=>{
   const [g,p,q]=table();
   q.skills=['附身'];q.hp=1;g.active=q;
   run(g.playPhase(q));
   assert.ok(p.skills.includes('大蛇'));
   g.active=p;
   p.hand=[card('整军'),card('闪')];
+  assert.equal(bot(g,{type:'play',p}).skill,'假死');
+  p.skills=p.skills.filter(s=>s!=='假死');
   assert.equal(bot(g,{type:'play',p}),null);
   assert.equal(bot(g,{type:'reply',p,other:q,need:'闪',options:[p.hand[1]]}),null);
   p.hand.push(card('连营'));
@@ -358,12 +434,14 @@ test('大蛇对决斗可以留杀，借刀杀人和救援照常决策，被封�
   assert.equal(bot(g,response),slash);
 });
 
-test('大蛇高血量攒牌，弃牌保留过牌、群攻和救援，降血后优先爆发',()=>{
+test('高血量可主动假死，没有假死时攒牌，弃牌保留过牌、群攻和救援，降血后优先爆发',()=>{
   const [g,p]=table('主');
   p.hp=7;
   const draw=card('整军'),mass=card('箭雨'),peach=card('药'),wine=card('酒'),slash=card();
   p.hand=[draw,mass,peach,wine,slash];
   const next=()=>bot(g,{type:'play',p});
+  assert.equal(next().skill,'假死');
+  p.skills=p.skills.filter(s=>s!=='假死');
   assert.equal(next().card,slash);
   assert.deepEqual(new Set(bot(g,{type:'discard',p,count:2})),new Set([wine,slash]));
   p.hp=4;
@@ -404,6 +482,9 @@ test('大蛇反贼有斩杀机会提前出手，忠臣保留对低血量船长�
     p.hp=5;
     g.lord.hp=2;
     p.hand=[card(role==='反'?'箭雨':'解毒')];
+    const start=bot(g,{type:'play',p});
+    assert.equal(start.skill,'假死');
+    run(g.activate(p,start.skill,start.target));
     const action=bot(g,{type:'play',p});
     assert.equal(action.card,p.hand[0]);
     if (role==='忠') assert.deepEqual(action.targets,[g.lord]);
