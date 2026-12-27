@@ -64,8 +64,6 @@ const HeroProfiles = (() => {
       {name:'赞高', tags:[]}
     ]},
     {name:'永恒青绿',heroes:[
-      {name:'宾兹', portrait:'assets/generals/binz.jpg', alias:'茂盛忍者', faction:'军', baseHp:4, gender:'男', ability:'特',
-        tags:['FILM','新生海军','人类','能力者'], keywords:['宾滋']},
       {name:'巴伦大男爵&莉莉康乃馨', portrait:'assets/generals/baron_and_lily.jpg', alias:'永恒的狂欢', faction:'贼', baseHp:4, ability:'射/特',
         tags:['FILM','狂欢岛','原红箭海贼团','人类','植物']}
     ]}

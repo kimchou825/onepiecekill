@@ -27,6 +27,8 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
   };
   const skills = {
+    茂盛:'锁定技，你免疫传导伤害、雷电伤害以及（射）能力的角色使用普通【杀】造成的伤害。（斩）能力的角色使用普通【杀】对你造成的伤害和你受到的火焰伤害+1。',
+    蔓生:'出牌阶段开始时，你可以指定X名角色为目标，并亮出牌堆顶存活人数张牌，这些角色依次获得其中一张（X为全场势力数）。',
     光合:'锁定技，你于摸牌阶段摸到的牌获得“芽”标记，这些牌不计入手牌上限。',
     再生:'当带有“芽”标记的牌不因你的操作进入弃牌堆时，你获得此牌。',
     森森:'限定技，出牌阶段或你进入濒死状态时，你可以将体力回复至上限，然后失去其他所有技能。',
@@ -447,6 +449,12 @@ const ZhuLu = (() => {
     tags:['海军','大将','人类','能力者'], ability:'特', rarity:'史诗',
     skills:['光合','再生','森森']
   });
+  generals.push({
+    name:'宾兹', alias:'茂盛忍者', portrait:'assets/generals/binz.jpg',
+    pack:'永恒青绿', faction:'军', baseHp:4, gender:'男',
+    tags:['FILM','新生海军','人类','能力者'], ability:'特', keywords:['宾滋'],
+    skills:['茂盛','蔓生']
+  });
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
@@ -493,6 +501,10 @@ const ZhuLu = (() => {
     (need==='闪' && context.useDodge));
   const armor = p => slot(p,'防具')?.name;
   const shellImmune = p => p.armor>0 && p.skills.includes('龟龟');
+  const growthImmune = (p,source,element,slash,spreading=false) => p.skills.includes('茂盛') &&
+    (spreading || element==='雷' || (slash==='攻' && source?.ability?.includes('射')));
+  const growthBonus = (source,element,slash) =>
+    Number(element==='火') + Number(slash==='攻' && !!source?.ability?.includes('斩'));
   const blackGun = (p,name) => name==='攻' && p?.skills.includes('黑枪');
   const blocksSlash = (protection,name,suit) =>
     (protection === '藤甲' && name==='攻') || (protection === '仁王盾' && black(suit));
@@ -2294,7 +2306,7 @@ const ZhuLu = (() => {
     *choose(p, title, reason, options, suggested = options[0], optional = false, promptCard = null) {
       if (!options.length) return null;
       // Let players inspect even a sole harvest or point-duel card.
-      if (!optional && !promptCard && options.length === 1 && !['分粮','夺刀','书室','义愤'].includes(title)) return options[0];
+      if (!optional && !promptCard && options.length === 1 && !['分粮','蔓生','夺刀','书室','义愤'].includes(title)) return options[0];
       const labels = options.map(o => {
         if (typeof o === 'string') return o;
         if (Array.isArray(o)) return o.map(t => t.name + (t === p ? '（自己）' : '')).join(' → ');
@@ -4038,6 +4050,7 @@ const ZhuLu = (() => {
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
         const reason='消耗一枚“魄”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
         const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
+          growthImmune(p,source,element,options.slash,options.spreading) ||
           (element!=='普通' && shellImmune(p)) || (n>1 && p.skills.includes('龟龟')) ||
           (p===this.active && p.skills.includes('笑颜')) || (n>1 && this.visibleEffect(p,'白银狮子',source));
         const wounded=source.hp<source.max;
@@ -4082,9 +4095,21 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 因【橡胶】免疫雷属性伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
+      if (growthImmune(p,source,element,options.slash,options.spreading)) {
+        const reason=options.spreading ? '传导伤害' : element==='雷' ? '雷电伤害' : '（射）角色的普通【杀】伤害';
+        yield this.event(p.name+' 因【茂盛】免疫'+reason,p,null,{kind:'status',label:'免疫'});
+        return false;
+      }
       if (p.skills.includes('笑颜') && this.ownTurn(p)) {
         yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
         return false;
+      }
+      if (n>0 && p.skills.includes('茂盛')) {
+        const extra=growthBonus(source,element,options.slash);
+        if (extra) {
+          n+=extra;
+          this.record(p.name+' 因【茂盛】受到的伤害 +'+extra);
+        }
       }
       if (n>0 && p.skills.includes('硬汉')) n+=p.toughCount;
       if (n>0 && source?.gender==='女' && p.skills.includes('好色')) {
@@ -4803,6 +4828,59 @@ const ZhuLu = (() => {
       return targets.filter(t=>t!==spared);
     }
 
+    *offerVines(p) {
+      if (!p.skills.includes('蔓生')) return;
+      const seats=this.order(p);
+      // A resting seat is still alive. A character who lost their faction adds none.
+      const count=new Set(seats.map(t=>t.faction).filter(Boolean)).size;
+      const options=this.skillRecipients(p,seats);
+      if (!count || count>options.length || (!this.pile.length && !this.discard.length)) return;
+      const reason='选择 '+count+' 名角色（可选自己），亮出牌堆顶 '+seats.length+' 张牌。从你开始按座次各选一张，剩余牌弃置。';
+      const chosen=yield* this.chooseMany(p,'蔓生',reason,options,count,vineTargets(this,p,options,count),true);
+      if (!chosen.length) return;
+      const targets=seats.filter(t=>chosen.includes(t));
+      yield this.event(p.name+' 发动【蔓生】，指定'+targets.map(t=>t.name).join('、'),p,null,useCue(p,targets));
+      const exempt=yield* this.reflected(p,'蔓生',targets,()=>true);
+      if (this.winner) return;
+      const outerHarvest=this.harvest;
+      const pool=yield* this.revealHarvest(p,'蔓生',seats.length);
+      for (const t of targets) {
+        if (this.winner || !pool.length) break;
+        if (!t.alive || protectedByRest(p,t) || exempt.includes(t)) continue;
+        if (count<options.length && chosen.includes(t)) this.signal(p,t,true);
+        yield* this.pickHarvest(t,'蔓生',pool);
+      }
+      this.harvest=outerHarvest;
+      if (pool.length) {
+        this.record('【蔓生】剩余 '+pool.length+' 张牌进入弃牌堆',null,p,null,pool);
+        yield* this.discardCards(pool);
+      }
+    }
+    *revealHarvest(p,name,count) {
+      const pool=[];
+      while (pool.length<count) {
+        const card=this.top();
+        if (!card) break;
+        pool.push(card);
+      }
+      // Keep the reveal order stable while the legal choices shrink.
+      this.harvest=new Map(pool.map(c=>[c,null]));
+      if (name==='蔓生') this.harvest.title=name;
+      if (this.quietPlay) for (const c of pool) this.conceal(c);
+      const reveal=this.quietFor() ? '静 · 分配 '+pool.length+' 张暗牌' : cardName(name)+'亮出 '+pool.map(cardLabel).join('、');
+      yield this.event(reveal,p);
+      return pool;
+    }
+    *pickHarvest(t,name,pool) {
+      if (!pool.length) return;
+      const score=c=>harvestValue(this,t,t,c);
+      const best=this.quietFor(t) ? pool[0] : pool.slice().sort((a,b)=>score(b)-score(a))[0];
+      const choice=yield* this.choose(t,name,'选一张牌加入手牌。',pool,best);
+      t.hand.push(remove(pool,choice));
+      this.harvest.set(choice,t);
+      yield this.event(t.name+' 取得「'+cardName(choice.name)+'」',t,choice,moveCue(null,t));
+      yield* this.afterHandGain(t,[choice]);
+    }
     *mass(p,name,targets,eligible = this.massTargets(p,name,targets),unanswerable=false,exempt=[]) {
       const def = cards[name];
       eligible=eligible.filter(t=>!protectedByRest(p,t));
@@ -4815,18 +4893,8 @@ const ZhuLu = (() => {
         if (!exempt.includes(t) && (yield* this.avoidCard(t,p,name))) exempt.push(t);
         if (this.winner) return;
       }
-      const pool = [];
       const outerHarvest=this.harvest;
-      if (name === '分粮') {
-        for (let i=0; i<eligible.length; i++) {
-          const card = this.top();
-          if (card) pool.push(card);
-        }
-        // Keep the reveal order stable while the legal choices shrink.
-        this.harvest = new Map(pool.map(c=>[c,null]));
-        if (this.quietPlay) for (const c of pool) this.conceal(c);
-        yield this.event(this.quietFor() ? '静 · 分配 '+pool.length+' 张暗牌' : '五谷丰登亮出 '+pool.map(cardLabel).join('、'),p);
-      }
+      const pool=name==='分粮' ? yield* this.revealHarvest(p,name,eligible.length) : [];
       // Each trick gets its own opt-outs, shared across targets and counterspells only.
       const skipped = eligible.length>1 ? new Set() : null;
       for (const t of this.order(p)) {
@@ -4850,15 +4918,7 @@ const ZhuLu = (() => {
         } else if (name === '休整') {
           yield* this.heal(t,p);
         } else if (name === '分粮') {
-          const score = c => harvestValue(this,t,t,c);
-          const best = this.quietFor(t) ? pool[0] : pool.slice().sort((a,b) => score(b)-score(a))[0];
-          const choice = yield* this.choose(t,name,'选一张牌加入手牌。',pool,best);
-          if (choice) {
-            t.hand.push(remove(pool,choice));
-            this.harvest.set(choice,t);
-            yield this.event(`${t.name} 取得「${cardName(choice.name)}」`,t,choice,moveCue(null,t));
-            yield* this.afterHandGain(t,[choice]);
-          }
+          yield* this.pickHarvest(t,name,pool);
         } else if (unanswerable || !(yield* this.reply(t,def.replyWith,`${p.name} 使用「${cardName(name)}」，将造成 1 点伤害`,p))) {
           dealt=yield* this.damage(t,p,1,'普通',{trick:true,redirected:!!appeal,soleCard:eligible.length===1 && name});
         }
@@ -5447,6 +5507,7 @@ const ZhuLu = (() => {
       if (p.alive && !this.winner) yield* this.offerSeclusion(p);
       if (p.alive && !this.winner) yield* this.offerTribute(p);
       if (p.alive && !this.winner) yield* this.offerDream(p);
+      if (p.alive && !this.winner) yield* this.offerVines(p);
       // An empty hand is still a play phase. Only a pass ends it voluntarily.
       while (p.alive && !this.winner) {
         const action = yield { type: 'play', p, remaining };
@@ -5716,6 +5777,13 @@ const ZhuLu = (() => {
     return score-3*t.poisonMarks;
   }
 
+  function vineTargets(g,p,options,count) {
+    // Take the first pick, then help likely allies. Do not consult hidden roles or the deck.
+    const score=t=>t===p ? 12 : -threat(g,p,t);
+    const targets=options.slice().sort((a,b)=>score(b)-score(a)).slice(0,count);
+    return targets.reduce((sum,t)=>sum+score(t),0)>0 ? targets : null;
+  }
+
   // Assess another recipient's equipment using only what the responder can see.
   function harvestValue(g,viewer,t,c) {
     const cage=g.cageName(t,c,true);
@@ -5803,14 +5871,14 @@ const ZhuLu = (() => {
   }
 
   function electricLinks(g,p,available,candidates) {
-    const linked=g.living.filter(t=>t.linked);
+    const linked=g.living.filter(t=>t.linked && !t.skills.includes('茂盛'));
     if (linked.some(t=>threat(g,p,t)<=0)) return [];
     const fresh=candidates.filter(t=>!t.linked);
     for (const {targets,vulnerable,nature} of carrotAttacks(g,p,available)) {
       if (nature==='普通') continue;
       const anchor=targets.find(t=>t.linked) || fresh.find(t=>targets.includes(t));
       if (!anchor) continue;
-      const spread=t=>t!==anchor && vulnerable(t) && !t.skills.includes('屹立');
+      const spread=t=>t!==anchor && vulnerable(t) && !t.skills.includes('屹立') && !t.skills.includes('茂盛');
       const others=fresh.filter(spread);
       if (!others.length && !linked.some(spread)) continue;
       return anchor.linked ? others.slice(0,2) : [anchor,...others.slice(0,1)];
@@ -5820,18 +5888,20 @@ const ZhuLu = (() => {
 
   function immuneToHit(g,p,t,element,slash) {
     if (t.resting) return true;
-    if (!element || (!shellImmune(t) && !t.skills.includes('橡胶'))) return false;
+    if (!element || (!shellImmune(t) && !t.skills.includes('橡胶') && !t.skills.includes('茂盛'))) return false;
     if (g.roomTarget(p,t) || (slash && p.skills.includes('暗水') && t.tags.includes('能力者')) ||
         (p.skills.includes('坦克') && g.distance(p,t)>baseRange(p))) return false;
     const nature=g.damageElement(p,element,slash);
-    return nature!=='普通' && (shellImmune(t) || nature==='雷');
+    return growthImmune(t,p,nature,slash) || (nature!=='普通' && shellImmune(t)) ||
+      (nature==='雷' && t.skills.includes('橡胶'));
   }
 
   function electricBonus(g,p,t,name) {
     if (!t.linked || !p.skills.includes('电气')) return 0;
     const element=cards[name].attack;
     if (g.damageElement(p,element,name)==='普通') return 0;
-    const others=g.living.filter(q=>q!==t && q.linked && !q.skills.includes('屹立') && !immuneToHit(g,p,q,element,name));
+    const others=g.living.filter(q=>q!==t && q.linked && !q.skills.includes('屹立') &&
+      !q.skills.includes('茂盛') && !immuneToHit(g,p,q,element,name));
     if (others.some(q=>threat(g,p,q)<=0)) return -5;
     return others.length ? 3 : 0;
   }
@@ -6891,7 +6961,7 @@ const ZhuLu = (() => {
       } else if (name === '酒') {
         if (!g.hasWine(p) && g.canTarget(p,p)) {
           if (p.skills.includes('电气')) score=carrotAttacks(g,p,available).length ? 8 : 0;
-          else if (available.some(c=>cards[g.playName(p,c)].attack && effectiveTargets(g.plan(p,c,g.fanMode(p,c))).some(enemies))) score=6;
+          else if (hasAttack()) score=6;
         }
       } else if (name === '连营') {
         if (!plan.min && !plan.recastOnly && p.skills.includes('电气')) {

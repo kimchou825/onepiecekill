@@ -112,7 +112,7 @@
     if (gameBoard.hidden || panel.open || quickMark.open || (game.winner && step.type !== 'event')) return;
     if (!auto && (minimized || seatRequest)) return;
     if (!auto && seatSelection(step,[])) {
-      if (['寂静','橘园','共处','解放','供金','手术','托志','缚身','求援'].includes(step.title)) return askSkill();
+      if (['寂静','橘园','共处','解放','供金','手术','托志','缚身','求援','蔓生'].includes(step.title)) return askSkill();
       return beginSeats(step);
     }
     if (step.type === 'multi' && !auto) return showMulti();
@@ -638,6 +638,7 @@
       隐居:'选择一名其他角色猜测真实花色',
       寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
       慈爱:`按顺序各赠予一张 · 已选 ${count}/${max} 人`,
+      蔓生:`可选自己，按座次选牌 · 已选 ${count}/${max} 人`,
       橘园:`各回复 1 点体力 · 已选 ${count}/${max} 人`,
       共处:'选择一名不同种族的角色，其将先对你使用普通【杀】',
       寻医:'选择体力值为 1 的角色',
@@ -1432,7 +1433,7 @@
       const label = !owner ? '' : owner===me ? '我' : seatNumber(owner)+'号位';
       return cardOption(index<0 ? null : 'harvest',index<0 ? i : index,card,label);
     });
-    const title = game.quietFor() ? '静 · 暗牌' : '五谷丰登';
+    const title = game.quietFor() ? '静 · 暗牌' : pool.title || '五谷丰登';
     const hint = picking ? '轮到你选牌' : step.type==='reply' && step.need==='驳令' ? '等待无懈可击' : '依次选牌';
     view.innerHTML = `<div class="harvest-head"><strong>${title}</strong><span>${hint}</span>
       <small>剩余 ${remaining} / ${pool.size}</small></div>

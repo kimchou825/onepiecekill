@@ -208,6 +208,15 @@ test('噩梦降临预告卡文迪许，白马仅在其详情中作为衍生角�
   }
 });
 
+test('宾兹开放选用后仍可按宾滋检索，图鉴中不重复显示预告',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks}=require('../src/js/hero-profiles');
+  const binz=generals.find(h=>h.name==='宾兹');
+  assert.equal(binz.pack,'永恒青绿');
+  assert.ok(binz.keywords.includes('宾滋'));
+  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===binz.name)));
+});
+
 test('五名仅公开姓名的预告归入对应扩展包，不进入对局或战绩名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
@@ -319,7 +328,7 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有�
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
   const names=tiers.flatMap(t=>t.all).sort();
-  assert.deepEqual([...names,'荒牧'].sort(),generals.map(h=>h.name).sort());
+  assert.deepEqual([...names,'荒牧','宾兹'].sort(),generals.map(h=>h.name).sort());
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);
   for (const role of Object.keys(roles)) {
