@@ -318,14 +318,17 @@ const TableMotion = (() => {
     });
   }
 
-  function transfer({from,to,count,toPile},card,face) {
+  function transfer({from,to,count,toPile,skill},card,face) {
+    const regrow=skill==='再生';
     const origin = card && document.querySelector(`#harvest [data-inspect="${card.id}"]`);
-    const start = point(origin || (from == null ? document.querySelector('.center') : seat(from)));
-    const end = point(toPile ? document.querySelector('#draw .back') : to == null ? document.getElementById('discard') : seat(to));
+    const pile = document.getElementById('discard');
+    const start = point(regrow ? pile : origin || (from == null ? document.querySelector('.center') : seat(from)));
+    const end = point(toPile ? document.querySelector('#draw .back') : to == null ? pile : seat(to));
     // Cap the number of visual copies for large discards, never the game count.
     const copies = Math.min(4,count);
     for (let i=0; i<copies; i++) {
       const tile = place('passing-card',start);
+      if (regrow) tile.classList.add('regrowing');
       if (card) tile.innerHTML = face(card);
       else tile.append(document.querySelector('#draw .back').cloneNode(true));
       const dx = end.x-start.x, dy = end.y-start.y;
@@ -337,7 +340,106 @@ const TableMotion = (() => {
         {opacity:0,transform:`translate(${dx}px,${dy}px) scale(.35)`}
       ],555,i*60).onfinish = () => tile.remove();
     }
-    if (to != null) pulse(to,'#ffda8b',390);
+    if (regrow) {
+      tendril(start,end,0);
+      sprout(to,380);
+    } else if (to != null) pulse(to,'#ffda8b',390);
+  }
+
+  // The same two-tone leaf unfurls along vines and breaks away on impact.
+  function leaf(x,y,angle,size) {
+    return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${size})">
+      <g class="leaf" stroke="none">
+        <path fill="currentColor" d="M0 0Q-3 -15 21 -11Q18 4 0 0Z"/>
+        <path fill="#155533" opacity=".55" d="M0 0Q15 -5 21 -11Q18 4 0 0Z"/>
+        <path stroke="#fff8b1" stroke-width="1.2" d="M0 0Q8 -3 15 -8"/>
+      </g></g>`;
+  }
+
+  // Each tendril has a local coordinate system, including a self-target with no flight.
+  function tendril(start,end,delay) {
+    const dx=end.x-start.x, dy=end.y-start.y;
+    const length=Math.hypot(dx,dy);
+    if (!length) return;
+    const vine=place('vine-trail',start);
+    vine.style.rotate=Math.atan2(dy,dx)+'rad';
+    const bend=Math.min(42,length*.16);
+    const d=`M0 0C${length*.35} ${-bend*2} ${length*.65} ${bend*2} ${length} 0`;
+    vine.innerHTML=`<svg>
+      <path d="${d}" pathLength="1" stroke="#064537" stroke-width="7"/>
+      <path d="${d}" pathLength="1" stroke="#89dc64" stroke-width="4"/>
+      <path d="${d}" pathLength="1" stroke="#ffffbc" stroke-width="1.4"/>
+    </svg>`;
+    const svg=vine.firstElementChild;
+    const stem=svg.firstElementChild;
+    const count=Math.min(9,Math.floor(length/39));
+    const total=stem.getTotalLength();
+    for (let i=1;i<=count;i++) {
+      const t=i/(count+1);
+      const {x,y}=stem.getPointAtLength(total*t);
+      svg.insertAdjacentHTML('beforeend',leaf(x,y,i%2 ? 92 : -35,.85));
+      animate(svg.lastElementChild.firstElementChild,[{transform:'scale(0)'},{transform:'scale(1.14)'},{transform:'scale(1)'}],140,delay+t*350);
+    }
+    for (const path of svg.querySelectorAll(':scope > path')) {
+      animate(path,[{strokeDashoffset:1},{strokeDashoffset:0}],350,delay);
+    }
+    animate(vine,[{opacity:1,offset:.7},{opacity:0}],640,delay).onfinish=()=>vine.remove();
+  }
+
+  function sprout(id,delay) {
+    const at=point(seat(id),.5,.44);
+    const bud=place('leaf-burst',at);
+    bud.style.width=at.w*.84+'px';
+    bud.innerHTML=`<svg viewBox="0 0 100 100">
+      <ellipse cx="50" cy="76" rx="39" ry="9" stroke="#e6ffa4" stroke-width="3"/>
+      <path stroke="#efffb1" stroke-width="5" d="M50 76Q46 58 54 41"/>
+      ${leaf(50,60,226,1.9)}${leaf(51,51,-9,2.15)}
+      <path fill="#fff6a0" stroke="none" d="M35 9L37 19 46 21 37 24 35 33 32 24 24 21 32 19Z"/>
+    </svg>`;
+    animate(bud,[{opacity:0,transform:'scale(.3) translateY(30%)'},
+      {opacity:1,transform:'scale(1.08)',offset:.4},{opacity:1,transform:'scale(1)',offset:.66},
+      {opacity:0,transform:'translateY(-22%)'}],340,delay).onfinish=()=>bud.remove();
+    pulse(id,'#bcff80',delay);
+  }
+
+  // The shield sits behind the real immunity / HP result. Only the vines break.
+  function growthImpact(id,kind) {
+    const at=point(seat(id),.5,.4);
+    const el=place('leaf-burst '+kind,at);
+    el.style.width=at.w*1.18+'px';
+    const shield=kind==='guard';
+    const fire=kind==='fire';
+    const slash=kind==='slash';
+    const branches=[1,-1].map(sign=>`<g transform="translate(60 0) scale(${sign} 1)">
+      <g class="branch">
+        <path d="M0 110Q-41 90 -39 62T-46 25Q-20 30 0 10" fill="#073e32da" stroke="#e4ff9e" stroke-width="3"/>
+        <path d="M0 102Q-30 85 -33 65T-38 32Q-17 34 0 18" fill="#228353" stroke="#7ac55f" stroke-width="2"/>
+        <path d="M1 108Q-44 97 -45 61Q-45 39 -54 36" stroke="#ecce69" stroke-width="3"/>
+        ${leaf(-29,89,219,1.25)}${leaf(-40,72,228,1.13)}${leaf(-43,52,248,.92)}
+      </g></g>`).join('');
+    el.innerHTML=`<svg viewBox="0 0 120 120">
+      ${kind==='hit' ? '' : branches}
+      ${shield ? '<path fill="#e6ff92" stroke="none" d="M60 6L65 15 60 24 55 15Z M60 90L66 102 60 114 54 102Z"/>' : ''}
+      ${slash ? '<path class="blade" fill="#fffbea" stroke="#ff9f53" d="M-6 109Q58 46 128 7Q47 70 -6 109Z M9 117Q61 61 113 37Z"/>' : ''}
+      ${fire ? '<g class="scorch" stroke="none"><path fill="#fd5719" d="M15 83Q3 65 22 35Q22 52 33 58Q25 37 60 0Q53 28 78 40Q94 50 90 26Q124 68 92 95Q48 121 15 83Z"/><path fill="#ffdc58" d="M33 93Q13 73 34 58L49 73Q39 53 66 30Q60 58 83 65L90 56Q101 103 58 102Z"/></g>' : ''}
+      ${Array.from({length:9},(_,i)=>leaf(60,60,i*40,.72)).join('')}
+    </svg>`;
+    const timing=kind==='hit' ? 480 : 720;
+    for (const branch of el.querySelectorAll('.branch')) {
+      animate(branch,shield ? [{transform:'translateY(24px) scale(.72)'},{transform:'scale(1.05)'},{transform:'none'}] :
+        [{transform:'none'},{transform:'translate(-20px,15px) rotate(-13deg)',opacity:0}],shield?230:285,shield?0:135);
+    }
+    if (slash) animate(el.querySelector('.blade'),[{transform:'translate(66%,-55%) scale(.3)'},
+      {transform:'none',opacity:1,offset:.42},{transform:'translate(-35%,25%)',opacity:0}],340,75);
+    if (fire) animate(el.querySelector('.scorch'),[{transform:'scaleY(.12)'},{transform:'scaleY(1.12) skewX(-6deg)'},
+      {transform:'scaleY(.88) skewX(9deg)',opacity:1},{transform:'translateY(-25%)',opacity:0}],490,65);
+    for (const [i,part] of el.querySelectorAll('svg > g > .leaf').entries()) {
+      const d=55+(i%3)*12;
+      animate(part,[{opacity:0,transform:'translateX(24px)'},{opacity:1,offset:.22},
+        {opacity:0,transform:`translateX(${d}px) rotate(${i*75}deg)`}],360+i%4*36,kind==='hit'?0:145);
+    }
+    pulse(id,shield?'#96ff9b':fire?'#ff7126':'#ffbaa1',110);
+    animate(el,[{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.72},{opacity:0}],timing).onfinish=()=>el.remove();
   }
 
   // These emblems use only the public cue, never the art of a targeted player.
@@ -391,6 +493,22 @@ const TableMotion = (() => {
         <circle cx="100" cy="100" r="36" fill="#100822" stroke="#fff4ff" stroke-width="4"/>`);
       animate(disc.querySelector('.whorl'),[{transform:'rotate(-210deg) scale(1.55)'},{transform:'rotate(60deg) scale(.9)'}],710);
       animate(disc.querySelector('circle'),[{transform:'scale(.2)'},{transform:'scale(1.16)'},{transform:'scale(1)'}],390,55);
+    },
+    forest(disc) {
+      const crown=[[44,94,33],[157,90,33],[66,62,34],[130,56,37],[98,37,33],[100,82,43]];
+      emblem(disc,`
+        <circle cx="100" cy="83" r="68" stroke="#f4c969" stroke-width="3" stroke-dasharray="2 9"/>
+        ${crown.map(([x,y,r],i)=>`<g transform="translate(${x} ${y})">
+          <g class="crown">
+            <circle r="${r}" fill="${i%2?'#34944a':'#178262'}" stroke="#dbff91" stroke-width="2"/>
+            <path d="M-24 3Q-19 -29 9 -24Q-12 -15 -24 3" fill="#b9f468" stroke="none"/>
+          </g></g>`).join('')}
+        <path class="trunk" d="M42 171Q98 147 88 113L47 76Q82 88 96 97L103 43L111 98L158 66Q135 97 114 117Q108 151 160 171L112 161L100 182L89 161Z" fill="#ffd775" stroke="#fffabc" stroke-width="3"/>
+        ${leaf(37,146,218,1.3)}${leaf(153,144,-4,1.2)}`);
+      animate(disc.querySelector('.trunk'),[{transform:'scaleY(0)'},{transform:'none'}],260,44);
+      for (const [i,part] of disc.querySelectorAll('.crown').entries()) {
+        animate(part,[{transform:'scale(0)'},{transform:'scale(1.1)'},{transform:'none'}],220,130+i*34);
+      }
     },
     pyre(disc) {
       emblem(disc,`
@@ -497,8 +615,9 @@ const TableMotion = (() => {
   }
 
   function result(focus,cue) {
-    const at = point(seat(focus.id),.6,.37);
+    const at = point(seat(focus.id),cue.growth ? .5 : .6,.37);
     const badge = place('outcome '+cue.kind,at);
+    if (cue.growth==='guard') badge.classList.add('guard');
     if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
     badge.textContent = cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
     if (cue.label==='疲 +1') {
@@ -550,12 +669,24 @@ const TableMotion = (() => {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
     if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
-    if (cue.kind === 'draw' && cue.count && !reduced.matches) draw(focus.id,cue.count);
+    if (!reduced.matches && cue.growth) growthImpact(focus.id,cue.growth);
+    if (cue.kind === 'draw' && cue.count && !reduced.matches) {
+      draw(focus.id,cue.count);
+      if (cue.skill==='光合') sprout(focus.id,105);
+    }
     const cut=cue.kind==='status' && !reduced.matches &&
       (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label));
     if (cut) cutIn(focus,cut,portraitSrc);
     else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;
+    if (cue.kind==='use' && cue.skill==='蔓生') {
+      const start=point(seat(cue.source));
+      cue.targets.forEach((id,i)=>{
+        const delay=i*15;
+        tendril(start,point(seat(id)),delay);
+        sprout(id,310+delay);
+      });
+    }
     if (cue.flip) flipSeat(focus);
     if (cue.kind === 'judge') judgment(card,face);
     if (cue.kind === 'use' && card) use(cue,card,face);

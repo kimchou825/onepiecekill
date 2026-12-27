@@ -565,8 +565,21 @@
     }
     return cards[name].text;
   }
+  // 只在芽牌进入自己的手牌时生长一次，选牌重绘时保留静态叶饰。
+  function budFrame(c) {
+    const fresh = !$('hand').querySelector(`[data-card="${c.id}"] .bud-frame`);
+    const timing = fresh ? `style="--grow:${(step.cue?.kind==='draw' ? 260 : 480)/speed}ms"` : '';
+    return `<svg class="bud-frame${fresh ? ' sprouting' : ''}" ${timing} viewBox="0 0 100 142" preserveAspectRatio="none" aria-hidden="true">
+      <path pathLength="1" d="M50 134H9Q4 134 4 129V9Q4 4 9 4H50 M50 134H91Q96 134 96 129V9Q96 4 91 4H50"/>
+      <g>
+        <path fill="#81c954" d="M50 134Q49 123 64 122Q62 134 50 134Z"/>
+        <path fill="#46aa63" d="M50 134Q48 125 36 126Q38 136 50 134Z"/>
+        <path stroke="#fff4a4" stroke-width="1" d="m42 129 8 5 9-8"/>
+      </g>
+    </svg>`;
+  }
   // Only live, visible cards carry marks. The catalog and historical snapshots use the printed face.
-  function face(c, conversion = '', bud = game?.hasBud(c)) {
+  function face(c, conversion = '', bud = game?.hasBud(c), ornament = '') {
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
     const label = cardName(c.name);
@@ -581,7 +594,7 @@
       ${bud ? '<span class="bud-seal">芽</span>' : ''}
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
-      <span class="ornament"></span>
+      ${ornament || '<span class="ornament"></span>'}
     </span>`;
   }
   function buddhaHint(c) {
@@ -598,6 +611,7 @@
     const fort=me.fortress.includes(c);
     const gold=me.gold.includes(c);
     const stored = gold || fort || me.cargo.includes(c);
+    const bud = game.hasBud(c);
     const cage=game.cageName(me,c);
     const conversion = wineReply(c) ? '视为酒' :
       game.nativeFire(me,c) ? '火拳+1' :
@@ -613,7 +627,7 @@
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
     return `<button class="card${convertedClass}${gold ? ' stored gold-card' : fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}${game.hasBud(c) ? ' 芽' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
+      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}${bud ? ' 芽' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion,bud,bud && !stored ? budFrame(c) : '')}</button>`;
   }
   function seatPrompt() {
     const {title,reason,promptCard} = seatRequest;

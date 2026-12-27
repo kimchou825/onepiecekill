@@ -40,6 +40,31 @@ for (const [ability,normal] of [['射',0],['斩',2],['特',1]]) {
   });
 }
 
+test('茂盛特效区分自身免疫、火伤、斩系普通杀和其他实际扣血',()=>{
+  for (const [element,slash,armor,kind,growth] of [
+    ['雷','雷攻',0,'status','guard'],
+    ['火','炎攻',1,'loss','fire'],
+    ['普通','攻',0,'loss','slash'],
+    ['普通','刺攻',0,'loss','hit']
+  ]) {
+    const [g,p,q]=table('斩');
+    p.armor=armor;
+    const events=[...g.damage(p,q,1,element,{slash})].filter(e=>e.cue?.growth);
+    assert.deepEqual(events.map(e=>[e.focus.id,e.cue.kind,e.cue.growth]),[[p.id,kind,growth]],slash);
+  }
+});
+
+test('其他技能免疫、护甲完全抵消、茂盛被封及体力流失均不触发茂盛特效',()=>{
+  const [g,p,,r]=table();
+  p.skills.push('橡胶');
+  p.armor=2;
+  r.skills=['坦克'];
+  for (const stream of [g.damage(p,null,1,'雷'),g.damage(p,null,1,'火'),g.damage(p,r),g.loseHp(p,1,'毒')]) {
+    for (const event of stream) assert.equal(event.cue?.growth,undefined);
+  }
+  assert.deepEqual([p.hp,p.armor],[2,0]);
+});
+
 test('普通杀仅转化伤害属性时仍按射斩结算，转为雷伤时免疫优先',()=>{
   for (const [ability,skill,loss] of [['射','黑枪',0],['斩','黑枪',2],['斩','电气',0]]) {
     const [g,p,q]=table(ability);

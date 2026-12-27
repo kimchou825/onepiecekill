@@ -47,6 +47,30 @@ test('光合只标记自己摸牌阶段摸到的实体牌，不影响起手、�
   assert.ok(!g.hasBud(p.hand.at(-1)));
 });
 
+test('光合特效跟随摸牌阶段的新芽，再生特效只标记回收芽牌的移动',()=>{
+  const [g,p,q]=table();
+  const skills=stream=>[...stream].filter(e=>e.cue?.skill).map(({cue})=>[cue.kind,cue.skill]);
+  assert.deepEqual(skills(g.drawCards(p,1)),[]);
+  g.phase='摸牌';
+  assert.deepEqual(skills(g.drawCards(p,0)),[]);
+  assert.deepEqual(skills(g.drawCards(p,2)),[['draw','光合']]);
+  const [plain,own,bud]=p.hand;
+  g.phase='出牌';
+  assert.deepEqual(skills(g.drop(p,[own])),[]);
+  run(g.giveCards(p,q,[plain,bud],'交牌'));
+  assert.deepEqual(skills(g.drop(q,[plain,bud])),[['move','再生']]);
+  assert.equal(p.hand.length,1);
+  assert.equal(p.hand[0],bud);
+});
+
+test('森森只用失去其他技能时的状态事件触发森林特效',()=>{
+  const {skillEffectFor}=require('../src/js/hero-profiles');
+  const [g,p]=table();
+  p.hp--;
+  const events=[...g.activate(p,'森森',p)].filter(e=>e.cue?.label==='森森');
+  assert.deepEqual(events.map(({cue})=>[cue.kind,skillEffectFor(cue.label).theme]),[['status','forest']]);
+});
+
 test('两张芽仍是手牌，弃牌阶段只按普通手牌超过体力的张数弃牌',()=>{
   const [g,p]=table();
   p.hand=Array.from({length:4},()=>card('攻'));

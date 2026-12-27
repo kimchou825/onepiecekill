@@ -79,6 +79,17 @@ test('蔓生先选满势力数，再亮出存活人数张牌，从宾兹开始�
   assert.equal(g.pile.length,5);
 });
 
+test('蔓生特效在选定后按座次指向目标，放弃不触发',()=>{
+  const [g,p,q,r]=table('军贼军');
+  const skip=g.offerVines(p);
+  skip.next();
+  assert.ok(skip.next(null).done);
+  const vines=g.offerVines(p);
+  vines.next();
+  const {cue}=vines.next([r,q]).value;
+  assert.deepEqual([cue.kind,cue.skill,cue.source,cue.targets],['use','蔓生',p.id,[q.id,r.id]]);
+});
+
 test('蔓生不能少选、多选、重复选或指定阵亡者，非法选择不动牌堆',()=>{
   for (const ids of [[0],[0,1,2],[0,0],[0,3]]) {
     const [g,p]=table('军贼军');

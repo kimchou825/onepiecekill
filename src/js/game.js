@@ -2198,8 +2198,11 @@ const ZhuLu = (() => {
     hasBud(c) {
       return !!c && this.buds.has(c.timeCost || c.delayCost || c);
     }
+    marksDraw(p) {
+      return this.active===p && this.phase==='摸牌' && !this.skipDraw && p.skills.includes('光合');
+    }
     draw(p, n) {
-      const mark=this.active===p && this.phase==='摸牌' && !this.skipDraw && p.skills.includes('光合');
+      const mark=this.marksDraw(p);
       let count = 0;
       while (count < n) {
         const c = this.top(p.skills.includes('穿越'));
@@ -2415,7 +2418,9 @@ const ZhuLu = (() => {
     *drawCards(p,n,skill) {
       const count = this.draw(p,n);
       const from=p.skills.includes('穿越') ? '从牌堆底' : '';
-      yield this.event(`${p.name}${skill?' 因【'+skill+'】':''} ${from}摸了 ${count} 张牌`,p,null,{ kind:'draw', count });
+      const cue={kind:'draw',count};
+      if (count && this.marksDraw(p)) cue.skill='光合';
+      yield this.event(`${p.name}${skill?' 因【'+skill+'】':''} ${from}摸了 ${count} 张牌`,p,null,cue);
       if (count<n) return;
       if (count) {
         const drawn=p.hand.slice(-count);
@@ -3445,7 +3450,8 @@ const ZhuLu = (() => {
 
     *forest(p) {
       p.used.add('森森');
-      yield* this.heal(p,p,p.name+' 发动【森森】，将体力回复至上限',null,{kind:'recover'},p.max-p.hp);
+      const amount=p.max-p.hp;
+      yield* this.heal(p,p,p.name+' 发动【森森】，将体力回复至上限',null,{kind:'recover',label:'+'+amount},amount);
       // A temporary seal must not restore the other skills after this damage resolves.
       p.skills=['森森'];
       if (p.tankSkills) p.tankSkills=p.skills;
@@ -4101,15 +4107,17 @@ const ZhuLu = (() => {
       }
       if (growthImmune(p,source,element,options.slash,options.spreading)) {
         const reason=options.spreading ? '传导伤害' : element==='雷' ? '雷电伤害' : '（射）角色的普通【杀】伤害';
-        yield this.event(p.name+' 因【茂盛】免疫'+reason,p,null,{kind:'status',label:'免疫'});
+        yield this.event(p.name+' 因【茂盛】免疫'+reason,p,null,{kind:'status',label:'免疫',growth:'guard'});
         return false;
       }
       if (p.skills.includes('笑颜') && this.ownTurn(p)) {
         yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
+      let growth;
       if (n>0 && p.skills.includes('茂盛')) {
         const extra=growthBonus(source,element,options.slash);
+        growth=element==='火' ? 'fire' : extra ? 'slash' : 'hit';
         if (extra) {
           n+=extra;
           this.record(p.name+' 因【茂盛】受到的伤害 +'+extra);
@@ -4203,8 +4211,9 @@ const ZhuLu = (() => {
       }
       const shattered = n>0 && p.mirror;
       if (shattered) p.mirror = false;
-      yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,
-        absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed});
+      const cue=absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed};
+      if (growth && n>absorbed) cue.growth=growth;
+      yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
       if (p.hp <= 0) yield* this.dying(p,source);
       // Only pre-existing armor absorbs this hit. Resolve dying before granting the new armor.
       if (shellArmor && p.alive && p.hp>0 && !this.winner) {
@@ -4301,7 +4310,8 @@ const ZhuLu = (() => {
               owner.hand.push(c);
               this.concealed.delete(c);
             }
-            yield this.event(owner.name+' 发动【再生】，收回 '+gained.length+' 张带“芽”的牌',owner,null,moveCue(null,owner,gained.length));
+            yield this.event(owner.name+' 发动【再生】，收回 '+gained.length+' 张带“芽”的牌',owner,null,
+              {...moveCue(null,owner,gained.length),skill:'再生'});
             yield* this.afterHandGain(owner,gained);
             list=list.filter(c=>!gained.includes(c) && this.discard.includes(c));
           }
@@ -4843,7 +4853,7 @@ const ZhuLu = (() => {
       const chosen=yield* this.chooseMany(p,'蔓生',reason,options,count,vineTargets(this,p,options,count),true);
       if (!chosen.length) return;
       const targets=seats.filter(t=>chosen.includes(t));
-      yield this.event(p.name+' 发动【蔓生】，指定'+targets.map(t=>t.name).join('、'),p,null,useCue(p,targets));
+      yield this.event(p.name+' 发动【蔓生】，指定'+targets.map(t=>t.name).join('、'),p,null,{...useCue(p,targets),skill:'蔓生'});
       const exempt=yield* this.reflected(p,'蔓生',targets,()=>true);
       if (this.winner) return;
       const outerHarvest=this.harvest;

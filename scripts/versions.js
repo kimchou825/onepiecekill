@@ -31,7 +31,8 @@ function versionAssets(html) {
     '3198b5c9632b':'12fac8affd60', // v2.2 terminology
     'af610340327c':'72b7a156b04e', // v2.3 魂汲 marker
     '6b9474aad3fa':'8b7664c6f7d6', // 户子、日奈更名
-    'aeaac3156b96':'8b7664c6f7d6'  // 月神动画事件
+    'aeaac3156b96':'8b7664c6f7d6', // 月神动画事件
+    '2be52a858ca4':'40b43fb182eb'  // 荒牧、宾兹动画事件
   })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
   return html.replace(localAsset, (_, prefix, file) => {

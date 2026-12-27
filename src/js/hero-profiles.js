@@ -143,6 +143,7 @@ const HeroProfiles = (() => {
       case '门门': return {theme:'door',title:label,caption:'布鲁诺 · 无视距离'};
       case '暗水': return {theme:'vortex',title:label,caption:'蒂奇 · 封技'};
       case '烹刑': return {theme:'pyre',title:label,caption:'光月御田'};
+      case '森森': return {theme:'forest',title:label,caption:'荒牧 · 回复至上限'};
     }
   }
 
