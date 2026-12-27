@@ -22,7 +22,7 @@ function versionAssets(html) {
   const {hasConquerorHaki} = require('../src/js/hero-profiles');
   const names = require('../src/js/game').generals.map(h=>h.name).filter(hasConquerorHaki);
   rules.update(JSON.stringify(names));
-  // Keep terminology-only builds in the same stats cohort. Assets still use their own hashes.
+  // Keep wording and animation-only builds in the same stats cohort.
   const digest = rules.digest('hex').slice(0,12);
   const rulesVersion = ({
     'd0f67c5c665d':'57d504a59e9d', // Skill descriptions use 角色
@@ -30,7 +30,8 @@ function versionAssets(html) {
     '0ad3a6206c5b':'ba5448283af0', // 【杀】 terminology
     '3198b5c9632b':'12fac8affd60', // v2.2 terminology
     'af610340327c':'72b7a156b04e', // v2.3 魂汲 marker
-    '6b9474aad3fa':'8b7664c6f7d6'  // 户子、日奈更名
+    '6b9474aad3fa':'8b7664c6f7d6', // 户子、日奈更名
+    'aeaac3156b96':'8b7664c6f7d6'  // 月神动画事件
   })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
   return html.replace(localAsset, (_, prefix, file) => {

@@ -67,7 +67,7 @@ const TableMotion = (() => {
     return `M${inset(a,5)} Q${x} ${y} ${inset(b,b.w*.18)}`;
   }
 
-  function aim(source,targets,name,preview = true) {
+  function aim(source,targets,name,preview = true,moon = false) {
     const start = point(seat(source),.6,.38);
     const moving = !preview && !reduced.matches;
     for (const id of targets) {
@@ -95,6 +95,22 @@ const TableMotion = (() => {
       mark.style.setProperty('--diameter',Math.max(26,end.w*.36)+'px');
       mark.textContent = ZhuLu.cardName(name);
       mark.dataset.attack = name;
+      if (moon) {
+        trace.classList.add('moon-strike');
+        mark.classList.add('moon-strike');
+        if (moving) {
+          const arc=place('moon-arc',end);
+          arc.style.width=end.w+'px';
+          arc.dataset.attack=name;
+          arc.innerHTML=`<svg viewBox="0 0 100 100">
+            <path d="M10 89Q100 48 74 4Q88 44 10 89Z M0 74Q67 38 60 8Q72 39 0 74Z"/>
+            ${name==='雷攻' ? '<path d="M88 0L48 39 61 35 23 78 46 68 14 100 65 56 45 63 83 22 65 28Z"/>' : ''}
+          </svg>`;
+          animate(arc,[{opacity:0,transform:'scale(.56) rotate(-64deg)'},
+            {opacity:1,transform:'scale(1) rotate(0deg)',offset:.32},
+            {opacity:0,transform:'scale(1.24) rotate(23deg)'}],370,220).onfinish=()=>arc.remove();
+        }
+      }
       if (!moving) continue;
       for (const line of trace.querySelectorAll('path')) {
         animate(line,[
@@ -117,6 +133,52 @@ const TableMotion = (() => {
   function flip(back,front,duration,delay) {
     animate(back,[{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],duration,delay);
     return animate(front,[{transform:'rotateY(180deg)'},{transform:'rotateY(0deg)'}],duration,delay);
+  }
+
+  // Human and automatic reveals use the same public snapshot. A concealed slot
+  // has only a back, no face, tooltip id, or indication that it could attack.
+  function moonRow({cards,count},face) {
+    const slots=Array.from({length:count},(_,i)=>{
+      const card=cards[i];
+      const slash=card && (card.name==='攻' || card.name==='雷攻');
+      return `<span class="moon-slot">
+        <span class="back" ${card?'aria-hidden="true"':'aria-label="暗牌"'}><svg><use href="#crest"/></svg></span>
+        ${card ? face(card) : ''}${slash ? '<i aria-hidden="true"></i>' : ''}
+      </span>`;
+    });
+    return `<div class="share-cards moon-row" style="--slots:${count}">${slots.join('')}</div>`;
+  }
+
+  function turnMoonCards(row) {
+    if (reduced.matches) return;
+    for (const [i,slot] of [...row.children].entries()) {
+      const delay=i*66;
+      const front=slot.querySelector('.face');
+      const edge=slot.querySelector('i');
+      const offset=(row.children.length-1)/2-i;
+      animate(slot,[{opacity:0,transform:`translate(${offset*68}%,19%) rotate(${-offset*13}deg)`,easing:'ease-out'},
+        {opacity:1,transform:'none'}],220,delay);
+      if (front) flip(slot.firstElementChild,front,300,delay+96);
+      if (edge) {
+        animate(edge,[{opacity:0},{opacity:1,offset:.5},{opacity:.86}],310,delay+338);
+        animate(front,[{translate:'0 0'},{translate:'0 -10%',offset:.44},
+          {translate:'0 -5%'}],220,delay+400);
+      }
+    }
+    // The interactive dialog lives outside the effects layer.
+    if (!layer.contains(row)) for (const a of row.getAnimations({subtree:true})) turning.add(a);
+  }
+
+  function moonVolley(cue,face,id) {
+    const {middle,space}=tableSpace();
+    const el=place('moon-volley',middle);
+    el.style.width=Math.min(490,layer.clientWidth*.88,Math.max(190,space*2.26))+'px';
+    el.innerHTML='<div class="moon-title">月神</div>'+moonRow(cue,face);
+    if (reduced.matches) return;
+    pulse(id,'#a3e9ff',40);
+    turnMoonCards(el.querySelector('.moon-row'));
+    animate(el,[{opacity:0,transform:'translateY(7%)'},{opacity:1,transform:'none',offset:.1},
+      {opacity:1,offset:.84},{opacity:0,transform:'translateY(-6%)'}],1650).onfinish=()=>el.remove();
   }
 
   function draw(id,count) {
@@ -349,7 +411,8 @@ const TableMotion = (() => {
 
   // The cut-in fits in one normal action beat. All parts live on the effects
   // layer so changing speed, leaving play or reducing motion also stops it.
-  function cutIn(id,{theme,title,caption}) {
+  function cutIn(focus,{theme,title,caption,waning},portraitSrc) {
+    const id=focus.id;
     const {middle,space}=tableSpace();
     const width=Math.min(690,layer.clientWidth*.97,Math.max(244,space*2.65));
     const burst=place('form-burst '+theme,middle);
@@ -374,9 +437,24 @@ const TableMotion = (() => {
     if (skillEmblems[theme]) {
       burst.classList.add('skill-cut');
       skillEmblems[theme](disc);
-    } else if (theme!=='moon') {
+    } else {
       const art=seat(id).querySelector('.portrait img');
-      if (art) disc.prepend(art.cloneNode());
+      if (art && theme==='moon') {
+        // The seat is already showing the new form. Sweep the lunar rim
+        // across the previous portrait, revealing the actual new one below it.
+        burst.classList.toggle('waning',!!waning);
+        const before=new Image();
+        before.alt='';
+        before.src=portraitSrc({...focus,form:waning ? '月狮' : '常态'});
+        const after=art.cloneNode();
+        disc.prepend(after,before);
+        const x=waning ? 100 : 0;
+        animate(before,[{clipPath:`circle(146% at ${x}% 100%)`},
+          {clipPath:`circle(0% at ${x}% 100%)`}],275,183);
+        animate(after,[{opacity:0},{opacity:1}],155,248);
+        animate(disc,[{filter:'brightness(1)'},{filter:'brightness(1.65)',offset:.5},
+          {filter:'brightness(1)'}],310,175);
+      } else if (art) disc.prepend(art.cloneNode());
     }
     if (theme==='moon' || theme==='monster') {
       const bolt=document.createElement('div');
@@ -405,7 +483,7 @@ const TableMotion = (() => {
       spark.className='form-spark';
       const angle=i*2.4, distance=width*(.23+.025*(i%5));
       const travel=r=>{
-        if (theme==='vortex') r=1.38-r;
+        if (theme==='vortex' || waning) r=1.38-r;
         const x=r*distance*Math.cos(angle),y=r*distance*Math.sin(angle)*.78;
         return `translate(${x}px,${theme==='pyre'?-Math.abs(y):y}px) rotate(${angle+r*3}rad)`;
       };
@@ -418,11 +496,25 @@ const TableMotion = (() => {
       {opacity:0,transform:'translateY(-6%)'}],780).onfinish=()=>burst.remove();
   }
 
-  function result(id,cue) {
-    const at = point(seat(id),.6,.37);
+  function result(focus,cue) {
+    const at = point(seat(focus.id),.6,.37);
     const badge = place('outcome '+cue.kind,at);
-    badge.style.fontSize = Math.max(24,at.w*.34)+'px';
+    if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
     badge.textContent = cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
+    if (cue.label==='疲 +1') {
+      badge.classList.add('moon-fatigue');
+      badge.textContent='疲 '+focus.fatigue+'/3';
+      const meter=document.createElement('span');
+      for (let i=0;i<3;i++) {
+        const mark=document.createElement('i');
+        if (i<focus.fatigue) mark.className='filled';
+        meter.append(mark);
+        if (!reduced.matches && i===focus.fatigue-1) {
+          animate(mark,[{transform:'scale(.2)'},{transform:'scale(1.6)'},{transform:'scale(1)'}],310,130);
+        }
+      }
+      badge.append(meter);
+    }
     if (reduced.matches) return;
     animate(badge,[
       {opacity:0,transform:'scale(.6)'},
@@ -454,19 +546,20 @@ const TableMotion = (() => {
     ],700));
   }
 
-  function play({cue,focus,card},face) {
+  function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
-    if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false);
+    if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
+    if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) draw(focus.id,cue.count);
     const cut=cue.kind==='status' && !reduced.matches &&
       (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label));
-    if (cut) cutIn(focus.id,cut);
-    else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus.id,cue);
+    if (cut) cutIn(focus,cut,portraitSrc);
+    else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;
     if (cue.flip) flipSeat(focus);
     if (cue.kind === 'judge') judgment(card,face);
     if (cue.kind === 'use' && card) use(cue,card,face);
     if (cue.kind === 'move') transfer(cue,card,face);
   }
-  return { play, aim, clear, setSpeed };
+  return { play, aim, clear, setSpeed, moonRow, turnMoonCards };
 })();

@@ -146,6 +146,7 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   p.gear=[card('方天画戟')];
   const used=[];
   run(g.activate(p,'月神',p),req=>{
+    if (req.cue?.kind==='moon') assert.deepEqual(req.cue,{kind:'moon',count:5,cards:top});
     if (req.type==='multi') {
       assert.equal(req.optional,false);
       assert.equal(req.min,1);
@@ -153,7 +154,10 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
       assert.ok(req.options.includes(t));
       return used.length ? [s,t] : [r];
     }
-    if (req.cue?.kind==='attack') used.push(req.card);
+    if (req.cue?.kind==='attack') {
+      assert.equal(req.cue.moon,true);
+      used.push(req.card);
+    }
   });
   assert.deepEqual(used,[top[1],top[3]]);
   assert.deepEqual([q.hp,r.hp,s.hp,t.hp,p.fatigue,p.hand.length,g.attacks],[4,3,3,3,1,1,1]);
@@ -162,6 +166,9 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   assert.deepEqual(g.skillTargets(p,'月神'),[]);
   g.resetTurn();
   assert.deepEqual(g.skillTargets(p,'月神'),[p]);
+  p.hand=[card('攻')];
+  const attack=g.play(p,p.hand[0],[q]).next().value.cue;
+  assert.deepEqual(attack,{kind:'attack',source:p.id,targets:[q.id],name:'攻'});
 });
 
 test('月神没有可选目标及没有杀都加疲，第三次先结算杀，再流失体力翻面并失去月字技能',()=>{
@@ -177,16 +184,37 @@ test('月神没有可选目标及没有杀都加疲，第三次先结算杀，�
   g.resetTurn();
   q.resting=false;
   g.pile.push(card('攻'));
+  const labels=[];
   run(g.activate(p,'月神',p),r=>{
     if (r.type==='multi') return [q];
+    if (r.cue?.kind==='status') labels.push(r.cue.label);
     if (r.cue?.kind==='attack') assert.deepEqual([p.fatigue,p.faceDown,p.hp],[2,false,5]);
     if (r.cue?.flip) assert.deepEqual([p.fatigue,p.faceDown,p.hp,q.hp],[3,true,4,3]);
   });
+  assert.deepEqual(labels,['疲 +1','翻面','月落']);
   assert.deepEqual(p.skills,['瞭望','电气']);
   assert.equal(p.faceDown,true);
   const count=g.pile.length;
   run(g.turn(p));
   assert.deepEqual([p.faceDown,g.pile.length],[false,count]);
+});
+
+test('寂静外月神只公开翻牌张数，出杀动画仅显示暗牌流向',()=>{
+  const [g,,p,q]=setup();
+  g.active=p;
+  p.skills=['月神','月力'];
+  g.silence={owner:q,group:[p,q]};
+  g.pile=[card(),card('雷攻')];
+  const cues=[];
+  run(g.activate(p,'月神',p),req=>{
+    if (req.type==='multi') return [q];
+    if (req.type==='event') {
+      assert.ok(!req.card);
+      cues.push(req.cue);
+    }
+  });
+  assert.deepEqual(cues[0],{kind:'moon',count:2,cards:[]});
+  assert.deepEqual(cues[1],{kind:'move',from:p.id,to:q.id,count:1});
 });
 
 test('月神人机只剩友方时优先指定免疫雷伤者，寂静不公开翻开的牌',()=>{

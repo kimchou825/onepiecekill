@@ -104,7 +104,7 @@ test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝�
 
 test('毛皮族立绘随月狮觉醒、护主和月力切换，临时封技不切图',()=>{
   const {Game,generals}=require('../src/js/game');
-  const {portraitFor}=require('../src/js/hero-profiles');
+  const {portraitFor,transformationFor}=require('../src/js/hero-profiles');
   const play=events=>{
     for (let step=events.next(); !step.done; step=events.next('发动')) {}
   };
@@ -127,6 +127,7 @@ test('毛皮族立绘随月狮觉醒、护主和月力切换，临时封技不�
       play(g.offerSulong(p));
     }
     assert.equal(portraitFor(p),hero.portrait);
+    assert.equal(transformationFor(p,'月落'),undefined);
     assert.equal(portraitFor({...p,darkWaterSkills:p.skills,skills:[]}),hero.portrait);
     assert.equal(portraitFor({...p,tankSkills:p.skills,skills:[]}),hero.portrait);
     p.fatigue=2;
@@ -134,6 +135,8 @@ test('毛皮族立绘随月狮觉醒、护主和月力切换，临时封技不�
     play(g.moonVolley(p));
     assert.equal(p.fatigue,3);
     assert.equal(portraitFor(p),base);
+    assert.equal(transformationFor(p,'月落').waning,true);
+    assert.equal(transformationFor(p,'疲 +1'),undefined);
   }
 });
 

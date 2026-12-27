@@ -1352,10 +1352,9 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
     radial-gradient(ellipse at 26% 36%,#96bdf0c7,transparent 28%),
     radial-gradient(circle at 60% 44%,#fff 10%,#dcf6ff 53%,#6c9edb 86%);
 }
-.moon .form-medallion::after {
-  content:''; position:absolute; inset:0; background:linear-gradient(58deg,#243569,#051a49 55%,#5588ba);
-  clip-path:polygon(4% 74%,29% 32%,70% 5%,38% 36%,4% 74%,13% 90%,43% 42%,92% 11%,53% 48%,13% 90%,34% 98%,61% 58%,98% 33%,70% 63%,34% 98%);
-}
+.moon .form-medallion img { position:absolute; inset:0; object-position:center 12%; }
+.form-burst.moon.waning { --flare:#ffe4bb; --ink:#2c214d; --aura:#bd8ae7; }
+.waning .form-medallion { box-shadow:0 0 2cqw #ffdfb1,0 0 5cqw var(--aura); }
 .form-call {
   position:absolute; left:49%; top:49%; width:37%; translate:0 -50%; rotate:-5deg;
   text-align:center; white-space:nowrap; text-shadow:0 2px 3px #180c10;
@@ -1979,6 +1978,85 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   grid-template-columns:repeat(5,minmax(0,1fr)); text-align:center;
 }
 .share-cards button { position:relative; min-width:0; border-radius:6px; }
+/* 月神。牌桌和手动翻牌共用同一排牌，牌背不会携带牌面或出杀提示。 */
+.moon-volley {
+  position:absolute; translate:-50% -50%; container-type:inline-size; isolation:isolate;
+  background:radial-gradient(ellipse,#122f50 15%,#0a1837db 56%,transparent 73%);
+}
+.moon-volley::before {
+  content:''; position:absolute; inset:-15% -10%; z-index:-1;
+  background:radial-gradient(ellipse,#193f63 12%,#081224ea 50%,transparent 72%);
+}
+.game:has(.moon-volley) .center { opacity:0; }
+.moon-title {
+  display:flex; align-items:center; justify-content:center; gap:3cqw;
+  font:900 6.6cqw/1.18 var(--serif); letter-spacing:.16em; color:#f0faff;
+  text-shadow:0 2px #142447,0 0 12px #6ad5ff;
+}
+.moon-title::before,.moon-title::after {
+  content:''; height:1px; width:25%; background:linear-gradient(90deg,transparent,#98eaff);
+}
+.moon-title::after { rotate:180deg; }
+.share-cards.moon-row {
+  grid-template-columns:repeat(max(1,var(--slots)),minmax(0,1fr)); max-width:none;
+  width:calc(20% * var(--slots)); margin:18px auto; gap:clamp(6px,1.2vw,12px);
+}
+.moon-volley .moon-row { margin:4cqw auto 2cqw; }
+.moon-slot { position:relative; min-width:0; aspect-ratio:.71; perspective:500px; }
+.moon-slot .back,.moon-slot .face { position:absolute; inset:0; backface-visibility:hidden; }
+.moon-slot:has(.face) .back { transform:rotateY(-180deg); }
+.moon-slot:has(i) .face {
+  translate:0 -5%; border-color:white;
+  box-shadow:0 0 0 2px #9beaff,0 0 16px #47beff,0 4px 8px #00183b;
+}
+.moon-slot i {
+  position:absolute; top:-5%; left:50%; translate:-50% -50%; rotate:45deg;
+  width:13%; aspect-ratio:1; background:#c7fcff; border:1px solid #216788;
+  box-shadow:0 0 0 1px white,0 0 9px #47beff;
+}
+#panel:has(.moon-row) {
+  width:min(542px,93vw); --faded:#a6c8dc; border:1px solid #c2e9ff;
+  background:var(--grain),radial-gradient(ellipse at 50% 85%,#204e6b,#0b1934 87%);
+  box-shadow:0 0 0 3px #091f38,0 0 0 4px #577690,0 0 52px #338bda50;
+}
+#panel:has(.moon-row) .modal-head {
+  background:linear-gradient(114deg,#244d74,#112745 50%,#142238);
+  border-bottom:1px solid #7cb6d277; box-shadow:none; color:#ceebff;
+}
+#panel:has(.moon-row) h2 { color:white; letter-spacing:.18em; text-shadow:0 0 9px #82d5ff; }
+#panel:has(.moon-row) h2::before {
+  width:1.1em; height:1.1em; background:radial-gradient(circle at 35% 40%,#fff,#d5efff 55%,#74aaf3);
+  border-radius:50%; box-shadow:0 0 14px #64ccff; outline-color:#77b2de;
+}
+#content:has(.moon-row) p { color:#e3f4ff; }
+#content:has(.moon-row) .skill-card { color:#9fe9ff; }
+#content:has(.moon-row) [data-continue] {
+  background:linear-gradient(#36698b,#1a4363); color:#f0faff; border:1px solid #90c8dc;
+  box-shadow:inset 0 0 0 2px #163451; outline-color:#cbf2ff;
+}
+.moon-strike { --seal:#17416e; --glint:#92ecff; }
+.moon-strike[data-attack="雷攻"] { --seal:#423794; --glint:#c8acff; }
+.trace.moon-strike .tip {
+  width:clamp(32px,6vmin,64px); height:auto; aspect-ratio:1; offset-anchor:80% 50%;
+}
+.trace.moon-strike .tip::before {
+  background:radial-gradient(circle at 10% 50%,transparent 55%,#fff 56%,var(--glint) 69%,transparent 70%);
+  clip-path:circle(50%);
+}
+.moon-arc {
+  position:absolute; translate:-50% -50%; aspect-ratio:1; color:var(--glint);
+  filter:drop-shadow(0 0 6px currentColor);
+}
+.moon-arc svg { width:100%; height:100%; fill:white; stroke-width:1; }
+.outcome.moon-fatigue {
+  font-size:clamp(16px,2.8vmin,28px); color:#effaff; letter-spacing:.03em;
+  -webkit-text-stroke:0; text-shadow:0 1px 3px #000,0 0 6px #07182a;
+  background:radial-gradient(ellipse,#0c183c 18%,#0b2136bf 50%,transparent 72%);
+  padding:.45em .7em;
+}
+.moon-fatigue span { display:flex; justify-content:center; gap:.32em; margin-top:.14em; }
+.moon-fatigue i { width:.36em; aspect-ratio:1; border-radius:50%; border:1px solid #b3d8f4; }
+.moon-fatigue i.filled { background:#cfedff; box-shadow:0 0 .3em #56caff; }
 [data-option][aria-pressed=true] { outline:3px solid #25715a; background:#cce1ca; }
 [data-option][aria-pressed=true]::after {
   content:'✓'; position:absolute; top:-5px; right:-5px; width:19px;

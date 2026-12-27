@@ -122,9 +122,14 @@ const HeroProfiles = (() => {
       if (label==='怪物') return {theme:'monster',title:label,caption:'乔巴 · 第三次蓝波'};
       return {theme:p.rumble?'rumble':'blossom',title:label,caption:p.rumble?'乔巴 · 蓝波':'乔巴 · 变形'};
     }
-    if ((label==='月狮' || label==='护主') && p.name.endsWith('【月狮】') && p.skills.includes('月神')) {
+    if (sulongBase[p.name]) {
       const name=p.name.split('【')[0];
-      return {theme:'moon',title:'月狮',caption:name+' · '+(label==='护主'?'护主':'觉醒')};
+      if (label==='月落' && !p.skills.includes('月神')) {
+        return {theme:'moon',title:'月落',caption:name+' · 常态',waning:true};
+      }
+      if ((label==='月狮' || label==='护主') && p.skills.includes('月神')) {
+        return {theme:'moon',title:'月狮',caption:name+' · '+(label==='护主'?'护主':'觉醒')};
+      }
     }
   }
 

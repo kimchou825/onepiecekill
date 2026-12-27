@@ -68,6 +68,10 @@
     enterBoard();
     matchSaved = false;
     game = new Game(options);
+    // Load the second portrait during play so a first transformation can reveal it immediately.
+    for (const p of game.players) {
+      if (sulongBase[p.name]) new Image().src=portraitSrc({...p,form:'月狮'});
+    }
     if (game.players.some(p=>p.skills.includes('大话'))) game.forecastHistory=journal.read().forecasts;
     me = game.players[0];
     marks = {};
@@ -122,9 +126,15 @@
       return;
     }
     const reveal=step.cue?.kind;
-    if (!auto && (reveal==='lookout' || reveal==='showHand' || (reveal==='moon' && step.focus===me))) {
+    if (!auto && reveal==='moon' && step.focus===me) {
+      const hint=step.cue.count ? cardHeading('依次使用亮起的普通【杀】和雷【杀】。没有合法目标时跳过，剩余牌弃置。') : '<p>没有可翻开的牌。</p>';
+      modal('月神',hint+TableMotion.moonRow(step.cue,face)+
+        '<button class="primary wide" data-continue>继续</button>',true);
+      TableMotion.turnMoonCards(panel.querySelector('.moon-row'));
+      return;
+    }
+    if (!auto && (reveal==='lookout' || reveal==='showHand')) {
       const [title,hint]=reveal==='lookout' ? ['瞭望 · '+tableText(step.focus.name),'仅你可见，手牌仍由对方持有。'] :
-        reveal==='moon' ? ['月神','有合法目标的普通【杀】和雷【杀】将依次使用，其余牌进入弃牌堆。'] :
         ['赎女 · 展示手牌',step.focus.name+' 的手牌共 '+step.cue.cards.length+' 张'];
       modal(title,cardHeading(hint)+
         `<div class="share-cards">${step.cue.cards.map(c=>face(c)).join('')}</div>
@@ -894,7 +904,7 @@
     previewAttack();
     if (hoverTarget && !$('tip').hidden) showSeatTip();
     // 飞牌先读取亮牌区的原位置，最后一张被取走时也能立即收起窗口。
-    try { if (animate) TableMotion.play(step,face); }
+    try { if (animate) TableMotion.play(step,face,portraitSrc,auto); }
     finally { renderHarvest(); }
   }
 

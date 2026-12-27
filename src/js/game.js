@@ -1893,7 +1893,7 @@ const ZhuLu = (() => {
       }
       const shown=this.quietFor() ? pool.length+' 张暗牌' : pool.map(cardLabel).join('、') || '无牌';
       const revealed=pool.slice();
-      const cue={kind:'moon',cards:this.quietFor() ? [] : revealed};
+      const cue={kind:'moon',count:pool.length,cards:this.quietFor() ? [] : revealed};
       yield this.event(p.name+' 发动【月神】，翻开'+shown,p,null,cue);
       // Only printed regular and thunder Slashes qualify. Recheck targets after each resolution.
       for (const card of revealed) {
@@ -1916,7 +1916,7 @@ const ZhuLu = (() => {
       yield* this.flipBySkill(p,'月力');
       p.skills=p.skills.filter(name=>!name.includes('月'));
       if (p.darkWaterSkills) p.darkWaterSkills=p.darkWaterSkills.filter(name=>!name.includes('月'));
-      yield this.event(p.name+' 因【月力】失去所有包含“月”字的技能',p);
+      yield this.event(p.name+' 因【月力】失去所有包含“月”字的技能',p,null,{kind:'status',label:'月落'});
     }
 
     *offerCanineSlash(p,target) {
@@ -5001,8 +5001,9 @@ const ZhuLu = (() => {
         name==='借势' ? [q] : !q && ['药','酒','整军','易装'].includes(name) ? [p] : targets;
       // 仁义 removes a target before reflection and sole-target checks.
       if (def.replyWith && p.skills.includes('仁义')) recipients=yield* this.benevolence(p,name,recipients);
-      yield this.event((moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || virtualCopy(card) ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,
-        def.attack ? attackCue(p,targets,name) : useCue(p,recipients));
+      const cue=def.attack ? attackCue(p,targets,name) : useCue(p,recipients);
+      if (moon && def.attack) cue.moon=true;
+      yield this.event((moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || virtualCopy(card) ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,cue);
       const cancelled=!recast && (yield* this.cardTraits(p,card,fromHand,true,recipients));
       if (cancelled) recipients=recipients.filter(t=>t===p);
       if (!virtual && !recast) yield* this.triggerCooking(p,card);
