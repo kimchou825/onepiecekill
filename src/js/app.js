@@ -1075,7 +1075,7 @@
         ${formNav}
       </div></header>
       ${!library || h.ability || h.tags.length ? heroTags(h,library) : ''}
-      ${library && !derived && meta ? heroTiers(h.name) : ''}`;
+      ${library && h.preview && !derived && meta ? heroTiers(h.name) : ''}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -2875,11 +2875,11 @@
       <button class="hero-info ${id}" aria-haspopup="dialog" aria-controls="changes-view">
         ${icon(symbol)}${label}<small>${hint}</small>${icon('chevron')}
       </button>`;
-    const info=
+    const footer=heroTiers(h.name)+
       row('hero-history','history','调整记录',changes.length ? changes.length+' 条' : '暂无调整')+
       row('hero-questions','book','Q&A',count+' 问')+
-      row('hero-rates','chart','胜率','综合与各身份');
-    const launch=`<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`;
+      row('hero-rates','chart','胜率','综合与各身份')+
+      `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`;
     const forms=formsFor(h.name);
     if (forms.length>1) {
       const sulong=!!sulongBase[h.name];
@@ -2898,9 +2898,9 @@
         return formCard({...h,form,tags},copy,i,forms.length,source);
       });
       const allSkills=sulong ? '' : `<details class="derived-skills"><summary>全部技能</summary>${skillSheet(h)}</details>`;
-      showCardStack(h.name+' · 形态',cards,allSkills+info+launch);
+      showCardStack(h.name+' · 形态',cards,allSkills+footer);
     } else {
-      modal('角色图鉴',heroHeader(h,true)+info+skillSheet(h)+launch);
+      modal('角色图鉴',heroHeader(h,true)+skillSheet(h)+footer);
     }
     panel.querySelector('.hero-history').onclick = ()=>showChanges(h.name);
     panel.querySelector('.hero-questions').onclick = ()=>showQuestions(h.name);

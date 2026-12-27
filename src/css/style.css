@@ -2743,6 +2743,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   display:flex; align-items:center; gap:12px; padding:9px 0;
   border-top:1px solid var(--rule); font-size:14px;
 }
+.derived-skills + .hero-tiers { border-top:0; }
 .hero-tiers > small { color:var(--faded); font-size:14px; }
 .hero-tiers dl {
   flex:1; display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
