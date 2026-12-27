@@ -8,7 +8,7 @@ const { versionAssets } = require('../scripts/versions');
 test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const files = [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))(?:\?[^"]*)?"/g)].map(m => m[1]);
-  assert.deepEqual(files,['src/css/style.css',...['deck','hero-profiles','game','motion','stats','sync','community','hero-history','hero-qa','app'].map(name=>'src/js/'+name+'.js')]);
+  assert.deepEqual(files,['src/css/style.css',...['deck','hero-profiles','game','motion','stats','sync','community','hero-history','hero-qa','preload','app'].map(name=>'src/js/'+name+'.js')]);
   assert.match(html,/name="rules-version" content="[a-f0-9]{12}"/);
   assert.equal(versionAssets(html),html,'请运行 node scripts/versions.js 更新首页资源版本');
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
@@ -109,7 +109,7 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.doesNotMatch(html,/assets\/generals\//,'图鉴与对局立绘均应内嵌');
   assert.doesNotMatch(html,/assets\/icons\/|rel="manifest"/);
   assert.match(html,/<link rel="icon"[^>]+href="data:image\/png;base64,/);
-  assert.equal(html.split('<script>').length-1,10);
+  assert.equal(html.split('<script>').length-1,11);
   assert.ok(html.includes('url("data:image/webp;base64,'));
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });

@@ -61,22 +61,54 @@
     oscillator.stop(t+0.2);
   }
 
-  function start(options) {
+  let resumePreload;
+  function prepareImages(match) {
+    if (typeof MatchPreload==='undefined' || defaultArt.攻.startsWith('data:')) return {};
+    const plan = MatchPreload.plan(match,HeroProfiles,portraitSrc,deck,
+      name=>art.has(name) ? null : defaultArt[name]);
+    const active = ()=>game===match && !match.winner && !gameBoard.hidden && !document.hidden;
+    return MatchPreload.prepare(plan,active);
+  }
+
+  async function start(options,button) {
+    const match = new Game(options);
+    const {openingReady,resume} = prepareImages(match);
+    // Chopper can transform on the very first event. Let the player skip
+    // preparation and never hold the match open for a stalled connection.
+    if (openingReady) {
+      for (const row of $('content').children) {
+        if (!row.contains(button)) row.inert = true;
+      }
+      button.textContent = '准备特效 · 跳过';
+      let limit;
+      const skip = new Promise(resolve=>{
+        button.onclick = resolve;
+        limit = setTimeout(resolve,1800);
+      });
+      await Promise.race([openingReady,skip]);
+      clearTimeout(limit);
+      if (!panel.open || !button.isConnected) return;
+    }
+    draft = null;
     clearTimeout(timer);
     panel.close();
     auto = false;
     enterBoard();
     matchSaved = false;
-    game = new Game(options);
-    // Load the second portrait during play so a first transformation can reveal it immediately.
-    for (const p of game.players) {
-      if (sulongBase[p.name]) new Image().src=portraitSrc({...p,form:'月狮'});
-    }
+    game = match;
     if (game.players.some(p=>p.skills.includes('大话'))) game.forecastHistory=journal.read().forecasts;
     me = game.players[0];
     marks = {};
     stream = game.run();
     advance();
+    resumePreload = null;
+    if (resume) {
+      // Finish the table's visible portraits before downloading large reserve forms.
+      const portraits = gameBoard.querySelectorAll('.portrait img');
+      const visibleReady = Promise.allSettled(Array.from(portraits,img=>img.decode?.()));
+      resumePreload = ()=>resume(visibleReady);
+      resumePreload();
+    }
   }
   function advance(answer) {
     clearTimeout(timer);
@@ -1157,12 +1189,11 @@
     } else {
       setupPicker(draft.general || draft.choices[0].name,draft.role,name=>draft.general=name);
     }
-    panel.querySelector('[data-start]').onclick = ()=>{
+    panel.querySelector('[data-start]').onclick = event=>{
       const options = custom
         ? customOptions()
         : {role:draft.role,general:draft.general};
-      draft = null;
-      start(options);
+      start(options,event.currentTarget);
     };
   }
 
@@ -3068,7 +3099,10 @@
   }
   window.addEventListener('online',()=>{ if (syncToken) syncNow(); });
   document.addEventListener('visibilitychange',()=>{
-    if (document.visibilityState==='visible') refreshCloud();
+    if (document.visibilityState==='visible') {
+      refreshCloud();
+      resumePreload?.();
+    }
   });
   MatchSync.credential('read').then(token=>{
     if (!token || syncToken || syncing) return;
@@ -3220,6 +3254,7 @@
     enterBoard();
     render();
     schedule();
+    resumePreload?.();
   }
   $('play-game').onclick = playFromLobby;
   $('fresh').onclick = ()=>showNew();

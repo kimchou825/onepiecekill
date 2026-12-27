@@ -1,0 +1,96 @@
+'use strict';
+
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const profiles = require('../src/js/hero-profiles');
+const {generals,deck} = require('../src/js/game');
+const {plan,prepare} = require('../src/js/preload');
+
+function portraits(...names) {
+  const players = names.map(name=>generals.find(h=>h.name===name));
+  return plan({players,lord:players[0]},profiles,h=>profiles.portraitFor(h)+'?v=1',[],()=>null);
+}
+
+test('只为本局角色准备变身插画，优先船长月狮，护主的贝波排在后台',()=>{
+  const empty = portraits('荒牧','宾兹');
+  assert.deepEqual(empty.opening,[]);
+  assert.deepEqual(empty.forms,[]);
+  const {firstTurn,forms} = portraits('犬岚【月狮】','加洛特【月狮】','贝波【月狮】');
+  assert.deepEqual(firstTurn,['assets/generals/inuarashi.jpg?v=1','assets/generals/inuarashi_sulong.jpg?v=1']);
+  assert.deepEqual(forms,['assets/generals/carrot_sulong.jpg?v=1','assets/generals/bepo_sulong.jpg?v=1']);
+  assert.deepEqual(portraits('贝波【月狮】').firstTurn,[]);
+});
+
+test('乔巴优先准备开局变形，蓝波、怪物和备用形态稍后载入',()=>{
+  const chopper='托尼·托尼·乔巴';
+  const human=portraits(chopper);
+  const bot=portraits('荒牧',chopper);
+  assert.deepEqual(human.opening,['assets/generals/chopper_human.jpg?v=1','assets/generals/chopper_beast.jpg?v=1']);
+  assert.deepEqual(bot.opening,[human.opening[0]]);
+  const expected=Object.values(profiles.portraitForms[chopper]).filter(Boolean).map(url=>url+'?v=1');
+  for (const {opening,forms} of [human,bot]) assert.deepEqual([...opening,...forms],expected);
+});
+
+test('根据公开牌堆合并同图卡牌，忽略自定义和离线内嵌图片',()=>{
+  const art = name=>['攻','雷攻','炎攻'].includes(name) ? 'sha.png'
+    : name==='拆营' ? 'guohe.png' : name==='闪' ? null : name==='麒麟弓' ? 'qilin.png' : 'data:image/png;base64,abc';
+  const {common,remaining}=plan({players:[]},profiles,profiles.portraitFor,deck,art);
+  assert.deepEqual(common,['sha.png','guohe.png']);
+  assert.deepEqual(remaining,['qilin.png']);
+});
+
+test('开局特效完成后等待空闲，低优先级分批加载，失败不影响后续图片',async()=>{
+  const calls=[];
+  let finish;
+  const load=(url,priority)=>{
+    calls.push(priority+' '+url);
+    if (url==='开局') return new Promise(resolve=>{ finish=resolve; });
+    if (url==='失败') throw Error('加载失败');
+  };
+  const {resume}=prepare({
+    opening:['开局'],common:['失败','甲','乙','丙','丁'],forms:['月狮','怪物'],remaining:['戊','己','庚']
+  },()=>true,load,async()=>{calls.push('空闲');});
+  const work=resume();
+  await resume();
+  assert.deepEqual(calls,['high 开局']);
+  finish();
+  await work;
+  assert.deepEqual(calls,['high 开局','空闲','low 失败','low 甲','low 乙','low 丙','空闲','low 丁',
+    '空闲','low 月狮','low 戊','low 己','空闲','low 怪物','low 庚']);
+});
+
+test('等待空闲时退出牌桌会暂停队列，继续对局不重复加载，重开后旧队列不再发请求',async()=>{
+  let current=true;
+  const seen=[];
+  const {resume}=prepare({opening:[],common:['第一批'],forms:['第二批','第三批'],remaining:[]},
+    ()=>current,async url=>{seen.push(url);current=false;},async()=>{});
+  await resume();
+  assert.deepEqual(seen,['第一批']);
+  await resume();
+  assert.deepEqual(seen,['第一批']);
+  current=true;
+  await resume();
+  assert.deepEqual(seen,['第一批','第二批']);
+  current=true;
+  const {resume:old}=prepare({opening:[],common:['旧对局'],forms:[],remaining:[]},
+    ()=>current,async url=>seen.push(url),async()=>{current=false;});
+  await old();
+  assert.deepEqual(seen,['第一批','第二批']);
+});
+
+test('船长变身图优先，首屏立绘就绪后再补备用形态和剩余卡图',async()=>{
+  const seen=[];
+  const {resume,openingReady}=prepare({
+    opening:[],firstTurn:['常态','月狮'],common:['常用'],forms:['备用'],remaining:['其余']
+  },()=>true,async url=>seen.push(url),async()=>{});
+  assert.equal(openingReady,null);
+  let ready;
+  const visible=new Promise(resolve=>{ready=resolve;});
+  const work=resume(visible);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(seen,['常态','月狮','常用']);
+  ready();
+  await work;
+  await resume(visible);
+  assert.deepEqual(seen,['常态','月狮','常用','备用','其余']);
+});
