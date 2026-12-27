@@ -1060,7 +1060,7 @@
         ${formNav}
       </div></header>
       ${!library || h.ability || h.tags.length ? heroTags(h,library) : ''}
-      ${library && !derived && !formNav && meta ? heroTiers(h.name) : ''}`;
+      ${library && !derived && meta ? heroTiers(h.name) : ''}`;
   }
   function previewHero(name) {
     const h = generals.find(h=>h.name === name);
@@ -2819,7 +2819,7 @@
           heroHeader({...h,form,tags},true,{formNav})+copy};
       });
       const allSkills=sulong ? '' : `<details class="derived-skills"><summary>全部技能</summary>${skillSheet(h)}</details>`;
-      showCardStack(h.name+' · 形态',cards,allSkills+heroTiers(h.name)+info+launch);
+      showCardStack(h.name+' · 形态',cards,allSkills+info+launch);
     } else {
       modal('角色图鉴',heroHeader(h,true)+info+skillSheet(h)+launch);
     }

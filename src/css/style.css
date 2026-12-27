@@ -2573,7 +2573,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .form-position span { color:var(--faded); font:600 13px Georgia,serif; }
 .form-card .hero-launch button { width:min(100%,200px); }
 @media (max-width:450px), (max-height:560px) {
-  .form-card .zoom-art { width:37%; }
+  .form-card .zoom-art { width:min(37%,35dvh); }
   .form-card .hero-title { gap:10px; }
   .form-card .hero-heading { padding-top:18px; }
   .form-nav { margin-top:8px; }
@@ -2587,6 +2587,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 @media (max-height:360px) {
   .stack-card { padding-block:8px; }
+  .form-card .hero-heading { padding-top:0; }
+  .form-card .hero-name { padding-right:22px; }
   .stack-card .traits { margin-block:5px; }
   .stack-card .hero-tiers { padding-block:4px; }
   #content .stack-card p { padding-top:5px; }
