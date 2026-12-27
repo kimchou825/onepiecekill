@@ -27,7 +27,7 @@
 
 ## 安普里奥·伊万科夫
 
-人妖王 · 人妖 · 革命军 / 卡玛巴卡王国 / 人类 / 原天龙人奴隶 / 能力者 · [人妖形态](../../assets/generals/ivankov.jpg) / [女性形态](../../assets/generals/ivankov_female.jpg)
+人妖王 · 人妖 · 革命军 / 卡玛巴卡王国 / 人类 / 原天龙人奴隶 / 能力者 · [人妖形态](../../assets/generals/ivankov.jpg) / [男性形态](../../assets/generals/ivankov_male.jpg) / [女性形态](../../assets/generals/ivankov_female.jpg)
 
 <a id="huahua-mma"></a>
 

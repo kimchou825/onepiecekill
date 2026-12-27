@@ -181,16 +181,16 @@ test('技能特效跟随结算焦点，取消、未封技和普通减伤不触�
   assert.deepEqual(effects(pot.resolveCooking(oden,card)),[[oden.id,'pyre','烹刑']]);
 });
 
-test('伊万科夫的预告图鉴默认显示人妖，翻牌仅在人妖和女之间切换',()=>{
+test('伊万科夫的预告图鉴默认显示人妖，按人妖、男、女顺序翻牌',()=>{
   const {previewPacks,portraitForms,portraitFor,transformationFor}=require('../src/js/hero-profiles');
   const pack=previewPacks.find(p=>p.name==='噩梦降临');
   const hero=pack.heroes.find(h=>h.name==='安普里奥·伊万科夫');
   const forms=portraitForms[hero.name];
-  assert.deepEqual(Object.keys(forms || {}),['人妖','女']);
+  assert.deepEqual(Object.keys(forms || {}),['人妖','男','女']);
   assert.equal(forms.人妖,null);
-  const base='assets/generals/ivankov.jpg', female='assets/generals/ivankov_female.jpg';
+  const base='assets/generals/ivankov.jpg', male='assets/generals/ivankov_male.jpg', female='assets/generals/ivankov_female.jpg';
   assert.equal(portraitFor(hero),base);
-  for (const [form,file] of [['人妖',base],['女',female]]) {
+  for (const [form,file] of [['人妖',base],['男',male],['女',female]]) {
     const card={...hero,form};
     assert.equal(portraitFor(card),file);
     assert.ok(fs.existsSync(path.join(__dirname,'..',file)),file);

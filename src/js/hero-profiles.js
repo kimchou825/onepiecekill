@@ -83,6 +83,7 @@ const HeroProfiles = (() => {
   const portraitForms = {
     '安普里奥·伊万科夫': {
       人妖:null,
+      男:'assets/generals/ivankov_male.jpg',
       女:'assets/generals/ivankov_female.jpg'
     },
     '托尼·托尼·乔巴': {
