@@ -451,44 +451,129 @@ const TableMotion = (() => {
     pulse(id,'#bcff808c',delay);
   }
 
-  // The shield sits behind the real immunity / HP result. Only the vines break.
-  function growthImpact(id,kind) {
-    const at=point(seat(id),.5,.4);
-    const el=place('leaf-burst '+kind,at);
-    el.style.width=at.w*1.18+'px';
-    const shield=kind==='guard';
-    const fire=kind==='fire';
-    const slash=kind==='slash';
-    const branches=[1,-1].map(sign=>`<g transform="translate(60 0) scale(${sign} 1)">
-      <g class="branch">
-        <path d="M0 110Q-41 90 -39 62T-46 25Q-20 30 0 10" fill="#073e32da" stroke="#e4ff9e" stroke-width="3"/>
-        <path d="M0 102Q-30 85 -33 65T-38 32Q-17 34 0 18" fill="#228353" stroke="#7ac55f" stroke-width="2"/>
-        <path d="M1 108Q-44 97 -45 61Q-45 39 -54 36" stroke="#ecce69" stroke-width="3"/>
-        ${leaf(-29,89,219,1.25)}${leaf(-40,72,228,1.13)}${leaf(-43,52,248,.92)}
-      </g></g>`).join('');
-    el.innerHTML=`<svg viewBox="0 0 120 120">
-      ${kind==='hit' ? '' : branches}
-      ${shield ? '<path fill="#e6ff92" stroke="none" d="M60 6L65 15 60 24 55 15Z M60 90L66 102 60 114 54 102Z"/>' : ''}
-      ${slash ? '<path class="blade" fill="#fffbea" stroke="#ff9f53" d="M-6 109Q58 46 128 7Q47 70 -6 109Z M9 117Q61 61 113 37Z"/>' : ''}
-      ${fire ? '<g class="scorch" stroke="none"><path fill="#fd5719" d="M15 83Q3 65 22 35Q22 52 33 58Q25 37 60 0Q53 28 78 40Q94 50 90 26Q124 68 92 95Q48 121 15 83Z"/><path fill="#ffdc58" d="M33 93Q13 73 34 58L49 73Q39 53 66 30Q60 58 83 65L90 56Q101 103 58 102Z"/></g>' : ''}
-      ${Array.from({length:9},(_,i)=>leaf(60,60,i*40,.72)).join('')}
+  // 同一面藤盾，免疫时收紧，斩伤时沿刀口错开，火伤时从两侧烧穿。
+  function bindVines(el) {
+    const coil='M100 181C69 140 21 155 40 78C46 51 21 42 16 63C13 79 34 82 29 65';
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      <ellipse class="wake" cx="100" cy="98" rx="83" ry="77" stroke="#caff94" stroke-width="4"
+        stroke-dasharray="90 12 18 36 3 8"/>
+      <use class="buckler" href="#vine-shield"/>
+      ${[1,-1].map(side=>`<g transform="translate(${side===1 ? 0 : 200} 0) scale(${side} 1)">
+        <path class="coil" d="${coil}" pathLength="1" stroke="#fbffd0" stroke-width="5"/>
+        <path class="curl" d="M99 168C78 151 11 161 10 116C10 92 37 92 34 109C32 119 20 114 24 107"
+          pathLength="1" stroke="url(#vine-silk)" stroke-width="5"/>
+      </g>`).join('')}
     </svg>`;
-    const timing=kind==='hit' ? 480 : 720;
-    for (const branch of el.querySelectorAll('.branch')) {
-      animate(branch,shield ? [{transform:'translateY(24px) scale(.72)'},{transform:'scale(1.05)'},{transform:'none'}] :
-        [{transform:'none'},{transform:'translate(-20px,15px) rotate(-13deg)',opacity:0}],shield?230:285,shield?0:135);
+    animate(el.querySelector('.buckler'),[
+      {transform:'scale(.45,.68) translateY(20%)'},{transform:'scale(1.07)',offset:.49},
+      {transform:'scale(.92)',offset:.66},{transform:'scale(1.03)',offset:.83},{transform:'none'}
+    ],390);
+    for (const path of el.querySelectorAll('.coil,.curl')) {
+      const curl=path.classList.contains('curl');
+      animate(path,[{strokeDashoffset:1},{strokeDashoffset:0,opacity:1,offset:.65},
+        {strokeDashoffset:0,opacity:curl ? 1 : 0}],curl?325:252,curl?118:50);
     }
-    if (slash) animate(el.querySelector('.blade'),[{transform:'translate(66%,-55%) scale(.3)'},
-      {transform:'none',opacity:1,offset:.42},{transform:'translate(-35%,25%)',opacity:0}],340,75);
-    if (fire) animate(el.querySelector('.scorch'),[{transform:'scaleY(.12)'},{transform:'scaleY(1.12) skewX(-6deg)'},
-      {transform:'scaleY(.88) skewX(9deg)',opacity:1},{transform:'translateY(-25%)',opacity:0}],490,65);
-    for (const [i,part] of el.querySelectorAll('svg > g > .leaf').entries()) {
-      const d=55+(i%3)*12;
-      animate(part,[{opacity:0,transform:'translateX(24px)'},{opacity:1,offset:.22},
-        {opacity:0,transform:`translateX(${d}px) rotate(${i*75}deg)`}],360+i%4*36,kind==='hit'?0:145);
+    animate(el.querySelector('.wake'),[{opacity:0,transform:'scale(.6)'},{opacity:.9,offset:.23},
+      {opacity:0,transform:'scale(1.36) rotate(42deg)'}],320,190);
+    glints(el,[[100,34,1.45],[37,58,.76],[166,82,.96],[62,147,.6],[100,164,.8]],181);
+  }
+
+  function cleaveVines(el) {
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      ${['upper','lower'].map(side=>`<g class="cut-half">
+        <g clip-path="url(#vine-${side})">
+          <use href="#vine-shield"/>
+          <path class="cut-edge" d="M38 146L168 49" stroke="#ecffff" stroke-width="6"/>
+        </g>
+      </g>`).join('')}
+      <g transform="translate(100 100) rotate(-36.87)">
+        <g class="blade">
+          <path fill="#4dbbff" d="M-135 3Q-35-20 139-4Q14 15-135 3Z"/>
+          <path fill="#faffff" d="M-146 4Q-24-11 144-4Q-7 5-146 4Z"/>
+          <path fill="#b2eeff" d="M-95-10Q-53-21 70-12L5-12ZM113 8Q50 18-60 10L-17 9Z"/>
+        </g>
+        <path class="flash" fill="#fff8b9" d="M-71 1L-22-7-42-47-6-14 16-90 11-10 54-26 23-3 72 1 12 11 26 55-4 14-40 77-16 9Z"/>
+      </g>
+    </svg>`;
+    for (const [i,half] of el.querySelectorAll('.cut-half').entries()) {
+      const sign=i===0?-1:1;
+      animate(half,[{transform:'none',easing:'ease-out'},
+        {transform:`translate(${sign*10}px,${sign*16}px) rotate(${sign*6}deg)`,offset:.34},
+        {opacity:1,offset:.64},
+        {opacity:0,transform:`translate(${sign*21}px,${sign*33+11}px) rotate(${sign*14}deg)`}],468,163);
+      animate(half.querySelector('.cut-edge'),[{opacity:0},{opacity:1,offset:.16},{opacity:0}],345,145);
     }
-    pulse(id,shield?'#96ff9b':fire?'#ff7126':'#ffbaa1',110);
-    animate(el,[{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.72},{opacity:0}],timing).onfinish=()=>el.remove();
+    animate(el.querySelector('.blade'),[
+      {transform:'translateX(116px) scale(.12,.45)',opacity:0},
+      {transform:'none',opacity:1,offset:.26},
+      {transform:'translateX(-10px) scale(1.04,.68)',opacity:1,offset:.6},
+      {transform:'translateX(-105px) scale(.68,.06)',opacity:0}
+    ],380,79);
+    animate(el.querySelector('.flash'),[{opacity:0,transform:'scale(.2)'},
+      {opacity:1,transform:'scale(1.07)',offset:.32},{opacity:0,transform:'scale(1.38)'}],176,118);
+    glints(el,[[159,55,1.1],[63,128,.85],[28,155,1.4],[180,40,.62]],126);
+  }
+
+  function burnVines(el) {
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      <use class="buckler" href="#vine-shield"/>
+      ${['translate(8 22) scale(.94 .87)','translate(200 0) scale(-1 1)'].map(transform=>`<g transform="${transform}">
+        <g class="wildfire">
+          <path fill="url(#vine-flame)" d="M107 182C55 184-6 147 15 85Q20 112 35 111C2 57 59 40 44 6Q77 30 59 63C51 80 71 88 70 62Q103 102 107 182Z"/>
+          <path fill="#ff9420" d="M104 177C48 170 23 142 18 111Q31 131 46 126C29 107 22 79 48 53Q37 85 63 93Q60 82 68 73C66 105 103 122 104 177Z"/>
+          <path fill="#fff3a1" d="M103 170Q71 169 46 139Q55 142 64 138Q32 102 44 86C47 111 87 107 103 170Z"/>
+          <path fill="#ffe475" d="M33 63Q14 53 21 27Q36 43 33 63M75 44Q68 32 82 16Q85 36 75 44"/>
+        </g>
+      </g>`).join('')}
+      <g class="coal">
+        <path fill="url(#vine-flame)" d="M100 175C56 159 30 114 61 74Q62 91 74 91C60 52 106 50 91 7C128 31 126 53 111 80Q124 74 130 58C145 83 138 104 132 113Q148 108 156 88Q162 147 100 175Z"/>
+        <path fill="#991334" d="M102 168C66 148 51 113 67 100L84 110Q75 85 109 52Q101 77 118 101L128 86Q141 147 102 168Z"/>
+        <path fill="#ffe99d" d="M93 13Q111 32 92 57Q106 35 93 13M123 83L131 64Q135 73 123 83"/>
+      </g>
+      <g class="flare">
+        <path fill="#ff9815" d="M99 184Q54 163 46 121L81 141Q73 116 93 86Q91 113 107 126Q122 112 127 95Q148 146 99 184Z"/>
+        <path fill="#ffef77" d="M99 178Q82 171 63 144Q77 151 84 147Q80 137 90 114Q89 138 108 143L122 128Q124 159 99 178Z"/>
+        <path fill="#fffce4" d="M98 174Q88 160 94 137Q99 152 110 151Z"/>
+      </g>
+      ${Array.from({length:10},(_,i)=>`<g transform="translate(${15+(i*49)%174} ${144-i%4*20})">
+        <path class="ember" fill="#fff491" d="M0 0Q-7-7 4-20Q8-5 0 0Z"/>
+      </g>`).join('')}
+    </svg>`;
+    animate(el.querySelector('.buckler'),[{opacity:1},{opacity:.84,offset:.55},
+      {opacity:0,transform:'scale(.79)'}],483,104);
+    const ignition=[56,127,95,185];
+    for (const [i,flame] of el.querySelectorAll('.wildfire,.coal,.flare').entries()) {
+      animate(flame,[{transform:'scale(.62,.04)',opacity:0},
+        {transform:'scale(.91,.84) skewX(5deg)',opacity:1,offset:.28},
+        {transform:'scale(1,1.07) skewX(-4deg)',offset:.48},
+        {transform:'scale(.96,.86) skewX(6deg)',opacity:1,offset:.68},
+        {transform:'translateY(-29%) scale(.66,1.12)',opacity:0}],514,ignition[i]);
+    }
+    for (const [i,ember] of el.querySelectorAll('.ember').entries()) {
+      animate(ember,[{opacity:0},{opacity:1,offset:.19},
+        {opacity:0,transform:`translate(${i%2 ? 26 : -18}px,-${90+i%4*14}px) scale(.4)`}],379,173+i*13);
+    }
+  }
+
+  function growthImpact(id,kind) {
+    const guard=kind==='guard',fire=kind==='fire',hit=kind==='hit';
+    const el=seatProp(id,'leaf-burst '+kind,hit ? 1.18 : 1.28);
+    if (guard) bindVines(el);
+    else if (fire) burnVines(el);
+    else if (!hit) cleaveVines(el);
+    else el.innerHTML='<svg viewBox="0 0 200 200"></svg>';
+    if (!guard && !fire) {
+      const svg=el.firstElementChild;
+      svg.insertAdjacentHTML('beforeend',Array.from({length:9},(_,i)=>leaf(100,100,i*40,1.2)).join(''));
+      for (const [i,part] of svg.querySelectorAll('.leaf').entries()) {
+        const d=91+i%3*20;
+        animate(part,[{opacity:0,transform:'translateX(40px)'},{opacity:1,offset:.22},
+          {opacity:0,transform:`translateX(${d}px) rotate(${i*75}deg)`}],360+i%4*36,hit?0:173);
+      }
+    }
+    pulse(id,guard?'#96ff9b':fire?'#ff7126':hit?'#ffbaa1':'#a5efff',hit?110:175);
+    animate(el,[{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.72},{opacity:0}],hit?480:744).onfinish=()=>el.remove();
+    return el;
   }
 
   // These emblems use only the public cue, never the art of a targeted player.
@@ -672,10 +757,21 @@ const TableMotion = (() => {
     if (cue.kind==='status' && forecastResult(focus.id,cue)) return;
     const cut=!reduced.matches && cue.kind==='loss' && focus.name==='黑炭大蛇' && cue.amount>0;
     if (cut) serpentCut(focus,cue.amount);
-    const at = point(seat(focus.id),cut || cue.growth ? .5 : .6,cut ? .78 : .37);
+    const vines=!reduced.matches && cue.growth && growthImpact(focus.id,cue.growth);
+    const shield=vines && cue.growth!=='hit';
+    const at = shield ? point(vines) : point(seat(focus.id),cut || cue.growth ? .5 : .6,cut ? .78 : .37);
     const badge = place('outcome '+cue.kind,at);
     if (cue.growth==='guard') badge.classList.add('guard');
     badge.textContent = cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
+    if (shield) {
+      // 先露出盾面的变化，再显示免疫或护甲结算后的实际扣血。
+      const guard=cue.growth==='guard';
+      badge.style.fontSize=at.w*(guard ? .26 : .32)+'px';
+      animate(badge,[{opacity:0,transform:'scale(.55)'},{opacity:1,transform:'scale(1.1)',offset:.16},
+        {transform:'none',offset:.28},{opacity:1,transform:'none',offset:.72},
+        {opacity:0,transform:'translateY(-.36em)'}],550,guard?155:190).onfinish=()=>badge.remove();
+      return;
+    }
     if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
     if (cue.label==='疲 +1') {
       badge.classList.add('moon-fatigue');
@@ -1097,7 +1193,6 @@ const TableMotion = (() => {
     if (!reduced.matches && cue.skill==='乱打' && (cue.kind==='attack' || cue.kind==='use')) {
       for (const id of cue.targets) rubberBarrage(cue.source,id);
     } else if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
-    if (!reduced.matches && cue.growth) growthImpact(focus.id,cue.growth);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) {
       draw(focus.id,cue.count);
       if (cue.skill==='光合') sprout(focus.id,105);

@@ -1454,14 +1454,17 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   translate:-50% -50%; aspect-ratio:1;
   background:radial-gradient(circle,#79ff8859,transparent 70%);
 }
-.leaf-burst .branch { transform-origin:0 90%; }
-.leaf-burst .scorch { transform-origin:50% 85%; }
-.leaf-burst .blade { transform-origin:center; filter:drop-shadow(0 0 4px #ff852d); }
-.leaf-burst.fire { color:#ffbd47; background:radial-gradient(circle,#ff692ba6,transparent 70%); }
+.leaf-burst :is(.buckler,.wake,.cut-half) { transform-origin:center; }
+.leaf-burst :is(.coil,.curl) { stroke-dasharray:1; }
+.leaf-burst .coil { filter:drop-shadow(0 0 4px #baff5d); }
+.leaf-burst .blade,.leaf-burst .cut-edge { filter:drop-shadow(0 0 5px #52cdff); }
+.leaf-burst :is(.wildfire,.coal,.flare) { transform-origin:50% 86%; }
+.leaf-burst .ember { filter:drop-shadow(0 0 3px #ff4004); }
+.leaf-burst.fire { background:radial-gradient(circle,#ff7026dc 22%,transparent 71%); }
 .leaf-burst.slash,.leaf-burst.hit { background:none; }
 .passing-card.regrowing { filter:drop-shadow(0 0 3px #ffd468a6); }
 .outcome.status.guard {
-  color:#f5ffd8; -webkit-text-stroke-color:#0c583c;
+  color:#fcffdb; -webkit-text-stroke:.06em #053329; text-shadow:0 2px 2px #001f1d,0 0 .2em #0c583c;
 }
 
 .seat-prop {

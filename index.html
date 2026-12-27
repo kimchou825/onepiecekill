@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=533ae374922b">
+  <link rel="stylesheet" href="src/css/style.css?v=99c0ab92afbb">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -35,6 +35,54 @@
         <stop offset=".9" stop-color="#062c40"/><stop offset="1" stop-color="#031626"/>
       </radialGradient>
       <path id="fx-gleam" d="M0 -16Q1 -1 11 0Q1 1 0 16Q-1 1 -11 0Q-1 -1 0 -16Z" fill="#fffedf"/>
+      <!-- 茂盛的藤盾。斩击沿同一条斜线切开盾面、叶片和盘藤。 -->
+      <linearGradient id="vine-silk" x2=".25" y2="1">
+        <stop stop-color="#ffffb1"/><stop offset=".24" stop-color="#94ef53"/>
+        <stop offset=".46" stop-color="#11995b"/><stop offset=".72" stop-color="#7bde42"/>
+        <stop offset="1" stop-color="#00876a"/>
+      </linearGradient>
+      <radialGradient id="vine-heart" cx=".5" cy=".12" r=".88">
+        <stop stop-color="#88ef82"/><stop offset=".39" stop-color="#12825d"/>
+        <stop offset=".64" stop-color="#00463b"/><stop offset=".83" stop-color="#032e30"/>
+        <stop offset="1" stop-color="#147658"/>
+      </radialGradient>
+      <linearGradient id="vine-flame" x2=".18" y2="1">
+        <stop stop-color="#ffbc29"/><stop offset=".28" stop-color="#ff5810"/>
+        <stop offset=".62" stop-color="#ed2912"/><stop offset="1" stop-color="#780925"/>
+      </linearGradient>
+      <g id="vine-frond" stroke="none">
+        <path fill="url(#vine-silk)" d="M0 0C-25-1-32-23-36-43C-24-32 0-32 0 0Z"/>
+        <path fill="#00634b" opacity=".68" d="M0 0Q-19-21-28-32Q-5-24 0 0Z"/>
+        <path fill="#faffb4" d="M-35-42Q-28-24 0 0Q-18-21-35-42Z"/>
+      </g>
+      <g id="vine-flank" stroke="none">
+        <path d="M100 13Q78 40 37 39Q39 137 100 184Q60 129 60 59Q84 54 100 13Z" fill="url(#vine-silk)"/>
+        <path fill="#efff95" d="M100 12Q77 37 34 37Q43 51 72 37Q94 27 100 12Z"/>
+        <path fill="#087246" d="M39 42Q62 53 89 31Q67 55 44 52L52 82Z"/>
+        <path d="M98 14Q72 42 34 37Q39 58 40 75" stroke="url(#fx-gold)" stroke-width="3"/>
+        <path fill="#01382c" d="M96 34Q81 55 54 54L57 70Q85 57 96 34Z"/>
+        <path fill="url(#vine-silk)" d="M96 36Q80 61 58 59L68 69Q86 61 96 36Z"/>
+        <path d="M55 76L85 82 57 71ZM69 147L95 160 79 144Z" fill="#7ef48e" opacity=".65"/>
+        <use href="#vine-frond" transform="translate(47 93) rotate(9)"/>
+        <use href="#vine-frond" transform="translate(42 117) rotate(-12) scale(.93)"/>
+        <use href="#vine-frond" transform="translate(65 144) rotate(-18) scale(1.1)"/>
+        <path fill="url(#vine-silk)" d="M106 189C77 145 19 156 34 79C18 87 9 72 15 58C24 38 53 54 48 82C35 145 98 130 106 189Z"/>
+        <path d="M105 184C76 142 30 146 41 84C52 35 5 54 23 68Q29 72 28 63" stroke="#075b37" stroke-width="6"/>
+        <path d="M101 178C78 145 30 147 40 84C49 29 2 61 25 72Q32 74 30 65" stroke="#efff8b" stroke-width="3"/>
+        <path d="M65 153Q40 123 52 104Q59 133 77 143Q52 144 28 135Z" fill="url(#vine-silk)"/>
+        <path d="M42 92Q55 72 39 57M45 121Q42 131 34 128M72 141Q61 150 53 147" stroke="url(#fx-gold)" stroke-width="4"/>
+      </g>
+      <g id="vine-shield" stroke="none">
+        <path d="M100 14Q76 39 36 39Q35 141 100 185Q165 141 164 39Q124 39 100 14Z" fill="url(#vine-heart)"/>
+        <path d="M100 27V175Q139 137 151 51Q120 47 100 27Z" fill="#001d28" opacity=".25"/>
+        <path d="M53 85L113 40L130 52L55 106ZM54 113L135 54L141 59L59 119Z" fill="#baffb8" opacity=".16"/>
+        <use href="#vine-flank"/><use href="#vine-flank" transform="translate(200 0) scale(-1 1)"/>
+        <path fill="url(#fx-gold)" d="M100 5L116 39 100 69 84 39ZM100 142L111 165 100 192 89 165Z"/>
+        <path fill="url(#fx-jade)" stroke="#ffffb5" d="M100 20L110 39 100 57 90 39ZM100 152L106 165 100 178 94 165Z"/>
+        <path fill="#baffc6" d="M100 21V39H90ZM100 152V165H94Z"/>
+      </g>
+      <clipPath id="vine-upper"><path d="M0 175L200 25V0H0Z"/></clipPath>
+      <clipPath id="vine-lower"><path d="M0 175L200 25V200H0Z"/></clipPath>
       <linearGradient id="chain-steel" x2="0" y2="1">
         <stop stop-color="#f5fbff"/><stop offset=".5" stop-color="#889aaf"/><stop offset="1" stop-color="#dce7ed"/>
       </linearGradient>
@@ -280,7 +328,7 @@
   <script src="src/js/deck.js?v=b74c5f31c5bd"></script>
   <script src="src/js/hero-profiles.js?v=71304abbb000"></script>
   <script src="src/js/game.js?v=3affb3de87ba"></script>
-  <script src="src/js/motion.js?v=62168fec8b23"></script>
+  <script src="src/js/motion.js?v=847f9c80d1e6"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>
