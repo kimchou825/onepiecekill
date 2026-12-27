@@ -56,7 +56,7 @@ test('茂盛特效区分自身免疫、火伤、斩系普通杀和其他实际�
 
 test('其他技能免疫、护甲完全抵消、茂盛被封及体力流失均不触发茂盛特效',()=>{
   const [g,p,,r]=table();
-  p.skills.push('橡胶');
+  p.skills=[...p.skills,'橡胶'];
   p.armor=2;
   r.skills=['坦克'];
   for (const stream of [g.damage(p,null,1,'雷'),g.damage(p,null,1,'火'),g.damage(p,r),g.loseHp(p,1,'毒')]) {

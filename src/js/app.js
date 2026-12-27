@@ -1621,6 +1621,7 @@
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             ${p.initialArmor || p.armor ? '<dt>护甲</dt><dd>'+p.armor+' 点</dd>' : ''}
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
+            ${p===me && p.skills.includes('橡胶') ? '<dt>橡胶</dt><dd>'+p.hand.filter(c=>c.name==='攻').length+' 张普通【杀】 · 可留 '+game.handLimit(p)+' 张</dd>' : ''}
             ${p===me && p.skills.includes('光合') ? `<dt>光合</dt><dd>${p.hand.filter(c=>game.hasBud(c)).length} 张有“芽” · 可留 ${game.handLimit(p)} 张</dd>` : ''}
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
@@ -1988,6 +1989,7 @@
           : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name));
     const wineHint=inHand && game.canBartend(me,c) ? '<span>'+game.wineSkill(me)+' · 可将此牌当【酒】使用'+(me.skills.includes('酒保')?'或打出':'')+'。</span>' : '';
     const budHint = el.querySelector('.bud-seal') && inHand && me.skills.includes('光合') ? '<span>光合 · 这张“芽”牌不计入手牌上限。</span>' : '';
+    const rubberHint = inHand && c.name==='攻' && me.skills.includes('橡胶') ? '<span>橡胶 · 这张普通【杀】不计入手牌上限。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
     const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :
       hint==='大佛' ? '<span>大佛 · 使用此牌时，此牌无法被响应并令你摸一张牌。</span>' :
@@ -1997,7 +1999,7 @@
     const label = gear ? ' · '+slotLabel(gear) : '';
     const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
-    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${budHint}${restriction}${wineHint}<span>${info}${el.closest('.gold-card') ? ' 存金 · 每回合可用一张，按原牌使用或打出，也可当酒使用。' : el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${budHint}${rubberHint}${restriction}${wineHint}<span>${info}${el.closest('.gold-card') ? ' 存金 · 每回合可用一张，按原牌使用或打出，也可当酒使用。' : el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function seatTipTarget(node) {
     const seat=node?.closest?.('[data-seat]');

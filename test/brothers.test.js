@@ -116,14 +116,16 @@ test('草帽仅船长生效，两个方向每回合各一次，其他草帽成�
   assert.ok(!ally.alive);
 });
 
-test('橡胶每名打属性来源只检查首次，回合重置，回收实体杀不进弃牌堆',()=>{
+test('橡胶按每名其他角色分别检查首次普通杀，放弃也消耗时机，下回合重置',()=>{
   const [g,p,q,r,s]=table();
   g.active=q;
-  q.ability=r.ability='打';
-  p.hand=[card('闪'),card('闪')];
+  q.ability='打';
+  r.ability='知';
+  s.ability='特';
+  p.hand=[card('闪'),card('闪'),card('闪')];
   let prompts=0;
   const play=(from,claim)=>{
-    const c=card('炎攻');
+    const c=card();
     from.hand=[c];
     // 每次只测试本次受伤和收牌，保留同一回合的触发记录。
     p.hp=p.max;
@@ -139,15 +141,110 @@ test('橡胶每名打属性来源只检查首次，回合重置，回收实体�
     assert.equal(p.hand.includes(c),!g.discard.includes(c));
     return p.hand.includes(c);
   };
-  assert.equal(play(s,true),false);
+  assert.equal(play(s,true),true);
   assert.equal(play(q,false),false);
   assert.equal(play(q,true),false);
   assert.equal(play(r,true),true);
-  assert.equal(prompts,2);
+  assert.equal(prompts,3);
   g.resetTurn();
   assert.equal(play(q,true),true);
-  assert.equal(prompts,3);
+  assert.equal(prompts,4);
   assert.equal(p.hp,p.max-1);
+});
+
+test('橡胶不收自己的杀，火杀、雷杀、刺杀都不占其他角色首次普通杀的机会',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  q.ability='打';
+  const cost=card('赤兔');
+  p.gear=[cost];
+  const slash=card();
+  run(g.offerRubber(p,p,'攻',slash,{material:slash}),()=>assert.fail('不能收自己的杀'));
+  assert.equal(g.rubberSources.size,0);
+  for (const name of ['炎攻','雷攻','刺攻']) {
+    q.hand=[card(name)];
+    run(g.play(q,q.hand[0],[p]),req=>assert.notEqual(req.title,'橡胶'));
+    assert.ok(!g.rubberSources.has(q));
+  }
+  q.hand=[slash];
+  run(g.play(q,slash,[p]),req=>req.options[0]==='发动' ? '发动' : cost);
+  assert.deepEqual(p.hand,[slash]);
+  assert.ok(g.discard.includes(cost));
+  assert.ok(!g.discard.includes(slash));
+});
+
+for (const [ability,normal] of [['射',0],['斩',2],['特',1],['打',1]]) {
+  test('橡胶对“'+ability+'”角色仅区分普通杀，免疫雷伤，火杀、刺杀和决斗照常',()=>{
+    for (const [name,loss] of [['攻',normal],['雷攻',0],['炎攻',1],['刺攻',1],['单挑',1]]) {
+      const [g,p,q]=table('忠');
+      g.active=q;
+      q.ability=ability;
+      const c=card(name),cost=card('赤兔');
+      p.gear=[cost];
+      q.hand=[c];
+      assert.ok(g.plan(q,c).targets.includes(p));
+      run(g.play(q,c,[p]),req=>{
+        if (req.title!=='橡胶') return null;
+        assert.equal(name,'攻');
+        return req.options[0]==='发动' ? '发动' : cost;
+      });
+      assert.deepEqual([p.hp,g.hurtThisTurn.has(p),g.dealtThisTurn.has(q)],[3-loss,loss>0,loss>0],name);
+      assert.deepEqual(p.hand,name==='攻' ? [c] : []);
+      assert.deepEqual(g.discard,name==='攻' ? [cost] : [c]);
+    }
+  });
+}
+
+test('普通杀仅转伤害属性仍区分射斩，雷免优先，白银狮子最后限伤',()=>{
+  for (const [ability,skill,loss] of [['射','黑枪',0],['斩','黑枪',2],['斩','电气',0],['斩',null,1]]) {
+    const [g,p,q]=table('忠');
+    g.active=q;
+    q.ability=ability;
+    if (skill) q.skills=[skill];
+    else p.gear=[card('白银狮子')];
+    q.hand=[card()];
+    run(g.play(q,q.hand[0],[p]));
+    assert.equal(p.hp,3-loss);
+  }
+});
+
+test('羽扇把普通杀改成火杀时不触发橡胶，后续普通杀仍按出杀角色的属性结算',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  q.ability='斩';
+  q.gear=[card('朱雀羽扇')];
+  const first=card(),second=card(),cost=card('赤兔');
+  p.gear=[cost];
+  q.hand=[first,second];
+  run(g.play(q,first,[p],'朱雀羽扇'),req=>{
+    assert.notEqual(req.title,'橡胶');
+    return null;
+  });
+  assert.deepEqual([p.hp,g.rubberSources.has(q)],[3,false]);
+  run(g.play(q,second,[p]),req=>req.title==='橡胶' ? req.options[0] : null);
+  assert.deepEqual(p.hand,[second]);
+  assert.equal(p.hp,1);
+});
+
+test('橡胶只豁免手里的普通杀，人机弃牌阶段保留普通杀，技能失效后恢复正常上限',()=>{
+  const [g,p]=table('忠');
+  const slashes=[card(),card()];
+  p.hand=[...slashes,card('炎攻'),card('雷攻'),card('刺攻')];
+  g.pile.push(card('药'),card('闪'));
+  assert.deepEqual([p.hp,p.armor,g.handLimit(p)],[3,0,5]);
+  let discarded;
+  run(g.turn(p),req=>{
+    if (req.type!=='discard') return null;
+    assert.equal(req.count,2);
+    discarded=bot(g,req);
+    return discarded;
+  });
+  assert.equal(discarded.length,2);
+  assert.ok(discarded.every(c=>c.name!=='攻'));
+  assert.equal(p.hand.length,5);
+  assert.ok(slashes.every(c=>p.hand.includes(c)));
+  p.skills=[];
+  assert.equal(g.handLimit(p),3);
 });
 
 test('橡胶不能获得丈八的虚拟杀，仍占该来源第一次时机',()=>{
@@ -379,6 +476,17 @@ test('雷杀仍能指定路飞，人机优先选择能造成伤害的杀',()=>{
   for (const t of g.players.slice(2)) t.alive=false;
   assert.ok(g.plan(q,q.hand[0]).targets.includes(p));
   assert.equal(bot(g,{type:'play',p:q}).card.name,'攻');
+});
+
+test('射系人机对路飞优先用火杀，不浪费普通杀',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  q.role='反';
+  q.ability='射';
+  q.hand=[card(),card('炎攻')];
+  for (const t of g.players.slice(2)) t.alive=false;
+  assert.ok(g.plan(q,q.hand[0]).targets.includes(p));
+  assert.equal(bot(g,{type:'play',p:q}).card.name,'炎攻');
 });
 
 test('乱打可以同时弃手牌与装备，木牛中的杀可用于追击但不算手牌',()=>{

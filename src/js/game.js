@@ -81,7 +81,7 @@ const ZhuLu = (() => {
     龙爪:'当你使用【杀】造成伤害后，你可以令该角色摸一张牌。若其装备区里有装备，你可以在其摸牌前弃置其中一张牌。',
     夺果:'每名角色的回合限一次，当其他角色于回合外获得牌时，若此时是你的出牌阶段，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为火【杀】使用（不计入使用次数）。',
     火拳:'锁定技，你的普通【杀】视为火【杀】，你使用非转化的火【杀】时无视对方防具且伤害+1，此火【杀】没有距离限制。',
-    橡胶:'锁定技，你使用牌不受距离限制且你免疫雷属性伤害。属性为“打”的角色每回合第一次对你使用【杀】时，你可以弃置一张牌，获得此【杀】。',
+    橡胶:'锁定技\n① 你使用牌不受距离限制且你免疫雷属性伤害。\n② 其他角色每回合第一次对你使用普通【杀】时，你可以弃置一张牌，获得此普通【杀】。\n③ 属性为“斩”的角色使用普通【杀】对你造成的伤害+1。\n④ 属性为“射”的角色使用普通【杀】无法对你造成伤害。\n⑤ 你的普通【杀】不计入手牌上限。',
     乱打:'当你使用的普通【杀】被【闪】抵消后，你可以立即对该角色再使用一张普通【杀】。若此时你的手牌中没有普通【杀】，你可以失去一点体力或弃置两张牌，然后对该角色造成一点伤害。',
     草帽:'领袖技，每回合每项限一次，当场上存在含有“草帽一伙”标签的角色处于濒死状态时，你可以失去一点体力，令其回复一点体力。若你处于濒死状态时，其他含有“草帽一伙”标签的角色可以失去一点体力，令你回复一点体力。',
     穿越:'锁定技，你的摸牌改为从牌堆底进行，你弃置的牌不会进入弃牌区。',
@@ -505,10 +505,13 @@ const ZhuLu = (() => {
     (need==='闪' && context.useDodge));
   const armor = p => slot(p,'防具')?.name;
   const shellImmune = p => p.armor>0 && p.skills.includes('龟龟');
+  const normalSlashFrom = (source,slash,ability) => slash==='攻' && !!source?.ability?.includes(ability);
+  const rubberImmune = (p,source,element,slash) => p.skills.includes('橡胶') &&
+    (element==='雷' || normalSlashFrom(source,slash,'射'));
   const growthImmune = (p,source,element,slash,spreading=false) => p.skills.includes('茂盛') &&
-    (spreading || element==='雷' || (slash==='攻' && source?.ability?.includes('射')));
+    (spreading || element==='雷' || normalSlashFrom(source,slash,'射'));
   const growthBonus = (source,element,slash) =>
-    Number(element==='火') + Number(slash==='攻' && !!source?.ability?.includes('斩'));
+    Number(element==='火') + Number(normalSlashFrom(source,slash,'斩'));
   const blackGun = (p,name) => name==='攻' && p?.skills.includes('黑枪');
   const blocksSlash = (protection,name,suit) =>
     (protection === '藤甲' && name==='攻') || (protection === '仁王盾' && black(suit));
@@ -4080,6 +4083,7 @@ const ZhuLu = (() => {
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
         const reason='消耗一枚“魄”判定？若为黑色，可回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
         const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
+          rubberImmune(p,source,element,options.slash) ||
           growthImmune(p,source,element,options.slash,options.spreading) ||
           (element!=='普通' && shellImmune(p)) || (n>1 && p.skills.includes('龟龟')) ||
           (p===this.active && p.skills.includes('笑颜')) || (n>1 && this.visibleEffect(p,'白银狮子',source));
@@ -4121,8 +4125,9 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 因【龟龟】免疫属性伤害',p,null,{kind:'status',label:'免疫'});
         return false;
       }
-      if (element==='雷' && p.skills.includes('橡胶')) {
-        yield this.event(p.name+' 因【橡胶】免疫雷属性伤害',p,null,{kind:'status',label:'免疫'});
+      if (rubberImmune(p,source,element,options.slash)) {
+        const reason=element==='雷' ? '雷属性伤害' : '（射）角色的普通【杀】伤害';
+        yield this.event(p.name+' 因【橡胶】免疫'+reason,p,null,{kind:'status',label:'免疫'});
         return false;
       }
       if (growthImmune(p,source,element,options.slash,options.spreading)) {
@@ -4133,6 +4138,10 @@ const ZhuLu = (() => {
       if (p.skills.includes('笑颜') && this.ownTurn(p)) {
         yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
         return false;
+      }
+      if (n>0 && p.skills.includes('橡胶') && normalSlashFrom(source,options.slash,'斩')) {
+        n++;
+        this.record(p.name+' 因【橡胶】受到的伤害 +1');
       }
       let growth;
       if (n>0 && p.skills.includes('茂盛')) {
@@ -4684,9 +4693,9 @@ const ZhuLu = (() => {
     }
 
     *offerRubber(p,source,name,card,use) {
-      if (!p.alive || !p.skills.includes('橡胶') || source.ability!=='打' ||
+      if (name!=='攻' || !p.alive || !p.skills.includes('橡胶') || !source || source===p ||
           this.rubberSources.has(source) || this.winner) return;
-      // A virtual first Slash also consumes the timing, but cannot be collected.
+      // A virtual normal Slash still consumes the first opportunity for this source.
       this.rubberSources.add(source);
       const pool=[...p.hand,...p.gear];
       if (!pool.length || !use.material || !attack(use.material)) return;
@@ -5284,6 +5293,7 @@ const ZhuLu = (() => {
       if (this.enduring===p) return Infinity;
       if (p.rumble==='怪物' && !p.darkWaterSkills) return 0;
       const limit=p.skills.includes('震慑') ? 3 : p.hp + (p.skills.includes('脚力') ? 3 : 0);
+      if (p.skills.includes('橡胶')) return limit + p.hand.filter(c=>c.name==='攻').length;
       return p.skills.includes('光合') ? limit + p.hand.filter(c=>this.hasBud(c)).length : limit;
     }
     skipsJudgment(p) {
@@ -5933,7 +5943,7 @@ const ZhuLu = (() => {
         (p.skills.includes('坦克') && g.distance(p,t)>baseRange(p))) return false;
     const nature=g.damageElement(p,element,slash);
     return growthImmune(t,p,nature,slash) || (nature!=='普通' && shellImmune(t)) ||
-      (nature==='雷' && t.skills.includes('橡胶'));
+      rubberImmune(t,p,nature,slash);
   }
 
   function electricBonus(g,p,t,name) {
@@ -6709,6 +6719,7 @@ const ZhuLu = (() => {
         options.find(c=>!p.writtenNames.has(c.name)) || (safeToRepeat(g,p) ? options[0] : null);
     }
     if (type === 'discard') {
+      if (p.skills.includes('橡胶')) return p.hand.filter(c=>c.name!=='攻').sort(byCost(g,p)).slice(0,request.count);
       if (p.skills.includes('八岐')) return orochiDiscard(g,p,request.count);
       if (p.skills.includes('酒保') && p.hp<=2) {
         const reserve=playable(p).filter(c=>c.name!=='毒' && g.canSelfRescue(p,c)).sort(byCost(g,p)).at(-1);
