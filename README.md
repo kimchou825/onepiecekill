@@ -4,9 +4,15 @@
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。图鉴收录 **10 个扩展包、48 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版图鉴收录 **10 个扩展包、49 名可选角色和 14 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
 [![八人身份场，户子担任船长，凭【花童】用梅花雷【杀】选中五号位的黑炭大蛇](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
+
+## 网页版更新
+
+「永恒青绿」首位可选角色[荒牧](docs/generals/evergreen.md#aramaki)登场。摸牌阶段摸到的牌会带上“芽”，不计入荒牧的手牌上限。别人拆掉这些牌，或拿走后使用并送入弃牌堆，荒牧都能收回。出牌阶段或濒死时可发动一次【森森】，将体力回复至上限，随后失去其他所有技能。
+
+荒牧的梯度暂为「待评」。v2.5 原版离线包仍有 48 名可选角色。
 
 ## v2.5 新内容
 
@@ -20,7 +26,7 @@
 
 [夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)的两种【反射】每轮共用一次，可主动用【镜镜】给自己或他人补镜。[霜月康家](docs/generals/burning-life.md#yasuie)和[户子](docs/generals/life-parade.md#toko)发动【爆笑】时，失去 1 点体力并摸三张牌后只需弃一张。
 
-[最新梯度榜](docs/tier-report.md)根据 80,000 局人机对战更新了全部 48 名角色的综合和分身份梯度，可与 [v2.4 的 45 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.4/docs/tier-report.md)对照。
+[最新梯度榜](docs/tier-report.md)根据 80,000 局人机对战更新了 v2.5 发布时 48 名角色的综合和分身份梯度，可与 [v2.4 的 45 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.4/docs/tier-report.md)对照。
 
 [查看 v2.5 完整公告](docs/releases/v2.5.md) · [下载 v2.5 离线包](https://github.com/kimchou825/onepiecekill/archive/11cca3432991c8a3302ed796913592b795989193.zip) · [查看 v2.4 历史公告](docs/releases/v2.4.md)
 
@@ -53,7 +59,7 @@
 
 ## 角色与扩展包
 
-[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)（即将推出）
+[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md)
 
 在「角色图鉴」中可以按角色名、技能或标签搜索，还可同时筛选势力、能力、标签和霸气。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 

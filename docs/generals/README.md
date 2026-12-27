@@ -4,7 +4,7 @@
 
 ## 扩展包
 
-点击包名查看全包资料，点击角色名直达个人条目。共 **10 个扩展包、48 名可选角色、15 名预告角色**。预告仅供查看，无法在对局中选用。衍生角色仅在对应角色的详情中展示，不单独计数。[查看 v2.5 更新公告](../releases/v2.5.md)
+点击包名查看全包资料，点击角色名直达个人条目。网页版共 **10 个扩展包、49 名可选角色、14 名预告角色**。预告仅供查看，无法在对局中选用。衍生角色仅在对应角色的详情中展示，不单独计数。[查看 v2.5 更新公告](../releases/v2.5.md)
 
 | 扩展包 | 角色 |
 | --- | --- |
@@ -17,7 +17,7 @@
 | [囚徒困境](prisoners-dilemma.md) | [雷藏](prisoners-dilemma.md#raizo)、[福禄寿](prisoners-dilemma.md#fukurokuju)、[日奈](prisoners-dilemma.md#hina) |
 | [兄弟团圆](brothers-reunion.md) | [波特卡斯·D·艾斯](brothers-reunion.md#ace)、[萨博](brothers-reunion.md#sabo)、[蒙奇·D·路飞](brothers-reunion.md#luffy) |
 | [答案回答](answers.md) | [艾斯【少年】](answers.md#young-ace)、[蒙奇·D·路飞【顶上战争】](answers.md#marineford-luffy)、[爱德华·纽盖特](answers.md#newgate)、[斯库亚德](answers.md#squard)、[蒙奇·D·卡普](answers.md#garp)、[卡利·达旦](answers.md#dadan) |
-| [永恒青绿](evergreen.md)（即将推出） | [荒牧](evergreen.md#aramaki)、[宾兹](evergreen.md#binz)、[巴伦大男爵&莉莉康乃馨](evergreen.md#baron-and-lily) |
+| [永恒青绿](evergreen.md) | [荒牧](evergreen.md#aramaki)、[宾兹](evergreen.md#binz)（即将推出）、[巴伦大男爵&莉莉康乃馨](evergreen.md#baron-and-lily)（即将推出） |
 
 ## 同名角色的不同版本
 
@@ -54,7 +54,7 @@
 
 **梯度和胜率的数据来源不同。** 模拟结果不计入玩家战绩。图鉴中的胜率来自个人战绩。从「对局数据分析」点开角色时，胜率沿用当前的数据来源、座位和对局范围。
 
-**v2.5 榜单**　收录全部 48 名可选角色。贝波【月狮】、犬岚【月狮】和猫蝮蛇【月狮】首次上榜。本期已计入加洛特【月狮】、蒙奇·D·路飞（兄弟团圆）和霜月康家的体力调整，以及康家和户子的【爆笑】、布蕾的【反射】与【镜镜】改动。[查看分身份胜率、场均得分及与 v2.4 的梯度对照](../tier-report.md)
+**v2.5 榜单**　收录发布时的 48 名可选角色。网页版新增的[荒牧](evergreen.md#aramaki)暂为「待评」。贝波【月狮】、犬岚【月狮】和猫蝮蛇【月狮】首次上榜。本期已计入加洛特【月狮】、蒙奇·D·路飞（兄弟团圆）和霜月康家的体力调整，以及康家和户子的【爆笑】、布蕾的【反射】与【镜镜】改动。[查看分身份胜率、场均得分及与 v2.4 的梯度对照](../tier-report.md)
 
 <details>
 <summary>查看本期模拟样本和分档算法</summary>

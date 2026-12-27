@@ -293,7 +293,7 @@
       const label = `<span>${slotLabel(key)}</span>`;
       if (!c) return `<div>${label}<small>${hidden ? '—' : '空'}</small></div>`;
       const name = gearName(p,c);
-      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.timeCost ? '时间 · ' : virtualCopy(c) ? c.pack+' · ' : '')+cardName(name);
+      const desc = (game.concealed.has(c) ? '暗置 · ' : '')+(c.timeCost ? '时间 · ' : virtualCopy(c) ? c.pack+' · ' : '')+cardName(name)+(game.hasBud(c) ? ' · 芽' : '');
       const effect = name==='秋水' ? autumnBlade.text : equipmentText(p,c);
       return `<button data-slot="${key}" data-inspect="${virtualCopy(c) || c.timeCost ? c.name : c.id}" data-virtual="${c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}" aria-label="${slotLabel(key)} ${desc} ${c.suit}${c.rank} ${effect}">
         ${label}<strong>${desc}</strong><small class="${red(c) ? 'red' : ''}">${c.suit}${c.rank}</small>
@@ -348,7 +348,7 @@
     return key==='cooking' ? visible.reverse() : visible;
   }
   function pileReview(p,key) {
-    return pileCards(p,key).map(c=>reviewCard(c?.id)).join('');
+    return pileCards(p,key).map(c=>reviewCard(c)).join('');
   }
   function seatMarks(p,detail=false) {
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
@@ -565,7 +565,8 @@
     }
     return cards[name].text;
   }
-  function face(c, conversion = '') {
+  // Only live, visible cards carry marks. The catalog and historical snapshots use the printed face.
+  function face(c, conversion = '', bud = game?.hasBud(c)) {
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
     const label = cardName(c.name);
@@ -577,6 +578,7 @@
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
+      ${bud ? '<span class="bud-seal">芽</span>' : ''}
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       <span class="ornament"></span>
@@ -611,7 +613,7 @@
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
     return `<button class="card${convertedClass}${gold ? ' stored gold-card' : fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
+      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}${game.hasBud(c) ? ' 芽' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion)}</button>`;
   }
   function seatPrompt() {
     const {title,reason,promptCard} = seatRequest;
@@ -1291,7 +1293,7 @@
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
     if (['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
-    if (name === '赎女' || name === '爆笑' || name === '卧薪' || name === '求药' || name === '月神' || name === '炸弹') {
+    if (['赎女','爆笑','卧薪','求药','月神','炸弹','森森'].includes(name)) {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
@@ -1359,7 +1361,7 @@
   function cardOption(action,index,card,caption = '') {
     const ownHand = (action==='pick' || action==='option' || action==='write') && me.hand.includes(card);
     const hidden = !card || (game.isHidden(card,me) && !ownHand);
-    const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank;
+    const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank+(game.hasBud(card) ? ' 芽' : '');
     const art = hidden ? '<span class="back"><span class="filigree"></span>'+icon('crest')+'</span>' : face(card);
     if (action==='pick' && step.title==='蓝波') {
       const name=game.rumbleResult(me,card);
@@ -1507,7 +1509,7 @@
       return;
     }
     const layout = step.title==='指梦' ? ' dream-ranks' : ['大话','隐居'].includes(step.title) && step.options.length===2 ? ' votes' : '';
-    const preview=step.title==='夺果' && step.promptCard ? '<div class="review-discards">'+reviewCard(step.promptCard.id)+'</div>' : '';
+    const preview=step.title==='夺果' && step.promptCard ? '<div class="review-discards">'+reviewCard(step.promptCard)+'</div>' : '';
     modal(step.title,preview+'<p>'+skillInline(tableText(step.reason))+'</p><div class="choices'+layout+'">'+
       step.labels.map((label,i)=>`<button data-pick="${i}"><span>${skillInline(tableText(label))}</span></button>`).join('')+
       (step.optional ? '<button data-pick="-1">放弃</button>' : '')+'</div>',true);
@@ -1603,6 +1605,7 @@
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             ${p.initialArmor ? '<dt>护甲</dt><dd>'+p.armor+' 点</dd>' : ''}
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
+            ${p===me && p.skills.includes('光合') ? `<dt>光合</dt><dd>${p.hand.filter(c=>game.hasBud(c)).length} 张有“芽” · 可留 ${game.handLimit(p)} 张</dd>` : ''}
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
             ${distance}
@@ -1643,7 +1646,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一张【杀】伤害 +'+game.wineBonus(p))+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
-      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${virtualCopy(c) || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${virtualCopy(c) || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}${game.hasBud(c) ? ' · 芽' : ''}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function catalog(pack = '',backToRules) {
@@ -1658,7 +1661,7 @@
       const tags = prints.map(c =>
         `<span class="print${red(c) ? ' red' : ''}" data-inspect="${c.id}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('');
       return `<article class="entry">
-        <div class="sample" aria-hidden="true">${face(first)}</div>
+        <div class="sample" aria-hidden="true">${face(first,'',false)}</div>
         <div><b class="entry-name">${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
         <p class="entry-effect">${cardEffect(name)}</p>
         <div class="prints">${tags}</div></div></article>`;
@@ -1873,10 +1876,13 @@
       catalog('',()=>showRules(chapter,search.value,top));
     };
   }
-  function reviewCard(id,timeName,delaySkill) {
+  function replayCard(id,timeName,delaySkill) {
     const c = delaySkill ? {...deck[id],name:'围城',gift:false,delaySkill,delayCost:deck[id]} : timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
+    return reviewCard(c,false);
+  }
+  function reviewCard(c,bud = c && game.hasBud(c)) {
     if (!c) return `<span class="back" role="img" aria-label="暗牌">${icon('crest')}</span>`;
-    return `<button class="review-card" aria-label="查看${cardName(c.name)} ${c.suit}${c.rank}牌效">${face(c)}</button>`;
+    return `<button class="review-card" aria-label="查看${cardName(c.name)} ${c.suit}${c.rank}${bud ? ' 芽' : ''}牌效">${face(c,'',bud)}</button>`;
   }
   function showReplay() {
     const entries = game.log, last = entries.length-1;
@@ -1905,11 +1911,11 @@
       $('previous').disabled = i===0;
       $('next').disabled = $('latest').disabled = i===last;
       $('review-focus').innerHTML = `
-        ${entry.cardId!==undefined ? reviewCard(entry.cardId,entry.timeName,entry.delaySkill) : ''}
+        ${entry.cardId!==undefined ? replayCard(entry.cardId,entry.timeName,entry.delaySkill) : ''}
         <div><div class="review-meta"><b>第 ${entry.round} 轮 · ${entry.phase}</b><span>${i+1} / ${entries.length}</span></div>
         <small>${tableText(entry.turn)} 的回合</small>
         <p>${tableText(entry.summary || entry.text)}</p>
-        ${discarded ? `<div class="review-discards" aria-label="本次弃牌">${discarded.map(id=>reviewCard(id)).join('')}</div>` : ''}
+        ${discarded ? `<div class="review-discards" aria-label="本次弃牌">${discarded.map(id=>replayCard(id)).join('')}</div>` : ''}
         ${entry.health ? '<strong>体力 '+entry.health+'</strong>' : ''}</div>`;
       current.scrollIntoView({block:'nearest'});
     }
@@ -1962,6 +1968,7 @@
           ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
           : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name));
     const wineHint=inHand && game.canBartend(me,c) ? '<span>'+game.wineSkill(me)+' · 可将此牌当【酒】使用'+(me.skills.includes('酒保')?'或打出':'')+'。</span>' : '';
+    const budHint = el.querySelector('.bud-seal') && inHand && me.skills.includes('光合') ? '<span>光合 · 这张“芽”牌不计入手牌上限。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
     const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :
       hint==='大佛' ? '<span>大佛 · 使用此牌时，此牌无法被响应并令你摸一张牌。</span>' :
@@ -1971,7 +1978,7 @@
     const label = gear ? ' · '+slotLabel(gear) : '';
     const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
-    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${restriction}${wineHint}<span>${info}${el.closest('.gold-card') ? ' 存金 · 每回合可用一张，按原牌使用或打出，也可当酒使用。' : el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${budHint}${restriction}${wineHint}<span>${info}${el.closest('.gold-card') ? ' 存金 · 每回合可用一张，按原牌使用或打出，也可当酒使用。' : el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function seatTipTarget(node) {
     const seat=node?.closest?.('[data-seat]');

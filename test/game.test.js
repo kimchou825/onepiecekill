@@ -26,6 +26,7 @@ function setup() {
   for (const p of g.players) {
     p.hand = [];
     p.skills = [];
+    p.armor = 0;
     p.hp = p.max = p === g.lord ? 5 : 4;
   }
   return g;
