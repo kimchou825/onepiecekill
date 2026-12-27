@@ -202,7 +202,7 @@
 
 ## 加洛特【月狮】
 
-王之鸟 · 女 · 稀有 · 佐乌 / 毛茸茸公国 / 火枪队 / 毛皮族 · [查看插画](../../assets/generals/carrot_sulong.jpg)
+王之鸟 · 女 · 稀有 · 佐乌 / 毛茸茸公国 / 火枪队 / 毛皮族 · [常态](../../assets/generals/carrot.jpg) · [月狮](../../assets/generals/carrot_sulong.jpg)
 
 ### 瞭望
 
@@ -244,7 +244,7 @@
 
 ## 贝克慕斯【月狮】
 
-神秘慕斯 · 男 · 稀有 · 毛皮族 / 能力者 · [查看插画](../../assets/generals/pekoms_sulong.jpg)
+神秘慕斯 · 男 · 稀有 · 毛皮族 / 能力者 · [常态](../../assets/generals/pekoms.jpg) · [月狮](../../assets/generals/pekoms_sulong.jpg)
 
 ### 仁义
 
@@ -356,7 +356,7 @@
 
 ## 犬岚【月狮】
 
-白昼之王 · 男 · 史诗 · 佐乌 / 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · [查看插画](../../assets/generals/inuarashi_sulong.jpg)
+白昼之王 · 男 · 史诗 · 佐乌 / 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · [常态](../../assets/generals/inuarashi.jpg) · [月狮](../../assets/generals/inuarashi_sulong.jpg)
 
 ### 犬斩
 
@@ -406,7 +406,7 @@
 
 ## 猫蝮蛇【月狮】
 
-黑夜之王 · 男 · 史诗 · 佐乌 / 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · [查看插画](../../assets/generals/nekomamushi_sulong.jpg)
+黑夜之王 · 男 · 史诗 · 佐乌 / 毛茸茸公国 / 赤鞘九侠 / 毛皮族 · [常态](../../assets/generals/nekomamushi.jpg) · [月狮](../../assets/generals/nekomamushi_sulong.jpg)
 
 ### 猫笑
 

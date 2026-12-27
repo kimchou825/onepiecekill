@@ -99,7 +99,18 @@ const HeroProfiles = (() => {
       怪物:'assets/generals/chopper_monster.jpg'
     }
   };
-  function portraitFor({name,portrait,form,rumble}) {
+  const sulongBase = {
+    '加洛特【月狮】':'assets/generals/carrot.jpg',
+    '贝克慕斯【月狮】':'assets/generals/pekoms.jpg',
+    '犬岚【月狮】':'assets/generals/inuarashi.jpg',
+    '猫蝮蛇【月狮】':'assets/generals/nekomamushi.jpg'
+  };
+  function portraitFor({name,portrait,form,rumble,skills,darkWaterSkills,tankSkills}) {
+    if (sulongBase[name]) {
+      // 图鉴指定形态。对局里临时封技不改变外形，失去月神后恢复常态。
+      const awakened = form ? form==='月狮' : (darkWaterSkills || tankSkills || skills)?.includes('月神');
+      return awakened ? portrait : sulongBase[name];
+    }
     // 蓝波期间保留了基础形态，临时形态没有专属立绘时仍使用原图。
     return portraitForms[name]?.[rumble || form] || portrait;
   }
@@ -127,7 +138,7 @@ const HeroProfiles = (() => {
   }
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,transformationFor,skillEffectFor};
+  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;

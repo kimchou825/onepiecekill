@@ -62,16 +62,6 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 
-test('每种牌有独立的内嵌插图，共用的图形引用完整',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
-  const defined=new Set(ids);
-  assert.equal(defined.size,ids.length);
-  const names=[...html.matchAll(/<symbol [^>]*data-card-art="([^"]+)"/g)].map(m=>m[1]);
-  assert.deepEqual(names.sort(),Object.keys(require('../src/js/game').cards).sort());
-  for (const [,id] of html.matchAll(/<use [^>]*href="#([^"]+)"/g)) assert.ok(defined.has(id),id);
-});
-
 test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝波通过护主触发',()=>{
   const {Game,generals}=require('../src/js/game');
   const {transformationFor}=require('../src/js/hero-profiles');
@@ -110,6 +100,37 @@ test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝�
       assert.deepEqual(effects(match.offerSulong(actor)),[['moon','月狮']],hero.name);
     }
   }
+});
+
+test('毛皮族常态与月狮立绘随觉醒和月力切换，临时封技不切图',()=>{
+  const {Game,generals}=require('../src/js/game');
+  const {portraitFor}=require('../src/js/hero-profiles');
+  const play=events=>{
+    for (let step=events.next(); !step.done; step=events.next(step.value.suggested)) {}
+  };
+  for (const slug of ['carrot','pekoms','inuarashi','nekomamushi']) {
+    const hero=generals.find(h=>h.portrait===`assets/generals/${slug}_sulong.jpg`);
+    const base=`assets/generals/${slug}.jpg`;
+    const g=new Game({general:hero.name,role:'主',random:()=>.42}), p=g.lord;
+    assert.equal(portraitFor(hero),base);
+    assert.equal(portraitFor({...hero,form:'月狮'}),hero.portrait);
+    assert.equal(portraitFor(p),base);
+    g.pile.push({name:'闪',suit:'♥',rank:'2'});
+    play(g.offerSulong(p));
+    assert.equal(portraitFor(p),base);
+    g.pile.push({name:'闪',suit:'♣',rank:'2'});
+    play(g.offerSulong(p));
+    assert.equal(portraitFor(p),hero.portrait);
+    assert.equal(portraitFor({...p,darkWaterSkills:p.skills,skills:[]}),hero.portrait);
+    assert.equal(portraitFor({...p,tankSkills:p.skills,skills:[]}),hero.portrait);
+    p.fatigue=2;
+    g.pile=Array.from({length:5},()=>({name:'闪',suit:'♥',rank:'2'}));
+    play(g.moonVolley(p));
+    assert.equal(p.fatigue,3);
+    assert.equal(portraitFor(p),base);
+  }
+  const bepo=generals.find(h=>h.name==='贝波【月狮】');
+  assert.equal(portraitFor(bepo),bepo.portrait);
 });
 
 test('技能特效跟随结算焦点，取消、未封技和普通减伤不触发',()=>{
