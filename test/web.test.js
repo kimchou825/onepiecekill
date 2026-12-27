@@ -14,6 +14,20 @@ test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
 });
 
+test('每个正式版都要为 README 和对局指南换一张实战封面', () => {
+  const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  const version = read('index.html').match(/class="release-version">([^<]+)</)?.[1];
+  assert.ok(version,'找不到首页版本角标');
+  const covers = JSON.parse(read('docs/images/covers.json'));
+  const photo = fs.readFileSync(path.join(__dirname,'../docs/images/table.jpg'));
+  const hash = require('node:crypto').createHash('sha256').update(photo).digest('hex');
+  assert.equal(covers[version],hash,`请用 ${version} 重新截图并更新 docs/images/covers.json`);
+  const hashes = Object.values(covers);
+  assert.equal(new Set(hashes).size,hashes.length,'不同正式版不能复用同一张封面');
+  assert.match(read('README.md'),/!\[[^\n]+?\]\(docs\/images\/table\.jpg\)/);
+  assert.match(read('docs/play.md'),/!\[[^\n]+?\]\(images\/table\.jpg\)/);
+});
+
 test('网页、苹果主屏幕和安卓安装图标均有相应尺寸的 PNG，支持子目录部署', () => {
   const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const base = new URL('https://example.org/onepiecekill/');
