@@ -5717,8 +5717,16 @@ const ZhuLu = (() => {
     if (g.guard?.target === g.lord && q === g.guard.owner && ['反','内'].includes(p.role)) return 9;
     if (p.role === '反') return q === g.lord ? 10 : 0.7 + q.support;
     if (p.role === '内') {
-      if (q === g.lord) return g.living.length === 2 ? 10 : -6;
-      return g.living.length <= 4 ? 3 + q.support / 4 : 1 - q.support / 3;
+      const seats=g.living.length;
+      if (q===g.lord) return seats===2 ? 10 : -6;
+      if (seats===3) return 6;
+      if (seats===4) {
+        // Protect a fragile captain. Otherwise break up a likely captain/loyalist pair first.
+        const danger=g.lord.hp+g.lord.armor<=2;
+        const exposed=q.hp+q.armor===1 && q.hand.length<=1;
+        return 3+(danger ? -0.25 : 0.25)*q.support+(exposed ? 2 : 0);
+      }
+      return 1-q.support/3;
     }
     if (q === g.lord) return -10;
     // Helping the captain once is positive evidence even before an attack is seen.
@@ -5836,11 +5844,37 @@ const ZhuLu = (() => {
     return score-3*t.poisonMarks;
   }
 
+  function spyEndgame(g,p) {
+    return p.role==='内' && g.living.length<=4;
+  }
+
+  // Saving the captain remains necessary until the duel. Once well supplied,
+  // the captain can handle the third seat without a new gift every turn.
+  function holdCaptainAid(g,p) {
+    const lord=g.lord;
+    // A public track record of helping the captain buys room to stop helping.
+    return spyEndgame(g,p) && g.living.length>2 && lord.hp+lord.armor>=3 &&
+      lord.hand.length>=2 && p.support>=4;
+  }
+
   function vineTargets(g,p,options,count) {
     // Help likely allies. Do not consult hidden roles or the deck.
+    if (holdCaptainAid(g,p) && (count>1 || g.lord.hand.length>=p.hand.length)) return null;
     const score=t=>-threat(g,p,t);
     const targets=options.slice().sort((a,b)=>score(b)-score(a)).slice(0,count);
     return targets.reduce((sum,t)=>sum+score(t),0)>0 ? targets : null;
+  }
+
+  // Taking tribute locks both directions for the turn. In a duel this can
+  // forfeit every attack, even with a full hand of playable cards.
+  function wouldBlockOffense(g,p,t) {
+    if (threat(g,p,t)<=0) return false;
+    return playable(p).some(c=>{
+      const mode=g.fanMode(p,c), name=g.playName(p,c,mode);
+      if (cards[name].replyWith) return exposedMassTargets(g,p,name,g.fromHand(p,c,mode)).includes(t);
+      if (!cards[name].attack && !['单挑','火计','索贡','拆营','夺粮','围城','断粮'].includes(name)) return false;
+      return effectiveTargets(g.plan(p,c,mode)).includes(t);
+    });
   }
 
   // Assess another recipient's equipment using only what the responder can see.
@@ -6683,6 +6717,8 @@ const ZhuLu = (() => {
   function bot(g, request) {
     const { p, type, other } = request;
     let {options}=request;
+    if (type==='pick' && request.title==='供金' && request.suggested?.hand &&
+        spyEndgame(g,p) && wouldBlockOffense(g,p,request.suggested)) return null;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
     if (type==='multi' && request.title==='爆笑' && p.skills.includes('花童')) return tokoDiscard(g,p,options,request.count);
     if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
@@ -6702,6 +6738,10 @@ const ZhuLu = (() => {
       if (request.need === '驳令') {
         if (!request.trick) return null;
         if (options[0].writing && p.writtenNames.has('驳令') && (p.hp<=2 || !safeToRepeat(g,p))) return null;
+        if (spyEndgame(g,p) && other!==p && !damageTricks.has(request.trick)) {
+          if (other===g.lord && holdCaptainAid(g,p)) return null;
+          if (!friendly && request.trick==='分粮' && options.length===1) return null;
+        }
         if (request.trick==='分粮') return harvestCounter(g,p,other,friendly,request.cancelled,options[0]);
         const impact=['拆营','夺粮','互市'].includes(request.trick) ?
           [...other.gear,...other.delays].map(c=>loss(g,p,other,c)) : [];
@@ -6750,6 +6790,11 @@ const ZhuLu = (() => {
         if (reserve && p.hand.includes(reserve) && request.count<p.hand.length)
           return p.hand.filter(c=>c!==reserve).sort(byCost(g,p)).slice(0,request.count);
       }
+      if (spyEndgame(g,p)) {
+        const reserve=p.hand.find(c=>c.name==='酒' && g.canSelfRescue(p,c));
+        if (reserve && request.count<p.hand.length && !p.hand.some(c=>c!==reserve && g.canSelfRescue(p,c)))
+          return p.hand.filter(c=>c!==reserve).sort(byCost(g,p)).slice(0,request.count);
+      }
       return p.hand.slice().sort(byCost(g,p)).slice(0,request.count);
     }
     if (type === 'take') return takeCards(g,request);
@@ -6773,9 +6818,10 @@ const ZhuLu = (() => {
       if (move) return move;
     }
     // 【求药】和【自陨】无次数限制，但会消耗出杀次数。先考虑能命中的手牌。
-    const hasAttack=()=>playable(p).some(c=>{
+    const hasAttack=(finish=false)=>playable(p).some(c=>{
       const mode=g.fanMode(p,c), name=g.playName(p,c,mode);
       return cards[name].attack && effectiveTargets(g.plan(p,c,mode)).some(t=>
+        (!finish || (t.hp+t.armor<=2 && !t.hand.length)) &&
         threat(g,p,t)>0 && !immuneToHit(g,p,t,cards[name].attack,name));
     });
     let deferredSkill=null;
@@ -6930,6 +6976,8 @@ const ZhuLu = (() => {
     let best = null, high = 0;
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
     const available = playable(p);
+    const endgame=spyEndgame(g,p);
+    const holdAid=holdCaptainAid(g,p);
     const orderUses=p.skills.includes('花童') || p.skills.includes('花魁') || p.skills.includes('手术');
     const ordered={};
     const tempo=p.skills.includes('出窍') && soulTempo(g,p,enemies);
@@ -6953,7 +7001,7 @@ const ZhuLu = (() => {
       if (cards[card.name].slot && p.hand.includes(card) && has(p,'信鸽') && !g.sent &&
           equipGain(g,p,p,card)<=0) {
         for (const t of g.plan(p,card,'信鸽').targets) {
-          if (threat(g,p,t)>=0 || gearPower(t,card)<=0) continue;
+          if ((t===g.lord && holdAid) || threat(g,p,t)>=0 || gearPower(t,card)<=0) continue;
           const gain=equipGain(g,p,t,card);
           const score=2+gain*0.6;
           if (gain>0 && score>high) {
@@ -6964,6 +7012,7 @@ const ZhuLu = (() => {
       }
       if (card.gift && cards[card.name].slot && p.hand.includes(card)) {
         for (const t of g.plan(p,card,'赠予').targets) {
+          if (t===g.lord && holdAid) continue;
           const gain=giftGain(g,p,t,card);
           if (gain<=0) continue;
           const score=4+gain*0.7+Math.abs(threat(g,p,t))*0.05;
@@ -7015,6 +7064,12 @@ const ZhuLu = (() => {
         }
         continue;
       }
+      if (endgame) {
+        if (name==='休整' && (p.hp===p.max || (g.lord.hp<g.lord.max && p.hp>=g.lord.hp))) continue;
+        if (name==='落雷' && (p.hp<=3 || g.living.length>2)) continue;
+        if (def.replyWith && g.living.length>2 && g.lord.hp+g.lord.armor<=1 &&
+            exposedMassTargets(g,p,name,g.fromHand(p,card,mode)).includes(g.lord)) continue;
+      }
       const bonusTarget=orochi && (def.attack || name==='单挑' || name==='火计');
       if (name==='易装' && ![...p.hand,...p.gear].some(c=>c!==card && canSpareForBloom(g,p,c))) continue;
       const priority = t => threat(g,p,t) + (def.attack ? electricBonus(g,p,t,name)-lookoutPenalty(g,p,t) : 0) + (4-t.hp) * 0.45 - t.hand.length * 0.1 +
@@ -7050,6 +7105,10 @@ const ZhuLu = (() => {
       }
       const aid = plan.healing && candidates.length && candidates[0].hp < p.hp;
       const targets = !plan.victims && (plan.min || aid) ? candidates.slice(0,plan.max) : [];
+      // A delay on a likely immediate kill is wasted. Prepare for the duel instead.
+      if (endgame && g.living.length===3 && ['围城','断粮'].includes(name) &&
+          targets.length===1 && targets[0].hp+targets[0].armor<=1 && targets[0].hand.length<=1 &&
+          g.lord.hp+g.lord.armor>=3 && plan.targets.includes(g.lord) && hasAttack()) targets[0]=g.lord;
       if (plan.victims) {
         const weaponLoss=t=>loss(g,p,t,preferredWeapon(g,p,t));
         for (const holder of candidates.sort((a,b)=>weaponLoss(b)-weaponLoss(a))) {
@@ -7072,6 +7131,7 @@ const ZhuLu = (() => {
       } else if (name === '酒' && plan.healing) {
         score = 9;
       } else if (name === '酒') {
+        if (endgame && p.hp<=2 && !available.some(c=>c!==card && g.canSelfRescue(p,c)) && !hasAttack(true)) continue;
         if (!g.hasWine(p) && g.canTarget(p,p)) {
           if (p.skills.includes('电气')) score=carrotAttacks(g,p,available).length ? 8 : 0;
           else if (hasAttack()) score=6;
@@ -7101,7 +7161,10 @@ const ZhuLu = (() => {
         // 提前创造夺果③的机会，普通杀触发龙爪时次数可能已经用完。
         score=6;
       } else if (name === '单挑') {
-        score = p.hp > 1 || available.some(c=>cards[g.playName(p,c)].attack) || !targets[0].hand.length ? 3 : 0;
+        const armed=available.some(c=>cards[g.playName(p,c)].attack);
+        score = p.hp>1 || armed || !targets[0].hand.length ? 3 : 0;
+        // Duel before spending the Slash that can answer it.
+        if (endgame && armed && targets[0].hand.length) score=5;
       } else if (name === '休整') {
         if (p.hp < p.max || (threat(g,p,g.lord) < 0 && g.lord.hp < 3)) score = 2;
       } else if (def.replyWith) {
