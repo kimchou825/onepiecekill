@@ -1,37 +1,27 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.5 更新公告](docs/releases/v2.5.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.6 更新公告](docs/releases/v2.6.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版图鉴收录 **11 个扩展包、50 名可选角色和 16 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版和 v2.6 离线版均收录 **11 个扩展包、50 名可选角色和 16 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
 [![八人身份场，户子担任船长，凭【花童】用梅花雷【杀】选中五号位的黑炭大蛇](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
-## 网页版更新
+## v2.6 新内容
 
-下一个扩展包[「电波讯号」](docs/generals/radio-signals.md)已在图鉴中预告，角色为摩根斯、斯潘达姆和山治【阿拉巴斯坦】。
+[永恒青绿](docs/generals/evergreen.md)开放两名角色。两人都属于军势力，基础体力 3 点，能力为“特”。
 
-「永恒青绿」的荒牧和宾兹首次上榜。[最新梯度榜](docs/tier-report.md)根据 80,000 局人机对战更新了全部 50 名可选角色的综合梯度和四种身份梯度。v2.5 原版离线包仍有 48 名可选角色。
+| 新角色 | 怎么玩 |
+| --- | --- |
+| [荒牧](docs/generals/evergreen.md#aramaki) | 摸牌阶段摸到的牌带有“芽”，不计入手牌上限。对手拆掉这些牌时，可通过【再生】收回。每次洗牌完成后，所有牌失去“芽”。濒死时可用【森森】回满体力，随后失去其他技能。 |
+| [宾兹](docs/generals/evergreen.md#binz) | 免疫传导和雷电伤害，受到火焰伤害时多受 1 点。出牌阶段开始时可发动【蔓生】。场上有 8 人、3 个势力时，可指定 2 名其他角色，亮出 8 张牌，由这两人按座次各选一张。 |
 
-- [荒牧](docs/generals/evergreen.md#aramaki)摸牌阶段摸到的牌会带上“芽”，不计入手牌上限。别人拆掉这些牌或拿走后使用，只要牌进入弃牌堆时仍有“芽”，荒牧就能收回。每次洗牌完成后，所有牌上的“芽”都会消失。出牌阶段或濒死时可发动一次【森森】，将体力回复至上限，随后失去其他所有技能。
-- [宾兹](docs/generals/evergreen.md#binz)免疫连环传导和雷电伤害，受到火焰伤害时多受 1 点。出牌阶段开始时可发动【蔓生】。例如场上有 8 人、3 个势力时，宾兹可指定 2 名其他角色，亮出 8 张牌，由这两人按座次各选一张。
+- **角色调整**　诺兰度分牌后获得护甲，黑炭大蛇新增【假死】，布鲁诺可将黑色手牌当【酒】。普通路飞的普通【杀】不计入手牌上限。五名月狮角色集齐三枚“疲”时，除失去 1 点体力外，还会失去 1 点体力上限。
+- **图鉴与对局**　新增性别、体力和形态筛选。可翻看乔巴和月狮角色的不同形态，对局中也会随变身切换立绘。新扩展包[电波讯号](docs/generals/radio-signals.md)预告摩根斯、斯潘达姆和山治【阿拉巴斯坦】。
+- **[梯度榜](docs/tier-report.md)**　按 80,000 局人机对战更新 50 名角色的综合和四身份梯度，荒牧、宾兹首次上榜。可与 [v2.5 的 48 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.5/docs/tier-report.md)对照。
 
-## v2.5 新内容
-
-「生命游行」新增三名可选角色，全包 10 人现已开放。
-
-| 新角色 | 基础体力 | 怎么玩 |
-| --- | ---: | --- |
-| [贝波【月狮】](docs/generals/life-parade.md#bepo-sulong) | 3 | 用【求药】换牌，若能使用新牌的同名虚拟牌就立即使用。其他角色濒死时，可用【护主】救人并获得【月神】【月力】。 |
-| [犬岚【月狮】](docs/generals/life-parade.md#inuarashi-sulong) | 4 | 造成伤害后，可用【犬斩】弃两张牌，对攻击范围内的受伤目标追加一张无视防具的雷【杀】。出牌阶段仍需有出杀次数。 |
-| [猫蝮蛇【月狮】](docs/generals/life-parade.md#nekomamushi-sulong) | 4 | 发动【猫笑】弃两张牌，可选择摸一张牌。本回合使用的所有【杀】均无视防具且没有次数限制。 |
-
-[夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)的两种【反射】每轮共用一次，可主动用【镜镜】给自己或他人补镜。[霜月康家](docs/generals/burning-life.md#yasuie)和[户子](docs/generals/life-parade.md#toko)发动【爆笑】时，失去 1 点体力并摸三张牌后只需弃一张。
-
-[v2.5 发布时的 48 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.5/docs/tier-report.md)保留了当时的模拟结果，可与 [v2.4 的 45 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.4/docs/tier-report.md)对照。
-
-[查看 v2.5 完整公告](docs/releases/v2.5.md) · [下载 v2.5 离线包](https://github.com/kimchou825/onepiecekill/archive/11cca3432991c8a3302ed796913592b795989193.zip) · [查看 v2.4 历史公告](docs/releases/v2.4.md)
+[查看 v2.6 完整公告](docs/releases/v2.6.md) · [下载 v2.6 离线包](https://github.com/kimchou825/onepiecekill/archive/e4540dbae6bc385707250dab6eb123cf64558793.zip) · [查看 v2.5 历史公告](docs/releases/v2.5.md)
 
 ## 第一局怎么玩
 
@@ -74,6 +64,7 @@
 
 | 正式版公告 | 离线包 | 打开文件 | 可选角色 |
 | --- | --- | --- | ---: |
+| [v2.6](https://github.com/kimchou825/onepiecekill/releases/tag/v2.6) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/e4540dbae6bc385707250dab6eb123cf64558793.zip) | `onepiecekill-v2.6.html` | 50 |
 | [v2.5](https://github.com/kimchou825/onepiecekill/releases/tag/v2.5) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/11cca3432991c8a3302ed796913592b795989193.zip) | `onepiecekill-v2.5.html` | 48 |
 | [v2.4](https://github.com/kimchou825/onepiecekill/releases/tag/v2.4) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/e06541299026a92b4dd808c14aec4acf439e789f.zip) | `onepiecekill-v2.4.html` | 45 |
 | [v2.3](https://github.com/kimchou825/onepiecekill/releases/tag/v2.3) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/482f013de7553c4030c5e7616e37b742d78240a4.zip) | `onepiecekill-v2.3.html` | 43 |
