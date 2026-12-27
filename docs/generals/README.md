@@ -4,7 +4,7 @@
 
 ## 扩展包
 
-点击包名查看全包资料，点击角色名直达个人条目。网页版共 **10 个扩展包、50 名可选角色、13 名预告角色**。预告仅供查看，无法在对局中选用。衍生角色仅在对应角色的详情中展示，不单独计数。[查看 v2.5 更新公告](../releases/v2.5.md)
+点击包名查看全包资料，点击角色名直达个人条目。网页版共 **11 个扩展包、50 名可选角色、16 名预告角色**。预告仅供查看，无法在对局中选用。衍生角色仅在对应角色的详情中展示，不单独计数。[查看 v2.5 更新公告](../releases/v2.5.md)
 
 | 扩展包 | 角色 |
 | --- | --- |
@@ -18,6 +18,7 @@
 | [兄弟团圆](brothers-reunion.md) | [波特卡斯·D·艾斯](brothers-reunion.md#ace)、[萨博](brothers-reunion.md#sabo)、[蒙奇·D·路飞](brothers-reunion.md#luffy) |
 | [答案回答](answers.md) | [艾斯【少年】](answers.md#young-ace)、[蒙奇·D·路飞【顶上战争】](answers.md#marineford-luffy)、[爱德华·纽盖特](answers.md#newgate)、[斯库亚德](answers.md#squard)、[蒙奇·D·卡普](answers.md#garp)、[卡利·达旦](answers.md#dadan) |
 | [永恒青绿](evergreen.md) | [荒牧](evergreen.md#aramaki)、[宾兹](evergreen.md#binz)、[巴伦大男爵&莉莉康乃馨](evergreen.md#baron-and-lily)（即将推出） |
+| [电波讯号](radio-signals.md)（即将推出） | [摩根斯](radio-signals.md#morgans)、[斯潘达姆](radio-signals.md#spandam)、[山治【阿拉巴斯坦】](radio-signals.md#sanji-alabasta) |
 
 ## 同名角色的不同版本
 
