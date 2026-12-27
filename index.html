@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=99c0ab92afbb">
+  <link rel="stylesheet" href="src/css/style.css?v=4f616771531f">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -35,6 +35,25 @@
         <stop offset=".9" stop-color="#062c40"/><stop offset="1" stop-color="#031626"/>
       </radialGradient>
       <path id="fx-gleam" d="M0 -16Q1 -1 11 0Q1 1 0 16Q-1 1 -11 0Q-1 -1 0 -16Z" fill="#fffedf"/>
+      <!-- 乱打。拳头以手腕为原点，与伸缩的前臂共用落点。 -->
+      <linearGradient id="fist-skin" x2=".23" y2="1">
+        <stop stop-color="#ffe5a4"/><stop offset=".32" stop-color="#ffb578"/>
+        <stop offset=".68" stop-color="#f47a49"/><stop offset="1" stop-color="#ba3629"/>
+      </linearGradient>
+      <g id="flurry-fist" stroke="#822c22" stroke-width="1.25">
+        <path fill="url(#fist-skin)" d="M-6-8Q3-9 10-15L20-21Q24-23 31-21L42-18Q48-16 46-9Q51-4 48 1Q51 7 45 11Q45 18 39 19L25 20Q17 20 12 15L-5 9"/>
+        <path fill="#ffcd8c" stroke="none" d="M0-7L11-14 23-21 40-17 34-14 24-15 15-8 8-6Z"/>
+        <path fill="#af3328" stroke="none" d="M0 8L14 9 28 14 42 12 34 17 24 19 11 13Z"/>
+        <path d="M46-9L36-10 31-8M48 1L37 0 33 2M45 11L36 10 33 11M17-12L23-17M23-9L27-13"/>
+        <path fill="url(#fist-skin)" d="M6 2Q10-8 24-9L35-5Q37 2 31 3L24 1Q24 9 17 12Q12 13 7 8"/>
+        <path d="M24 1L20-1M22 6L20 5M36-9L39-7M37 0L40 3M36 10L39 13" stroke="#ad3b27"/>
+        <path fill="#fff2bc" stroke="none" d="M11-3L19-9 25-8 31-5 22-6ZM34-19L43-16 45-12 41-14ZM38-9L45-8 47-3 43-6ZM38 1L45 2 46 6Z"/>
+      </g>
+      <g id="flurry-hit" stroke="none">
+        <path fill="#f34118" d="M-41 5L-14-10-26-45-2-19 16-58 16-22 57-44 27-10 64-4 29 5 51 38 14 20 6 52-7 20-37 34-16 10Z"/>
+        <path fill="#ffbc39" d="M-20 0L-13-28 0-15 12-39 12-17 44-34 21-7 52-4 20 4 39 28 12 14 5 37-4 13-22 22Z"/>
+        <path fill="#ffffdf" d="M-26 0L-3-8 7-25 8-7 32-24 16-3 42-2 10 5 26 21 5 11-1 23-4 6Z"/>
+      </g>
       <!-- 茂盛的藤盾。斩击沿同一条斜线切开盾面、叶片和盘藤。 -->
       <linearGradient id="vine-silk" x2=".25" y2="1">
         <stop stop-color="#ffffb1"/><stop offset=".24" stop-color="#94ef53"/>
@@ -328,7 +347,7 @@
   <script src="src/js/deck.js?v=b74c5f31c5bd"></script>
   <script src="src/js/hero-profiles.js?v=71304abbb000"></script>
   <script src="src/js/game.js?v=3affb3de87ba"></script>
-  <script src="src/js/motion.js?v=847f9c80d1e6"></script>
+  <script src="src/js/motion.js?v=497a0a5b489c"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>

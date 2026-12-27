@@ -1117,53 +1117,106 @@ const TableMotion = (() => {
       {transform:'none',offset:.26},{opacity:1,offset:.8},{opacity:0,transform:'translateY(7%) scale(.94)'}],776).onfinish=()=>el.remove();
   }
 
-  // 每一拳都沿自己的弧线伸缩，拳头、手臂和命中闪光共用同一段时钟。
+  // 局部坐标的正向为出拳方向。手腕和肘弯分别运动，回收时弯曲从手腕传回肩头。
+  function elasticArm(arm,distance,rise,heavy,mirror,at) {
+    const skin=arm.querySelector('.skin'), light=arm.querySelector('.light'), shade=arm.querySelector('.shade');
+    const streak=arm.querySelector('.streak'), fist=arm.querySelector('.fist');
+    const wind=heavy ? 136 : 100, hold=heavy ? 54 : 24, recoil=heavy ? 150 : 124;
+    animate(arm,[{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.57},
+      {opacity:0}],wind+hold+recoil,at-wind);
+    animate(streak,[{opacity:0,strokeDashoffset:.4},
+      {opacity:.96,offset:.35},{opacity:0,strokeDashoffset:-.28}],wind+54,at-wind+20);
+    const clamp=v=>Math.min(1,Math.max(0,v));
+    const shoulder=rise*.24;
+    const bow=Math.min(1.75,distance/310);
+    return time=>{
+      const t=time-at;
+      if (t < -wind || t > hold+recoil) return;
+      // t=0 时指节接触目标，拳面受压后恢复，收尾的重拳多停 30 毫秒。
+      const launch=clamp(1+t/wind), back=clamp((t-hold)/recoil);
+      const reach=launch**2.3*(1-back)**1.65;
+      const flex=Math.sin(reach*Math.PI), squash=Math.sin(clamp(t/hold)*Math.PI);
+      const size=(heavy ? 1.38 : .94)*(.63+.37*reach);
+      const sx=size*(1+.16*flex-.17*squash), sy=size*(1-.1*flex+.17*squash);
+      const x=(distance-47*sx)*reach-13*Math.sin(launch*Math.PI);
+      const swing=flex*(heavy ? 39 : rise);
+      const y=shoulder+rise*.19*reach+swing*(t<0 ? .5 : -.46);
+      // 重拳受阻时先屈腕，再把弯曲传到靠肩的一侧。近距离时收窄摆幅。
+      const wave=heavy ? 38*bow : 0;
+      const arch=(rise*(.81+bow*.24-.23*squash)+swing*.34)*clamp((x+12)/112);
+      const c1=shoulder+arch*(.87-back)-wave*Math.sin(Math.PI*clamp((t-16)/103));
+      const c2=y+arch*(.54-1.67*back)+wave*Math.sin(Math.PI*clamp(t/71));
+      const angle=Math.atan2(y-c2,Math.max(45,x*.4))*(1-reach);
+      // 手臂伸长时变细，受力后腕部先回弹。上下边、反光和风线沿同一条曲线。
+      const width=(heavy?9:7)*(.83+.43*(1-reach)+.24*squash);
+      const wrist=8*sy;
+      const start=k=>`0 ${shoulder+width*k}`, end=k=>`${x} ${y+wrist*k}`;
+      const first=k=>`${x*.31} ${c1+width*.58*k}`, last=k=>`${x*.68} ${c2+wrist*.91*k}`;
+      const curve=k=>`M${start(k)}C${first(k)} ${last(k)} ${end(k)}`;
+      skin.setAttribute('d',curve(-1)+`L${end(1)}C${last(1)} ${first(1)} ${start(1)}Q${-width*2} ${shoulder} ${start(-1)}Z`);
+      shade.setAttribute('d',curve(.93)+`L${end(.38)}C${last(.36)} ${first(.82)} ${start(.93)}Z`);
+      light.setAttribute('d',curve(-.54));
+      streak.setAttribute('d',curve(-2.4)+' '+curve(2.2));
+      fist.setAttribute('transform',`translate(${x} ${y}) rotate(${angle*180/Math.PI}) scale(${sx} ${mirror*sy})`);
+    };
+  }
+
+  function punchFlash(node,delay,heavy) {
+    const flash=node.querySelector('.impact'), ring=node.querySelector('.shock');
+    animate(flash,[{opacity:0,transform:'scale(.24)'},{opacity:1,transform:'scale(1.06)',offset:.23},
+      {opacity:.87,transform:'scale(.92)',offset:.42},{opacity:0,transform:'scale(1.33)'}],heavy?183:112,delay-12);
+    animate(ring,[{transform:'scale(.18)',opacity:1},{transform:'scale(1.32)',opacity:0}],heavy?198:136,delay);
+    animate(node.querySelector('.sparks'),[{transform:'scale(.38)',opacity:0},
+      {opacity:1,offset:.21},{transform:'scale(1.6)',opacity:0}],heavy?197:135,delay);
+  }
+
   function rubberBarrage(source,target) {
     const a=point(seat(source),.5,.42), b=point(seat(target),.5,.4);
     const x=b.x-a.x,y=b.y-a.y,length=Math.hypot(x,y);
     if (!length) return;
     const el=place('rubber-barrage',a);
-    el.style.rotate=Math.atan2(y,x)+'rad';
-    const scale=Math.min(1.18,Math.max(.67,b.w/110),length/90);
-    const fist=`<svg viewBox="0 0 54 46">
-      <path d="M2 13L14 8 22 2 42 4Q48 6 47 13Q53 16 49 23Q53 29 47 33Q49 40 41 41L27 42 13 36 2 34Z" fill="#ea8452"/>
-      <path d="M4 14L19 8 25 4 41 6 36 10 28 11 22 16 13 21 4 22Z" fill="#ffcf8a" stroke="none"/>
-      <path d="M3 28L15 30 29 34 44 28 46 38 29 41 12 35 3 34Z" fill="#c4442b" stroke="none"/>
-      <path d="M47 13L35 12 30 15M49 23L37 22 34 23M47 33L37 32M20 12L25 8 M15 27L19 31"/>
-      <path fill="#ffa96a" d="M11 23Q19 11 29 12L36 17Q39 24 33 25L27 22Q27 34 17 34L12 30"/>
-      <path stroke="#ffecbd" stroke-width="2.3" d="M19 19L25 15 30 16 M42 8L43 10 M44 16L46 18"/>
-    </svg>`;
-    const swipes=[-1,.72,-.38,1,-.76,.36,0];
-    swipes.forEach((bend,i)=>{
-      const delay=59*i, reach=length-14*scale, spread=Math.min(62*scale,length*.29)*bend;
-      const d=`M0 ${spread*.16}Q${length*.52} ${spread*2} ${reach} ${spread*.47}`;
-      const arm=document.createElement('div');
-      arm.className='punch';
-      el.append(arm);
-      arm.innerHTML=`<svg class="stretch">
-        <g stroke-dasharray="1">
-          <path d="${d}" pathLength="1" stroke="#ffcb84" stroke-width="${1.3*scale}" opacity=".75" transform="translate(0 ${(i%2?11:-11)*scale})"/>
-          <path d="${d}" pathLength="1" stroke="#7f2c20" stroke-width="${14*scale}"/>
-          <path d="${d}" pathLength="1" stroke="#ef8251" stroke-width="${11*scale}"/>
-          <path d="${d}" pathLength="1" stroke="#ffdb91" stroke-width="${3*scale}" transform="translate(0 -2)"/>
+    const scale=Math.min(1.18,Math.max(.64,b.w/110),length/112);
+    const distance=length/scale;
+    el.style.transform=`rotate(${Math.atan2(y,x)}rad) scale(${scale})`;
+    // 前六拳左右交错、逐渐加快。收尾的重拳多留一拍蓄力。
+    const hits=[[124,-.92],[198,.72],[262,-.45],[318,1],[367,-.78],[411,.4],[565,-.08]];
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    el.append(svg);
+    const draw=hits.map(([at,bend],i)=>{
+      const heavy=i===hits.length-1;
+      const rise=bend*Math.min(72,distance*.25);
+      svg.insertAdjacentHTML('beforeend',`
+        <g transform="translate(${distance} ${rise*.43}) rotate(${bend*26}) scale(${heavy?1.16:.69})">
+          <use class="impact" href="#flurry-hit"/>
+          <g class="shock" stroke="#fff7b4" stroke-width="3">
+            <ellipse rx="29" ry="52" stroke-dasharray="56 7 8 13"/>
+            <ellipse rx="25" ry="46" stroke-width="1" stroke-dasharray="35 31"/>
+          </g>
+          <path class="sparks" fill="#ffc548" d="M21-34L54-59 32-32ZM39-15L78-21 42-9ZM42 11L75 26 40 17ZM20 32L41 64 26 49ZM-10 34L-6 62-16 48ZM-17-36L-31-68-25-41Z"/>
         </g>
-        <g transform="translate(${length+4*scale} ${spread*.47}) scale(${scale*1.27})">
-          <path class="impact" fill="#fff8c2" stroke="#ffac37" d="M-42 -25L-8 -13 -6 -39 6 -14 36 -32 15 -4 39 7 11 10 19 38 0 17 -34 30 -16 4Z"/>
-        </g>
-      </svg><div class="fist">${fist}</div>`;
-      const hand=arm.querySelector('.fist');
-      hand.style.width=scale*(i===6?64:52)+'px';
-      hand.style.offsetPath=`path("${d}")`;
-      if ((i%2===0)!==(x<0)) hand.firstElementChild.style.scale='1 -1';
-      const stroke=[{p:0,offset:0,easing:'ease-in'},{p:1,offset:.44},{p:1,offset:.57,easing:'ease-out'},{p:0,offset:1}];
-      animate(arm.querySelector('.stretch g'),stroke.map(({p,...f})=>({...f,strokeDashoffset:1-p})),320,delay);
-      animate(hand,stroke.map(({p,...f})=>({...f,offsetDistance:p*100+'%',transform:'scale('+(.54+p*.46)+')'})),320,delay);
-      animate(arm.querySelector('.impact'),[{opacity:0,transform:'scale(.36)'},{opacity:1,transform:'scale(.91)',offset:.3},
-        {opacity:0,transform:'scale(1.16) rotate(23deg)'}],125,delay+124);
-      animate(arm,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.66},{opacity:0}],320,delay);
+        <g class="punch">
+          <path class="streak" stroke="#fff1bf" stroke-width="1.8" pathLength="1" stroke-dasharray=".12 .06 .24 .08"/>
+          <path class="skin" stroke="#852e21" stroke-width="1.4" fill="#f58a54"/>
+          <path class="shade" fill="#bc4028"/>
+          <path class="light" stroke="#ffda9c" stroke-width="${heavy?3.7:2.6}"/>
+          <use class="fist" href="#flurry-fist"/>
+        </g>`);
+      const arm=svg.lastElementChild;
+      punchFlash(arm.previousElementSibling,at,heavy);
+      const mirror=(i%2===0)!==(x<0) ? -1 : 1;
+      return elasticArm(arm,distance,rise,heavy,mirror,at);
     });
-    pulse(target,'#ffb14e9c',330);
-    animate(el,[{opacity:1,offset:.91},{opacity:0}],704).onfinish=()=>el.remove();
+    pulse(target,'#ffb14e9c',400);
+    // 与其他牌桌动画共用变速和取消机制。逐帧更新曲线，避免依赖 SVG d 的 CSS 插值。
+    const clock=animate(el,[{opacity:1,offset:.92},{opacity:0}],776);
+    clock.onfinish=()=>el.remove();
+    function frame() {
+      if (!el.isConnected || clock.playState==='idle') return;
+      const t=clock.currentTime;
+      for (const paint of draw) paint(t);
+      if (t<776) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   }
 
   // Swap faces edge-on. The resting face comes from game state, even after a redraw.

@@ -1510,13 +1510,11 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   background:radial-gradient(ellipse at 50% 66%,#8b3fa5bf,transparent 66%);
 }
 .serpent-cut .cut-flash { filter:drop-shadow(0 0 4px #ffac39); }
-.rubber-barrage,.punch,.punch .stretch {
+.rubber-barrage,.rubber-barrage svg {
   position:absolute; width:1px; height:1px; transform-origin:0 0; overflow:visible;
 }
-.punch .stretch { top:0; left:0; stroke:none; }
-.punch .fist { position:absolute; left:0; top:0; offset-anchor:center; }
-.punch .fist svg { display:block; width:100%; height:auto; stroke:#862f24; stroke-width:1.4; }
-.punch .impact { filter:drop-shadow(0 0 4px #ff853a); }
+.rubber-barrage svg { top:0; left:0; stroke:none; }
+.rubber-barrage .impact { filter:drop-shadow(0 0 4px #ff792f); }
 
 .focus-ring,.played-card,.passing-card {
   position: absolute;
