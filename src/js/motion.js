@@ -334,6 +334,7 @@ const TableMotion = (() => {
     for (let i=0; i<copies; i++) {
       const tile = place('passing-card',start);
       if (regrow) tile.classList.add('regrowing');
+      if (skill==='大话') tile.classList.add('gift-flight');
       if (card) tile.innerHTML = face(card);
       else tile.append(document.querySelector('#draw .back').cloneNode(true));
       const dx = end.x-start.x, dy = end.y-start.y;
@@ -662,11 +663,22 @@ const TableMotion = (() => {
       {opacity:0,transform:'translateY(-6%)'}],780).onfinish=()=>burst.remove();
   }
 
+  function resultProp(focus,cue) {
+    if (reduced.matches) return false;
+    if (cue.kind==='loss' && focus.name==='黑炭大蛇' && cue.amount>0) serpentCut(focus,cue.amount);
+    else if (cue.label==='大话' && cue.source!=null) forecastMark(focus.id);
+    else if (cue.label==='欺君' && typeof cue.correct==='boolean') forecastVerdict(focus.id,cue.correct);
+    else if (cue.skill==='大话' && cue.label==='护甲 +1') goldGuard(focus.id);
+    else return false;
+    return true;
+  }
+
   function result(focus,cue) {
-    const at = point(seat(focus.id),cue.growth ? .5 : .6,.37);
+    const below=resultProp(focus,cue);
+    const at = point(seat(focus.id),below || cue.growth ? .5 : .6,below ? .78 : .37);
     const badge = place('outcome '+cue.kind,at);
     if (cue.growth==='guard') badge.classList.add('guard');
-    if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
+    if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*(below && cue.kind==='status' ? .28 : .34))+'px';
     badge.textContent = cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
     if (cue.label==='疲 +1') {
       badge.classList.add('moon-fatigue');
@@ -690,6 +702,255 @@ const TableMotion = (() => {
       {opacity:1,transform:'translateY(-.12em)',offset:.7},
       {opacity:0,transform:'translateY(-.55em)'}
     ],700).onfinish = () => badge.remove();
+  }
+
+  // 道具偏向桌内，给边缘座位留出回弹和光晕的空间。
+  function seatProp(id,name,scale=1.35,aspect=1) {
+    const at=point(seat(id),.5,.42);
+    const w=layer.clientWidth,h=layer.clientHeight;
+    const size=Math.min(w*.9,h*.65*aspect,Math.max(76,Math.min(140,at.w))*scale);
+    const inset=(v,span,extent)=>Math.max(extent*.54,Math.min(v,span-extent*.54));
+    const el=place('seat-prop '+name,{
+      x:inset(at.x+at.w*.64*(.5-at.x/w),w,size),y:inset(at.y,h,size/aspect)
+    });
+    el.style.width=size+'px';
+    return el;
+  }
+
+  // 大话的罗盘只锁定声明目标。每回合分牌和第一次阵亡的结算分别使用盾和印章。
+  function forecastMark(id) {
+    const el=seatProp(id,'forecast-mark',1.65);
+    el.innerHTML=`<svg viewBox="0 0 160 160">
+      <circle cx="80" cy="80" r="63" fill="#11363990" stroke-dasharray="62 8 3 8 10 8"/>
+      <circle cx="80" cy="80" r="55" stroke-dasharray="1 6.2" stroke-width="5" stroke-linecap="butt"/>
+      <path d="M80 7V37M80 123V153M6 80H36M124 80H154"/>
+      <g class="needle">
+        <path fill="#ffc857" d="M80 15L93 81 80 142 67 81Z"/>
+        <path fill="#cc3c24" d="M80 15V81H67Z M80 142V81H93Z"/>
+        <circle cx="80" cy="81" r="8" fill="#123a43" stroke-width="3"/>
+      </g>
+    </svg>`;
+    animate(el.querySelector('.needle'),[{transform:'rotate(-250deg)'},{transform:'rotate(44deg)',offset:.78},
+      {transform:'rotate(31deg)'}],465);
+    animate(el,[{opacity:0,transform:'scale(1.32)'},{opacity:1,transform:'none',offset:.26},
+      {opacity:1,offset:.77},{opacity:0,transform:'scale(.83)'}],750).onfinish=()=>el.remove();
+    pulse(id,'#f4cf73',376);
+  }
+
+  function forecastVerdict(id,correct) {
+    const el=seatProp(id,'verdict '+(correct?'fulfilled':'broken'));
+    el.innerHTML=`<svg viewBox="0 0 160 160">
+      <circle cx="80" cy="80" r="61" stroke-dasharray="2 8" stroke-width="5"/>
+      <circle cx="80" cy="80" r="54" stroke-width="2" fill="${correct?'#155349':'#661f24'}"/>
+      <path fill="currentColor" d="M80 13L85 23 80 32 75 23ZM80 128L85 137 80 147 75 137Z"/>
+      <path class="seal-stroke" d="${correct?'M50 82L71 102 112 56':'M56 55L106 105M104 55L55 104'}"
+        stroke-width="10" pathLength="1" stroke-dasharray="1"/>
+    </svg>`;
+    animate(el.querySelector('.seal-stroke'),[{strokeDashoffset:1},{strokeDashoffset:0}],215,143);
+    animate(el,[{opacity:0,transform:'rotate(-30deg) scale(1.42)'},{opacity:1,transform:'rotate(-9deg) scale(.91)',offset:.2},
+      {transform:'none',offset:.32},{opacity:1,offset:.8},{opacity:0,transform:'translateY(-9%)'}],750).onfinish=()=>el.remove();
+  }
+
+  function goldGuard(id) {
+    const el=seatProp(id,'gold-guard');
+    el.innerHTML=`<svg viewBox="0 0 160 160">
+      <path fill="#b7701d" d="M80 9Q105 28 134 27L130 88Q123 126 80 150Q37 126 30 88L26 27Q55 28 80 9Z"/>
+      <path fill="#14403e" stroke-width="2" d="M80 19Q105 36 126 34L122 85Q118 117 80 140Q42 117 38 85L34 34Q55 36 80 19Z"/>
+      <path fill="#ffcf5e" opacity=".22" stroke="none" d="M80 19V140Q42 117 38 85L34 34Q55 36 80 19Z"/>
+      <g class="bell" fill="#efab2e">
+        <circle cx="80" cy="104" r="8"/>
+        <path d="M55 98Q61 94 62 71T80 45Q97 48 98 71T105 98Z"/>
+        <path d="M70 80Q70 60 77 56M53 97H107M66 63H94" stroke-width="5"/>
+        <circle cx="80" cy="44" r="6"/>
+      </g>
+      <path class="chime" d="M54 53Q40 69 50 84 M106 53Q120 69 110 84" stroke-width="3"/>
+    </svg>`;
+    animate(el.querySelector('.bell'),[{transform:'rotate(-17deg)'},{transform:'rotate(14deg)'},
+      {transform:'rotate(-8deg)'},{transform:'none'}],424,85);
+    animate(el.querySelector('.chime'),[{opacity:0},{opacity:1,offset:.28},{opacity:0,transform:'scale(1.34)'}],360,145);
+    animate(el,[{opacity:0,transform:'translateY(19%) scale(.7)'},{opacity:1,transform:'none',offset:.24},
+      {opacity:1,offset:.77},{opacity:0,transform:'translateY(-8%)'}],745).onfinish=()=>el.remove();
+  }
+
+  function shutDoor(id) {
+    const door=seatProp(id,'door-shut');
+    door.innerHTML=`<svg viewBox="0 0 160 160">
+      <circle cx="80" cy="80" r="62" fill="#062832" stroke="#76f7c5" stroke-width="3"/>
+      <circle cx="80" cy="80" r="57" stroke="#189784" stroke-width="6"/>
+      <g class="portal" stroke="#a7ffdb">
+        <circle cx="80" cy="80" r="48" stroke-dasharray="28 5 2 3"/>
+        <circle cx="80" cy="80" r="34" fill="#0f675c" stroke-dasharray="3 5"/>
+        <path fill="#f7ffd6" d="M80 26L87 70 119 54 94 80 119 106 87 90 80 134 73 90 41 106 66 80 41 54 73 70Z"/>
+      </g>
+      <g class="hatch" stroke="#ffdf96">
+        <circle cx="80" cy="80" r="55" fill="#154c50" stroke-width="3"/>
+        <circle cx="80" cy="80" r="50" stroke-dasharray="1 12.09" stroke-width="3"/>
+        <circle cx="80" cy="80" r="44" fill="#082f39"/>
+        <path d="M38 87A42 42 0 0 1 114 55L55 113Q42 106 38 87Z" fill="#166562" stroke="none"/>
+        <path d="M56 44V116M80 36V124M104 44V116" stroke="#7dcdb6" opacity=".55"/>
+        <path d="M24 51H66L74 57 66 63H24Z M24 97H66L74 103 66 109H24Z" fill="#b9752f"/>
+        <path d="M25 52H66M25 98H66" stroke="#fff3be" stroke-width="2"/>
+        <circle cx="106" cy="80" r="9" fill="#c47224"/><circle cx="104" cy="78" r="5" fill="#ffe590"/>
+      </g>
+      <g class="seam" stroke="#ebffdc">
+        <circle cx="80" cy="80" r="57" stroke-width="4"/>
+        <path d="M133 49L136 67 152 52 140 76 159 80 140 84 152 108 136 93 133 111 130 87 112 80 130 73Z" fill="#fffbd1" stroke="none"/>
+      </g>
+      <circle class="shock" cx="80" cy="80" r="60" stroke="#a7ffcd" stroke-width="2.5"/>
+    </svg>`;
+    animate(door.querySelector('.portal'),[{transform:'rotate(-96deg)'},{transform:'none'}],310);
+    animate(door.querySelector('.hatch'),[
+      {transform:'skewY(-27deg) scaleX(.11)',easing:'ease-in'},{transform:'none'}],208,102);
+    animate(door.querySelector('.seam'),[{opacity:0},{opacity:1,offset:.12},{opacity:0}],202,302);
+    animate(door.querySelector('.shock'),[{opacity:1,transform:'scale(.95)'},{opacity:0,transform:'scale(1.3)'}],245,310);
+    pulse(id,'#91ffce',310);
+    animate(door,[{opacity:0,transform:'scale(.62)'},{opacity:1,transform:'scale(1)',offset:.19},
+      {transform:'scale(1)',offset:.43},{transform:'scale(.93)',offset:.47},
+      {transform:'scale(1.06)',offset:.55},{opacity:1,transform:'scale(1)',offset:.78},
+      {opacity:0,transform:'scale(.8)'}],720).onfinish=()=>door.remove();
+  }
+
+  function serveWine(id,suit) {
+    const el=seatProp(id,'tavern');
+    const pip=suit==='♣' ? 'M72 105L78 88C50 111 47 64 71 74C54 41 105 41 89 74C113 64 110 111 82 88L88 105Z'
+      : 'M80 48C75 60 57 67 57 81C57 96 71 97 78 88L72 107H88L82 88C89 97 103 96 103 81C103 67 85 60 80 48Z';
+    el.innerHTML=`<svg viewBox="0 0 160 160">
+      <g class="black-card" stroke="#ffdf98">
+        <rect x="44" y="28" width="72" height="104" rx="7" fill="#071419" stroke-width="2.5"/>
+        <rect x="49" y="33" width="62" height="94" rx="4" stroke="#846b43"/>
+        <path fill="#243b41" d="${pip}"/>
+      </g>
+      <g class="glass">
+        <path d="M37 53L45 124Q80 140 115 124L123 53Z" fill="#2e443f" stroke="#fff2c9" stroke-width="3"/>
+        <path d="M42 73L48 117Q80 129 112 117L118 73Z" fill="#c5560d" stroke="#ffbe52"/>
+        <path d="M47 85Q78 101 115 86L111 115Q80 127 49 115Z" fill="#ff9a18" stroke="none"/>
+        <ellipse cx="80" cy="53" rx="43" ry="8" stroke="#fff6d4" stroke-width="3"/>
+        <ellipse class="surface" cx="80" cy="73" rx="38" ry="7" fill="#ffcf50" stroke="#fff59f" stroke-width="2"/>
+        <path d="M47 62L53 109M114 62L110 90M51 122Q80 131 109 122" stroke="#fffde3" stroke-width="3" opacity=".88"/>
+        <g fill="#fff6b5" stroke="none"><circle cx="69" cy="87" r="3"/><circle cx="75" cy="97" r="2"/><circle cx="96" cy="104" r="3"/></g>
+        <path class="splash" fill="#ffb424" stroke="#ffeb99" d="M54 73Q55 57 40 39Q61 47 65 62Q80 15 112 23Q86 29 83 61Q98 41 124 41Q99 49 98 73Z M39 27a4 4 0 1 0 0 8a4 4 0 1 0 0 -8M127 27a3 3 0 1 0 0 6a3 3 0 1 0 0 -6"/>
+      </g>
+    </svg>`;
+    animate(el.querySelector('.black-card'),[{transform:'translateY(14%) rotate(-24deg) scale(.65)'},
+      {transform:'rotate(-10deg)',opacity:1,offset:.52},{transform:'rotate(6deg) scaleX(0)',opacity:0}],249);
+    animate(el.querySelector('.glass'),[{transform:'scale(.04,.65) rotate(12deg)',opacity:0},
+      {transform:'scale(1.09) rotate(-5deg)',opacity:1,offset:.57},{transform:'none'}],246,207);
+    animate(el.querySelector('.surface'),[{transform:'rotate(-11deg)'},{transform:'rotate(7deg)'},{transform:'none'}],310,290);
+    animate(el.querySelector('.splash'),[{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.35},
+      {transform:'scaleY(0)',opacity:0}],288,305);
+    pulse(id,'#ffd077',330);
+    animate(el,[{opacity:0},{opacity:1,offset:.09},{opacity:1,offset:.8},
+      {opacity:0,transform:'translateY(-8%)'}],730).onfinish=()=>el.remove();
+  }
+
+  // 八岐以当前体力还原受创前的蛇群。每个损失点独立落刀，仍只结算一次伤害。
+  function serpentCut(focus,amount) {
+    const el=seatProp(focus.id,'serpent-cut',2.4,1.5);
+    // 头部朝外，远近两层错开。金冠放在中央一首。
+    const slots=[[149,105,1.12],[91,90,-.87],[210,86,.9],[57,142,-.84],
+      [242,143,.83],[146,54,-.8],[44,84,-.66],[256,81,.68]];
+    const heads=Math.min(slots.length,Math.max(1,focus.hp+amount));
+    const jaw=`
+      <path fill="#762a86" stroke="#d882d0" d="M-8 2L-35 -3 -25 -8 -42 -19 -26 -18 -37 -35 -18 -29 -20 -47 4 -33Z"/>
+      <path fill="#ffda79" d="M-18 -21Q-27 -30 -30 -48Q-19 -34 -6 -30Z"/>
+      <path fill="#521638" d="M-10 -17L36 -21 36 -14 13 -10 31 1 25 9 -10 2Z"/>
+      <path fill="#f87a78" stroke="none" d="M5 -5Q15 -10 27 0L20 3Z"/>
+      <path fill="#fff4bf" d="M6 -19L11 -9 14 -20 20 -21 24 -7 30 -22 M17 3L20 -5 23 4 25 4 29 -4 31 6Z"/>
+      <path fill="#76bd52" d="M-16 5Q-22 -15 -17 -31L-4 -39 13 -34 24 -29 36 -30Q44 -24 38 -17L13 -15Q1 -16 1 -7Q6 1 30 3L37 0Q34 12 21 11L3 15Z"/>
+      <path fill="#337350" stroke="none" d="M-16 -28L-5 -22 -13 -21 -2 -16 -8 -9 -2 3 -16 6Z"/>
+      <path fill="#fff09a" d="M-4 -31L16 -26Q9 -12 -4 -31Z"/><path fill="#42142b" d="M6 -28L9 -21 11 -27Z"/>
+      <path stroke="#cafa6d" stroke-width="3" d="M-8 -36L15 -29 M29 -25L34 -26"/>
+      <path stroke="#40203a" d="M30 -22L32 -23 M-7 -3Q3 10 23 8"/>
+    `;
+    const group=(i)=>{
+      const [x,y,s]=slots[i%8], size=Math.abs(s), side=Math.sign(s);
+      const d=`M150 182Q${x+side*32} 177 ${x} ${y}`;
+      const crown=i%8===0 ? '<path stroke="#ffe586" fill="#d67f19" d="M-13 -34L-17 -51 -8 -44 -2 -57 5 -44 15 -51 11 -33Z"/><circle cy="-42" r="3.6" fill="#bc233b"/>' : '';
+      return `<g class="serpent" opacity="${i<amount?1:.72}">
+        <g class="neck" stroke-dasharray="1">
+          <path pathLength="1" d="${d}" stroke="#32143b" stroke-width="${32*size}"/>
+          <path pathLength="1" d="${d}" stroke="#458648" stroke-width="${29*size}"/>
+          <path pathLength="1" d="${d}" transform="translate(${side*7*size} 0)" stroke="#debf63" stroke-width="${10*size}"/>
+        </g>
+        <g transform="translate(${x} ${y}) scale(${s} ${size})" stroke="#331738" stroke-width="1.5">
+          <g class="${i<amount?'severed':'watching'}">${jaw}${crown}</g>
+          ${i<amount?`<g class="cut-flash" stroke="none">
+            <path fill="#ffc960" d="M-86 52Q-11 19 83 -34Q17 22 -86 52Z"/>
+            <path fill="#fffbe3" d="M-84 49L84 -31Q35 4 -84 49Z M-19 -7L-3 1 6 -16 7 1 26 7 9 13 14 28 -2 15 -24 24 -11 9Z"/>
+          </g>`:''}
+        </g>
+      </g>`;
+    };
+    el.innerHTML=`<svg viewBox="0 0 300 200">
+      <path fill="#54235a" d="M28 147Q41 171 59 147T111 143L152 138 235 148 272 134Q275 173 226 185T97 190Q39 186 28 147"/>
+      ${Array.from({length:Math.max(amount,heads)},(_,i)=>group(i)).reverse().join('')}
+    </svg>`;
+    const gap=Math.min(112,288/Math.max(1,amount-1));
+    const snakes=[...el.querySelectorAll('.serpent')].reverse();
+    snakes.forEach((snake,i)=>{
+      const head=snake.querySelector('.severed');
+      if (!head) return;
+      const when=204+gap*i;
+      if (i>=8) animate(snake,[{opacity:0},{opacity:1}],75,when-80);
+      animate(snake.querySelector('.cut-flash'),[
+        {opacity:0,transform:'translate(-52px,28px) scaleX(.4)'},{opacity:1,transform:'none',offset:.38},
+        {opacity:0,transform:'translate(55px,-26px) scaleY(.35)'}],176,when-66);
+      animate(snake.querySelector('.neck'),[{strokeDashoffset:0},{strokeDashoffset:1,opacity:0}],205,when);
+      animate(head,[{transform:'none'},{transform:'translate(13px,-18px) rotate(18deg)',offset:.34},
+        {transform:'translate(28px,-11px) rotate(42deg)',opacity:1,offset:.56},
+        {transform:'translate(51px,46px) rotate(92deg) scale(.58)',opacity:0}],257,when);
+    });
+    animate(el,[{opacity:0,transform:'translateY(15%) scale(.55)'},{opacity:1,transform:'scale(1.03)',offset:.18},
+      {transform:'none',offset:.26},{opacity:1,offset:.8},{opacity:0,transform:'translateY(7%) scale(.94)'}],776).onfinish=()=>el.remove();
+  }
+
+  // 每一拳都沿自己的弧线伸缩，拳头、手臂和命中闪光共用同一段时钟。
+  function rubberBarrage(source,target) {
+    const a=point(seat(source),.5,.42), b=point(seat(target),.5,.4);
+    const x=b.x-a.x,y=b.y-a.y,length=Math.hypot(x,y);
+    if (!length) return;
+    const el=place('rubber-barrage',a);
+    el.style.rotate=Math.atan2(y,x)+'rad';
+    const scale=Math.min(1.18,Math.max(.67,b.w/110),length/90);
+    const fist=`<svg viewBox="0 0 54 46">
+      <path d="M2 13L14 8 22 2 42 4Q48 6 47 13Q53 16 49 23Q53 29 47 33Q49 40 41 41L27 42 13 36 2 34Z" fill="#ea8452"/>
+      <path d="M4 14L19 8 25 4 41 6 36 10 28 11 22 16 13 21 4 22Z" fill="#ffcf8a" stroke="none"/>
+      <path d="M3 28L15 30 29 34 44 28 46 38 29 41 12 35 3 34Z" fill="#c4442b" stroke="none"/>
+      <path d="M47 13L35 12 30 15M49 23L37 22 34 23M47 33L37 32M20 12L25 8 M15 27L19 31"/>
+      <path fill="#ffa96a" d="M11 23Q19 11 29 12L36 17Q39 24 33 25L27 22Q27 34 17 34L12 30"/>
+      <path stroke="#ffecbd" stroke-width="2.3" d="M19 19L25 15 30 16 M42 8L43 10 M44 16L46 18"/>
+    </svg>`;
+    const swipes=[-1,.72,-.38,1,-.76,.36,0];
+    swipes.forEach((bend,i)=>{
+      const delay=59*i, reach=length-14*scale, spread=Math.min(62*scale,length*.29)*bend;
+      const d=`M0 ${spread*.16}Q${length*.52} ${spread*2} ${reach} ${spread*.47}`;
+      const arm=document.createElement('div');
+      arm.className='punch';
+      el.append(arm);
+      arm.innerHTML=`<svg class="stretch">
+        <g stroke-dasharray="1">
+          <path d="${d}" pathLength="1" stroke="#ffcb84" stroke-width="${1.3*scale}" opacity=".75" transform="translate(0 ${(i%2?11:-11)*scale})"/>
+          <path d="${d}" pathLength="1" stroke="#7f2c20" stroke-width="${14*scale}"/>
+          <path d="${d}" pathLength="1" stroke="#ef8251" stroke-width="${11*scale}"/>
+          <path d="${d}" pathLength="1" stroke="#ffdb91" stroke-width="${3*scale}" transform="translate(0 -2)"/>
+        </g>
+        <g transform="translate(${length+4*scale} ${spread*.47}) scale(${scale*1.27})">
+          <path class="impact" fill="#fff8c2" stroke="#ffac37" d="M-42 -25L-8 -13 -6 -39 6 -14 36 -32 15 -4 39 7 11 10 19 38 0 17 -34 30 -16 4Z"/>
+        </g>
+      </svg><div class="fist">${fist}</div>`;
+      const hand=arm.querySelector('.fist');
+      hand.style.width=scale*(i===6?64:52)+'px';
+      hand.style.offsetPath=`path("${d}")`;
+      if ((i%2===0)!==(x<0)) hand.firstElementChild.style.scale='1 -1';
+      const stroke=[{p:0,offset:0,easing:'ease-in'},{p:1,offset:.44},{p:1,offset:.57,easing:'ease-out'},{p:0,offset:1}];
+      animate(arm.querySelector('.stretch g'),stroke.map(({p,...f})=>({...f,strokeDashoffset:1-p})),320,delay);
+      animate(hand,stroke.map(({p,...f})=>({...f,offsetDistance:p*100+'%',transform:'scale('+(.54+p*.46)+')'})),320,delay);
+      animate(arm.querySelector('.impact'),[{opacity:0,transform:'scale(.36)'},{opacity:1,transform:'scale(.91)',offset:.3},
+        {opacity:0,transform:'scale(1.16) rotate(23deg)'}],125,delay+124);
+      animate(arm,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.66},{opacity:0}],320,delay);
+    });
+    pulse(target,'#ffb14e9c',330);
+    animate(el,[{opacity:1,offset:.91},{opacity:0}],704).onfinish=()=>el.remove();
   }
 
   // Swap faces edge-on. The resting face comes from game state, even after a redraw.
@@ -716,7 +977,9 @@ const TableMotion = (() => {
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
-    if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
+    if (!reduced.matches && cue.skill==='乱打' && (cue.kind==='attack' || cue.kind==='use')) {
+      for (const id of cue.targets) rubberBarrage(cue.source,id);
+    } else if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
     if (!reduced.matches && cue.growth) growthImpact(focus.id,cue.growth);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) {
       draw(focus.id,cue.count);
@@ -727,6 +990,8 @@ const TableMotion = (() => {
     if (cut) cutIn(focus,cut,portraitSrc);
     else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;
+    if (cue.kind==='move' && cue.skill==='门门') shutDoor(cue.from);
+    if (cue.kind==='use' && cue.skill==='酒保') serveWine(cue.source,card?.suit);
     if (cue.kind==='use' && cue.skill==='蔓生') {
       const start=point(seat(cue.source));
       cue.targets.forEach((id,i)=>{

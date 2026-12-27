@@ -1,0 +1,147 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game}=require('../src/js/game');
+
+const card=(name='攻')=>({name,suit:'♠',rank:'7'});
+function table(general) {
+  const g=new Game({general,role:'主',random:()=>.42});
+  for (const t of g.players) {
+    t.hand=[];
+    if (t.id) {
+      t.skills=[];
+      t.tags=[];
+      t.hp=t.max=4;
+      t.armor=0;
+    }
+  }
+  g.phase='出牌';
+  g.pile=Array.from({length:30},()=>card('闪'));
+  return [g,...g.players];
+}
+const first=r=>r.options[0];
+function events(stream,answer=first) {
+  const result=[];
+  let step=stream.next();
+  while (!step.done) {
+    const req=step.value;
+    if (req.type==='event') result.push(req);
+    step=stream.next(req.type==='event' ? undefined : answer(req));
+  }
+  return result;
+}
+
+test('乱打只标记每次发动的追击，包括丈八蛇矛合成的普通杀',()=>{
+  const [g,p,q]=table('蒙奇·D·路飞');
+  p.gear=[card('丈八蛇矛')];
+  p.hand=[card(),card(),card('闪'),card('闪')];
+  q.hand=[card('闪'),card('闪')];
+  const attacks=events(g.play(p,p.hand[0],[q])).filter(e=>e.cue?.kind==='attack');
+  assert.deepEqual(attacks.map(e=>e.cue.skill),[undefined,'乱打','乱打']);
+  for (const e of attacks.slice(1)) {
+    assert.deepEqual(e.cue,{kind:'attack',skill:'乱打',source:p.id,targets:[q.id],name:'攻'});
+  }
+  assert.equal(q.hp,3);
+});
+
+test('乱打弃两张或失去体力只在付完代价后标记补伤，取消不触发',()=>{
+  for (const action of ['弃置','失去','取消','放弃']) {
+    const [g,p,q]=table('蒙奇·D·路飞');
+    p.hand=[card(),card('闪'),card('闪')];
+    q.hand=[card('闪')];
+    const list=events(g.play(p,p.hand[0],[q]),r=>{
+      if (r.title!=='乱打') return first(r);
+      if (r.type==='multi') return action==='取消' ? null : r.options;
+      return r.options.find(o=>o.startsWith(action==='取消'?'弃置':action));
+    });
+    const hits=list.filter(e=>e.cue?.skill==='乱打');
+    const paid=action==='弃置' || action==='失去';
+    assert.equal(hits.length,Number(paid));
+    assert.equal(q.hp,4-Number(paid));
+    if (!paid) continue;
+    assert.equal(hits[0].card,null);
+    assert.deepEqual(hits[0].cue,{kind:'use',source:p.id,targets:[q.id],skill:'乱打'});
+    assert.deepEqual(list.slice(-3).map(e=>e.cue.kind),[action==='弃置'?'move':'loss','use','loss']);
+  }
+});
+
+test('大话区分首次声明与每回合分牌，欺君只在首死时公开一次预言结果',()=>{
+  for (const correct of [true,false]) {
+    const [g,p,q,r,target,s]=table('蒙布朗·诺兰度');
+    const [claim]=events(g.declare(p),req=>req.p===p ? target : [q,r].includes(req.p)?'相信':'怀疑');
+    assert.equal(claim.focus,target);
+    assert.deepEqual(claim.cue,{kind:'status',label:'大话',source:p.id});
+    g.phase='摸牌';
+    const gifts=events(g.distributeClaim(p));
+    assert.deepEqual(gifts.map(e=>e.cue),[
+      {kind:'status',label:'大话'},
+      {kind:'draw',count:3},
+      {kind:'move',skill:'大话',from:p.id,to:q.id,count:1},
+      {kind:'move',skill:'大话',from:p.id,to:r.id,count:1},
+      {kind:'status',label:'护甲 +1',skill:'大话'}
+    ]);
+    assert.ok(gifts.every(e=>!e.card));
+    const deaths=events(g.die(correct?target:s,null)).concat(events(g.die(q,null)));
+    assert.deepEqual(deaths.filter(e=>e.cue?.label==='欺君').map(e=>e.cue.correct),[correct]);
+  }
+});
+
+test('门门只在弃牌防御时标出移动，主动开启、取消和普通弃牌不误触',()=>{
+  const [g,p,q]=table('布鲁诺');
+  p.hand=[card(),card()];
+  const active=events(g.activate(p,'门门',p));
+  assert.equal(active[0].cue.skill,undefined);
+  assert.deepEqual(active.at(-1).cue,{kind:'status',label:'门门'});
+  g.active=q;
+  assert.deepEqual(events(g.avoidCard(p,q,'单挑'),()=>null),[]);
+  const defense=events(g.single(q,p,'单挑'));
+  assert.deepEqual(defense.map(e=>e.cue),[{kind:'move',from:p.id,to:undefined,count:1,skill:'门门'}]);
+  assert.equal(p.hp,p.max);
+});
+
+test('酒保只标记黑牌转酒的使用、响应和濒死自救，实体酒与饮酒不触发',()=>{
+  const [g,p,q]=table('布鲁诺');
+  p.hand=[card('单挑'),card('闪'),card(),card('酒')];
+  const use=events(g.play(p,p.hand[0],[],'酒保'));
+  const reply=events(g.reply(p,'酒','测试',q));
+  p.hp=1;
+  const rescue=events(g.loseHp(p,1,'测试'));
+  assert.equal(p.hp,1);
+  for (const list of [use,reply,rescue]) {
+    const marked=list.filter(e=>e.cue?.skill==='酒保');
+    assert.equal(marked.length,1);
+    assert.equal(marked[0].cue.kind,'use');
+    assert.equal(marked[0].cue.source,p.id);
+  }
+  assert.equal(events(g.reply(p,'酒','测试',q))[0].cue.skill,undefined);
+  const [other,whitebeard]=table('爱德华·纽盖特');
+  whitebeard.hand=[card()];
+  assert.equal(events(other.play(whitebeard,whitebeard.hand[0],[],'饮酒'))[0].cue.skill,undefined);
+});
+
+test('寂静范围外不公开暗杀追击、乱打收尾和酒保转化',()=>{
+  const [g,,p,q]=table('布鲁诺');
+  g.active=p;
+  g.silence={owner:p,group:[p,q]};
+  p.skills=['乱打','酒保'];
+  p.hand=[card('单挑'),card(),card()];
+  q.hand=[card('闪'),card('闪')];
+  const list=events(g.play(p,p.hand[0],[],'酒保')).concat(events(g.play(p,p.hand[0],[q])));
+  assert.equal(q.hp,3);
+  assert.ok(list.every(e=>!e.card && !e.cue?.skill && e.cue?.kind!=='attack'));
+});
+
+test('黑炭大蛇只按实际扣血发出 loss，假死不重复扣血，船医抵消后无 loss',()=>{
+  const [g,p,q]=table('黑炭大蛇');
+  const losses=stream=>events(stream).filter(e=>e.focus===p && e.cue?.kind==='loss').map(e=>e.cue.amount);
+  p.armor=2;
+  assert.deepEqual(losses(g.damage(p,q)),[]);
+  assert.deepEqual(losses(g.damage(p,q,3)),[2]);
+  assert.deepEqual(losses(g.loseHp(p,1,'测试')),[1]);
+  assert.deepEqual(losses(g.activate(p,'假死',p)),[1]);
+  assert.equal(p.hp,p.max-4);
+  q.skills=['船医'];
+  q.hand=[card()];
+  assert.deepEqual(losses(g.activate(p,'假死',p)),[]);
+  assert.equal(p.hp,p.max-4);
+});

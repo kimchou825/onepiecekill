@@ -473,8 +473,9 @@ const ZhuLu = (() => {
   const attack = c => cards[c.name].attack;
   // Borrowed Sword requests a separate Slash. The trick itself deals no damage.
   const damageTricks = new Set(['单挑','箭雨','伏兵','火计','索贡','落雷']);
-  const attackCue = (p,targets,name) => ({
-    kind: 'attack', source: p.id, targets: targets.map(t => t.id), name
+  const attackCue = (p,targets,name,context) => ({
+    kind: 'attack', source: p.id, targets: targets.map(t => t.id), name,
+    ...(context?.flurry && name==='攻' ? {skill:'乱打'} : {})
   });
   const useCue = (p,targets) => ({ kind:'use', source:p.id, targets:targets.map(t => t.id) });
   const moveCue = (from,to,count = 1) => ({ kind:'move', from:from?.id, to:to?.id, count });
@@ -1221,7 +1222,7 @@ const ZhuLu = (() => {
       const card=yield* this.choose(p,'门门','弃置一张手牌，令'+label+'对你无效。',p.hand.slice(),cost,true);
       if (!card) return false;
       p.doorUsed=true;
-      yield* this.drop(p,[card],{message:p.name+' 发动【门门】，此牌对其无效'});
+      yield* this.drop(p,[card],{message:p.name+' 发动【门门】，此牌对其无效',skill:'门门'});
       return true;
     }
 
@@ -2804,7 +2805,7 @@ const ZhuLu = (() => {
       if (mode==='垂击') p.hammerUsed=true;
       yield* this.drop(p,materials,{asUse:true});
       yield this.event(`${p.name} 用两张牌发动${mode==='丈八蛇矛'?this.equipmentName(p,mode):'【'+mode+'】'}`,p,null,
-        context?.forced && p.alive && !this.winner ? attackCue(p,context.targets || targets,name) : null);
+        context?.forced && p.alive && !this.winner ? attackCue(p,context.targets || targets,name,context) : null);
       return {name:'攻',suit};
     }
 
@@ -2959,8 +2960,9 @@ const ZhuLu = (() => {
             if (!(yield* this.writeCard(p,choice))) return false;
           } else this.spendCard(p,choice,use && played);
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
-          const cue = context.forced ? attackCue(p,context.targets || [other],played)
+          const cue = context.forced ? attackCue(p,context.targets || [other],played,context)
             : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
+          if (bartend && this.wineSkill(p)==='酒保') cue.skill='酒保';
           const label = need==='攻' && played==='炎攻' && choice.name!=='炎攻' ? cardName(choice.name)+'（火拳，视为火杀）' :
             goldWine ? cardName(choice.name)+'（存金，视为酒）' :
             bartend ? cardName(choice.name)+'（'+this.wineSkill(p)+'，视为酒）' :
@@ -3057,7 +3059,7 @@ const ZhuLu = (() => {
       const believers = new Set(), doubters = new Set();
       this.declaration = {owner,target,believers,doubters};
       const statement = `${owner.name}声明${target===owner ? '自己' : target.name}将第一个阵亡。`;
-      yield this.event(statement,target,null,{kind:'status',label:'大话'});
+      yield this.event(statement,target,null,{kind:'status',label:'大话',source:owner.id});
       for (const voter of seats.slice(1)) {
         const reason = statement+'相信可获得分牌，与声明目标的距离互相视为1。声明者每次分牌结束后获得1点护甲，无人相信时也能获得。猜中时声明者增加1点体力上限并获得【故友】。猜错时相信者失去1点体力，怀疑者视为对声明者使用一张无距离限制的普通【杀】并摸一张牌。首名角色阵亡并结算后，声明者失去【大话】。';
         const chance = voter===target ? 0 : threat(this,voter,owner)<0 ? 0.9 : owner===this.lord ? 0.35 : 0.65;
@@ -3085,13 +3087,13 @@ const ZhuLu = (() => {
         const best=owner.hand.slice().sort(byTransfer(this,owner,t))[0];
         const pick = yield* this.choose(owner,'大话',reason,owner.hand.slice(),best);
         t.hand.push(remove(owner.hand,pick));
-        yield this.event(`大话 · ${owner.name}交给${t.name}一张手牌`,t,null,moveCue(owner,t));
+        yield this.event(`大话 · ${owner.name}交给${t.name}一张手牌`,t,null,{...moveCue(owner,t),skill:'大话'});
         yield* this.afterHandGain(t,[pick]);
         yield* this.goldenLand(owner,t);
       }
       if (owner.alive && !this.winner) {
         owner.armor++;
-        yield this.event(owner.name+' 因【大话】获得 1 点护甲',owner,null,{kind:'status',label:'护甲 +1'});
+        yield this.event(owner.name+' 因【大话】获得 1 点护甲',owner,null,{kind:'status',label:'护甲 +1',skill:'大话'});
       }
     }
 
@@ -3109,9 +3111,9 @@ const ZhuLu = (() => {
           this.gainSkill(owner,'故友');
         }
         const reward = owner.alive ? '，'+owner.name+'增加1点体力上限并获得【故友】' : '';
-        yield this.event(`欺君 · ${dead.name}第一个阵亡，声明应验${reward}`,owner,null,{kind:'status',label:'欺君'});
+        yield this.event(`欺君 · ${dead.name}第一个阵亡，声明应验${reward}`,owner,null,{kind:'status',label:'欺君',correct});
       } else {
-        yield this.event(`欺君 · 预言${target.name}第一个阵亡，实际第一个阵亡的是${dead.name}，声明落空`,owner,null,{kind:'status',label:'欺君'});
+        yield this.event(`欺君 · 预言${target.name}第一个阵亡，实际第一个阵亡的是${dead.name}，声明落空`,owner,null,{kind:'status',label:'欺君',correct});
         const affected=this.skillRecipients(owner,this.order(this.active)).filter(t=>believers.has(t) || doubters.has(t));
         const original=affected[0];
         const exempt=yield* this.reflected(owner,'欺君',affected,t=>doubters.has(t));
@@ -4425,7 +4427,7 @@ const ZhuLu = (() => {
 
     // Remove the whole cost before resolving triggers. No card used to
     // pay the cost can be selected again during a dying response.
-    *drop(p,list,{message,by,asBook=false,actor=by || p,operator=actor,asUse=false} = {}) {
+    *drop(p,list,{message,skill,by,asBook=false,actor=by || p,operator=actor,asUse=false} = {}) {
       // An opponent may discard a card from this seat. The actor owns the discard.
       const destination=asUse || asBook ? this.discard : this.discardPileFor(actor);
       const moved=[];
@@ -4455,7 +4457,9 @@ const ZhuLu = (() => {
         const card = list[0];
         notice = this.event(`${by.name} 弃置了${p.name}的「${cardLabel(card)}」`,p,card,moveCue(p,null));
       } else if (message) {
-        notice = this.event(message,p,null,moveCue(p,null,list.length),list);
+        const cue=moveCue(p,null,list.length);
+        if (skill) cue.skill=skill;
+        notice = this.event(message,p,null,cue,list);
       } else if (list.length) {
         this.record(`${p.name} 弃置了 ${list.length} 张牌`,null,p,null,list);
       }
@@ -4751,7 +4755,8 @@ const ZhuLu = (() => {
             yield* this.drop(p,costs,{message:p.name+' 发动【乱打】，弃置两张牌'});
           }
           if (q.alive && !this.winner) {
-            yield this.event(p.name+' 发动【乱打】，对'+q.name+'造成 1 点伤害',q);
+            const cue=this.quietFor() ? undefined : {...useCue(p,[q]),skill:'乱打'};
+            yield this.event(p.name+' 发动【乱打】，对'+q.name+'造成 1 点伤害',q,null,cue);
             yield* this.damage(q,p);
           }
           return;
@@ -5173,6 +5178,7 @@ const ZhuLu = (() => {
       if (def.replyWith && p.skills.includes('仁义')) recipients=yield* this.benevolence(p,name,recipients);
       const cue=def.attack ? attackCue(p,targets,name) : useCue(p,recipients);
       if (moon && def.attack) cue.moon=true;
+      if (bartend && this.wineSkill(p)==='酒保') cue.skill='酒保';
       yield this.event((moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || virtualCopy(card) ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,cue);
       const cancelled=!recast && (yield* this.cardTraits(p,card,fromHand,true,recipients));
       if (cancelled) recipients=recipients.filter(t=>t===p);

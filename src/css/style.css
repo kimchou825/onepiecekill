@@ -1465,6 +1465,39 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   color:#f5ffd8; -webkit-text-stroke-color:#0c583c;
 }
 
+.seat-prop {
+  position:absolute; translate:-50% -50%; aspect-ratio:1;
+  filter:drop-shadow(0 2px 3px #001b1bbd);
+}
+.seat-prop svg { display:block; width:100%; height:100%; stroke:none; overflow:visible; }
+.forecast-mark svg { stroke:#f6d989; }
+.gold-guard svg { stroke:#ffeba1; }
+.verdict svg { stroke:currentColor; }
+.forecast-mark .needle,.gold-guard .chime { transform-origin:center; }
+.gold-guard .bell { transform-origin:50% 28%; }
+.verdict.fulfilled { color:#ffde75; }
+.verdict.broken { color:#ffab8d; }
+.gold-guard,.forecast-mark { background:radial-gradient(circle,#ffba3961,transparent 66%); }
+.passing-card.gift-flight { filter:drop-shadow(0 0 4px #ffe37c); }
+.door-shut { background:radial-gradient(circle,#56e8b07a,transparent 69%); }
+.tavern { background:radial-gradient(circle,#ffb23988,transparent 68%); }
+.door-shut :is(.portal,.shock),.tavern :is(.black-card,.glass) { transform-origin:center; }
+.door-shut .hatch { transform-origin:15% 50%; }
+.door-shut .seam { filter:drop-shadow(0 0 4px #52ffbe); }
+.tavern .surface,.tavern .splash { transform-origin:50% 46%; }
+.serpent-cut {
+  aspect-ratio:3/2; transform-origin:50% 85%;
+  background:radial-gradient(ellipse at 50% 66%,#8b3fa5bf,transparent 66%);
+}
+.serpent-cut .cut-flash { filter:drop-shadow(0 0 4px #ffac39); }
+.rubber-barrage,.punch,.punch .stretch {
+  position:absolute; width:1px; height:1px; transform-origin:0 0; overflow:visible;
+}
+.punch .stretch { top:0; left:0; stroke:none; }
+.punch .fist { position:absolute; left:0; top:0; offset-anchor:center; }
+.punch .fist svg { display:block; width:100%; height:auto; stroke:#862f24; stroke-width:1.4; }
+.punch .impact { filter:drop-shadow(0 0 4px #ff853a); }
+
 .focus-ring,.played-card,.passing-card {
   position: absolute;
   translate: -50% -50%;
