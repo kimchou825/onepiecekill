@@ -245,14 +245,31 @@ test('宾兹开放选用后仍可按宾滋检索，图鉴中不重复显示预�
   assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===binz.name)));
 });
 
-test('五名仅公开姓名的预告归入对应扩展包，不进入对局或战绩名单',()=>{
+test('噩梦降临预告区分托特姆吉卡的魔王标签与乌塔的人类、能力者标签',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks,haki}=require('../src/js/hero-profiles');
+  const {active}=require('../src/data/generals.json');
+  const heroes=previewPacks.find(p=>p.name==='噩梦降临').heroes;
+  const demon=heroes.find(h=>h.name==='托特姆吉卡');
+  const uta=heroes.find(h=>h.name==='乌塔');
+  assert.deepEqual([demon.alias,demon.faction,demon.baseHp,demon.ability],['禁断之歌','民',1,'特']);
+  assert.deepEqual(demon.tags,['FILM','艾蕾吉亚王国','魔王']);
+  assert.deepEqual([uta.alias,uta.faction,uta.baseHp,uta.gender],['红发歌姬','民',4,'女']);
+  assert.deepEqual(uta.tags,['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类']);
+  for (const {name} of [demon,uta]) {
+    assert.equal(haki[name],'');
+    assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
+  }
+});
+
+test('三名仅公开姓名的预告归入对应扩展包，不进入对局或战绩名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
   const {active}=require('../src/data/generals.json');
   const nightmare=previewPacks.find(p=>p.name==='噩梦降临');
   const phantom=previewPacks.find(p=>p.name==='幻');
   assert.ok(nightmare.keywords.includes('噩梦来临'));
-  for (const [pack,names] of [[nightmare,['托特姆吉卡','乌塔','拉斐特','赞高']],[phantom,['利莫西弗·麒麟戈姆圣']]]) {
+  for (const [pack,names] of [[nightmare,['拉斐特','赞高']],[phantom,['利莫西弗·麒麟戈姆圣']]]) {
     for (const name of names) {
       const hero=pack.heroes.find(h=>h.name===name);
       assert.ok(hero,name);
