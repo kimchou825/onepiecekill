@@ -28,7 +28,7 @@ const ZhuLu = (() => {
   };
   const skills = {
     茂盛:'锁定技，你免疫传导伤害、雷电伤害以及（射）能力的角色使用普通【杀】造成的伤害。（斩）能力的角色使用普通【杀】对你造成的伤害和你受到的火焰伤害+1。',
-    蔓生:'出牌阶段开始时，你可以指定X名角色为目标，并亮出牌堆顶存活人数张牌，这些角色依次获得其中一张（X为全场势力数）。',
+    蔓生:'出牌阶段开始时，你可以指定X-1名其他角色为目标，并亮出牌堆顶存活人数张牌，这些角色依次获得其中一张（X为全场势力数）。',
     光合:'锁定技，你于摸牌阶段摸到的牌获得“芽”标记，这些牌不计入手牌上限。',
     再生:'当带有“芽”标记的牌不因你的操作进入弃牌堆时，你获得此牌。',
     森森:'限定技，出牌阶段或你进入濒死状态时，你可以将体力回复至上限，然后失去其他所有技能。',
@@ -451,7 +451,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'宾兹', alias:'茂盛忍者', portrait:'assets/generals/binz.jpg',
-    pack:'永恒青绿', faction:'军', baseHp:4, gender:'男',
+    pack:'永恒青绿', faction:'军', baseHp:3, gender:'男',
     tags:['FILM','新生海军','人类','能力者'], ability:'特', keywords:['宾滋'],
     skills:['茂盛','蔓生']
   });
@@ -4846,10 +4846,10 @@ const ZhuLu = (() => {
       if (!p.skills.includes('蔓生')) return;
       const seats=this.order(p);
       // A resting seat is still alive. A character who lost their faction adds none.
-      const count=new Set(seats.map(t=>t.faction).filter(Boolean)).size;
-      const options=this.skillRecipients(p,seats);
+      const count=Math.max(0,new Set(seats.map(t=>t.faction).filter(Boolean)).size-1);
+      const options=this.skillRecipients(p,seats).filter(t=>t!==p);
       if (!count || count>options.length || (!this.pile.length && !this.discard.length)) return;
-      const reason='选择 '+count+' 名角色（可选自己），亮出牌堆顶 '+seats.length+' 张牌。从你开始按座次各选一张，剩余牌弃置。';
+      const reason='选择 '+count+' 名其他角色，亮出牌堆顶 '+seats.length+' 张牌。从你的下家开始按座次各选一张，剩余牌弃置。';
       const chosen=yield* this.chooseMany(p,'蔓生',reason,options,count,vineTargets(this,p,options,count),true);
       if (!chosen.length) return;
       const targets=seats.filter(t=>chosen.includes(t));
@@ -5792,8 +5792,8 @@ const ZhuLu = (() => {
   }
 
   function vineTargets(g,p,options,count) {
-    // Take the first pick, then help likely allies. Do not consult hidden roles or the deck.
-    const score=t=>t===p ? 12 : -threat(g,p,t);
+    // Help likely allies. Do not consult hidden roles or the deck.
+    const score=t=>-threat(g,p,t);
     const targets=options.slice().sort((a,b)=>score(b)-score(a)).slice(0,count);
     return targets.reduce((sum,t)=>sum+score(t),0)>0 ? targets : null;
   }

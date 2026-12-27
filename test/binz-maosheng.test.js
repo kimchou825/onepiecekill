@@ -34,7 +34,7 @@ for (const [ability,normal] of [['射',0],['斩',2],['特',1]]) {
       assert.ok(g.plan(q,c).targets.includes(p));
       run(g.play(q,c,[p]));
       assert.deepEqual([p.hp,g.attacks,g.hurtThisTurn.has(p),g.dealtThisTurn.has(q)],
-        [4-loss,Number(name!=='单挑'),loss>0,loss>0],name);
+        [3-loss,Number(name!=='单挑'),loss>0,loss>0],name);
       assert.deepEqual(g.discard,[c]);
     }
   });
@@ -62,7 +62,7 @@ test('其他技能免疫、护甲完全抵消、茂盛被封及体力流失均�
   for (const stream of [g.damage(p,null,1,'雷'),g.damage(p,null,1,'火'),g.damage(p,r),g.loseHp(p,1,'毒')]) {
     for (const event of stream) assert.equal(event.cue?.growth,undefined);
   }
-  assert.deepEqual([p.hp,p.armor],[2,0]);
+  assert.deepEqual([p.hp,p.armor],[1,0]);
 });
 
 test('普通杀仅转化伤害属性时仍按射斩结算，转为雷伤时免疫优先',()=>{
@@ -71,7 +71,7 @@ test('普通杀仅转化伤害属性时仍按射斩结算，转为雷伤时免�
     q.skills=[skill];
     q.hand=[card('攻')];
     run(g.play(q,q.hand[0],[p]));
-    assert.equal(p.hp,4-loss);
+    assert.equal(p.hp,3-loss);
   }
 });
 
@@ -83,7 +83,7 @@ test('茂盛按结算牌名判断，桃视为普通杀时看射斩，羽扇转�
       q.gear=[card('朱雀羽扇')];
       q.hand=[card('药')];
       run(g.play(q,q.hand[0],[p]),req=>fire && req.title==='朱雀羽扇' ? '发动' : null);
-      assert.equal(p.hp,4-(fire ? 2 : normal));
+      assert.equal(p.hp,3-(fire ? 2 : normal));
     }
   }
 });
@@ -98,7 +98,7 @@ test('借刀杀人按持刀者的能力判断茂盛，青釭剑无视防具但�
     q.hand=[card('攻')];
     p.gear=[card('藤甲')];
     run(g.play(r,r.hand[0],[q,p]),req=>req.type==='reply' ? req.options[0] : null);
-    assert.deepEqual([p.hp,q.hand.length,q.gear.length],[4-loss,0,1]);
+    assert.deepEqual([p.hp,q.hand.length,q.gear.length],[3-loss,0,1]);
   }
 });
 
@@ -110,12 +110,12 @@ test('茂盛按最终伤害属性判断，电气转雷免疫，黑枪转属性�
   q.skills=['电气'];
   q.hand=[card('攻')];
   run(g.play(q,q.hand[0],[p]));
-  assert.deepEqual([p.hp,p.armor,p.mirror,g.hurtThisTurn.has(p)],[4,1,true,false]);
+  assert.deepEqual([p.hp,p.armor,p.mirror,g.hurtThisTurn.has(p)],[3,1,true,false]);
   q.skills=['黑枪'];
   run(g.damage(p,q,1,'普通',{slash:'攻'}));
-  assert.deepEqual([p.hp,p.armor,p.mirror],[4,0,false]);
+  assert.deepEqual([p.hp,p.armor,p.mirror],[3,0,false]);
   run(g.loseHp(p,1,'毒'));
-  assert.equal(p.hp,3);
+  assert.equal(p.hp,2);
 });
 
 test('茂盛免疫传导来的火焰及无名属性伤害，保留横置，不妨碍其他横置角色结算',()=>{
@@ -123,7 +123,7 @@ test('茂盛免疫传导来的火焰及无名属性伤害，保留横置，不�
     const [g,p,q,r,s]=table();
     p.linked=r.linked=s.linked=true;
     run(g.damage(r,q,1,nature));
-    assert.deepEqual([p.hp,p.linked,r.hp,r.linked,s.hp,s.linked],[4,true,3,false,3,false]);
+    assert.deepEqual([p.hp,p.linked,r.hp,r.linked,s.hp,s.linked],[3,true,3,false,3,false]);
     assert.equal(g.hurtThisTurn.has(p),false);
   }
 });
@@ -132,11 +132,11 @@ test('茂盛对直接火焰伤害加一并按增加后的伤害传导，转移�
   const [g,p,q,r]=table('射');
   p.linked=r.linked=true;
   run(g.damage(p,q,1,'火',{trick:true}));
-  assert.deepEqual([p.hp,p.linked,r.hp,r.linked],[2,false,2,false]);
+  assert.deepEqual([p.hp,p.linked,r.hp,r.linked],[1,false,2,false]);
   for (const options of [{transferred:true},{redirected:true},{splash:true}]) {
     const [game,target,source]=table();
     run(game.damage(target,source,1,'普通',options));
-    assert.equal(target.hp,3);
+    assert.equal(target.hp,2);
   }
 });
 
@@ -145,7 +145,7 @@ test('茂盛的火伤加成与藤甲叠加，白银狮子最后限伤，无视�
     const [g,p]=table();
     p.gear=[card(gear)];
     run(g.damage(p,null,1,'火',{ignore}));
-    assert.equal(p.hp,4-loss);
+    assert.deepEqual([p.hp,p.alive],[3-loss,loss<3]);
   }
 });
 
@@ -154,19 +154,19 @@ test('手术替换伤害先于茂盛，坦克远距、暗水命中前可使茂�
   q.skills=['手术'];
   g.room=p;
   run(g.damage(p,q,1,'雷',{slash:'雷攻'}));
-  assert.deepEqual([p.hp,p.slaughterMarks],[4,1]);
+  assert.deepEqual([p.hp,p.slaughterMarks],[3,1]);
   r.skills=['坦克'];
   run(g.damage(p,r,1,'雷'));
-  assert.equal(p.hp,3);
+  assert.equal(p.hp,2);
   assert.ok(p.skills.includes('茂盛'));
   q.skills=['暗水'];
   q.ability='特';
   q.hand=[card('雷攻')];
   run(g.play(q,q.hand[0],[p]));
-  assert.deepEqual([p.hp,p.skills],[2,[]]);
+  assert.deepEqual([p.hp,p.skills],[1,[]]);
   g.resetTurn();
   run(g.damage(p,null,1,'雷'));
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,1);
 });
 
 test('射系人机仅有宾兹可攻击时，普通杀和雷杀不喝酒，刺杀和火杀可喝酒',()=>{
