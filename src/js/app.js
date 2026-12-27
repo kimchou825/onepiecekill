@@ -1988,7 +1988,7 @@
           ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
           : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name));
     const wineHint=inHand && game.canBartend(me,c) ? '<span>'+game.wineSkill(me)+' · 可将此牌当【酒】使用'+(me.skills.includes('酒保')?'或打出':'')+'。</span>' : '';
-    const budHint = el.querySelector('.bud-seal') && inHand && me.skills.includes('光合') ? '<span>光合 · 这张“芽”牌不计入手牌上限。</span>' : '';
+    const budHint = el.querySelector('.bud-seal') && inHand && me.skills.includes('光合') ? '<span>光合 · 这张“芽”牌不计入手牌上限。洗牌完成后失去“芽”。</span>' : '';
     const rubberHint = inHand && c.name==='攻' && me.skills.includes('橡胶') ? '<span>橡胶 · 这张普通【杀】不计入手牌上限。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
     const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :

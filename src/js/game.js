@@ -29,7 +29,7 @@ const ZhuLu = (() => {
   const skills = {
     茂盛:'锁定技，你免疫传导伤害、雷电伤害以及（射）能力的角色使用普通【杀】造成的伤害。（斩）能力的角色使用普通【杀】对你造成的伤害和你受到的火焰伤害+1。',
     蔓生:'出牌阶段开始时，你可以指定X-1名其他角色为目标，并亮出牌堆顶存活人数张牌，这些角色依次获得其中一张（X为全场势力数）。',
-    光合:'锁定技，你于摸牌阶段摸到的牌获得“芽”标记，这些牌不计入手牌上限。',
+    光合:'锁定技，你于摸牌阶段摸到的牌获得“芽”标记，这些牌不计入手牌上限。当牌库完成一次洗牌后，这些牌失去“芽”标记。',
     再生:'当带有“芽”标记的牌不因你的操作进入弃牌堆时，你获得此牌。',
     森森:'限定技，出牌阶段或你进入濒死状态时，你可以将体力回复至上限，然后失去其他所有技能。',
     魅惑:'出牌阶段限一次，你可以将一张手牌交给一名男性角色，然后其可以交给你至少一张牌。若此时你的手牌数不大于体力上限，则其失去一点体力。',
@@ -629,7 +629,7 @@ const ZhuLu = (() => {
       this.entrustment = null;
       this.concealed = new Map();
       // The deck objects are shared across games. Only this game remembers their marks.
-      this.buds = new WeakSet();
+      this.buds = new Set();
       this.pendingCooking = new Set();
       this.pendingOpenings = 0;
       this.unanswerableDelays = new WeakSet();
@@ -2203,6 +2203,11 @@ const ZhuLu = (() => {
       if (reshuffle) {
         this.pile = shuffle(this.discard.splice(0), this.random);
         this.record('弃牌重新洗入牌堆。');
+        // Clear old marks in every zone before draw() can mark the next card.
+        if (this.buds.size) {
+          this.buds.clear();
+          this.record('洗牌完成，所有牌失去“芽”标记。');
+        }
       }
       const card = fromBottom ? this.pile.shift() : this.pile.pop();
       // Taking the last card changes all physical peaches immediately, even
@@ -5559,8 +5564,9 @@ const ZhuLu = (() => {
       if (p.alive && !this.winner) yield* this.offerDream(p);
       if (p.alive && !this.winner) yield* this.offerVines(p);
       // An empty hand is still a play phase. Only a pass ends it voluntarily.
+      let previousPlays;
       while (p.alive && !this.winner) {
-        const action = yield { type: 'play', p, remaining };
+        const action = yield { type: 'play', p, remaining, previousPlays };
         if (!action) {
           this.record(p.name+' 结束出牌阶段。');
           break;
@@ -5572,6 +5578,9 @@ const ZhuLu = (() => {
         const { card, targets, mode } = action;
         const plan = this.plan(p,card,mode);
         if (!playable(p).includes(card) || !validTargets(plan,targets)) throw new Error('出牌无效');
+        // Remember actual plays, never previews. Only bots consult this phase's history.
+        const state=shortPilePlay(this,p,action);
+        if (state) (previousPlays ??= new Set()).add(state);
         yield* this.play(p,card,targets,mode);
       }
       if (this.winner || !p.alive) return;
@@ -6656,6 +6665,21 @@ const ZhuLu = (() => {
     return target ? {skill:'镜镜',target} : null;
   }
 
+  // With less than a table's worth of cards left, a reshuffle can return
+  // exactly the same play. Compare the actor's view, without peeking at the deck.
+  function shortPilePlay(g,p,{card,mode,targets}) {
+    if (g.pile.length+g.discard.length>g.players.length) return null;
+    const id=c=>c.id ?? cardLabel(c);
+    const visible=c=>g.isHidden(c,p) ? null : id(c);
+    return JSON.stringify([
+      id(card),mode,targets.map(t=>t.id),g.pile.length,g.discard.map(visible),
+      g.peachesChanged,g.attacks,[...g.phaseUsed],p.drank,p.skills,
+      playable(p).map(c=>[id(c),g.hasBud(c)]),
+      g.living.map(t=>[t.id,t.hp,t.max,t.armor,t.hand.length,t.linked,t.faceDown,t.resting,
+        t.gear.map(visible),t.delays.map(visible)])
+    ]);
+  }
+
   function bot(g, request) {
     const { p, type, other } = request;
     let {options}=request;
@@ -6730,6 +6754,12 @@ const ZhuLu = (() => {
     }
     if (type === 'take') return takeCards(g,request);
     if (type !== 'play') return null;
+    const action=botPlay(g,p);
+    if (action?.card && request.previousPlays?.has(shortPilePlay(g,p,action))) return null;
+    return action;
+  }
+
+  function botPlay(g,p) {
     const [host]=g.skillTargets(p,'收容');
     const [owner]=g.skillTargets(p,'蒙士');
     if (owner) {

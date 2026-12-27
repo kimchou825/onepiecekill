@@ -125,19 +125,68 @@ test('拆桥按弃牌执行者判断，夺牌不触发，夺走的杀使用后�
   assert.deepEqual(g.discard,[slash]);
 });
 
-test('芽经过洗牌仍可再生，按实体识别，不回收同花色点数的另一张牌',()=>{
+test('洗牌前再生按实体识别，不回收同花色点数的另一张牌',()=>{
   const bud=card(),twin=card();
   const [g,p,q]=table(bud);
-  run(g.drop(p,[bud]));
-  g.pile=[];
-  g.draw(q,1);
-  assert.equal(q.hand[0],bud);
+  run(g.giveCard(p,q,bud,'魅惑'));
   q.hand.push(twin);
   run(g.drop(q,[bud,twin]));
   assert.equal(p.hand.length,1);
   assert.equal(p.hand[0],bud);
   assert.equal(g.discard.length,1);
   assert.equal(g.discard[0],twin);
+});
+
+test('取完最后一张牌不清芽，洗牌后各处旧芽均失效，恢复计入手牌上限且不再生',()=>{
+  const own=card(),given=card('攻'),weapon=card('诸葛连弩'),spent=card('酒');
+  const [g,p,q]=table(own,given,weapon,spent);
+  run(g.giveCard(p,q,given,'魅惑'));
+  run(g.play(p,weapon,[]));
+  run(g.drop(p,[spent]));
+  g.active=q;
+  g.pile=[card()];
+  g.draw(q,1);
+  const old=[own,given,weapon,spent];
+  assert.ok(old.every(c=>g.hasBud(c)));
+  assert.equal(g.handLimit(p),p.hp+1);
+  g.draw(q,1);
+  assert.equal(q.hand.at(-1),spent);
+  assert.ok(old.every(c=>!g.hasBud(c)));
+  assert.equal(g.handLimit(p),p.hp);
+  run(g.drop(q,[given,spent]));
+  run(g.drop(p,[own,weapon],{by:q}));
+  assert.deepEqual(p.hand,[]);
+  assert.deepEqual(g.discard,[given,spent,own,weapon]);
+});
+
+test('摸牌跨过洗牌时，洗牌前摸到的牌失去芽，洗牌后重新摸到的旧牌获得新芽',()=>{
+  const before=card('酒'),after=card('攻');
+  const [g,p,q]=table(after);
+  run(g.drop(p,[after]));
+  g.pile=[before];
+  g.phase='摸牌';
+  run(g.drawCards(p,2));
+  assert.deepEqual(p.hand,[before,after]);
+  assert.ok(!g.hasBud(before) && g.hasBud(after));
+  assert.equal(g.handLimit(p),p.hp+1);
+  run(g.drop(p,[before,after],{by:q}));
+  assert.deepEqual(p.hand,[after]);
+  assert.equal(g.top(),before);
+  assert.ok(!g.hasBud(after));
+});
+
+test('他人使用带芽的五谷丰登，亮牌触发洗牌后，结算中的牌入弃牌堆不再生',()=>{
+  const harvest=card('分粮'),spent=card('攻');
+  const [g,p,q]=table(harvest,spent);
+  run(g.giveCard(p,q,harvest,'魅惑'));
+  run(g.drop(p,[spent]));
+  g.active=q;
+  g.pile=[];
+  run(g.play(q,harvest,[]),r=>r.options[0]);
+  assert.deepEqual(q.hand,[spent]);
+  assert.deepEqual(p.hand,[]);
+  assert.deepEqual(g.discard,[harvest]);
+  assert.ok(!g.hasBud(harvest) && !g.hasBud(spent));
 });
 
 test('赠予顶替芽装备，按赠予者判断是否再生',()=>{

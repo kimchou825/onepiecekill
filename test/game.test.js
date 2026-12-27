@@ -5136,6 +5136,75 @@ test('出牌中途无中生有摸不够时立即结算，不执行后续出牌�
   assert.deepEqual(g.discard,[trick]);
 });
 
+function harvestLoop() {
+  const g=setup(),p=g.lord;
+  const [a,b]=deck.filter(c=>c.name==='分粮' && !c.gift);
+  g.phase='出牌';
+  g.peachesChanged=true;
+  g.pile=[];
+  g.discard=[b];
+  p.hand=[a];
+  return {g,p,a,b};
+}
+
+test('仅剩两张五谷丰登时，无技能人机在局面重复时停手，额外出牌阶段重新判断',()=>{
+  const {g,p,a,b}=harvestLoop();
+  for (const remaining of [1,0]) {
+    const played=[];
+    exhaust(g.playPhase(p,remaining),req=>{
+      if (req.type==='event') return;
+      const move=bot(g,req);
+      if (req.type==='play') {
+        assert.ok(played.length<=2);
+        assert.deepEqual(bot(g,req),move);
+        if (move) played.push(move.card);
+      }
+      return move;
+    });
+    assert.deepEqual(played,[a,b]);
+    assert.deepEqual(p.hand,[a]);
+    assert.deepEqual(g.discard,[b]);
+    assert.equal(g.winner,null);
+  }
+});
+
+test('洗牌清芽改变手牌状态时人机仍可继续使用同一张五谷丰登',()=>{
+  const {g,p,a,b}=harvestLoop();
+  p.skills=['光合','再生','森森'];
+  g.buds.add(a);
+  const played=[];
+  exhaust(g.playPhase(p),req=>{
+    if (req.type==='event') return;
+    const move=bot(g,req);
+    if (req.type==='play' && move) {
+      assert.ok(played.length<3);
+      played.push(move.card);
+    }
+    return move;
+  });
+  assert.deepEqual(played,[a,b,a]);
+  assert.ok(!g.hasBud(a));
+});
+
+test('手动操作可继续交替使用五谷丰登，切换托管才自动停手',()=>{
+  const {g,p,a,b}=harvestLoop();
+  const played=[];
+  exhaust(g.playPhase(p),req=>{
+    if (req.type==='event') return;
+    if (req.type==='pick') return req.options[0];
+    assert.equal(req.type,'play');
+    if (played.length===6) {
+      assert.equal(bot(g,req),null);
+      return null;
+    }
+    played.push(p.hand[0]);
+    return {card:p.hand[0],targets:[]};
+  });
+  assert.deepEqual(played,[a,b,a,b,a,b]);
+  assert.deepEqual(p.hand,[a]);
+  assert.deepEqual(g.discard,[b]);
+});
+
 test('人机不反复重铸同一张铁索，玩家仍可重铸，下一回合重置',()=>{
   const g=setup(),p=g.lord,chain=card('连营');
   p.hand=[chain]; g.pile=[];
