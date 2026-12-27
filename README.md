@@ -12,7 +12,7 @@
 
 下一个扩展包[「电波讯号」](docs/generals/radio-signals.md)已在图鉴中预告，角色为摩根斯、斯潘达姆和山治【阿拉巴斯坦】。
 
-「永恒青绿」已开放两名角色，梯度均为「待评」。v2.5 原版离线包仍有 48 名可选角色。
+「永恒青绿」的荒牧和宾兹首次上榜。[最新梯度榜](docs/tier-report.md)根据 80,000 局人机对战更新了全部 50 名可选角色的综合梯度和四种身份梯度。v2.5 原版离线包仍有 48 名可选角色。
 
 - [荒牧](docs/generals/evergreen.md#aramaki)摸牌阶段摸到的牌会带上“芽”，不计入手牌上限。别人拆掉这些牌或拿走后使用，只要牌进入弃牌堆时仍有“芽”，荒牧就能收回。每次洗牌完成后，所有牌上的“芽”都会消失。出牌阶段或濒死时可发动一次【森森】，将体力回复至上限，随后失去其他所有技能。
 - [宾兹](docs/generals/evergreen.md#binz)免疫连环传导和雷电伤害，受到火焰伤害时多受 1 点。出牌阶段开始时可发动【蔓生】。例如场上有 8 人、3 个势力时，宾兹可指定 2 名其他角色，亮出 8 张牌，由这两人按座次各选一张。
@@ -29,7 +29,7 @@
 
 [夏洛特·布蕾](docs/generals/otherworld-journey.md#brulee)的两种【反射】每轮共用一次，可主动用【镜镜】给自己或他人补镜。[霜月康家](docs/generals/burning-life.md#yasuie)和[户子](docs/generals/life-parade.md#toko)发动【爆笑】时，失去 1 点体力并摸三张牌后只需弃一张。
 
-[最新梯度榜](docs/tier-report.md)根据 80,000 局人机对战更新了 v2.5 发布时 48 名角色的综合和分身份梯度，可与 [v2.4 的 45 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.4/docs/tier-report.md)对照。
+[v2.5 发布时的 48 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.5/docs/tier-report.md)保留了当时的模拟结果，可与 [v2.4 的 45 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.4/docs/tier-report.md)对照。
 
 [查看 v2.5 完整公告](docs/releases/v2.5.md) · [下载 v2.5 离线包](https://github.com/kimchou825/onepiecekill/archive/11cca3432991c8a3302ed796913592b795989193.zip) · [查看 v2.4 历史公告](docs/releases/v2.4.md)
 

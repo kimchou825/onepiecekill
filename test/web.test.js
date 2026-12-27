@@ -385,7 +385,8 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有�
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
   const names=tiers.flatMap(t=>t.all).sort();
-  assert.deepEqual([...names,'荒牧','宾兹'].sort(),generals.map(h=>h.name).sort());
+  const pending=[]; // 仅列入本期采样后新开放、暂未参评的角色。
+  assert.deepEqual([...names,...pending].sort(),generals.map(h=>h.name).sort());
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);
   for (const role of Object.keys(roles)) {
@@ -399,6 +400,7 @@ test('图鉴和常规模式的角色选择页按指定身份查询梯度，未�
   const {tiers,tierFor}=require('../src/js/hero-history');
   const {roles,generals}=require('../src/js/game');
   for (const role of ['all',...Object.keys(roles)]) {
+    for (const name of ['荒牧','宾兹']) assert.notEqual(tierFor(name,role),'待评',name+' · '+role);
     for (const tier of tiers) {
       for (const name of tier[role]) assert.equal(tierFor(name,role),tier.rank);
     }
