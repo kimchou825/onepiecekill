@@ -437,6 +437,7 @@ test('出牌阶段的技能描述区分每回合共用一次与每个阶段各�
   }
   assert.match(skills.夺果,/^出牌阶段每回合限一次，当其他角色于回合外获得牌时，你可以/);
   assert.match(skills.镜镜,/^出牌阶段限一次，/);
+  assert.match(skills.重现,/^出牌阶段限一次，.*不含场上已有技能/);
   assert.match(skills.垂击,/^每回合限一次，/);
   const oldTiming=/每回合限一次，(?:你的|自己的)?出牌阶段，|(?:你的|自己的)出牌阶段，?每回合限一次|出牌阶段，每回合限一次/;
   for (const [name,text] of Object.entries(skills)) assert.doesNotMatch(text,oldTiming,name);
@@ -499,7 +500,7 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有�
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
   const names=tiers.flatMap(t=>t.all).sort();
-  const pending=[]; // 仅列入本期采样后新开放、暂未参评的角色。
+  const pending=['巴伦大男爵&莉莉康乃馨']; // 仅列入本期采样后新开放、暂未参评的角色。
   assert.deepEqual([...names,...pending].sort(),generals.map(h=>h.name).sort());
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);

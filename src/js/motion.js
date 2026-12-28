@@ -1251,7 +1251,7 @@ const TableMotion = (() => {
       if (cue.skill==='光合') sprout(focus.id,105);
     }
     const cut=cue.kind==='status' && !reduced.matches &&
-      (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label));
+      (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label,cue.ownerName || focus.name));
     if (cut) cutIn(focus,cut,portraitSrc);
     else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;

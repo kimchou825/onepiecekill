@@ -360,6 +360,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   padding:0; background:#172b3d9c; border:0; color:#ffe7ac;
   box-shadow:inset 0 0 0 1px #edcd8677;
 }
+.has-portrait .ability.dual { width:23cqw; font-size:9cqw; white-space:nowrap; }
 .has-portrait .gear-strip {
   bottom:var(--art-bottom); height:var(--gear-height); align-items:stretch;
   border:0; font-size:10cqw; line-height:var(--gear-height);
@@ -2001,8 +2002,11 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #skills small { display:block; margin-top:4px; color:#bcac8e; font:11px/1 sans-serif; }
 #skills .available { background:linear-gradient(#326c61,#163d38); color:#fff3c6; border-color:#f2ce7c; box-shadow:0 0 10px #fbbf4777; }
 #skills .available small { color:#b3f2d8; }
-/* Shared actions can add two buttons to a general's own skills. */
-#skills:has(> :nth-child(3)) { display:grid; grid-template-columns:repeat(2,1fr); gap:5px; }
+/* 获得的技能和其他角色提供的行动可能占满技能栏。 */
+#skills:has(> :nth-child(3)) {
+  display:grid; grid-template-columns:repeat(2,1fr); gap:5px;
+  max-height:100%; min-height:0; overflow:auto; scrollbar-width:thin;
+}
 @media (max-aspect-ratio:1/1) and (max-width:1200px),(max-width:700px) {
   .dock:has(#skills:not(:empty)) { grid-template-rows:21% 23% 56%; }
   .dock:has(#skills:not(:empty)) #controls { grid-row:2; padding-top:0; }
@@ -2011,8 +2015,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   #skills { grid-column:2; grid-row:1; align-self:end; flex-direction:row; margin-bottom:2px; gap:7px; }
   #skills button { font-size:13px; padding:6px; }
   #skills small { display:inline; margin-left:6px; }
-  #skills:has(> :nth-child(3)) { display:flex; width:100%; justify-content:center; gap:3px; }
-  #skills:has(> :nth-child(3)) button { min-width:0; padding:4px; white-space:nowrap; }
+  #skills:has(> :nth-child(3)) { display:flex; width:100%; justify-content:safe center; gap:3px; }
+  #skills:has(> :nth-child(3)) button { flex-shrink:0; min-width:0; padding:4px; white-space:nowrap; }
   #skills:has(> :nth-child(3)) small { margin-left:2px; }
 }
 @media (orientation:landscape) and (max-height:600px) {
@@ -2029,7 +2033,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   #skills:has(> :nth-child(3)) button { padding:3px; }
 }
 @media (orientation:portrait) and (max-width:405px) {
-  #skills:has(> :nth-child(4)) button { flex:1; }
+  #skills:has(> :nth-child(4)) button { flex-grow:1; }
   #skills:has(> :nth-child(4)) small { display:none; }
 }
 @media (orientation:portrait) and (max-width:630px) {

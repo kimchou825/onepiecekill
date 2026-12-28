@@ -69,10 +69,6 @@ const HeroProfiles = (() => {
       {name:'赞高', alias:'催眠师', faction:'贼', baseHp:4, gender:'男', ability:'特',
         tags:['东海','黑猫海贼团','西罗布村','人类']}
     ]},
-    {name:'永恒青绿',heroes:[
-      {name:'巴伦大男爵&莉莉康乃馨', portrait:'assets/generals/baron_and_lily.jpg', alias:'永恒的狂欢', faction:'贼', baseHp:4, ability:'射/特',
-        tags:['FILM','狂欢岛','原红箭海贼团','人类','植物']}
-    ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
       {name:'摩根斯', tags:[]},
       {name:'斯潘达姆', tags:[]},
@@ -174,13 +170,14 @@ const HeroProfiles = (() => {
   }
 
   // Room 和暗水的焦点是标记持有者和被封技者，不能按焦点角色的技能判断。
-  function skillEffectFor(label) {
+  function skillEffectFor(label,ownerName) {
+    const who=ownerName?.split('&')[0].split('·').at(-1);
     switch (label) {
-      case 'Room': return {theme:'room',title:'手术',caption:'罗 · ROOM'};
-      case '门门': return {theme:'door',title:label,caption:'布鲁诺 · 无视距离'};
-      case '暗水': return {theme:'vortex',title:label,caption:'蒂奇 · 封技'};
-      case '烹刑': return {theme:'pyre',title:label,caption:'光月御田'};
-      case '森森': return {theme:'forest',title:label,caption:'荒牧 · 回复至上限'};
+      case 'Room': return {theme:'room',title:'手术',caption:(who || '罗')+' · ROOM'};
+      case '门门': return {theme:'door',title:label,caption:(who || '布鲁诺')+' · 无视距离'};
+      case '暗水': return {theme:'vortex',title:label,caption:(who || '蒂奇')+' · 封技'};
+      case '烹刑': return {theme:'pyre',title:label,caption:who || '光月御田'};
+      case '森森': return {theme:'forest',title:label,caption:(who || '荒牧')+' · 回复至上限'};
     }
   }
 

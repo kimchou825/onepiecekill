@@ -55,14 +55,17 @@ test('性别、体力和形态可与原筛选项组合，须同时满足全部�
   const filters={gender:'男',hp:'max:4',form:'multi'};
   assert.deepEqual(names(filters),['犬岚【月狮】','猫蝮蛇【月狮】']);
   assert.deepEqual(names({...filters,haki:'霸'}),[]);
-  assert.ok(names({gender:'unknown',hp:'4',form:'single'}).includes('巴伦大男爵&莉莉康乃馨'));
+  assert.ok(names({gender:'男',hp:'4',form:'single'}).includes('巴伦大男爵&莉莉康乃馨'));
   assert.deepEqual(names({gender:'无性别',hp:'unknown'}),[]);
 });
 
 test('组合筛选保留多能力、标签和霸气原有匹配规则',()=>{
+  const baron='巴伦大男爵&莉莉康乃馨';
+  assert.ok(generals.some(h=>h.name===baron));
+  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===baron)));
   const filters={faction:'贼',tag:'狂欢岛',form:'single',haki:'none'};
   for (const ability of ['射','特']) {
-    assert.deepEqual(names({...filters,ability}),['巴伦大男爵&莉莉康乃馨']);
+    assert.deepEqual(names({...filters,ability}),[baron]);
   }
   assert.deepEqual(names({...filters,ability:'知'}),[]);
   assert.deepEqual(names({...filters,haki:'any'}),[]);

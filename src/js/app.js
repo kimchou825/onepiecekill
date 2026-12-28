@@ -389,12 +389,12 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [game.enduring===p && '卧薪', game.brotherGuard===p && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
+    const effects = [game.enduring===p && '卧薪', game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
       p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
-      game.treatment?.target === p && '医'].filter(Boolean);
+      game.treatment?.target === p && '医', p.contractPenalty && '契约−'+p.contractPenalty].filter(Boolean);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && !detail && seatRequest.options.includes(p)) {
       const count = game.liberationCount([p]);
@@ -453,7 +453,7 @@
       <span class="flag">${icon('seal-rim')}<span>${p.faction || '无'}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
-      ${p.ability ? '<span class="ability">'+p.ability+'</span>' : p === me ? '<span class="self-stamp">我</span>' : ''}
+      ${p.ability ? `<span class="ability${p.ability.includes('/') ? ' dual' : ''}">${p.ability}</span>` : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${!p.alive ? '<strong class="fallen">阵亡</strong>' : ''}
       <span class="stats">
         ${badge(role,!detail && !revealed(p))}
@@ -853,6 +853,9 @@
       }
     }
   }
+  // 只为可主动发动的技能提供入口，濒死等时机的限定技由引擎询问。
+  const playSkills=new Set([...phaseSkills,'慈爱','魅惑','坚城','门门','夺刀','爆笑','卧薪','狂死','假死',
+    '瞭望','求药','猫笑','月神','书室','文书','时间','重现','森森','寻医','藏孤','自陨','赎女']);
   function render(animate = false) {
     const top = game.discard.at(-1);
     // Keep the preview and its touch target stable across unrelated bot actions.
@@ -874,16 +877,14 @@
     $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
     $('mine').innerHTML = seat(me);
     const shared=step.type==='play' && myTurn() ? ['蒙士','收容'].filter(name=>game.sharedOwner(me,name)) : [];
-    const abilities=[...me.skills,...shared];
-    $('skills').innerHTML = me.alive ? abilities.filter(name =>
-      shared.includes(name) || name==='慈爱' || name==='魅惑' ||
-      (name==='心脏' && me===game.lord) || phaseSkills.includes(name) || ['坚城','门门','夺刀','爆笑','卧薪','狂死','假死','瞭望','求药','猫笑','月神','书室','文书','时间'].includes(name) || (!['解放','永生','霸王','护主'].includes(name) && skills[name].startsWith('限定技'))).map(name => {
+    const abilities=me.skills.filter(name=>playSkills.has(name) || (name==='心脏' && me===game.lord));
+    $('skills').innerHTML = me.alive ? [...new Set([...abilities,...shared])].map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
         phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
-        name==='蓝波' ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
+        name==='蓝波' && me.skills.includes('怪物') ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
         name==='心脏' ? (game.heartUsed ? '已用' : '弃红桃') :
         name==='坚城' ? (me.fortified ? '已用' : me.fortress.length+'/'+game.fortressLimit(me)) :
         name==='门门' ? (game.openDoor===me ? '已开启' : me.doorUsed ? '已用' : '弃手牌') :
@@ -895,6 +896,7 @@
         name==='假死' ? '体力 −1' :
         name==='瞭望' ? (game.lookout ? '已用' : '看牌') :
         name==='求药' ? (game.medicineUsed ? '已用' : '换牌') :
+        name==='重现' ? (game.phaseUsed.has(name) ? '已用' : '弃一张') :
         name==='猫笑' ? (me.catLaugh ? '已发动' : '弃两张') :
         name==='月神' ? (game.moonUsed ? '已用' : '疲 '+me.fatigue+'/3') :
         name==='狂死' ? (game.frenzyUsed ? '已用' : '交牌') :
@@ -1008,12 +1010,17 @@
   function skillSheet(h,compact=false) {
     const seals = h===game?.active && game.buddhaSeals.length ?
       `<p class="form-state">大佛 · ${game.buddhaSeals.map(s=>s.hidden?'暗牌':s.suit+s.rank).join('、')} · 本回合有效</p>` : '';
-    const state=h.rumbleCount!==undefined && h.id!==undefined ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}　蓝波 ${h.rumbleCount}/3${h.faceDown?' · 背面朝上':''}</p>` : '';
-    const listed=h.darkWaterSkills || h.skills;
+    const listed=h.darkWaterSkills || h.tankSkills || h.skills;
+    const acquired=h.acquiredSkills || [];
+    const rumble=listed.includes('蓝波') && listed.includes('怪物') ? '　蓝波 '+h.rumbleCount+'/3' : '';
+    const state=h.id!==undefined && (h.rumble || h.form || listed.includes('变形')) ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}${rumble}${h.faceDown?' · 背面朝上':''}</p>` : '';
+    const summary=compact && listed.length>6 && acquired.length ? `<p class="form-state">已获得 · ${acquired.join('、')}</p>` : '';
     const current=listed.map(name => `<section class="skill-copy"><b>${name}</b>
-      ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : ''}
+      ${!summary && acquired.includes(name) ? '<small>已获得</small>' : ''}
+      ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : !h.skills.includes(name) ? '<small>坦克 · 本次伤害结算中失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) || (name === '猫笑' && h.catLaugh) ? '<small>本回合已发动</small>' : ''}
+      ${name==='重现' && h===game?.active && game.phase==='出牌' && game.phaseUsed.has(name) ? '<small>本阶段已发动</small>' : ''}
       ${name==='黑炭' && h.clanProtected ? '<small>已失去【八岐】【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
@@ -1029,25 +1036,22 @@
       ${name==='夺果' && h===game?.active && game.fruitTarget ? '<small>本回合已对'+tableText(game.fruitTarget.name)+'发动</small>' : ''}
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name,h)}</section>`).join('');
-    if (!h.derived || compact) return seals+state+current;
-    if (h.derived.includes('月神')) {
-      const origin=listed.includes('护主') ? '护主' : '月狮';
-      if (!listed.includes(origin) || h.used?.has(origin)) return seals+state+current;
-      const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>${skillText(name,h)}</section>`).join('');
-      return seals+state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>${rows}</details>`;
-    }
-    if (h.derived.length===1) {
-      const [skill]=h.derived;
-      if (listed.includes(skill)) return current;
-      const origin={火拳:'夺果',屠心:'永生',故友:'欺君',奋起:'悔意',出窍:'黄泉',狂死:'附身'}[skill];
-      return current+`<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>
-        <section class="skill-copy"><b>${skill}</b>${skillText(skill,h)}</section></details>`;
-    }
-    const rows=h.derived.map(name=>`<section class="skill-copy"><b>${name}</b>
-      <small>${rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : '变形'}</small>${skillText(name)}</section>`).join('');
-    return seals+state+current+`<details class="derived-skills" ${h.id===undefined?'open':''}>
-      <summary>衍生技 · 变形与蓝波</summary>
-      ${rows}</details>`;
+    const body=seals+state+summary+current;
+    if (compact || (!h.derived && !acquired.length)) return body;
+    // 获得的技能可来自多个角色，按当前拥有的来源展示尚未获得的衍生技。
+    const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死'};
+    const groups=listed.filter(name=>sources[name]).map(name=>[name,[sources[name]]]);
+    const moon=listed.filter(name=>(name==='护主' || name==='月狮') && !h.used?.has(name));
+    if (moon.length) groups.push([moon.join('与'),['月神','月力']]);
+    const forms=listed.filter(name=>name==='变形' || name==='蓝波');
+    if (forms.length) groups.push([forms.join('与'),forms.flatMap(name=>Object.keys(name==='变形' ? formTags : rumbleRanks))]);
+    return body+groups.map(([origin,names])=>{
+      const rows=names.filter(name=>!listed.includes(name)).map(name=>{
+        const label=rumbleRanks[name] ? '蓝波 · '+rumbleRanks[name]+' 点' : formTags[name] ? '变形' : '';
+        return `<section class="skill-copy"><b>${name}</b>${label ? '<small>'+label+'</small>' : ''}${skillText(name,h)}</section>`;
+      }).join('');
+      return rows ? `<details class="derived-skills" ${h.id===undefined?'open':''}><summary>衍生技 · ${origin}</summary>${rows}</details>` : '';
+    }).join('');
   }
 
   // Changing a selection must never mutate or restart the running match.
@@ -1357,13 +1361,13 @@
     }
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
-    if (['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
+    if (options.length===1 && ['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
     if (['赎女','爆笑','卧薪','假死','求药','月神','炸弹','森森'].includes(name)) {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
     }
-    if ((phaseSkills.includes(name) && options.length===1 && options[0]===me) || name==='文书' || name==='时间' || name==='门门' || name==='猫笑' || name==='坚城') return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options.length===1 && options[0]===me) || ['文书','时间','门门','猫笑','坚城','重现'].includes(name)) return playSoundAndAdvance({skill:name,target:me});
     beginSeats({type:'pick',title:name,skill:name,options});
   }
   function askSkill(action = 'data-begin') {
@@ -1651,6 +1655,8 @@
 
   function showPlayer(p) {
     const badges=hakiBadges(p.name);
+    const keep=p===me ? game.handLimit(p) : 0;
+    const allowance=keep===Infinity ? '不限' : '可留 '+keep+' 张';
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
@@ -1670,8 +1676,9 @@
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             ${p.initialArmor || p.armor ? '<dt>护甲</dt><dd>'+p.armor+' 点</dd>' : ''}
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
-            ${p===me && p.skills.includes('橡胶') ? '<dt>橡胶</dt><dd>'+p.hand.filter(c=>c.name==='攻').length+' 张普通【杀】 · 可留 '+game.handLimit(p)+' 张</dd>' : ''}
-            ${p===me && p.skills.includes('光合') ? `<dt>光合</dt><dd>${p.hand.filter(c=>game.hasBud(c)).length} 张有“芽” · 可留 ${game.handLimit(p)} 张</dd>` : ''}
+            ${p===me && p.contractPenalty ? `<dt>契约</dt><dd>手牌上限 −${p.contractPenalty} · ${allowance}</dd>` : ''}
+            ${p===me && p.skills.includes('橡胶') ? `<dt>橡胶</dt><dd>${p.hand.filter(c=>c.name==='攻').length} 张普通【杀】 · ${allowance}</dd>` : ''}
+            ${p===me && p.skills.includes('光合') ? `<dt>光合</dt><dd>${p.hand.filter(c=>game.hasBud(c)).length} 张有“芽” · ${allowance}</dd>` : ''}
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
             <dt>攻击范围</dt><dd>${range(p)}</dd>
             ${distance}
