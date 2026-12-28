@@ -306,10 +306,10 @@ test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选
   const {generals}=require('../src/js/game');
   const {previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
   const library=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
-  assert.ok(library.some(h=>h.name==='月光·莫利亚'));
+  assert.equal(library.find(h=>h.name==='月光·莫利亚').portrait,'assets/generals/moria.jpg');
   assert.ok(!library.some(h=>h.name==='僵尸'));
   assert.deepEqual(derivedHeroes['月光·莫利亚'].find(h=>h.name==='僵尸'),
-    {name:'僵尸',faction:'贼',baseHp:4,ability:'特',tags:['僵尸']});
+    {name:'僵尸',portrait:'assets/generals/zombie.jpg',faction:'贼',baseHp:4,ability:'特',tags:['僵尸']});
 });
 
 test('噩梦降临预告卡文迪许，白马仅在其详情中作为衍生角色展示',()=>{

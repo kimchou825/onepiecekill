@@ -57,7 +57,7 @@ const HeroProfiles = (() => {
       {name:'哗哗【MMA】', portrait:'assets/generals/zaza.jpg', alias:'雨之神', faction:'政', baseHp:3, gender:'女', ability:'特', tags:['MMA']},
       {name:'噩梦路飞', portrait:'assets/generals/nightmare_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
-      {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
+      {name:'月光·莫利亚', portrait:'assets/generals/moria.jpg', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
         tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
       {...cavendish, name:'卡文迪许', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish','白马']},
       {name:'托特姆吉卡', alias:'禁断之歌', faction:'民', baseHp:1, gender:'无性别', ability:'特',
@@ -93,7 +93,7 @@ const HeroProfiles = (() => {
   // 衍生角色仅供所属角色的图鉴详情使用，不进入扩展包或选将名单。
   const derivedHeroes = {
     '月光·莫利亚': [
-      {name:'僵尸', faction:'贼', baseHp:4, ability:'特', tags:['僵尸']}
+      {name:'僵尸', portrait:'assets/generals/zombie.jpg', faction:'贼', baseHp:4, ability:'特', tags:['僵尸']}
     ],
     '卡文迪许': [
       {...cavendish, name:'白马', alias:'隆美尔的镰鼬', baseHp:4, isForm:true}
