@@ -221,3 +221,50 @@ test('生命归还对所有使用者显示相同牌名，额外封锁效果仍�
     assert.equal(result.text.includes('锁定技失效'),user===p);
   }
 });
+
+test('日奈的羽槛标出转化，黒槛只在横置后指向实际目标，黑枪区分普通杀与火杀',()=>{
+  const [g,p,q]=table('日奈');
+  for (const linked of [false,true]) {
+    p.hand=[{...card('驳令'),suit:'♣'}];
+    q.linked=linked;
+    const steps=events(g.play(p,p.hand[0],[q]),()=>null);
+    assert.equal(steps[0].cue.cage,'连营');
+    const draws=steps.filter(e=>e.cue?.skill==='黒槛');
+    assert.deepEqual(draws.map(e=>[e.focus.id,e.cue.linkedSeat]),linked?[]:[[p.id,q.id]]);
+  }
+  for (const slash of ['攻','炎攻']) {
+    const [hit]=events(g.damage(q,p,1,slash==='攻'?'普通':'火',{slash}));
+    assert.equal(hit.cue.gunner,slash==='攻'?p.id:undefined);
+  }
+});
+
+test('灵魂之王首次濒死黄泉只播一次，出窍标记和魄各自结算',()=>{
+  const [g,p,q]=table('布鲁克【灵魂之王】');
+  p.hp=0;
+  assert.equal(events(g.dying(p,q)).filter(e=>e.cue?.skill==='黄泉').length,1);
+  assert.deepEqual(events(g.cardTraits(p,card(),true,true)).map(e=>e.cue.delta),[1]);
+  const red=events(g.cardTraits(p,{...card(),suit:'♥'},true,true));
+  assert.deepEqual(red.map(e=>[e.cue.skill,e.cue.delta]),[['魂汲',undefined],['出窍',-1]]);
+});
+
+test('魂汲判红或取消不播消耗，判黑区分回复和体力流失',()=>{
+  for (const branch of ['红','取消','回复','流失']) {
+    const [g,p,q]=table('布鲁克【灵魂之王】');
+    p.hp--;p.soulMarks=1;
+    g.pile.push({...card(),suit:branch==='红'?'♥':'♣'});
+    const ev=events(g.damage(q,p),r=>r.options.length===1 ? first(r) :
+      branch==='取消' ? null : r.options[Number(branch==='流失')]);
+    const cost=ev.filter(e=>e.cue?.skill==='魂汲');
+    assert.deepEqual(cost.map(e=>e.cue.drain),branch==='回复'?[null]:branch==='流失'?[q.id]:[]);
+  }
+});
+
+test('门门防御判黑只标记一次关门，判红放弃弃牌时不关门',()=>{
+  for(const red of [true,false]) {
+    const [g,p,q]=table('布鲁诺');
+    g.active=q; g.round=2; p.hand=[card()];
+    g.pile.push({...card(),suit:red?'♥':'♠'});
+    const ev=events(g.avoidCard(p,q,'攻'),r=>r.options.includes('发动')?'发动':null);
+    assert.deepEqual(ev.filter(e=>e.cue?.skill==='门门').map(e=>e.cue.kind),red?[]:['status']);
+  }
+});

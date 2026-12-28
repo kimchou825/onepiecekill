@@ -3117,7 +3117,7 @@ const ZhuLu = (() => {
       }
       if (fromHand && p.skills.includes('魂汲') && ['♥','♦'].includes(this.suit(p,card))) {
         p.soulMarks++;
-        yield this.event(p.name+' 因【魂汲】获得一枚“魄”',p,null,{kind:'status',label:'魄 +1'});
+        yield this.event(p.name+' 因【魂汲】获得一枚“魄”',p,null,{kind:'status',label:'魄 +1',skill:'魂汲'});
       }
       if (!p.skills.includes('出窍')) return;
       const suit=this.suit(p,card);
@@ -3125,7 +3125,7 @@ const ZhuLu = (() => {
       if (delta) {
         p.astral+=delta;
         const label='出窍 '+(delta>0?'+1':'−1');
-        yield this.event(p.name+' 的“出窍”标记变为 '+p.astral,p,null,{kind:'status',label});
+        yield this.event(p.name+' 的“出窍”标记变为 '+p.astral,p,null,{kind:'status',label,skill:'出窍',delta});
       }
     }
     *reply(p, need, reason, other, context = {}) {
@@ -3212,6 +3212,7 @@ const ZhuLu = (() => {
           const cue = context.forced ? attackCue(p,context.targets || [other],played,context)
             : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
           if (bartend && this.wineSkill(p)==='酒保') cue.skill='酒保';
+          if (cage==='攻') cue.cage=need;
           const label = need==='攻' && played==='炎攻' && choice.name!=='炎攻' ? cardName(choice.name)+'（火拳，视为火杀）' :
             goldWine ? cardName(choice.name)+'（存金，视为酒）' :
             bartend ? cardName(choice.name)+'（'+this.wineSkill(p)+'，视为酒）' :
@@ -3767,7 +3768,7 @@ const ZhuLu = (() => {
       if (p.alive && p.hp<=0 && !this.winner && p.skills.includes('黄泉') && !p.used.has('黄泉')) {
         // Reserve the limited skill before drawing, since the gain can trigger another attack.
         p.used.add('黄泉');
-        yield* this.heal(p,p,p.name+' 发动【黄泉】，回复 1 点体力');
+        yield* this.heal(p,p,p.name+' 发动【黄泉】，回复 1 点体力',null,{kind:'recover',skill:'黄泉'});
         p.max++;
         yield this.event(p.name+' 因【黄泉】增加 1 点体力上限',p,null,{kind:'status',label:'上限 +1'});
         if (p.hand.length<3) yield* this.drawCards(p,3-p.hand.length,'黄泉');
@@ -4464,7 +4465,7 @@ const ZhuLu = (() => {
             const pick=yield* this.choose(source,'魂汲','判定为黑色，可消耗一枚“魄”选择一项。回复体力或取消时，原伤害仍正常结算。',skillOptions.魂汲,preferLoss ? loss : recover,true);
             if (pick) {
               source.soulMarks--;
-              yield this.event(source.name+' 发动【魂汲】，消耗一枚“魄”',source,null,{kind:'status',label:'魄 −1'});
+              yield this.event(source.name+' 发动【魂汲】，消耗一枚“魄”',source,null,{kind:'status',label:'魄 −1',skill:'魂汲',drain:pick===loss ? p.id : null});
               if (pick===loss) {
                 commitSourceBonus();
                 yield* this.loseHp(p,n,'魂汲');
@@ -4610,6 +4611,7 @@ const ZhuLu = (() => {
       const shattered = n>0 && p.mirror;
       if (shattered) p.mirror = false;
       const cue=absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed};
+      if (element==='属性' && blackGun(source,options.slash) && !options.spreading && !this.quietFor()) cue.gunner=source.id;
       if (growth && n>absorbed) cue.growth=growth;
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
       if (p.hp <= 0) yield* this.dying(p,source);
@@ -5344,7 +5346,7 @@ const ZhuLu = (() => {
           yield this.event(`${t.name} ${t.linked ? '进入' : '解除'}连环状态`,t,null,{kind:'status',label:t.linked ? '连环' : '解除'});
           if (t.linked) {
             for (const owner of this.living) {
-              if (owner.alive && !this.winner && owner.skills.includes('黒槛')) yield* this.drawCards(owner,1,'黒槛');
+              if (owner.alive && !this.winner && owner.skills.includes('黒槛')) yield* this.drawCards(owner,1,'黒槛',{skill:'黒槛',linkedSeat:t.id});
             }
           }
         } else if (name === '休整') {
@@ -5564,6 +5566,7 @@ const ZhuLu = (() => {
       if (def.replyWith && p.skills.includes('仁义')) recipients=yield* this.benevolence(p,name,recipients);
       const cue=def.attack ? attackCue(p,targets,name) : useCue(p,recipients);
       if (moon && def.attack) cue.moon=true;
+      if (cage && card.name!==name) cue.cage=name;
       if (bartend && this.wineSkill(p)==='酒保') cue.skill='酒保';
       yield this.event((moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || virtualCopy(card) ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,cue);
       if (name==='生命归还') {

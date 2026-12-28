@@ -1527,6 +1527,19 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   padding:2px 6px; border-radius:999px; font:700 13px/1.3 var(--serif);
   letter-spacing:.03em; z-index:4;
 }
+.baron-tag.iron,.baron-tag.soul {
+  background:linear-gradient(#40243c,#180f26); border:1px solid #ffa9c9;
+  color:#fff2dc; box-shadow:0 2px 7px #140919ad;
+}
+.baron-tag.soul { background:linear-gradient(#12414e,#071829); border-color:#78ffe1; color:#defff8; }
+.iron-cage .iron-rib { transform-origin:0 165px; }
+.iron-cage .clasp,.soul-king .wisp { transform-origin:100px 100px; }
+.soul-king .wisp { filter:drop-shadow(0 0 7px currentColor); }
+.black-lance {
+  position:absolute; translate:-100% -50%; transform-origin:100% 50%;
+  filter:drop-shadow(0 0 3px #ed548c);
+}
+.black-lance svg { display:block; width:100%; height:auto; stroke:none; }
 .baron-tag.gain {
   color:#fff0f6; background:linear-gradient(135deg,#6e123a,#33081c);
   border:1px solid #ff9ec4; box-shadow:0 3px 10px #1f0410cc,0 0 10px #e6397588;

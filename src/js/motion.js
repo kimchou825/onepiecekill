@@ -1675,6 +1675,105 @@ const TableMotion = (() => {
     }
   }
 
+  // 羽槛只表现用牌时的转化，真正横置后才在目标处落锁。
+  function ironCage(id,conversion) {
+    const el=seatProp(id,'iron-cage',1.25);
+    const ribs=Array.from({length:7},(_,i)=>`<g transform="translate(${100+(i-3)*(conversion ? 6 : 26)} 0)">
+      <g class="iron-rib">
+        ${conversion ? `<path d="M0 6Q-30 55 -14 81L-3 91L-14 88Q-20 122 0 151Q18 126 14 103L5 105L15 95Q23 51 0 6Z" fill="url(#gunmetal)" stroke="#ff9abc" stroke-width="2"/>
+        <path d="M0 28L0 170M0 89L10 66M0 117L-10 101" stroke="#ffd4ac" stroke-width="2"/>` : `
+        <path d="M0 7L10 37L5 34V163L0 185L-5 163V34L-10 37Z" fill="url(#gunmetal)" stroke="#ffadca" stroke-width="1.6"/>
+        <path d="M-3 40H4M-4 46H4M-3 154H3" stroke="#ffcf8f" stroke-width="4"/>`}
+      </g></g>`).join('');
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      <defs><linearGradient id="gunmetal"><stop stop-color="#080e20"/><stop offset=".35" stop-color="#735073"/>
+      <stop offset=".52" stop-color="#222435"/><stop offset="1" stop-color="#030a16"/></linearGradient></defs>
+      ${ribs}
+      ${conversion ? '' : `<g class="clasp">
+        <path d="M10 78L192 121M8 121L190 78" stroke="#1f1024" stroke-width="16"/>
+        <path d="M10 78L192 121M8 121L190 78" stroke="#ffc2d4" stroke-width="8" stroke-dasharray="13 4"/>
+        <path d="M80 96V79A20 20 0 0 1 120 79V96" stroke="#ffdf9c" stroke-width="9" fill="none"/>
+        <path d="M67 90H133V125L100 147L67 125Z" fill="#8a204d" stroke="#ffdeab" stroke-width="5"/>
+        <path fill="#ffe9b5" d="M96 114A9 9 0 1 1 104 114L108 128H92Z"/>
+      </g>`}</svg>`;
+    for (const [i,rib] of el.querySelectorAll('.iron-rib').entries()) {
+      const start=conversion ? 'translateY(65px) scale(.3)' : 'translateY(-125px)';
+      const open=conversion ? `translateY(${Math.abs(i-3)*12}px) rotate(${(i-3)*9}deg)` : 'none';
+      animate(rib,[{transform:start,opacity:0},{transform:open,opacity:1,offset:.4},
+        {transform:open,opacity:1,offset:.72},{transform:'translateY(45px)',opacity:0}],610,Math.abs(i-3)*24);
+    }
+    if (!conversion) animate(el.querySelector('.clasp'),[{opacity:0,transform:'scale(1.65)'},{opacity:1,transform:'scale(.88)',offset:.3},
+      {transform:'none',opacity:1,offset:.72},{opacity:0}],390,178);
+    glints(el,[[74,90,1],[135,125,1.2],[43,45,.9]],260);
+    animate(el,[{opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}],690).onfinish=()=>el.remove();
+    if (conversion) seatTag(id,'iron','羽槛 · '+ZhuLu.cardName(conversion),135,true,600);
+  }
+
+  function blackLances(source,target) {
+    const from=point(seat(source)), to=point(seat(target));
+    const dx=to.x-from.x, dy=to.y-from.y;
+    const length=Math.max(1,Math.hypot(dx,dy));
+    const size=Math.min(length*.92,210);
+    for (let i=-1;i<=1;i++) {
+      const dart=place('black-lance',from);
+      dart.style.width=size+'px';
+      dart.style.rotate=Math.atan2(dy,dx)+'rad';
+      dart.innerHTML=`<svg viewBox="0 0 260 40">
+        <path d="M0 20L182 12L158 1L258 20L158 39L182 28Z" fill="#101123" stroke="#ffaacb" stroke-width="2"/>
+        <path d="M8 20L189 16L175 8L252 20Z" fill="#b079ab"/>
+        <path d="M145 12L137 27M155 12L147 27" stroke="#ffdc9e" stroke-width="5"/>
+      </svg>`;
+      const fly=(x,y,s)=>`translate(${x}px,${y*i}px) scaleX(${s})`;
+      animate(dart,[{transform:fly(0,7,.1),opacity:0},{transform:fly(length*.55,22,.75),opacity:1,offset:.32},
+        {transform:fly(length,9,1),opacity:1,offset:.54},{transform:fly(length,9,.1),opacity:0}],410,Math.abs(i)*64);
+    }
+    pulse(target,'#ff80b8',190);
+    seatTag(target,'iron','黑枪',170,true,590);
+  }
+
+  // 黄泉以王冠和冥火升起，出窍用同一缕魂的升降表示距离变化。
+  function soulKing(id,cue) {
+    const revive=cue.skill==='黄泉';
+    const astral=cue.skill==='出窍' || cue.label==='出窍';
+    const gain=cue.label==='魄 +1';
+    const drain=cue.drain!=null;
+    const color=gain?'#ff496c':drain?'#b074ff':astral?'#53d9ff':'#29efae';
+    const el=seatProp(id,'soul-king',revive ? 1.48 : astral ? 1.17 : 1);
+    el.style.color=color;
+    const wing=`<path d="M85 115Q46 115 3 61Q4 95 39 111L15 103Q19 130 61 133L32 137Q58 158 86 133Z"
+      fill="#c5fff2" stroke="currentColor" stroke-width="3"/>`;
+    el.innerHTML=`<svg viewBox="0 0 200 200">
+      <g class="wisp">
+        ${revive ? wing+'<g transform="translate(200 0) scale(-1 1)">'+wing+'</g>' : ''}
+        <path d="M98 181C7 161 73 91 45 65Q78 69 73 100C115 67 67 46 124 9C106 65 165 67 141 116Q163 111 166 81C185 133 149 179 98 181Z"
+          fill="currentColor" opacity=".83" stroke="#e6fff5" stroke-width="3"/>
+        <path d="M104 170Q43 150 89 96Q90 111 104 114Q124 90 114 66Q171 137 104 170" fill="#ebffde"/>
+        ${astral || revive ? `<g fill="#f6ffe4" stroke="#062b39" stroke-width="4">
+          <path d="M77 128C22 93 75 50 100 59C149 50 170 106 123 128L120 145H80Z"/>
+          <path d="M92 130V145M107 130V145"/><g fill="#092232">
+          <ellipse cx="80" cy="103" rx="12" ry="15"/><ellipse cx="120" cy="103" rx="12" ry="15"/>
+          <path d="M100 114L96 122H104Z"/></g></g>` :
+          '<path d="M102 149C94 140 56 111 85 102Q96 99 102 111Q113 91 129 107Q139 121 102 149Z" fill="currentColor"/>'}
+        ${revive ? `<g class="soul-crown" stroke="#fff5bf" stroke-width="4" fill="#ed9b23">
+          <path d="M64 71L51 24L79 45L100 8L120 45L149 24L136 71Z"/>
+          <path d="M62 61H138"/><path d="M100 34L110 48L100 62L90 48Z" fill="#dc2853"/></g>` : ''}
+      </g></svg>`;
+    const inward=cue.delta<0 || (!revive && !astral && !gain);
+    const start=inward ? -24 : 24;
+    animate(el.querySelector('.wisp'),[{transform:`translateY(${start}px) scale(.34) rotate(-17deg)`,opacity:0},
+      {transform:'scale(1.06) rotate(5deg)',opacity:1,offset:.36},{transform:'none',opacity:1,offset:.67},
+      {transform:`translateY(${-start}px) scale(${inward ? .18 : .86})`,opacity:0}],720);
+    if (revive) animate(el.querySelector('.soul-crown'),[{transform:'translateY(-55px)',opacity:0},
+      {transform:'translateY(6px)',opacity:1,offset:.67},{transform:'none'}],280,95);
+    glints(el,[[42,114,1],[139,45,1.2],[125,144,.85]],185);
+    animate(el,[{opacity:1,offset:.92},{opacity:0}],735).onfinish=()=>el.remove();
+    if (drain) radiate(point(seat(id)),cue.drain,color,230);
+    pulse(id,color,210);
+    const text=revive ? '黄泉 +1' : astral ? cue.label : gain ? '魄 +1' : drain ? '魂汲 · 流失' : '魂汲 · 回复';
+    seatTag(id,'soul',text,105,true,650);
+  }
+
+
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
@@ -1685,6 +1784,23 @@ const TableMotion = (() => {
       draw(focus.id,cue.count);
       if (cue.skill==='光合' || cue.bud) sprout(focus.id,105);
       if (cue.skill==='执念') obsessionPetals(focus.id);
+    }
+    if (!reduced.matches) {
+      if (cue.cage) ironCage(cue.source ?? focus.id,cue.cage);
+      if (cue.skill==='黒槛') {
+        ironCage(cue.linkedSeat);
+        seatTag(focus.id,'iron','黒槛 +1',130,true,610);
+      }
+      if (cue.gunner!=null) blackLances(cue.gunner,focus.id);
+      if (cue.skill==='黄泉' || (cue.kind==='status' && (cue.skill==='魂汲' || cue.skill==='出窍' || cue.label==='出窍'))) {
+        soulKing(focus.id,cue);
+        return;
+      }
+      // 判黑直接防御与判红弃牌防御都只关门，后者还要保留弃牌移动。
+      if (cue.skill==='门门') {
+        shutDoor(cue.from ?? focus.id);
+        if (cue.kind==='status') return;
+      }
     }
     const cut=cue.kind==='status' && !reduced.matches &&
       (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label,cue.ownerName || focus.name));
@@ -1710,7 +1826,6 @@ const TableMotion = (() => {
       cutIn(focus,cut,portraitSrc);
     } else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;
-    if (cue.skill==='门门') shutDoor(cue.from ?? focus.id);
     if (cue.kind==='use' && cue.skill==='酒保') serveWine(cue.source,card?.suit);
     if (cue.kind==='use' && cue.skill==='蔓生') {
       const start=point(seat(cue.source));
