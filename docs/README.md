@@ -4,6 +4,7 @@
 
 ## 版本与下载
 
+- **v3.0**　[偎取与男爵](releases/v3.0.md#新角色) · [角色调整](releases/v3.0.md#角色调整) · [规则与人机](releases/v3.0.md#规则与人机) · [图鉴与预告](releases/v3.0.md#图鉴与预告) · [离线下载](releases/v3.0.md#离线游玩)
 - **v2.6**　[荒牧和宾兹](releases/v2.6.md#永恒青绿新增两名角色) · [角色调整](releases/v2.6.md#角色调整) · [图鉴与梯度榜](releases/v2.6.md#图鉴与梯度榜) · [规则与人机](releases/v2.6.md#规则与人机) · [Bug 修复](releases/v2.6.md#bug-修复) · [立绘与对局动效](releases/v2.6.md#立绘与对局动效) · [名称与预告](releases/v2.6.md#名称与预告) · [离线下载](releases/v2.6.md#离线游玩)
 - **v2.5**　[贝波、犬岚和猫蝮蛇](releases/v2.5.md#生命游行新增三名角色) · [角色调整](releases/v2.5.md#角色调整) · [图鉴与梯度榜](releases/v2.5.md#图鉴与梯度榜) · [用间牌调整](releases/v2.5.md#用间牌调整) · [规则与人机](releases/v2.5.md#规则与人机) · [Bug 修复](releases/v2.5.md#bug-修复) · [角色预告](releases/v2.5.md#角色预告) · [离线下载](releases/v2.5.md#离线游玩)
 - **v2.4**　[两名月狮角色](releases/v2.4.md#生命游行新增两名角色) · [角色调整](releases/v2.4.md#角色调整) · [图鉴与梯度榜](releases/v2.4.md#图鉴与梯度榜) · [规则与人机](releases/v2.4.md#规则与人机) · [角色预告](releases/v2.4.md#角色预告) · [离线下载](releases/v2.4.md#离线游玩)

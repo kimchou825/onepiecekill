@@ -1,31 +1,27 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v2.6 更新公告](docs/releases/v2.6.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v3.0 更新公告](docs/releases/v3.0.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版收录 **12 个扩展包、52 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。v3.0 网页版和离线版均收录 **12 个扩展包、52 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
-网页版已开放[偎取](docs/generals/phantom.md#kumadori)和[巴伦大男爵&莉莉康乃馨](docs/generals/evergreen.md#baron-and-lily)。偎取在场时，发完起手牌后额外洗入 6 张[【生命归还】](docs/play.md#生命归还)。v2.6 离线版仍为 50 名可选角色和 16 名预告角色。
+[![一号位船长巴伦大男爵&莉莉康乃馨发动契约后手持 11 张牌，选中雷【杀】，蓝色虚线指向二号位偎取](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
-[![八人身份场，船长荒牧用火【杀】选中五号位宾兹，手中的雷【杀】和【桃】带有“芽”标记](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
-
-网页版布鲁诺现为 3 体力，【门门】在出牌阶段开始时判定，防御每轮限一次。[最新梯度榜](docs/tier-report.md)已收录全部 52 名角色，含首次参评的偎取和巴伦大男爵&莉莉康乃馨。
-
-## v2.6 新内容
-
-[永恒青绿](docs/generals/evergreen.md)开放两名角色。两人都属于军势力，基础体力 3 点，能力为“特”。
+## v3.0 新内容
 
 | 新角色 | 怎么玩 |
 | --- | --- |
-| [荒牧](docs/generals/evergreen.md#aramaki) | 摸牌阶段摸到的牌带有“芽”，不计入手牌上限。对手拆掉这些牌时，可通过【再生】收回。每次洗牌完成后，所有牌失去“芽”。濒死时可用【森森】回满体力，随后失去其他技能。 |
-| [宾兹](docs/generals/evergreen.md#binz) | 免疫传导和雷电伤害，受到火焰伤害时多受 1 点。出牌阶段开始时可发动【蔓生】。场上有 8 人、3 个势力时，可指定 2 名其他角色，亮出 8 张牌，由这两人按座次各选一张。 |
+| [偎取](docs/generals/phantom.md#kumadori) · 幻 | 开局发牌后洗入 6 张[【生命归还】](docs/play.md#生命归还)。谁用这张锦囊，偎取都摸一张牌。回合外受伤还能让伤害来源摸牌并翻面。 |
+| [巴伦大男爵&莉莉康乃馨](docs/generals/evergreen.md#baron-and-lily) · 永恒青绿 | 用【重现】随机获得场上没有的技能，击杀其他角色后用【吞食】继承技能。上一轮未发动【吞食】，下一轮开始时会随机失去一个后天获得的技能。 |
 
-- **角色调整**　诺兰度分牌后获得护甲，黑炭大蛇新增【假死】，布鲁诺可将黑色手牌当【酒】。普通路飞的普通【杀】不计入手牌上限。五名月狮角色集齐三枚“疲”时，除失去 1 点体力外，还会失去 1 点体力上限。
-- **图鉴与对局**　新增性别、体力和形态筛选。可翻看乔巴和月狮角色的不同形态，对局中也会随变身切换立绘。新扩展包[电波讯号](docs/generals/radio-signals.md)预告摩根斯、斯潘达姆和山治【阿拉巴斯坦】。
-- **[v2.6 梯度榜](https://github.com/kimchou825/onepiecekill/blob/v2.6/docs/tier-report.md)**　按 80,000 局人机对战更新 50 名角色的综合和四身份梯度，荒牧、宾兹首次上榜。可与 [v2.5 的 48 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.5/docs/tier-report.md)对照。
+两名新角色同桌时，男爵要格外小心。击杀偎取会先触发【筹款】，男爵失去全部技能，自然也无法再发动【吞食】。
 
-[查看 v2.6 完整公告](docs/releases/v2.6.md) · [下载 v2.6 离线包](https://github.com/kimchou825/onepiecekill/archive/e4540dbae6bc385707250dab6eb123cf64558793.zip) · [查看 v2.5 历史公告](docs/releases/v2.5.md)
+- **角色调整**　路飞可自动收下每名对手每回合首次对他使用的实体【杀】。布鲁克【灵魂之王】满体力开局，日奈的【黒槛】改为按横置人数摸牌，布鲁诺的【门门】防御每轮限一次。
+- **动态立绘**　在图鉴中查看[噩梦路飞和月光·莫利亚](docs/generals/nightmare.md)，在莫利亚详情页左右滑动查看僵尸。卡面循环播放，点放大查看高清静态原画。
+- **[梯度榜](docs/tier-report.md)**　按 80,000 局人机对战更新 52 名角色的综合和四身份梯度。可与 [v2.6 的 50 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.6/docs/tier-report.md)对照。
+
+[查看 v3.0 完整公告](docs/releases/v3.0.md) · [下载 v3.0 离线包](https://github.com/kimchou825/onepiecekill/archive/af72177fb9ee28f9150c071d428f425d59410c76.zip) · [查看 v2.6 历史公告](docs/releases/v2.6.md)
 
 ## 第一局怎么玩
 
@@ -37,7 +33,7 @@
 船长先行动，之后按逆时针顺序轮流行动。
 
 1. **看牌。** 电脑悬停、手机长按明牌可查看牌效。点角色牌可查看技能、装备和状态。
-2. **出牌。** 点手牌，按提示选择高亮目标，再点「出牌」。上图中，荒牧已选中火【杀】，红色虚线指向目标宾兹。再点一次宾兹即可取消选择，随后可以改选其他亮起的角色。
+2. **出牌。** 点手牌，按提示选择高亮目标，再点「出牌」。上图中，男爵已选中雷【杀】，蓝色虚线指向偎取。再点一次偎取即可取消选择，随后可以改选其他亮起的角色。
 3. **结束回合。** 手动操作时，即使无牌可出也要点「结束回合」，再按提示弃牌。托管时电脑会自动弃牌并结束回合。
 4. **响应其他玩家。** 需要响应时，选亮起的牌点「打出」，或点「放弃」。点对手的「？」可标记你猜测的身份，只有自己能看到。
 
@@ -52,7 +48,7 @@
 | 反贼 | 4 | 击败船长，防止内奸成为唯一幸存者。 |
 | 内奸 | 1 | 淘汰其他角色，最后与船长单挑并取胜。 |
 
-角色的势力与身份相互独立。上图中，荒牧和宾兹左上角的「军」表示他们同属军势力。荒牧左下角的「船」表示他是本局船长，宾兹的「？」表示身份尚未公开。只有船长可以发动领袖技和船长技。每个限定技通常每局只能发动一次。偎取的【筹款】可以恢复一个已用限定技的一次使用机会。
+角色的势力与身份相互独立。上图中，男爵左上角的「贼」代表势力，左下角的「船」表示他是本局船长。偎取的「？」表示身份尚未公开。只有船长可以发动领袖技和船长技。每个限定技通常每局只能发动一次。偎取的【筹款】可以恢复一个已用限定技的一次使用机会。
 
 ## 角色与扩展包
 
@@ -68,6 +64,7 @@
 
 | 正式版公告 | 离线包 | 打开文件 | 可选角色 |
 | --- | --- | --- | ---: |
+| [v3.0](https://github.com/kimchou825/onepiecekill/releases/tag/v3.0) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/af72177fb9ee28f9150c071d428f425d59410c76.zip) | `onepiecekill-v3.0.html` | 52 |
 | [v2.6](https://github.com/kimchou825/onepiecekill/releases/tag/v2.6) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/e4540dbae6bc385707250dab6eb123cf64558793.zip) | `onepiecekill-v2.6.html` | 50 |
 | [v2.5](https://github.com/kimchou825/onepiecekill/releases/tag/v2.5) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/11cca3432991c8a3302ed796913592b795989193.zip) | `onepiecekill-v2.5.html` | 48 |
 | [v2.4](https://github.com/kimchou825/onepiecekill/releases/tag/v2.4) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/e06541299026a92b4dd808c14aec4acf439e789f.zip) | `onepiecekill-v2.4.html` | 45 |
