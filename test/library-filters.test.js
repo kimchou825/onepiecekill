@@ -66,6 +66,18 @@ test('性别、体力和形态可与原筛选项组合，须同时满足全部�
   assert.deepEqual(names({gender:'无性别',hp:'unknown'}),[]);
 });
 
+test('偎取的衍生牌对应牌库中的六张生命归还，不作为独立角色或形态',()=>{
+  const {derivedCards,formsFor}=require('../src/js/hero-profiles');
+  const {cards,allCards}=require('../src/js/game');
+  const {name,source}=derivedCards.偎取;
+  assert.equal(name,'生命归还');
+  assert.ok(generals.find(h=>h.name==='偎取').skills.includes(source));
+  assert.equal(allCards.filter(c=>c.name===name).length,6);
+  assert.ok(cards[name].text && cards[name].modifiedText);
+  assert.ok(!formsFor('偎取').includes(name));
+  assert.ok(!names().includes(name));
+});
+
 test('组合筛选保留多能力、标签和霸气原有匹配规则',()=>{
   const baron='巴伦大男爵&莉莉康乃馨';
   assert.ok(generals.some(h=>h.name===baron));

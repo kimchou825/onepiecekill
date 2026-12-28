@@ -84,6 +84,11 @@ const HeroProfiles = (() => {
     ]
   };
 
+  // 衍生牌只在详情中叠放，不计入角色形态。
+  const derivedCards = {
+    '偎取': {name:'生命归还',source:'归还'}
+  };
+
   // 键的顺序即图鉴翻牌顺序。null 沿用角色原图，不重复内嵌离线资源。
   const portraitForms = {
     '安普里奥·伊万科夫': {
@@ -182,7 +187,7 @@ const HeroProfiles = (() => {
   }
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,derivedHeroes,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
+  return {haki,previewPacks,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
     formsFor,initialHpFor,matchesLibraryProfile};
 })();
 

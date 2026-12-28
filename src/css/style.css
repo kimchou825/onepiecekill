@@ -1749,7 +1749,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   font:600 16px/1.2 var(--serif); color:var(--deep);
 }
 .hero-title i { padding:5px; font-size:16px; }
-#content .hero-title b {
+#content .hero-name b {
   display:block; word-break:keep-all;
   font:700 clamp(17px,4.7vw,22px)/1.25 sans-serif; color:var(--deep);
   overflow-wrap:anywhere; text-wrap:balance;
@@ -2728,7 +2728,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .hero-stack:not(.swiping) .stack-card[data-front=false] .stack-text { opacity:0; }
 .form-card:not(.preview-detail) { height:min(712px,100dvh - 56px); }
 .form-card .hero-title { gap:5%; align-items:center; }
-#content .form-card .hero-title b { font-size:clamp(16px,4.2vw,22px); }
+#content .form-card .hero-name b { font-size:clamp(16px,4.2vw,22px); }
 .form-card .hero-heading { padding-top:14px; }
 .form-card .hero-meta .hero-life { margin-left:0; }
 .form-card [data-close-stack] {
@@ -2747,6 +2747,23 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .form-position { font-size:13px; color:var(--umber); margin-top:5px; flex-wrap:wrap; }
 .form-position span { color:var(--faded); font:600 13px Georgia,serif; }
 .form-card .hero-launch button { width:min(100%,200px); }
+.derived-card .sample { flex:none; width:min(39%,25dvh,154px); }
+.derived-card .prints { margin:16px 0; justify-content:space-between; }
+.derived-card .print { flex:1; text-align:center; padding:3px 1px; }
+@media (max-width:360px) {
+  .derived-card .sample { width:32%; }
+  .derived-card .print { font-size:12px; }
+}
+@media (max-width:695px), (max-height:560px) {
+  .stack-card[data-front=false] { transform:translate(32px,-2%) rotate(2.5deg); }
+}
+@media (max-width:695px) and (orientation:portrait) {
+  /* 为后牌倾斜的上角和底部翻页按钮留白，正文仍按原字号滚动。 */
+  #panel:has(.hero-stack) { left:-32px; width:min(440px,100vw - 84px); }
+  .form-card:not(.preview-detail) { height:min(74dvh,640px); }
+  .stack-card .zoom-art,.stack-card .portrait-slot { width:min(32%,130px); }
+  .stack-card .traits { margin-block:9px; }
+}
 @media (max-width:450px), (max-height:560px) {
   .form-card .hero-title { gap:10px; }
   .form-card .hero-heading { padding-top:18px; }

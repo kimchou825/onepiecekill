@@ -2,7 +2,7 @@
 
 (() => {
   const { Game, bot, virtualCopy, replyIsUse, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, allCards, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
-  const {haki,previewPacks,derivedHeroes,portraitFor,sulongBase,formsFor,initialHpFor,matchesLibraryProfile} = HeroProfiles;
+  const {haki,previewPacks,derivedHeroes,derivedCards,portraitFor,sulongBase,formsFor,initialHpFor,matchesLibraryProfile} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   function portraitSrc(hero,full=false) {
@@ -1747,6 +1747,11 @@
       ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${virtualCopy(c) || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}${game.hasBud(c) ? ' · 芽' : ''}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
+  function cardPrints(prints) {
+    return `<div class="prints">${prints.map(c =>
+      `<span class="print${red(c) ? ' red' : ''}" data-inspect="${c.id}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('')}</div>`;
+  }
+
   function catalog(pack = '',backToRules) {
     // 首页可查所有印刷牌，桌上只列出本局实际加入的牌包。
     const catalogCards = gameBoard.hidden ? allCards : game.deck;
@@ -1758,13 +1763,11 @@
       const prints = subset.filter(c => c.name === name);
       if (!prints.length) return '';
       const first = prints[0];
-      const tags = prints.map(c =>
-        `<span class="print${red(c) ? ' red' : ''}" data-inspect="${c.id}">${c.suit}${c.rank}${c.gift ? '<i>赠</i>' : ''}</span>`).join('');
       return `<article class="entry">
         <div class="sample" aria-hidden="true">${face(first,'',false)}</div>
         <div><b class="entry-name">${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
         <p class="entry-effect">${cardEffect(name)}${cards[name].modifiedText ? '<br><b>拥有【归还】时</b>　'+cards[name].modifiedText : ''}</p>
-        <div class="prints">${tags}</div></div></article>`;
+        ${cardPrints(prints)}</div></article>`;
     }).join('');
     const title = gameBoard.hidden ? '牌库 · 基础 '+deck.length+' 张 · 专属 '+(allCards.length-deck.length)+' 张'
       : '本局牌库 · 共 '+catalogCards.length+' 张';
@@ -2823,7 +2826,7 @@
         <span class="stack-edge" aria-hidden="true">${label}</span>
       </article>`;
     modal(title,`
-      <section class="hero-stack" tabindex="0" aria-live="polite" aria-label="左右滑动或按方向键切换角色牌，点击空白处或按 Esc 关闭">
+      <section class="hero-stack" tabindex="0" aria-live="polite" aria-label="左右滑动或按方向键切换卡片，点击空白处或按 Esc 关闭">
         ${entries.map(card).join('')}
       </section>`);
     const stack=panel.querySelector('.hero-stack');
@@ -2924,16 +2927,42 @@
     stack.focus({preventScroll:true});
   }
 
+  function stackNav(label,source,i,total,unit) {
+    return `<div class="form-nav">
+      <button data-turn="1" aria-label="上一${unit}">${icon('chevron')}</button>
+      <strong>${label}</strong>
+      <button data-turn="-1" aria-label="下一${unit}">${icon('chevron')}</button>
+    </div><div class="form-position">${source}<span>${i+1} / ${total}</span></div>`;
+  }
+
+  function stackDetail(label,style,body) {
+    return {label,style:'form-card '+style,body:
+      `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+body};
+  }
+
   function formCard(h,copy,i,total,source) {
-    const {form}=h;
-    const formNav=source ? `<div class="form-nav">
-      <button data-turn="1" aria-label="上一形态">${icon('chevron')}</button>
-      <strong>${form}</strong>
-      <button data-turn="-1" aria-label="下一形态">${icon('chevron')}</button>
-    </div><div class="form-position">${source}<span>${i+1} / ${total}</span></div>` : '';
-    return {label:form,style:'form-card '+(h.preview ? 'preview-detail ' : '')+faction[h.faction],body:
-      `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+
-      heroHeader(h,true,{formNav})+copy};
+    const formNav=source ? stackNav(h.form,source,i,total,'形态') : '';
+    return stackDetail(h.form,(h.preview ? 'preview-detail ' : '')+faction[h.faction],
+      heroHeader(h,true,{formNav})+copy);
+  }
+
+  function showDerivedCard(h,{name,source},footer) {
+    const prints=allCards.filter(c=>c.name===name);
+    const formNav=stackNav('角色牌',h.skills.length+' 个技能',0,2,'张牌');
+    const owner=stackDetail(h.name,faction[h.faction],heroHeader(h,true,{formNav})+skillSheet(h)+footer);
+    const derived=stackDetail(name,'derived-card '+faction[h.faction],`
+      <header class="hero-title">
+        <div class="sample" aria-hidden="true">${face(prints[0],'',false)}</div>
+        <div class="hero-heading">
+          <div class="hero-name"><b>${cardName(name)}</b></div>
+          <div class="hero-meta">${cards[name].kind} × ${prints.length}</div>
+          ${stackNav('衍生牌','源自【'+source+'】',1,2,'张牌')}
+        </div>
+      </header>
+      ${cardPrints(prints)}
+      <section class="skill-copy"><b>普通版</b><p>${skillInline(cardEffect(name))}</p></section>
+      <section class="skill-copy"><b>修改版</b><small>拥有【${source}】时</small><p>${skillInline(cardEffect(name,'改'))}</p></section>`);
+    showCardStack(h.name+' · 衍生牌',[owner,derived]);
   }
 
   function browseHeroes(button,list) {
@@ -2992,7 +3021,9 @@
       row('hero-rates','chart','胜率','综合与各身份')+
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`;
     const forms=formsFor(h.name);
-    if (forms.length>1) {
+    if (derivedCards[h.name]) {
+      showDerivedCard(h,derivedCards[h.name],footer);
+    } else if (forms.length>1) {
       const sulong=!!sulongBase[h.name];
       const protection=sulong && h.skills.includes('护主');
       const transformed=sulong && {...h,
