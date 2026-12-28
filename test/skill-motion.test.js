@@ -206,3 +206,18 @@ test('逃亡得牌从实际牌堆飞出，找不到生命归还时没有飞牌',
     }
   }
 });
+
+test('生命归还对所有使用者显示相同牌名，额外封锁效果仍按归还技能结算',()=>{
+  const [g,p,q]=table('偎取');
+  g.run().next();
+  for (const user of [p,q]) {
+    g.active=user;
+    g.phase='出牌';
+    const [life]=g.pile.splice(g.pile.findIndex(c=>c.name==='生命归还'),1);
+    user.hand.push(life);
+    const result=events(g.play(user,life,[]),()=>null).find(e=>e.text.includes('下一张牌无距离限制'));
+    assert.equal(result.focus,user);
+    assert.deepEqual(result.cue,{kind:'status',label:'生命归还'});
+    assert.equal(result.text.includes('锁定技失效'),user===p);
+  }
+});

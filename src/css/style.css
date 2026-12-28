@@ -661,12 +661,6 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 [data-kind="锦囊"] .kind,[data-kind="延时"] .kind { color: #5e5976; }
 .face strong { font: 32cqw/1 var(--brush); position: absolute; bottom: 15%; left: 0; width: 100%; color: #292820; }
 .face.red strong { color: #ae3526; }
-.life-print {
-  position:absolute; right:7%; bottom:38%; transform:rotate(-6deg);
-  padding:1cqw 2cqw; border:1px solid currentColor; border-radius:2px;
-  color:#695538; background:#f7ebd4eb; font:700 12cqw/1.15 var(--serif); white-space:nowrap;
-}
-[data-life-version="改"] .life-print { color:#8c2e24; }
 .ornament { position: absolute; width: 64%; height: 1px; background: linear-gradient(90deg,transparent,#bba270,transparent); bottom: 9%; left: 18%; }
 .ornament::after { content: ''; width: 4cqw; height: 4cqw; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(45deg); background: #b29762; }
 .card.selected { transform: translateY(-9%); z-index: 2; }
@@ -1466,8 +1460,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .life-locks svg,.charity-fan svg,.devour-flower svg { width:100%; height:auto; stroke:none; display:block; overflow:visible; }
 .life-locks path[pathLength] { stroke-dasharray:1; }
-.lock-script { transform-origin:240px 100px; font:49px var(--brush); }
-.life-stamp { transform-origin:346px 98px; font:700 42px var(--serif); }
+.lock-script { transform-origin:240px 100px; font:54px var(--brush); letter-spacing:.05em; }
 .escape-card { aspect-ratio:.71; }
 .escape-card .face { transform:none; box-shadow:0 0 12px #ff89b6,0 3px 8px #290621; }
 .charity-fan { container-type:inline-size; }

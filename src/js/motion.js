@@ -1340,7 +1340,7 @@ const TableMotion = (() => {
     ], 480, 1060).onfinish = () => ring.remove();
   }
 
-  // 两束发丝从两侧卷入，改字落印后随角色收回。
+  // 两束发丝从两侧卷入，随后收向用牌角色。
   function lifeLocks(id) {
     const {middle,space}=tableSpace();
     const target=point(seat(id));
@@ -1365,12 +1365,7 @@ const TableMotion = (() => {
       <g class="lock-script">
         <path fill="#350b25" d="M87 97L161 63L144 74L375 56L355 70L418 77L378 90L400 95L304 132L327 121L86 147L121 130L60 127L109 106Z"/>
         <path fill="#ffdfa2" d="M100 149L320 120L285 128ZM143 72L370 48L310 58Z"/>
-        <text x="117" y="123" fill="#fff4da">生命归还</text>
-      </g>
-      <g class="life-stamp">
-        <rect x="316" y="68" width="60" height="60" rx="6" fill="#bc202c" stroke="#ffe59f" stroke-width="3"/>
-        <rect x="321" y="73" width="50" height="50" rx="3" fill="none" stroke="#ffd69a"/>
-        <text x="325" y="113" fill="#fff6c9">改</text>
+        <text x="240" y="121" text-anchor="middle" fill="#fff4da">生命归还</text>
       </g>
     </svg>`;
     for (const [i,path] of el.querySelectorAll('path[pathLength]').entries()) {
@@ -1380,11 +1375,7 @@ const TableMotion = (() => {
     animate(el.querySelector('.lock-script'),[
       {transform:'scaleX(.1)',opacity:0},{transform:'scaleX(1.04)',opacity:1,offset:.75},{transform:'none'}
     ],195,80);
-    animate(el.querySelector('.life-stamp'),[
-      {opacity:0,transform:'scale(2) rotate(24deg)'},{opacity:1,transform:'scale(.86) rotate(9deg)',offset:.64},
-      {transform:'scale(1) rotate(9deg)'}
-    ],155,225);
-    glints(el,[[86,69,1.5],[365,74,1.8],[314,134,1.2],[380,116,1]],255);
+    glints(el,[[110,81,1.4],[364,65,1.6],[297,133,1.1],[132,140,1]],255);
     animate(el,[{opacity:0},{opacity:1,offset:.14},{transform:'none',opacity:1,offset:.73,easing:'ease-in'},
       {transform:`translate(${target.x-middle.x}px,${target.y-middle.y}px) scale(.12)`,opacity:0}
     ],780).onfinish=()=>el.remove();
@@ -1701,7 +1692,7 @@ const TableMotion = (() => {
       if (!reduced.matches) charityFan(focus.id,cue);
       else if (cue.kind==='status') result(focus,cue);
       if (cue.kind==='recover') result(focus,{kind:'recover'});
-    } else if (cue.kind==='status' && cue.label==='生命归还·改' && !reduced.matches) {
+    } else if (cue.kind==='status' && cue.label==='生命归还' && !reduced.matches) {
       lifeLocks(focus.id);
     } else if (cue.kind==='status' && cue.label==='逃亡得牌' && card && !reduced.matches) {
       escapeCard(focus.id,card,face,cue.fromDiscard);
@@ -1729,7 +1720,6 @@ const TableMotion = (() => {
         pulse(id,'#82f6a5',310+delay);
       });
     }
-    if (cue.kind==='status' && cue.label==='生命归还') pulse(focus.id,'#ff83a8',60);
     if (cue.flip) flipSeat(focus);
     if (cue.kind === 'judge') judgment(card,face);
     if (cue.kind === 'use' && card) use(cue,card,face);
