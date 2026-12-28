@@ -293,6 +293,15 @@ test('哗哗【MMA】的预告图鉴只展示雨之神立绘',()=>{
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
 });
 
+test('噩梦路飞的预告图鉴展示噩梦路飞立绘',()=>{
+  const {previewPacks,portraitForms,portraitFor}=require('../src/js/hero-profiles');
+  const pack=previewPacks.find(p=>p.name==='噩梦降临');
+  const hero=pack.heroes.find(h=>h.name==='噩梦路飞');
+  assert.equal(portraitForms[hero.name],undefined);
+  assert.equal(portraitFor(hero),'assets/generals/nightmare_luffy.jpg');
+  assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
+});
+
 test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选将名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,derivedHeroes}=require('../src/js/hero-profiles');

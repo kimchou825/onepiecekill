@@ -55,7 +55,7 @@ const HeroProfiles = (() => {
       {name:'安普里奥·伊万科夫', portrait:'assets/generals/ivankov.jpg', alias:'人妖王', faction:'革', baseHp:4, gender:'人妖', ability:'特',
         tags:['革命军','卡玛巴卡王国','人类','原天龙人奴隶','能力者']},
       {name:'哗哗【MMA】', portrait:'assets/generals/zaza.jpg', alias:'雨之神', faction:'政', baseHp:3, gender:'女', ability:'特', tags:['MMA']},
-      {name:'噩梦路飞', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
+      {name:'噩梦路飞', portrait:'assets/generals/nightmare_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
       {name:'月光·莫利亚', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
         tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
