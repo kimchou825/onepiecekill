@@ -50,7 +50,7 @@ git diff --check
 
 参照[燃烧生命](generals/burning-life.md)。包首表格列出角色、势力、基础体力和能力，角色名链接到对应锚点。角色用二级标题，技能用三级标题。衍生技在标题的全角括号中注明来源及适用点数。技能正文保留原文。
 
-技能仅在自己的出牌阶段发动，且同一回合内共用一次机会时，统一写「出牌阶段每回合限一次，」。每个出牌阶段都能重新发动一次的技能写「出牌阶段限一次，」。
+技能时机中的「出牌阶段」默认指技能拥有者自己的出牌阶段。每个出牌阶段各可发动一次，统一写「出牌阶段限一次，」，用 `phaseUsed` 记录次数。额外出牌阶段重新计次，持续至回合结束的效果仍保留。涉及其他角色的阶段时写明主体。参见《三国杀规则集》整理版的[阶段定义](https://github.com/kuangshen04/sgsrules/blob/5e0ea3ae2954bba63c48db96081710ca1ab7d33d/docs/book/ch03/6-game-flow-terms.md#L45)和[【酒】的两种用法](https://github.com/kuangshen04/sgsrules/blob/5e0ea3ae2954bba63c48db96081710ca1ab7d33d/docs/book/ch05/3-basic-cards.md#L102-L119)。
 
 问答放在相应技能下，只收录已确认且容易产生歧义的结算问题，不写人机策略。问题和答案各占一行，用空引用行分隔。示例取自[乔巴的【蓝波】](generals/human-human.md#蓝波)。
 

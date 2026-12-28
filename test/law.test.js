@@ -220,7 +220,7 @@ test('屠心按座次结算含 Room 的全部屠，每人一次流失，然后�
   assert.equal(q.slaughterMarks,0);
 });
 
-test('心脏限船长出牌阶段，红桃手牌或装备可支付，额外阶段不重置',()=>{
+test('心脏限船长出牌阶段，红桃手牌或装备可支付，额外阶段重置',()=>{
   for (const role of ['忠','主']) {
     const [g,p,q,r]=table(role);
     q.tags=['心脏海贼团'];
@@ -232,9 +232,10 @@ test('心脏限船长出牌阶段，红桃手牌或装备可支付，额外阶�
     run(g,g.activate(p,'心脏',q),()=>p.gear[0]);
     assert.equal(q.hp,2);
     assert.equal(p.gear.length,0);
-    g.extraPlay=true;
     assert.deepEqual(g.skillTargets(p,'心脏'),[]);
-    g.resetTurn();
+    g.extraPlay=true;
+    run(g,g.playPhase(p),()=>null);
+    assert.deepEqual(g.skillTargets(p,'心脏'),[q]);
     run(g,g.activate(p,'心脏',q),()=>p.hand[0]);
     assert.equal(q.hp,3);
     assert.equal(p.hand.length,0);

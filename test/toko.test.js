@@ -64,7 +64,7 @@ test('花童只放宽梅花手牌的距离与次数，存牌、重复延时锦�
   assert.ok(g.plan(p,steal).reason);
 });
 
-test('户子的爆笑与康家共用出牌阶段时机，摸三弃一，额外出牌阶段不刷新',()=>{
+test('户子的爆笑与康家共用出牌阶段时机，摸三弃一，额外出牌阶段刷新',()=>{
   const [g,p,q]=setup();
   assert.deepEqual(p.tags,['和之国','SMILE','人类']);
   g.active=q;
@@ -80,9 +80,9 @@ test('户子的爆笑与康家共用出牌阶段时机，摸三弃一，额外�
     return [armor];
   });
   assert.deepEqual([p.hp,p.hand.length,p.gear.length],[3,3,0]);
-  g.extraPlay=true;
   assert.deepEqual(g.skillTargets(p,'爆笑'),[]);
-  g.resetTurn();
+  g.extraPlay=true;
+  run(g.playPhase(p));
   assert.deepEqual(g.skillTargets(p,'爆笑'),[p]);
 });
 

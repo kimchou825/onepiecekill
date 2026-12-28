@@ -45,18 +45,18 @@ const ZhuLu = (() => {
     黑炭:'船长技，若场上存在其他含“黑炭家”标签的角色，你失去技能“八岐”，“大蛇”。',
     仁义:'锁定技，其他角色无法对你使用【借刀杀人】，当你使用【万箭齐发】或【南蛮入侵】时，可以选择一名其他角色，取消其成为【万箭齐发】或【南蛮入侵】的目标。',
     龟龟:'锁定技，若你有护甲，你免疫属性伤害。当你受到伤害时，若伤害值大于1，你可以令此伤害值-1，或于此伤害结算后获得等同于此伤害值的护甲。',
-    瞭望:'出牌阶段每回合限一次，你可以选择查看一名其他角色的X张手牌。（X为你的剩余体力值）。',
+    瞭望:'出牌阶段限一次，你可以选择查看一名其他角色的X张手牌。（X为你的剩余体力值）。',
     电气:'锁定技，你的雷【杀】可指定的目标数+1，你使用普通【杀】造成的所有伤害均视为雷电伤害。',
-    求药:'游戏开始前，将牌堆顶的第一张牌正面朝上置于你的角色牌上。出牌阶段每回合限一次，你可以翻开牌堆顶的第一张牌并替换角色牌上的牌。每次替换后，若可以，视为你使用一张与新牌同名的虚拟牌，此牌没有次数限制。',
+    求药:'游戏开始前，将牌堆顶的第一张牌正面朝上置于你的角色牌上。出牌阶段限一次，你可以翻开牌堆顶的第一张牌并替换角色牌上的牌。每次替换后，若可以，视为你使用一张与新牌同名的虚拟牌，此牌没有次数限制。',
     护主:'限定技，当有其他角色进入濒死状态时，你可以弃置所有手牌并摸X张牌，令其回复一点体力，然后你增加一点体力上限并回复一点体力，获得技能“月神”、“月力”。（X为你角色牌上牌的点数的一半，向下取整）',
     犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】，此雷【杀】无视目标的防具。',
-    猫笑:'出牌阶段每回合限一次，你可以弃置两张牌。若如此做，你可以摸一张牌，然后本回合你使用的【杀】无视防具且没有次数限制。',
+    猫笑:'出牌阶段限一次，你可以弃置两张牌。若如此做，你可以摸一张牌，然后本回合你使用的【杀】无视防具且没有次数限制。',
     月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
-    月神:'出牌阶段每回合限一次，你可以翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
+    月神:'出牌阶段限一次，你可以翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力和一点体力上限并翻面，然后失去所有包含“月”字的技能。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
-    卧薪:'出牌阶段每回合限一次，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
-    狂死:'出牌阶段每回合限一次，你可以将一张手牌交给攻击范围内的一名其他角色，视为对其使用一张普通【杀】，此【杀】不计入使用次数。当其他角色需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
+    卧薪:'出牌阶段限一次，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
+    狂死:'出牌阶段限一次，你可以将一张手牌交给攻击范围内的一名其他角色，视为对其使用一张普通【杀】，此【杀】不计入使用次数。当其他角色需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
     花童:'锁定技，你使用♣花色的手牌无距离限制且不计入使用次数。',
     花魁:'锁定技，你使用♣花色的手牌无距离限制且不计入使用次数。你每回合第一次使用♣花色的手牌时摸一张牌，然后你可以弃置一张牌。',
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
@@ -84,7 +84,7 @@ const ZhuLu = (() => {
     义愤:'当有角色对另一名角色造成伤害时，你可以与造成伤害的角色进行一次拼点，若你赢则视为使用一张没有次数和距离限制的火【杀】，若你没赢，则其摸一张牌，然后可以将一张牌置于你的判定区视为【乐不思蜀】，若此时你的判定区已有【乐不思蜀】，则视为其对你使用一张没有次数限制的火【杀】。',
     求援:'每名角色的回合限一次，当你成为其他角色伤害牌的唯一目标时，若你的判定区有【乐不思蜀】，你可以将你的所有手牌交给另一位角色（不能是伤害来源），然后将此效果转移给这名角色并摸一张牌，若此牌没有造成伤害，则你弃置你判定区的【乐不思蜀】，若此牌造成了伤害，则你可以失去一点体力，将你判定区的【乐不思蜀】置入伤害来源的判定区。',
     龙爪:'当你使用【杀】造成伤害后，你可以令该角色摸一张牌。若其装备区里有装备，你可以在其摸牌前弃置其中一张牌。',
-    夺果:'出牌阶段每回合限一次，当其他角色于回合外获得牌时，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为火【杀】使用（不计入使用次数）。',
+    夺果:'出牌阶段限一次，当其他角色于回合外获得牌时，你可以获得其一张牌，然后选择一项：\n①使用此牌（不受距离限制），然后你获得技能“火拳”和“能力者”标签，并修改“夺果”，增加选项③。\n②将此牌和你手牌中的任意张【杀】交给另一名角色。\n※③将此牌视为火【杀】使用（不计入使用次数）。',
     火拳:'锁定技，你的普通【杀】视为火【杀】，你使用非转化的火【杀】时无视对方防具且伤害+1，此火【杀】没有距离限制。',
     橡胶:'锁定技\n① 你使用牌不受距离限制且你免疫雷属性伤害。\n② 其他角色每回合第一次对你使用【杀】时，你获得此【杀】。\n③ 属性为“斩”的角色使用普通【杀】对你造成的伤害+1。\n④ 属性为“射”的角色使用普通【杀】无法对你造成伤害。\n⑤ 你的普通【杀】不占用你的手牌上限。',
     乱打:'当你使用的【杀】未造成伤害时，你可以立即对相同的角色再使用一张【杀】。若此时你的手牌中没有【杀】，你可以失去一点体力或弃置两张牌，然后对该角色造成一点伤害。',
@@ -97,9 +97,9 @@ const ZhuLu = (() => {
     手术:'游戏开始时，你拥有一个“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌无距离限制且不计入使用次数。当你对其造成伤害时，其防止此伤害并获得等同于伤害值的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一个“屠”标记。',
     屠宰:'锁定技，每当有角色失去体力时，你摸一张牌。',
     永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复原角色牌。恢复体力至3并摸3张牌。然后你获得技能【屠心】。',
-    心脏:'领袖技，出牌阶段每回合限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
+    心脏:'领袖技，出牌阶段限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
     屠心:'锁定技，你的回合开始时，所有拥有“屠”标记的角色失去X点体力，然后你死亡（X为其屠标记的数量）。',
-    坚城:'出牌阶段每回合限一次，你可以将一张手牌中的非装备牌正面朝上置于角色牌上，你可以将这些牌如手牌般使用或打出。（角色牌上的牌上限为体力值的一半，向上取整）。',
+    坚城:'出牌阶段限一次，你可以将一张手牌中的非装备牌正面朝上置于角色牌上，你可以将这些牌如手牌般使用或打出。（角色牌上的牌上限为体力值的一半，向上取整）。',
     头目:'锁定技，你的武器区没有装备数量限制，你的武器的攻击范围-1。',
     坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的角色造成伤害时，令其所有锁定技无效。（X为你角色牌上牌的数量，Y为你原本的攻击距离）。',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你角色牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
@@ -160,7 +160,7 @@ const ZhuLu = (() => {
     解放: '限定技，每轮游戏开始时，你可以选择任意数量的角色，将其角色牌复原，然后你摸X张牌。（X为此法成功复原的角色数）',
     不屈: '锁定技，当你濒死时，词条中含“人类”的角色使用的【桃】对你无效。词条中不含“人类”的角色对你使用【桃】回复量+1。',
     除烙: '领袖技，当标签含“天龙人奴隶”或“太阳海贼团”的角色跳过一个阶段时，你可以弃置一张牌，令其在本回合额外执行一个出牌阶段。',
-    爆笑: '出牌阶段每回合限一次，你可以失去一点体力并摸三张牌，然后弃置一张牌。',
+    爆笑: '出牌阶段限一次，你可以失去一点体力并摸三张牌，然后弃置一张牌。',
     失感: '锁定技，你所有的花色均视为♥。',
     隐居: '出牌阶段开始时，你可以选择一张手牌和一名角色，令其猜测该手牌的真实花色是否为♥，若其猜错，你可以弃置一张牌并获得其区域中的一张牌，若其猜对，则你获得一个“隐”标记，若“隐”标记超过体力上限，则你死亡。',
     寂静: '出牌阶段开始前，你可以选择至多X名攻击范围内的连续角色，令你和这些角色获得“静”标记，在你自己的下一回合开始前，被选择的角色在自己的出牌阶段中使用牌时不能选择没有“静”标记的目标。且所有需明牌的操作均变为暗牌。（X为你的体力值）',
@@ -758,7 +758,6 @@ const ZhuLu = (() => {
         p.kindnessRange=0;
         p.doorUsed = false;
         p.hammerUsed = false;
-        p.fortified = false;
         p.goldUsed = false;
         p.reformUsed = false;
         p.appealUsed = false;
@@ -781,18 +780,13 @@ const ZhuLu = (() => {
       this.buddhaSeals = [];
       this.skipDraw = false;
       this.skipPlay = false;
-      this.heartUsed = false;
       this.theftUsed=new Set();
       this.fruitTarget = null;
       this.strawHatOut = false;
       this.strawHatIn = false;
       this.rubberSources = new Map();
-      this.laughed = false;
       this.enduring = null;
-      this.frenzyUsed = false;
       this.lookout = null;
-      this.medicineUsed = false;
-      this.moonUsed = false;
       this.disarmLost = false;
       this.wanoHit = false;
       this.smileHp = null;
@@ -865,7 +859,7 @@ const ZhuLu = (() => {
       const pool=this.heartCosts(p);
       const cost=yield* this.choose(p,'心脏','弃置一张红桃牌，令'+target.name+'回复 1 点体力。',pool,cheap(this,p,pool),true);
       if (!cost) return;
-      this.heartUsed=true;
+      this.phaseUsed.add('心脏');
       yield* this.drop(p,[cost],{message:p.name+' 发动【心脏】，弃置一张红桃牌'});
       if (!this.winner && target.alive) {
         this.signal(p,target,true);
@@ -1153,7 +1147,7 @@ const ZhuLu = (() => {
       const pool=p.hand.filter(canFortify);
       const card=yield* this.choose(p,'坚城',reason,pool,fortressChoice(this,p,pool),true);
       if (!card) return;
-      p.fortified=true;
+      this.phaseUsed.add('坚城');
       p.fortress.push(remove(p.hand,card));
       // Forget earlier concealment. The current play phase determines the audience.
       this.concealed.delete(card);
@@ -1181,39 +1175,40 @@ const ZhuLu = (() => {
       yield notice;
     }
     skillTargets(p,skill) {
-      if (this.phase !== '出牌' || this.active !== p || (this.skipPlay && !this.extraPlay) || !p.alive ||
-          p.used.has(skill)) return [];
+      if (this.phase !== '出牌' || this.active !== p || (this.skipPlay && !this.extraPlay) || !p.alive || p.used.has(skill)) return [];
+      // 文书放书按阶段计次，移去两张书转化牌的次数另计。
+      if (skill!=='文书' && this.phaseUsed.has(skill)) return [];
       if (skill==='收容') {
-        if (this.phaseUsed.has(skill) || !p.hand.length) return [];
+        if (!p.hand.length) return [];
         return this.sharedOwners(p,skill);
       }
       if (skill==='蒙士') {
-        if (this.phaseUsed.has(skill) || !this.transferable(p).length) return [];
+        if (!this.transferable(p).length) return [];
         return this.sharedOwners(p,skill).filter(owner=>this.misledTargets(owner,p).length);
       }
       if (!p.skills.includes(skill)) return [];
       if (skill==='魅惑') {
-        if (this.phaseUsed.has(skill) || !p.hand.length) return [];
+        if (!p.hand.length) return [];
         return this.skillRecipients(p).filter(t=>t!==p && t.gender==='男');
       }
       if (skill==='慈爱') {
-        if (this.phaseUsed.has(skill) || p.hand.length<3) return [];
+        if (p.hand.length<3) return [];
         return this.kindnessRecipients(p).length>=3 ? [p] : [];
       }
       if (skill==='心脏') {
-        if (p!==this.lord || this.heartUsed || !this.heartCosts(p).length) return [];
+        if (p!==this.lord || !this.heartCosts(p).length) return [];
         return this.skillRecipients(p).filter(t=>t!==p && t.hp<t.max && t.tags.includes('心脏海贼团'));
       }
-      if (skill==='坚城') return !p.fortified && p.hand.some(canFortify) && p.fortress.length<this.fortressLimit(p) ? [p] : [];
+      if (skill==='坚城') return p.hand.some(canFortify) && p.fortress.length<this.fortressLimit(p) ? [p] : [];
       if (skill==='门门') return p.hand.length ? [p] : [];
       if (skill==='消极' || skill==='炸弹') {
-        if (!p.spirits || this.phaseUsed.has(skill)) return [];
+        if (!p.spirits) return [];
         return skill==='炸弹' ? [p] : this.skillRecipients(p).filter(t=>t!==p);
       }
       if (skill === '时间') return this.timeCards(p).length ? [p] : [];
       if (skill === '文书') return this.bookLimit(p) || this.canWrite(p) ? [p] : [];
       if (skill === '书室') {
-        if (this.phaseUsed.has(skill) || !p.hand.length) return [];
+        if (!p.hand.length) return [];
         return this.skillRecipients(p).filter(t=>t!==p && t.hand.length && (!this.hasSilence(p) || this.hasSilence(t)));
       }
       if (skill === '夺刀') {
@@ -1223,23 +1218,21 @@ const ZhuLu = (() => {
       if (skill === '寻医') return this.skillRecipients(p).filter(t => t.hp === 1);
       if (skill === '藏孤') return this.skillRecipients(p).filter(t => t !== p && (t.hp === 1 || !t.hand.length));
       if (skill === '自陨') return this.living.filter(t => t !== p && this.canTarget(p,t));
-      if (phaseSkills.includes(skill) && !this.phaseUsed.has(skill) && (p.hand.length || p.gear.length)) {
+      if (phaseSkills.includes(skill) && (p.hand.length || p.gear.length)) {
         if (skill==='镜镜') return this.skillRecipients(p).filter(t=>!this.hasMirror(t));
         if (skill==='蓝波' && !p.hand.length && p.gear.every(virtualCopy)) return [];
         if (skill==='重量' && p.hand.length+p.gear.length<2) return [];
         if (skill==='蓝波' || this.neighbors(p).some(t=>skill==='重量' || t.hand.length || t.gear.length)) return [p];
       }
-      if (skill==='瞭望' && !this.lookout && p.hp>0) return this.skillRecipients(p).filter(t=>t!==p && t.hand.length);
-      if (skill==='重现' && !this.phaseUsed.has(skill) && (p.hand.length || p.gear.length) && this.reproductionPool().length) return [p];
-      if (skill==='求药' && !this.medicineUsed && p.medicine.length && (this.pile.length || this.discard.length)) return [p];
+      if (skill==='瞭望' && p.hp>0) return this.skillRecipients(p).filter(t=>t!==p && t.hand.length);
+      if (skill==='重现' && (p.hand.length || p.gear.length) && this.reproductionPool().length) return [p];
+      if (skill==='求药' && p.medicine.length && (this.pile.length || this.discard.length)) return [p];
       if (skill==='假死') return [p];
-      if (skill==='猫笑' && !p.catLaugh && p.hand.length+p.gear.length>=2) return [p];
-      if (skill==='月神' && !this.moonUsed) return [p];
-      if (skill==='卧薪' && !this.enduring) return [p];
-      if (skill==='狂死' && !this.frenzyUsed && p.hand.length && this.canAttackAgain(p)) {
+      if (skill==='猫笑' && p.hand.length+p.gear.length>=2) return [p];
+      if (skill==='月神' || skill==='卧薪' || skill==='爆笑') return [p];
+      if (skill==='狂死' && p.hand.length && this.canAttackAgain(p)) {
         return this.living.filter(t=>t!==p && this.inAttackRange(p,t) && this.canTarget(p,t,'攻'));
       }
-      if (skill === '爆笑' && !this.laughed) return [p];
       if (skill==='森森' && p.hp<p.max) return [p];
       if (skill === '赎女') return [p];
       return [];
@@ -1281,6 +1274,7 @@ const ZhuLu = (() => {
       if (skill==='消极' || skill==='炸弹') return yield* this.spendSpirit(p,skill,target);
       if (phaseSkills.includes(skill)) return yield* this.useFormSkill(p,skill);
       if (skill==='卧薪') {
+        this.phaseUsed.add(skill);
         yield* this.loseHp(p,1,skill);
         if (!p.alive || this.winner) return;
         yield* this.drawCards(p,2,skill);
@@ -2028,6 +2022,7 @@ const ZhuLu = (() => {
       const count=Math.min(p.hp,target.hand.length);
       const seen=count===target.hand.length ? target.hand.slice() :
         yield* this.chooseTargetCards(p,target,'瞭望',[],'查看',false,count);
+      this.phaseUsed.add('瞭望');
       this.lookout={owner:p,target,seen};
       // Never put private card IDs in the public log, even during autoplay.
       const cue=p===this.players[0] ? {kind:'lookout',cards:seen} : null;
@@ -2037,7 +2032,7 @@ const ZhuLu = (() => {
     *seekMedicine(p) {
       const card=this.top();
       if (!card) return;
-      this.medicineUsed=true;
+      this.phaseUsed.add('求药');
       const old=p.medicine.splice(0,1,card);
       yield this.event(p.name+' 发动【求药】，翻开 '+cardLabel(card)+' 替换角色牌上的牌',p,card);
       yield* this.discardCards(old);
@@ -2056,6 +2051,7 @@ const ZhuLu = (() => {
       const reason='弃置两张手牌或装备牌。本回合使用【杀】无视防具且没有次数限制。';
       const pay=yield* this.chooseMany(p,'猫笑',reason,pool,2,catLaughPlan(this,p),true);
       if (!pay.length) return;
+      this.phaseUsed.add('猫笑');
       yield* this.drop(p,pay,{message:p.name+' 发动【猫笑】，弃置两张牌'});
       if (!p.alive || this.winner) return;
       const draw=yield* this.choose(p,'猫笑','是否摸一张牌？两种选择均保留本回合的出杀效果。',['摸一张牌','不摸牌']);
@@ -2066,7 +2062,7 @@ const ZhuLu = (() => {
     }
 
     *moonVolley(p) {
-      this.moonUsed=true;
+      this.phaseUsed.add('月神');
       // Reserve all five before resolving the first Slash or any nested draws.
       const pool=[];
       while (pool.length<5) {
@@ -2154,7 +2150,7 @@ const ZhuLu = (() => {
       const gift=yield* this.choose(p,'狂死','交给'+t.name+'一张手牌，视为对其使用一张不计次数的普通【杀】。',
         p.hand.slice(),frenzyGift(this,p,t),true);
       if (!gift) return;
-      this.frenzyUsed=true;
+      this.phaseUsed.add('狂死');
       yield* this.giveCard(p,t,gift,'狂死');
       if (!p.alive || this.winner || !this.canTarget(p,t,'攻')) return;
       yield this.event(p.name+' 因【狂死】对'+t.name+'使用「杀」',t,null,attackCue(p,[t],'攻'));
@@ -2162,7 +2158,7 @@ const ZhuLu = (() => {
     }
 
     *laugh(p) {
-      this.laughed=true;
+      this.phaseUsed.add('爆笑');
       yield* this.loseHp(p,1,'爆笑');
       if (!p.alive || this.winner) return;
       yield* this.drawCards(p,3);
@@ -2458,7 +2454,7 @@ const ZhuLu = (() => {
         yield* this.attackTargets(p,[q],'攻',this.attackPower(p),card);
       } else if (suit==='♠') {
         if (p.drank) {
-          yield this.event(p.name+' 本回合已使用过【酒】，【乐师】无法再使用',p);
+          yield this.event(p.name+' 本阶段已使用过【酒】，【乐师】无法再使用',p);
           return;
         }
         p.drank=true;
@@ -2730,7 +2726,7 @@ const ZhuLu = (() => {
       if (name === '药' || name === '酒') {
         const healing = name === '药' || this.wineAsPeach(p);
         if (healing && this.marshalBlocks(p)) return no('元帅 · 贼势力不能使用桃');
-        if (!healing && !ignoreQuota && p.drank) return no('本回合已用过酒');
+        if (!healing && !ignoreQuota && p.drank) return no('本出牌阶段已用过酒');
         const self = this.canTarget(p,p) && (!healing || p.hp < p.max);
         const targets = this.living.filter(t => t !== p && t !== this.active && t.skills.includes('鼓舞') &&
           (!healing || t.hp < t.max) && canTarget(t));
@@ -5732,10 +5728,13 @@ const ZhuLu = (() => {
     }
 
     *resolvePlayPhase(p,remaining) {
-      // Phase limits refresh, while 酒 and 爆笑 remain limited for the whole turn.
+      // 每个实际进入的出牌阶段重新计次。卧薪和猫笑的效果持续到回合结束。
       this.attacks=0;
       this.sent=this.stored=false;
       this.phaseUsed.clear();
+      this.fruitTarget=null;
+      // 只重置主动饮酒次数，已积累的加伤由本回合下一张【杀】消耗。
+      p.drank=false;
       yield* this.offerSilence(p);
       yield* this.awakenKyoshiro(p);
       if (p.skills.includes('笑颜')) {
@@ -7115,9 +7114,9 @@ const ZhuLu = (() => {
         continue;
       }
       if (skill==='猫笑') {
-        if (g.skillTargets(p,skill).length && catLaughPlan(g,p)) {
+        if (!p.catLaugh && g.skillTargets(p,skill).length && catLaughPlan(g,p)) {
           // Pair with 月神 before it reveals cards. Otherwise play useful cards first.
-          if (p.skills.includes('月神') && !g.moonUsed && !ignoresSlashArmor(p) &&
+          if (p.skills.includes('月神') && !g.phaseUsed.has('月神') && !ignoresSlashArmor(p) &&
               g.living.some(t=>threat(g,p,t)>0 && g.canTarget(p,t,'攻') &&
                 g.visibleGears(t,'防具',p).some(c=>['八卦阵','仁王盾','藤甲'].includes(c.name)))) {
             return {skill,target:p};

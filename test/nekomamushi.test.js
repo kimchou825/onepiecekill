@@ -39,7 +39,7 @@ test('猫蝮蛇基础体力为四，船长加一点体力',()=>{
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   assert.deepEqual(p.skills,['猫笑','月狮']);
   assert.deepEqual(p.derived,['月神','月力']);
-  assert.match(skills.猫笑,/出牌阶段每回合限一次/);
+  assert.match(skills.猫笑,/出牌阶段限一次/);
   const [g,lord]=setup('主');
   assert.deepEqual([lord.hp,lord.max],[5,5]);
   run(g.offerSulong(lord),r=>r.suggested);
@@ -69,9 +69,11 @@ test('猫笑仅自己出牌阶段可用，可取消，手牌与装备合计须�
     assert.ok(cost.every(c=>g.discard.includes(c)));
     assert.deepEqual([p.hand.length,p.gear.length,p.catLaugh,limit(p)],[Number(draw),0,true,Infinity]);
     p.hand.push(card(),card());
-    g.extraPlay=true;
-    g.phaseUsed.clear();
     assert.deepEqual(g.skillTargets(p,'猫笑'),[]);
+    g.extraPlay=true;
+    run(g.playPhase(p));
+    assert.deepEqual(g.skillTargets(p,'猫笑'),[p]);
+    assert.equal(limit(p),Infinity);
     g.resetTurn();
     assert.equal(limit(p),1);
     assert.deepEqual(g.skillTargets(p,'猫笑'),[p]);
@@ -224,13 +226,13 @@ test('有月神时人机可带杀发动猫笑，先破防再翻牌，保留杀�
   assert.equal(bot(g,{type:'play',p}).skill,'月神');
 });
 
-test('月神本回合已发动仍算拥有，猫笑人机能在次数用完后继续出杀',()=>{
+test('月神本阶段已发动仍算拥有，猫笑人机能在次数用完后继续出杀',()=>{
   const [g,p,q]=setup('反');
   q.support=5;
   p.skills=['猫笑','月神','月力'];
   p.hand=['攻','拆营','夺粮'].map(n=>card(n));
   g.attacks=1;
-  g.moonUsed=true;
+  g.phaseUsed.add('月神');
   const action=bot(g,{p,type:'play'});
   assert.equal(action.skill,'猫笑');
   run(g.activate(p,action.skill,action.target),r=>bot(g,r));

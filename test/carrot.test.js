@@ -58,7 +58,7 @@ test('加洛特基础四体力、船长五体力，月狮判红可下回合再�
   assert.equal(p.max,6);
 });
 
-test('瞭望按当前位置私看恰好体力值张，不改变手牌，额外出牌阶段不刷新',()=>{
+test('瞭望按当前位置私看恰好体力值张，不改变手牌，额外出牌阶段刷新',()=>{
   const [g,p,q,r]=setup();
   p.hp=2;
   q.hand=[card('酒'),card(),card('毒')];
@@ -72,9 +72,10 @@ test('瞭望按当前位置私看恰好体力值张，不改变手牌，额外�
   assert.deepEqual(result.cue.cards,[before[2],before[0]]);
   assert.deepEqual(q.hand,before);
   assert.doesNotMatch(JSON.stringify(g.log),/毒|酒|♠/);
-  g.phaseUsed.clear(); g.extraPlay=true;
   assert.deepEqual(g.skillTargets(p,'瞭望'),[]);
-  g.resetTurn();
+  g.extraPlay=true;
+  run(g.playPhase(p));
+  assert.deepEqual(g.skillTargets(p,'瞭望'),[q]);
   q.hand=[card()];
   assert.deepEqual(g.activate(p,'瞭望',q).next().value.cue.cards,q.hand);
 });
@@ -164,7 +165,9 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   assert.equal(g.discard.length,6);
   assert.ok(top.every(c=>g.discard.includes(c)));
   assert.deepEqual(g.skillTargets(p,'月神'),[]);
-  g.resetTurn();
+  g.extraPlay=true;
+  run(g.playPhase(p));
+  assert.equal(p.fatigue,1);
   assert.deepEqual(g.skillTargets(p,'月神'),[p]);
   p.hand=[card('攻')];
   const attack=g.play(p,p.hand[0],[q]).next().value.cue;

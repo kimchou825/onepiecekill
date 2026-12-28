@@ -429,18 +429,22 @@ test('所有角色和衍生技共用技能表，描述统一称角色',()=>{
   }
 });
 
-test('出牌阶段的技能描述区分每回合共用一次与每个阶段各一次',()=>{
-  const {skills}=require('../src/js/game');
+test('出牌阶段限一次的技能和酒统一按阶段计次，保留回合外技能的限制',()=>{
+  const {skills,cards}=require('../src/js/game');
+  assert.match(cards.酒.text,/^出牌阶段限一次，/);
   const {select}=require('../src/js/hero-history');
   for (const name of ['卧薪','狂死','夺果','爆笑','瞭望','求药','猫笑','月神','心脏','坚城']) {
-    assert.match(skills[name],/出牌阶段每回合限一次，/,name);
+    assert.match(skills[name],/出牌阶段限一次，/,name);
   }
-  assert.match(skills.夺果,/^出牌阶段每回合限一次，当其他角色于回合外获得牌时，你可以/);
+  assert.match(skills.夺果,/^出牌阶段限一次，当其他角色于回合外获得牌时，你可以/);
   assert.match(skills.镜镜,/^出牌阶段限一次，/);
   assert.match(skills.重现,/^出牌阶段限一次，.*不含场上已有技能/);
   assert.match(skills.垂击,/^每回合限一次，/);
   const oldTiming=/每回合限一次，(?:你的|自己的)?出牌阶段，|(?:你的|自己的)出牌阶段，?每回合限一次|出牌阶段，每回合限一次/;
-  for (const [name,text] of Object.entries(skills)) assert.doesNotMatch(text,oldTiming,name);
+  for (const [name,text] of Object.entries(skills)) {
+    assert.doesNotMatch(text,oldTiming,name);
+    assert.doesNotMatch(text,/出牌阶段每回合限一次/,name);
+  }
   for (const {hero,items} of select()) {
     for (const {comparison} of items) {
       if (!comparison) continue;

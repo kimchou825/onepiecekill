@@ -4490,6 +4490,46 @@ test('除烙两次跳过可分别支付手牌和装备，两个出牌阶段分�
   assert.ok(g.discard.includes(cost) && g.discard.includes(gear));
 });
 
+test('除烙让酒和出牌阶段技能重新可用，未消耗的酒与卧薪效果保留到额外阶段',()=>{
+  for (const skipPlay of [false,true]) {
+    const g=burningGame('费舍尔·泰格'),[p,q]=g.players;
+    // 借用卧薪验证技能计次，分别走正常出牌后追加一次、跳过后连续追加两次。
+    p.skills=[...p.skills,'卧薪'];
+    p.delays=skipPlay ? [card('围城'),card('断粮')] : [card('断粮')];
+    const costs=p.delays.map(()=>card('闪'));
+    const wines=[card('酒'),card('酒')], slash=card('攻');
+    p.hand=[...costs,...wines,slash];
+    const phases=[];
+    exhaust(g.turn(p),req=>{
+      if (req.title==='除烙') return req.options[0]==='发动' ? '发动' : costs.shift();
+      if (req.type!=='play') return;
+      if (g.skillTargets(p,'卧薪').length) {
+        assert.ok(phases.length<2);
+        assert.equal(g.wineBonus(p),phases.length);
+        if (phases.length) assert.equal(g.handLimit(p),Infinity);
+        phases.push(g.extraPlay);
+        return {skill:'卧薪',target:p};
+      }
+      if (!p.drank) {
+        const wine=wines[phases.length-1];
+        assert.ok(!g.plan(p,wine).reason);
+        return {card:wine,targets:[]};
+      }
+      assert.ok(g.plan(p,card('酒')).reason);
+      if (phases.length===2 && !g.attacks) {
+        assert.equal(g.wineBonus(p),2);
+        return {card:slash,targets:[q]};
+      }
+      return null;
+    });
+    assert.deepEqual(phases,[skipPlay,true]);
+    assert.equal(p.hp,p.max-2);
+    assert.equal(q.hp,1);
+    assert.equal(g.wineBonus(p),0);
+    assert.equal(g.handLimit(p),p.hp);
+  }
+});
+
 test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前，可放弃',()=>{
   for (const tag of ['天龙人奴隶','原天龙人奴隶','太阳海贼团','人类']) {
     const accept=tag==='天龙人奴隶' || tag==='原天龙人奴隶';
@@ -4515,7 +4555,7 @@ test('除烙仅船长为指定标签发动，跳过摸牌后普通出牌在前�
   assert.equal(g.offerExtraPlay(g.players[0]).next().value,false);
 });
 
-test('爆笑先插入濒死救援，再摸三弃一，可以弃装备，额外阶段不刷新',()=>{
+test('爆笑先插入濒死救援，再摸三弃一，可以弃装备，额外阶段刷新',()=>{
   const g=burningGame('霜月康家'),[p,q]=g.players;
   const gear=card('绝影');
   p.hp=1;
@@ -4535,9 +4575,9 @@ test('爆笑先插入濒死救援，再摸三弃一，可以弃装备，额外�
   assert.deepEqual(order,['救援',3,'弃牌']);
   assert.deepEqual([p.hp,p.hand.length,p.gear.length],[1,3,0]);
   assert.ok(g.discard.includes(gear));
-  g.extraPlay=true;
   assert.deepEqual(g.skillTargets(p,'爆笑'),[]);
-  g.resetTurn();
+  g.extraPlay=true;
+  exhaust(g.playPhase(p));
   assert.deepEqual(g.skillTargets(p,'爆笑'),[p]);
   g.active=q;
   assert.deepEqual(g.skillTargets(p,'爆笑'),[]);

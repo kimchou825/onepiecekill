@@ -881,26 +881,26 @@
     $('skills').innerHTML = me.alive ? [...new Set([...abilities,...shared])].map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
-      const tag = shared.includes(name) || name==='慈爱' || name==='魅惑' ? (game.phaseUsed.has(name) ? '已用' : name==='慈爱' ? '赠予' : '交牌') :
-        phaseSkills.includes(name) ? (game.phaseUsed.has(name) ? '已用' :
+      const used = game.active===me && game.phase==='出牌' && game.phaseUsed.has(name);
+      const tag = name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
+        used ? '已用' :
+        shared.includes(name) || name==='魅惑' || name==='狂死' ? '交牌' :
+        name==='慈爱' ? '赠予' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
-        name==='蓝波' && me.skills.includes('怪物') ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') : ready ? '可用' : '每阶段') :
-        name==='心脏' ? (game.heartUsed ? '已用' : '弃红桃') :
-        name==='坚城' ? (me.fortified ? '已用' : me.fortress.length+'/'+game.fortressLimit(me)) :
+        name==='蓝波' && me.skills.includes('怪物') ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') :
+        phaseSkills.includes(name) || name==='卧薪' || name==='爆笑' ? (ready ? '可用' : '每阶段') :
+        name==='心脏' ? '弃红桃' :
+        name==='坚城' ? me.fortress.length+'/'+game.fortressLimit(me) :
         name==='门门' ? (game.openDoor===me ? '已开启' : me.doorUsed ? '已用' : '弃手牌') :
-        name==='书室' ? (game.phaseUsed.has(name) ? '已用' : '拼点') :
-        name==='时间' ? (game.phaseUsed.has(name) ? '已用' : cardName(me.lastHandName) || '待用牌') :
-        name==='文书' ? (reply ? '响应' : '书×'+me.books.length) :
+        name==='书室' ? '拼点' :
+        name==='时间' ? cardName(me.lastHandName) || '待用牌' :
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
-        name==='卧薪' ? (game.enduring===me ? '已用' : ready ? '可用' : '每回合') :
         name==='假死' ? '体力 −1' :
-        name==='瞭望' ? (game.lookout ? '已用' : '看牌') :
-        name==='求药' ? (game.medicineUsed ? '已用' : '换牌') :
-        name==='重现' ? (game.phaseUsed.has(name) ? '已用' : '弃一张') :
-        name==='猫笑' ? (me.catLaugh ? '已发动' : '弃两张') :
-        name==='月神' ? (game.moonUsed ? '已用' : '疲 '+me.fatigue+'/3') :
-        name==='狂死' ? (game.frenzyUsed ? '已用' : '交牌') :
-        name==='爆笑' ? (game.laughed ? '已用' : ready ? '可用' : '每回合') :
+        name==='瞭望' ? '看牌' :
+        name==='求药' ? '换牌' :
+        name==='猫笑' ? '弃两张' :
+        name==='月神' ? '疲 '+me.fatigue+'/3' :
+        name==='重现' ? '弃一张' :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
@@ -1019,13 +1019,14 @@
       ${!summary && acquired.includes(name) ? '<small>已获得</small>' : ''}
       ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : !h.skills.includes(name) ? '<small>坦克 · 本次伤害结算中失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
-      ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) || (name === '猫笑' && h.catLaugh) ? '<small>本回合已发动</small>' : ''}
+      ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) ? '<small>本回合已发动</small>' : ''}
+      ${name==='猫笑' && h.catLaugh ? '<small>效果持续至回合结束</small>' : ''}
       ${name==='重现' && h===game?.active && game.phase==='出牌' && game.phaseUsed.has(name) ? '<small>本阶段已发动</small>' : ''}
       ${name==='黑炭' && h.clanProtected ? '<small>已失去【八岐】【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
       ${name==='手术' && h.id!==undefined && game.room ? '<small>Room · '+(game.room===h?'自己':tableText(game.room.name))+'</small>' : ''}
-      ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h.fortified ? ' · 本回合已用' : ''}</small>` : ''}
+      ${name==='坚城' && h.id!==undefined ? `<small>${h.fortress.length} / ${game.fortressLimit(h)}${h===game.active && game.phase==='出牌' && game.phaseUsed.has(name) ? ' · 本阶段已用' : ''}</small>` : ''}
       ${name==='坦克' && h.id!==undefined ? `<small>X = ${h.fortress.length} · Y = ${baseRange(h)} · 攻击范围 ${range(h)}</small>` : ''}
       ${name==='匪帮' && h===game?.lord ? '<small>'+(game.tankCrew(h) ? '火焰伤害 · 坚城上限 +'+game.tankCrew(h) : '场上没有其他同团角色')+'</small>' : ''}
       ${name==='文书' && h.writingUsed ? '<small>本回合已转化</small>' : ''}
@@ -1033,7 +1034,7 @@
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
-      ${name==='夺果' && h===game?.active && game.fruitTarget ? '<small>本回合已对'+tableText(game.fruitTarget.name)+'发动</small>' : ''}
+      ${name==='夺果' && h===game?.active && game.phase==='出牌' && game.fruitTarget ? '<small>本阶段已对'+tableText(game.fruitTarget.name)+'发动</small>' : ''}
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name,h)}</section>`).join('');
     const body=seals+state+summary+current;
@@ -1803,7 +1804,7 @@
         ${topic('杀、闪与酒',
           '技能中的【杀】包括普通【杀】、火【杀】、雷【杀】和刺【杀】。属性【杀】指火【杀】和雷【杀】。',
           '抵消【杀】要使用【闪】，响应【万箭齐发】要打出【闪】。只有前者会触发「使用牌时」的技能。未被抵消的【杀】通常造成 1 点伤害。普通【杀】和刺【杀】通常造成非属性伤害。闪避刺【杀】后若还有手牌，须再弃一张手牌，否则仍会被命中。',
-          '主动饮酒通常每回合限一次。若能多次饮酒，每次都令本回合下一张【杀】伤害 +1。濒死时用【酒】自救只回复体力。')}
+          '每个出牌阶段通常可主动使用一次【酒】。额外出牌阶段可以再喝，累积的加伤用于本回合下一张【杀】。濒死时用【酒】自救只回复体力。')}
         ${topic('用牌次数与顺序',
           '<b>不计入使用次数</b>　须有剩余次数，使用后保留次数。小紫和户子通常先用♣【杀】，再用其他花色的【杀】。',
           '<b>无次数限制</b>　次数用完仍能使用，用后照常计次。贝波和佩德洛可以先正常出杀，再分别发动【求药】和【自陨】。',
@@ -1861,7 +1862,7 @@
         ${topic('技能何时发动',
           '<b>领袖技、船长技</b>　只有本局船长能发动。每个<b>限定技</b>每局只能发动一次。出牌阶段可点发光的技能，再按提示选择目标。',
           '<b>锁定技</b>　系统自动处理触发条件，写有“可以”的部分仍由你选择。',
-          '“出牌阶段每回合限一次”指同一回合的所有出牌阶段共用一次机会。“出牌阶段限一次”指每个出牌阶段各有一次机会。')}
+          '技能时机中的“出牌阶段”默认指自己的出牌阶段。“出牌阶段限一次”在每个出牌阶段各有一次机会，额外出牌阶段也能再用。“每回合限一次”在同一回合内不重置。')}
         ${topic('哪些牌可以选',
           '“手牌”只指手牌区。“一名角色的牌”包括手牌和装备。“一名角色区域内的牌”还包括判定区的牌。',
           '【木牛流马】【坚城】【存金】中的存牌不计入手牌数，不能代替要求弃置的手牌。【丈八蛇矛】可用手牌或木牛存牌凑足两张。')}

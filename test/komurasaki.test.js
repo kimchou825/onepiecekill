@@ -114,7 +114,7 @@ test('花魁人机保留有用手牌，装备折戟时优先弃掉折戟',()=>{
   }
 });
 
-test('花魁无视距离，梅花杀与酒须有额度但不占额度，首次使用可弃装备，额外出牌阶段不重置',()=>{
+test('花魁无视距离，梅花杀与酒须有额度但不占额度，首次使用可弃装备，额外出牌阶段只重置用牌次数',()=>{
   const [g,p,near,far]=table();
   const club=card('攻','♣'),other=card(),second=card('攻','♣'),armor=card('八卦阵');
   const wine=card('酒','♣'),ordinary=card('酒');
@@ -139,7 +139,7 @@ test('花魁无视距离，梅花杀与酒须有额度但不占额度，首次�
   assert.ok(g.plan(p,card('酒')).reason);
   run(g.resolvePlayPhase(p,7));
   assert.ok(g.plan(p,second).targets.includes(far));
-  assert.ok(g.plan(p,more).reason);
+  assert.ok(!g.plan(p,more).reason);
   assert.equal(g.pile.length,19);
   assert.equal(p.oiranUsed,true);
   g.resetTurn();

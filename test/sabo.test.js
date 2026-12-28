@@ -110,7 +110,7 @@ test('龙爪命中无装备目标，可直接令其摸牌并发动夺果，不�
   assert.equal(g.fruitTarget,t);
 });
 
-test('发动龙爪可保留装备，仍然摸牌，本回合已经夺果则不能再发动夺果',()=>{
+test('发动龙爪可保留装备，仍然摸牌，本阶段已经夺果则不能再发动夺果',()=>{
   const [g,p,t,other]=table();
   const gear=card('折戟'),draw=card('闪');
   g.fruitTarget=other; t.gear=[gear]; g.pile=[draw];
@@ -203,7 +203,7 @@ test('龙爪拒绝用手牌位置绕过装备区限制',()=>{
   assert.equal(t.gear.length,1);
 });
 
-test('夺果每回合共限一次，放弃不消耗，额外出牌阶段不重置，自己摸牌不触发',()=>{
+test('夺果每个出牌阶段共限一次，放弃不消耗，额外出牌阶段重置，自己摸牌不触发',()=>{
   const [g,p,a,b]=table();
   g.pile=Array.from({length:10},()=>card('青釭剑'));
   let count=0;
@@ -218,15 +218,17 @@ test('夺果每回合共限一次，放弃不消耗，额外出牌阶段不重�
   run(g.drawCards(a,1),()=>null);
   assert.equal(count,0);
   run(g.drawCards(a,1),answer);
-  g.extraPlay=true;
   run(g.drawCards(a,1),answer);
   run(g.drawCards(b,1),answer);
   assert.equal(count,1);
   assert.equal(g.fruitTarget,a);
   assert.equal(p.skills.filter(x=>x==='火拳').length,1);
-  g.resetTurn();
-  run(g.drawCards(a,1),answer);
+  g.extraPlay=true;
+  run(g.playPhase(p));
+  assert.equal(g.fruitTarget,null);
+  run(g.drawCards(b,1),answer);
   assert.equal(count,2);
+  assert.equal(g.fruitTarget,b);
   assert.equal(p.tags.filter(x=>x==='能力者').length,1);
   assert.deepEqual(generals.find(h=>h.name==='萨博').tags,['革命军','人类']);
 });

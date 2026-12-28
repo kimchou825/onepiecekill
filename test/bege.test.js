@@ -31,7 +31,7 @@ function place(g,p,c) {
   run(g,g.activate(p,'坚城',p),()=>c);
 }
 
-test('坚城只在自己的出牌阶段发动，取消不消耗，同回合额外阶段不能再放',()=>{
+test('坚城只在自己的出牌阶段发动，取消不消耗，同回合额外阶段可以再放',()=>{
   const [g,p,q]=setup();
   const poison=card('毒');
   p.hand=[card('闪')];
@@ -46,10 +46,10 @@ test('坚城只在自己的出牌阶段发动，取消不消耗，同回合额�
   assert.equal(g.isHidden(poison,q),false);
   assert.ok(g.log.some(e=>e.cardId===poison.id && e.text.includes('毒')));
   assert.deepEqual(g.modes(p,poison),[]);
-  g.extraPlay=true;
-  g.phaseUsed.clear();
   assert.deepEqual(g.skillTargets(p,'坚城'),[]);
-  g.resetTurn();
+  g.extraPlay=true;
+  run(g,g.playPhase(p),()=>null);
+  assert.deepEqual(g.skillTargets(p,'坚城'),[p]);
   place(g,p,card('闪'));
   g.resetTurn();
   assert.equal(g.fortressLimit(p),2);
@@ -93,7 +93,7 @@ test('坚城只允许非装备手牌，装备不能通过选牌或人机决策�
     assert.deepEqual(req.options,[dodge]);
     return blade;
   });
-  assert.equal(p.fortified,false);
+  assert.equal(g.phaseUsed.has('坚城'),false);
   run(g,g.activate(p,'坚城',p));
   assert.deepEqual(p.fortress,[dodge]);
   assert.deepEqual(p.hand,[blade]);

@@ -49,7 +49,7 @@ test('贝波沿用预告资料，求药先于起手牌明置且不计入手牌',
   assert.equal(g.log[0].cardId,p.medicine[0].id);
 });
 
-test('求药只有自己出牌时可用，换下旧牌进弃牌堆且不额外摸牌，额外出牌不刷新',()=>{
+test('求药只有自己出牌时可用，换下旧牌进弃牌堆且不额外摸牌，额外出牌刷新',()=>{
   const [g,p,q]=setup();
   const [old]=p.medicine, next=card('K'), drawn=card('2');
   g.pile.push(drawn,next);
@@ -64,10 +64,9 @@ test('求药只有自己出牌时可用，换下旧牌进弃牌堆且不额外�
   assert.deepEqual(p.hand,[]);
   assert.equal(g.pile.at(-1),drawn);
   assert.deepEqual(g.discard,[old]);
-  g.phaseUsed.clear();
-  g.extraPlay=true;
   assert.deepEqual(g.skillTargets(p,'求药'),[]);
-  g.resetTurn();
+  g.extraPlay=true;
+  run(g.playPhase(p));
   assert.deepEqual(g.skillTargets(p,'求药'),[p]);
   run(g.die(p,null));
   assert.equal(p.medicine.length,0);
@@ -195,7 +194,7 @@ test('求药翻出响应牌、毒、满体力时的桃或无目标的牌都只�
     g.pile.push(next);
     run(g.activate(p,'求药',p),r=>assert.equal(r.type,'event'));
     assert.equal(p.medicine[0],next);
-    assert.deepEqual([p.hand.length,g.attacks,g.discard.length,g.medicineUsed],[0,1,1,true]);
+    assert.deepEqual([p.hand.length,g.attacks,g.discard.length,g.phaseUsed.has('求药')],[0,1,1,true]);
     assert.ok(!g.discard.includes(next));
   }
 });

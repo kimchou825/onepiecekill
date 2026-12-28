@@ -45,16 +45,18 @@ test('狂死郎沿用预告立绘、标签和霸气，初始没有狂死',()=>{
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name.includes('狂死郎'))));
 });
 
-test('卧薪降至一点立即附身，回合内不限手牌，额外出牌阶段不刷新，不会重复觉醒',()=>{
+test('卧薪降至一点立即附身，回合内不限手牌，额外出牌阶段刷新次数，不会重复觉醒',()=>{
   const [g,p]=table('主');
   p.hp=2;
   run(g.activate(p,'卧薪',p));
   assert.deepEqual([p.hp,p.max,p.hand.length,g.handLimit(p)],[1,4,2,Infinity]);
   assert.ok(p.used.has('附身'));
   assert.deepEqual(p.tags,['和之国','人类','黑炭家']);
+  assert.deepEqual(g.skillTargets(p,'卧薪'),[]);
   g.extraPlay=true;
   run(g.playPhase(p));
-  assert.deepEqual(g.skillTargets(p,'卧薪'),[]);
+  assert.deepEqual(g.skillTargets(p,'卧薪'),[p]);
+  assert.equal(g.handLimit(p),Infinity);
   g.resetTurn();
   assert.equal(g.handLimit(p),1);
   assert.deepEqual(g.skillTargets(p,'卧薪'),[p]);
@@ -107,7 +109,7 @@ test('狂死只选范围内合法目标，先交牌再出杀，可用收到的�
   assert.ok(g.skillTargets(p,'狂死').includes(q));
   q.gear=[];
   run(g.activate(p,'狂死',q));
-  assert.ok(!g.frenzyUsed);
+  assert.ok(!g.phaseUsed.has('狂死'));
   run(g.activate(p,'狂死',q),s=>{
     if (s.type==='pick') return dodge;
     assert.equal(s.need,'闪');
@@ -117,7 +119,8 @@ test('狂死只选范围内合法目标，先交牌再出杀，可用收到的�
   assert.equal(q.hp,4);
   assert.equal(g.attacks,0);
   assert.deepEqual(g.skillTargets(p,'狂死'),[]);
-  g.resetTurn();
+  g.extraPlay=true;
+  run(g.playPhase(p));
   run(g.activate(p,'狂死',q),s=>s.options[0]);
   assert.equal(g.attacks,0);
   assert.equal(q.hp,3);
