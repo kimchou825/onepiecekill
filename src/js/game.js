@@ -712,7 +712,7 @@ const ZhuLu = (() => {
         this.syncSerpentSkills(p);
       }
       for (const name of added) this.gainSkill(p,name);
-      if (reason && lost.length) yield this.event(p.name+' 因【'+reason+'】失去【'+lost.join('】【')+'】',p,null,{kind:'status',label:reason});
+      if (reason && lost.length) yield this.event(p.name+' 因【'+reason+'】失去【'+lost.join('】【')+'】',p,null,{kind:'status',label:reason,...(reason==='暴食' ? {lost:lost[0]} : {})});
       yield* this.afterSkillLoss(p,lost);
     }
 
@@ -767,7 +767,7 @@ const ZhuLu = (() => {
       const name=options[Math.floor(this.random()*options.length)];
       this.gainSkill(p,name);
       if (p===this.lord) yield* this.afterSkillLoss(p,this.refreshKurozumi());
-      yield this.event(p.name+' 因【重现】获得【'+name+'】',p,null,{kind:'status',label:'重现'});
+      yield this.event(p.name+' 因【重现】获得【'+name+'】',p,null,{kind:'status',label:'重现',gained:name});
     }
 
     *devour(p,dead) {
@@ -778,7 +778,7 @@ const ZhuLu = (() => {
       }
       if (p===this.lord) yield* this.afterSkillLoss(p,this.refreshKurozumi());
       const text=gained.length ? '获得【'+gained.join('】【')+'】' : '没有新的技能可获得';
-      yield this.event(p.name+' 对'+dead.name+'发动【吞食】，'+text,p,null,{kind:'status',label:'吞食'});
+      yield this.event(p.name+' 对'+dead.name+'发动【吞食】，'+text,p,null,{kind:'status',label:'吞食',from:dead.id});
     }
 
     *gluttony(p) {
@@ -5879,7 +5879,7 @@ const ZhuLu = (() => {
           const recommend=(!this.skipPlay || extra>0) && (x>=3 || p.hand.length<x || p.skills.includes('光合'));
           if (yield* this.confirm(p,'契约',reason,recommend)) {
             p.contractPenalty=x;
-            yield this.event(p.name+' 发动【契约】，'+reason,p,null,{kind:'status',label:'契约'});
+            yield this.event(p.name+' 发动【契约】，'+reason,p,null,{kind:'status',label:'契约',amount:x});
           }
         }
         const extraDraw=p.skills.includes('故友') && (yield* this.confirm(p,'故友','摸牌阶段是否多摸一张牌？'));

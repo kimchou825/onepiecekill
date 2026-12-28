@@ -691,6 +691,38 @@ const TableMotion = (() => {
           {opacity:1,transform:`translate(${coins[i][0]}px,${coins[i][1]}px) scale(1)`}
         ],440,120+i*45);
       }
+    },
+    devour(disc) {
+      const petals=Array.from({length:8},(_,i)=>`
+        <g transform="rotate(${i*45} 100 100)">
+          <path d="M100 18L114 42L126 32L122 68L100 94L78 68L74 32L86 42Z"
+            fill="${i%2?'#c91f58':'#8c1242'}" stroke="#ffb8d1" stroke-width="2.5"/>
+        </g>`).join('');
+      const fangs=Array.from({length:8},(_,i)=>`
+        <g transform="rotate(${i*45+22.5} 100 100)">
+          <polygon points="93,56 100,82 107,56" fill="#fff3e0" stroke="#47071b" stroke-width="2"/>
+        </g>`).join('');
+      emblem(disc,`
+        <g class="petals">${petals}</g>
+        <circle cx="100" cy="100" r="46" fill="#1b0413" stroke="#ff7aa8" stroke-width="4"/>
+        <g class="fangs">${fangs}</g>
+        <circle class="eye" cx="100" cy="100" r="14" fill="#ffe66d" stroke="#ff3868" stroke-width="4"/>
+        <ellipse class="pupil" cx="100" cy="100" rx="4.5" ry="11" fill="#21030f"/>`);
+      animate(disc.querySelector('.petals'),[
+        {transform:'scale(.35) rotate(-60deg)'},
+        {transform:'scale(1.14) rotate(12deg)',offset:.42},
+        {transform:'scale(.92) rotate(22deg)',offset:.72},
+        {transform:'scale(1) rotate(18deg)'}
+      ],660);
+      animate(disc.querySelector('.fangs'),[
+        {transform:'scale(1.32)',opacity:.3},
+        {transform:'scale(1.12)',opacity:1,offset:.38},
+        {transform:'scale(.76)',opacity:1,offset:.68},
+        {transform:'scale(.92)',opacity:1}
+      ],640,40);
+      animate(disc.querySelector('.eye'),[
+        {transform:'scale(.4)'},{transform:'scale(1.25)',offset:.45},{transform:'scale(1)'}
+      ],460,80);
     }
   };
 
@@ -1377,6 +1409,171 @@ const TableMotion = (() => {
     ], 480, 1060).onfinish = () => ring.remove();
   }
 
+  function devourDrain(fromId, toId) {
+    if (fromId == null || !seat(fromId) || !seat(toId)) return;
+    const from = point(seat(fromId), .5, .45);
+    const to = point(seat(toId), .5, .45);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len, ny = dx / len;
+    const vineWrap = document.createElement('div');
+    vineWrap.className = 'baron-vine';
+    const curves = [-1, 0, 1].map(side => {
+      const bend = side * Math.min(48, len * 0.18);
+      const cx = (from.x + to.x) / 2 + nx * bend;
+      const cy = (from.y + to.y) / 2 + ny * bend;
+      return `M${from.x} ${from.y} Q${cx} ${cy} ${to.x} ${to.y}`;
+    });
+    vineWrap.innerHTML = `<svg>${curves.map((d,i)=>
+      `<path d="${d}" pathLength="1" class="${i===1?'core':'strand'}"/>`
+    ).join('')}</svg>`;
+    layer.append(vineWrap);
+    for (const [i,p] of vineWrap.querySelectorAll('path').entries()) {
+      animate(p,[
+        {strokeDashoffset:'1',opacity:0},
+        {strokeDashoffset:'0',opacity:1,offset:.38},
+        {strokeDashoffset:'0',opacity:.95,offset:.68},
+        {strokeDashoffset:'-1',opacity:0}
+      ],820,i*45).onfinish = i===2 ? ()=>vineWrap.remove() : null;
+    }
+    for (let i=0;i<6;i++) {
+      const orb = place('baron-orb', from);
+      const spread = ((i%3)-1) * Math.min(34, len * 0.14);
+      const mx = (from.x + to.x)/2 + nx * spread - from.x;
+      const my = (from.y + to.y)/2 + ny * spread - from.y;
+      orb.style.width = (8 + (i%2)*4) + 'px';
+      animate(orb,[
+        {transform:'translate(0,0) scale(.3)',opacity:0},
+        {transform:`translate(${mx}px,${my}px) scale(1.15)`,opacity:1,offset:.48},
+        {transform:`translate(${dx}px,${dy}px) scale(.4)`,opacity:0}
+      ],660,110+i*55).onfinish = () => orb.remove();
+    }
+    pulse(fromId,'#9d1e57',40);
+    pulse(toId,'#ff5c93',420);
+  }
+
+  function bloomRecreate(id, gained) {
+    const node = seat(id);
+    if (!node) return;
+    const at = point(node, .5, .44);
+    const size = Math.max(78, at.w * 1.18);
+    const bloom = place('baron-bloom', at);
+    bloom.style.width = size + 'px';
+    const outer = Array.from({length:10},(_,i)=>`
+      <path d="M50 8L56 22L63 17L60 40L50 50L40 40L37 17L44 22Z"
+        transform="rotate(${i*36} 50 50)" fill="${i%2?'#d9326b':'#9c184c'}" stroke="#ffc4d9" stroke-width="1.4"/>`).join('');
+    const inner = Array.from({length:6},(_,i)=>`
+      <path d="M50 22L55 34L50 48L45 34Z"
+        transform="rotate(${i*60+18} 50 50)" fill="#ff8db5" stroke="#fff0f6" stroke-width="1"/>`).join('');
+    bloom.innerHTML = `<svg viewBox="0 0 100 100">
+      <g class="outer">${outer}</g>
+      <g class="inner">${inner}</g>
+      <circle cx="50" cy="50" r="9" fill="#ffe68c" stroke="#610c2f" stroke-width="2.5"/>
+    </svg>`;
+    animate(bloom,[
+      {transform:'scale(.18) rotate(-55deg)',opacity:0},
+      {transform:'scale(1.06) rotate(8deg)',opacity:.95,offset:.38,easing:'ease-out'},
+      {transform:'scale(1.16) rotate(18deg)',opacity:.88,offset:.72},
+      {transform:'scale(1.32) rotate(28deg)',opacity:0}
+    ],840).onfinish = () => bloom.remove();
+    for (let i=0;i<6;i++) {
+      const a = (i*60 + 20) * Math.PI / 180;
+      const dist = size * 0.62;
+      const petal = place('baron-petal', at);
+      animate(petal,[
+        {transform:'translate(0,0) rotate(0deg) scale(.4)',opacity:0},
+        {transform:`translate(${Math.cos(a)*dist*.65}px,${Math.sin(a)*dist*.65}px) rotate(${i*50+90}deg) scale(1)`,opacity:.95,offset:.45},
+        {transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+14}px) rotate(${i*50+180}deg) scale(.5)`,opacity:0}
+      ],760,90+i*35).onfinish = () => petal.remove();
+    }
+    const tag = place('baron-tag gain', at);
+    tag.textContent = gained ? `重现 ·【${gained}】` : '重现';
+    animate(tag,[
+      {transform:'translateY(10px) scale(.75)',opacity:0},
+      {transform:'translateY(-8px) scale(1.05)',opacity:1,offset:.26,easing:'ease-out'},
+      {transform:'translateY(-14px) scale(1)',opacity:1,offset:.76},
+      {transform:'translateY(-24px) scale(.94)',opacity:0}
+    ],980,80).onfinish = () => tag.remove();
+    pulse(id,'#ff7aa8',80);
+  }
+
+  function witherGluttony(id, lost) {
+    const node = seat(id);
+    if (!node) return;
+    const at = point(node, .5, .48);
+    const ring = place('baron-wither', at);
+    ring.style.width = Math.max(74, at.w * 1.15) + 'px';
+    animate(ring,[
+      {transform:'scale(1.3)',opacity:0},
+      {transform:'scale(.92)',opacity:.88,offset:.38},
+      {transform:'scale(.45)',opacity:0}
+    ],740).onfinish = () => ring.remove();
+    for (let i=0;i<7;i++) {
+      const petal = place('baron-petal dead', at);
+      const sx = (i - 3) * (at.w * 0.14);
+      const sy = -18 + (i % 3) * 8;
+      animate(petal,[
+        {transform:`translate(${sx}px,${sy}px) rotate(${i*25}deg) scale(1)`,opacity:0},
+        {transform:`translate(${sx*1.15}px,${sy+8}px) rotate(${i*25+40}deg) scale(1)`,opacity:.95,offset:.22},
+        {transform:`translate(${sx*1.35 + (i%2?10:-10)}px,${sy+54}px) rotate(${i*25+190}deg) scale(.45)`,opacity:0}
+      ],820,i*40).onfinish = () => petal.remove();
+    }
+    const tag = place('baron-tag loss', at);
+    tag.textContent = lost ? `暴食 · 失【${lost}】` : '暴食';
+    animate(tag,[
+      {transform:'translateY(-6px) scale(.88)',opacity:0},
+      {transform:'translateY(0) scale(1.04)',opacity:1,offset:.25},
+      {transform:'translateY(4px) scale(1)',opacity:1,offset:.72},
+      {transform:'translateY(18px) scale(.9)',opacity:0}
+    ],960,50).onfinish = () => tag.remove();
+  }
+
+  function contractRing(id, amount) {
+    const node = seat(id);
+    if (!node) return;
+    const at = point(node, .5, .48);
+    const seal = place('baron-contract', at);
+    seal.style.width = Math.max(82, at.w * 1.24) + 'px';
+    const thorns = Array.from({length:12},(_,i)=>`
+      <polygon points="48,6 50,0 52,6" transform="rotate(${i*30} 50 50)" fill="#ff5e8a"/>`).join('');
+    seal.innerHTML = `<svg viewBox="0 0 100 100">
+      <circle class="outer" cx="50" cy="50" r="43" fill="none" stroke="#ff5e8a" stroke-width="2.6"/>
+      <circle class="inner" cx="50" cy="50" r="35" fill="none" stroke="#ffd978" stroke-width="2" stroke-dasharray="5 5"/>
+      ${thorns}
+    </svg>`;
+    animate(seal,[
+      {transform:'scale(.55) rotate(-40deg)',opacity:0},
+      {transform:'scale(1.04) rotate(10deg)',opacity:1,offset:.35,easing:'ease-out'},
+      {transform:'scale(1.16) rotate(35deg)',opacity:0}
+    ],760).onfinish = () => seal.remove();
+    const tag = place('baron-tag contract', at);
+    tag.textContent = amount ? `契约 +${amount}` : '契约';
+    animate(tag,[
+      {transform:'translateY(8px) scale(.8)',opacity:0},
+      {transform:'translateY(-6px) scale(1.04)',opacity:1,offset:.3},
+      {transform:'translateY(-14px) scale(.96)',opacity:0}
+    ],840,40).onfinish = () => tag.remove();
+    pulse(id,'#e03e6f',50);
+  }
+
+  function obsessionPetals(id) {
+    const pile = document.querySelector('#draw .back');
+    const node = seat(id);
+    if (!pile || !node) return;
+    const from = point(pile);
+    const to = point(node, .5, .48);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    for (let i=0;i<5;i++) {
+      const petal = place('baron-petal ghost', from);
+      const lift = (i - 2) * 18;
+      animate(petal,[
+        {transform:'translate(0,0) rotate(0deg) scale(.5)',opacity:0},
+        {transform:`translate(${dx*.48}px,${dy*.48 + lift}px) rotate(${110+i*35}deg) scale(1.05)`,opacity:.95,offset:.48},
+        {transform:`translate(${dx}px,${dy}px) rotate(${240+i*40}deg) scale(.4)`,opacity:0}
+      ],560,60+i*45).onfinish = () => petal.remove();
+    }
+  }
+
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
@@ -1386,13 +1583,22 @@ const TableMotion = (() => {
     if (cue.kind === 'draw' && cue.count && !reduced.matches) {
       draw(focus.id,cue.count);
       if (cue.skill==='光合') sprout(focus.id,105);
+      if (cue.skill==='执念') obsessionPetals(focus.id);
     }
     const cut=cue.kind==='status' && !reduced.matches &&
       (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label,cue.ownerName || focus.name));
     if (cue.kind==='status' && cue.label==='归还' && !reduced.matches) {
       shuffleLifeCards(face);
-    } else if (cut) cutIn(focus,cut,portraitSrc);
-    else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
+    } else if (cue.kind==='status' && cue.label==='重现' && !reduced.matches) {
+      bloomRecreate(focus.id,cue.gained);
+    } else if (cue.kind==='status' && cue.label==='暴食' && !reduced.matches) {
+      witherGluttony(focus.id,cue.lost);
+    } else if (cue.kind==='status' && cue.label==='契约' && !reduced.matches) {
+      contractRing(focus.id,cue.amount);
+    } else if (cut) {
+      if (cue.label==='吞食' && cue.from!=null) devourDrain(cue.from,focus.id);
+      cutIn(focus,cut,portraitSrc);
+    } else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;
     if (cue.kind==='move' && cue.skill==='门门') shutDoor(cue.from);
     if (cue.kind==='use' && cue.skill==='酒保') serveWine(cue.source,card?.suit);

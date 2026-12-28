@@ -1468,6 +1468,62 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .form-burst.charity .form-medallion { background:radial-gradient(circle at 50% 62%,#8f2934,#43111d 60%,#1c080d 84%); }
 .charity .form-medallion .fan { transform-origin:50% 77%; }
 .charity .form-spark { width:2%; border-radius:50%; background:radial-gradient(circle,#fff6c7,#f5ad27); }
+.form-burst.devour { --flare:#ff9ec4; --aura:#c41c5e; --ink:#22081b; }
+.form-burst.devour .form-medallion { background:radial-gradient(circle,#680f39,#2b061a 60%,#12020b 84%); }
+.devour .form-medallion :is(.petals,.fangs,.eye) { transform-origin:50% 50%; }
+.devour .form-spark { width:2.4%; border-radius:80% 0 80% 0; background:linear-gradient(45deg,#d92166,#ffd2e3); }
+.baron-vine { position:absolute; inset:0; pointer-events:none; }
+.baron-vine svg { width:100%; height:100%; overflow:visible; fill:none; }
+.baron-vine path { stroke-dasharray:1; stroke-linecap:round; }
+.baron-vine .core { stroke:#ff548c; stroke-width:4; filter:drop-shadow(0 0 6px #d61c5c); }
+.baron-vine .strand { stroke:#8b1749; stroke-width:2.5; filter:drop-shadow(0 0 4px #ff7aa899); }
+.baron-orb {
+  position:absolute; translate:-50% -50%; aspect-ratio:1; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle,#e4fff4,#ff72a6 58%,transparent);
+  box-shadow:0 0 10px #ff5c93,0 0 16px #9affd7aa;
+}
+.baron-bloom,.baron-wither,.baron-contract {
+  position:absolute; translate:-50% -50%; aspect-ratio:1; pointer-events:none;
+}
+.baron-bloom svg,.baron-contract svg { display:block; width:100%; height:100%; overflow:visible; }
+.baron-bloom { filter:drop-shadow(0 0 10px #e63975aa); }
+.baron-wither {
+  border-radius:50%; border:2px solid #9c1f3c;
+  background:radial-gradient(circle,transparent 42%,#45091888 76%,transparent);
+  box-shadow:0 0 14px #5e0d22;
+}
+.baron-contract { filter:drop-shadow(0 0 8px #ff548caa); }
+.baron-petal {
+  position:absolute; translate:-50% -50%; width:12px; height:8px; pointer-events:none;
+  border-radius:80% 10% 80% 10%;
+  background:linear-gradient(135deg,#ff8fb7,#b81c55);
+  box-shadow:0 0 6px #ff639999;
+}
+.baron-petal.dead {
+  background:linear-gradient(135deg,#8f263e,#260912);
+  box-shadow:0 0 4px #3b0816aa;
+}
+.baron-petal.ghost {
+  background:linear-gradient(135deg,#f4c7ff,#d44d8b);
+  box-shadow:0 0 8px #e57bffcc;
+}
+.baron-tag {
+  position:absolute; translate:-50% -50%; pointer-events:none; white-space:nowrap;
+  padding:3px 10px; border-radius:999px; font:700 14px/1.3 var(--serif);
+  letter-spacing:.04em; z-index:4;
+}
+.baron-tag.gain {
+  color:#fff0f6; background:linear-gradient(135deg,#6e123a,#33081c);
+  border:1px solid #ff9ec4; box-shadow:0 3px 10px #1f0410cc,0 0 10px #e6397588;
+}
+.baron-tag.loss {
+  color:#ffd6dc; background:linear-gradient(135deg,#3d0c18,#1c050a);
+  border:1px solid #a8334c; box-shadow:0 3px 8px #120206cc;
+}
+.baron-tag.contract {
+  color:#ffeab0; background:linear-gradient(135deg,#5e122b,#290714);
+  border:1px solid #ffd46b; box-shadow:0 3px 10px #1f0410cc,0 0 8px #ff5e8a88;
+}
 .root-trail,.vine-trail,.leaf-burst {
   position:absolute; color:#a7f869; filter:drop-shadow(0 1px 3px #00261f);
 }
