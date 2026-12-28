@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,bot,skillOptions}=require('../src/js/game');
+const {Game,bot,skillOptions,allCards}=require('../src/js/game');
 
 const [recharge,restore,grow,draw]=skillOptions.筹款;
 const card=(name='闪')=>({name,suit:'♣',rank:'7'});
@@ -40,43 +40,90 @@ test('逃亡只增加政势力角色到偎取的距离，固定距离仍优先',
   assert.equal(g.distance(q,p),1);
 });
 
-test('逃亡按每次伤后剩余体力摸牌，翻面可翻回，手牌上限叠加并在回合结束清零',()=>{
+test('逃亡按每次伤后已损失的体力摸牌，翻面可翻回，手牌上限叠加并在回合结束清零',()=>{
   const [g,p,q,t]=table();
   let played=false;
   run(g.turn(q),r=>{
     if (r.type!=='play' || played) return null;
     played=true;
     run(g.damage(p,q));
-    assert.deepEqual([p.hp,q.hand.length,q.faceDown,g.handLimit(q)],[3,5,true,7]);
+    assert.deepEqual([p.hp,q.hand.length,q.faceDown,g.handLimit(q)],[3,3,true,5]);
     run(g.damage(p,q));
-    assert.deepEqual([p.hp,q.hand.length,q.faceDown,g.handLimit(q)],[2,7,false,9]);
+    assert.deepEqual([p.hp,q.hand.length,q.faceDown,g.handLimit(q)],[2,5,false,7]);
     run(g.damage(p,t));
-    assert.deepEqual([p.hp,t.hand.length,t.faceDown,g.handLimit(t)],[1,1,true,5]);
+    assert.deepEqual([p.hp,t.hand.length,t.faceDown,g.handLimit(t)],[1,3,true,7]);
     return null;
   });
   assert.ok(played);
-  assert.deepEqual([q.hand.length,g.handLimit(q),g.handLimit(t)],[7,4,4]);
+  assert.deepEqual([q.hand.length,g.handLimit(q),g.handLimit(t)],[5,4,4]);
 });
 
-test('逃亡不对自己回合、无来源、失去体力或被免疫的伤害生效',()=>{
+test('逃亡优先取靠近牌顶的一张实体牌，多点伤害只取一次，随后来源摸牌',()=>{
   const [g,p,q]=table();
+  const [deep,near,discarded]=allCards.slice(-6);
+  const a=card(),b=card(),c=card();
+  g.pile=[deep,a,near,b,c];
+  g.discard=[discarded];
+  run(g.damage(p,q,2));
+  assert.deepEqual(p.hand,[near]);
+  assert.deepEqual(q.hand,[c,b]);
+  assert.deepEqual(g.pile,[deep,a]);
+  assert.deepEqual(g.discard,[discarded]);
+});
+
+test('逃亡从弃牌堆取最近一张，两处均无牌时仍给来源摸牌并翻面',()=>{
+  const [g,p,q]=table();
+  const [first,last]=allCards.slice(-6);
+  const other=card();
+  g.discard=[first,other,last];
+  g.concealed.set(last,[]);
+  run(g.damage(p,q));
+  assert.deepEqual(p.hand,[last]);
+  assert.ok(!g.concealed.has(last));
+  assert.deepEqual(g.discard,[first,other]);
+  run(g.damage(p,q));
+  run(g.damage(p,q));
+  assert.deepEqual(p.hand,[last,first]);
+  assert.deepEqual(g.discard,[other]);
+  assert.deepEqual([q.hand.length,q.faceDown,q.escapeBonus],[6,true,6]);
+});
+
+test('满体力由护甲抵消伤害时，逃亡取到牌堆最后一张牌，来源只翻面',()=>{
+  const [g,p,q]=table();
+  const life=allCards.at(-1);
+  g.pile=[life];
+  p.armor=1;
+  run(g.damage(p,q));
+  assert.deepEqual(p.hand,[life]);
+  assert.ok(g.peachesChanged);
+  assert.deepEqual([p.hp,q.hand.length,q.faceDown,q.escapeBonus],[4,0,true,0]);
+});
+
+test('逃亡遇无来源伤害时只得牌，自己回合、失去体力或免疫伤害时不触发',()=>{
+  const [g,p,q]=table();
+  const [first,second]=allCards.slice(-6);
+  g.pile.push(first,second);
   g.active=p;
   run(g.damage(p,q));
+  assert.deepEqual(p.hand,[]);
   g.active=q;
   run(g.damage(p,null));
+  assert.deepEqual(p.hand,[second]);
   run(g.loseHp(p,1,'假死'));
   g.gainSkill(p,'茂盛');
   run(g.damage(p,q,1,'雷'));
+  assert.deepEqual(p.hand,[second]);
   assert.deepEqual([p.hp,q.hand.length,q.faceDown,g.handLimit(q)],[1,0,false,4]);
 });
 
 test('护甲完全抵消失血仍触发逃亡，佛陀仅防止翻面，手牌上限与契约相加',()=>{
   const [g,p,q]=table();
+  p.hp=3;
   p.armor=1;
   q.skills=['佛陀'];
   q.contractPenalty=2;
   run(g.damage(p,q));
-  assert.deepEqual([p.hp,p.armor,q.hand.length,q.faceDown,g.handLimit(q)],[4,0,4,false,6]);
+  assert.deepEqual([p.hp,p.armor,q.hand.length,q.faceDown,g.handLimit(q)],[3,0,1,false,3]);
 });
 
 test('逃亡先处理濒死，被救回按救回后的体力结算，阵亡则直接筹款',()=>{
@@ -90,7 +137,7 @@ test('逃亡先处理濒死，被救回按救回后的体力结算，阵亡则�
     });
     assert.equal(p.alive,rescued);
     assert.deepEqual([q.hand.length,q.faceDown,q.escapeBonus,t.hand.length],
-      rescued ? [1,true,1,0] : [0,false,0,2]);
+      rescued ? [3,true,3,0] : [0,false,0,2]);
   }
 });
 
@@ -135,7 +182,7 @@ test('偎取的锁定技失效时不触发逃亡或筹款，受封的击杀者�
     q.skills=['橡胶','重现'];
     run(g.sealLockedSkills([victimSealed ? p : q]));
     run(g.damage(p,q));
-    assert.equal(q.hand.length,victimSealed ? 0 : 3);
+    assert.equal(q.hand.length,victimSealed ? 0 : 1);
     run(g.die(p,q),r=>r.p===p ? t : draw);
     g.restoreTurnSkills();
     assert.deepEqual(q.skills,victimSealed ? ['橡胶','重现'] : []);

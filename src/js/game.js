@@ -29,7 +29,7 @@ const ZhuLu = (() => {
   };
   const skills = {
     归还:'锁定技，游戏开始时，将6张【生命归还】洗入牌堆。修改你的【生命归还】。当有角色使用【生命归还】时，你摸一张牌。',
-    逃亡:'锁定技，“政”势力的角色计算与你的距离+1。当你在回合外受到伤害后，令伤害来源摸X张牌并翻面，伤害来源本回合手牌上限+X。（X为你剩余的体力值）',
+    逃亡:'锁定技，“政”势力的角色计算与你的距离+1。当你在回合外受到伤害后，你获得一张【生命归还】，然后令伤害来源摸X张牌并翻面，其本回合手牌上限+X。（X为你已损失的体力值）',
     筹款:'锁定技，当你死亡时，击杀你的角色失去全部技能，然后你选择一名除击杀者以外的角色，令其从以下合法选项中选择一项：',
     吞食:'锁定技，当你杀死其他角色后，你获得其所有技能。',
     重现:'出牌阶段限一次，你可以弃置一张牌，然后从游戏所有技能中随机获得一个。（不含场上已有技能）',
@@ -4371,12 +4371,30 @@ const ZhuLu = (() => {
       }
       return dealt;
     }
+    takeEscapeCard() {
+      // Both the draw pile's top and the most recent discard are at the end.
+      for (const zone of [this.pile,this.discard]) {
+        for (let i=zone.length-1;i>=0;i--) {
+          if (zone[i].name!=='生命归还') continue;
+          if (zone===this.pile && i===zone.length-1) return this.top();
+          return zone.splice(i,1)[0];
+        }
+      }
+    }
     *escape(p,source) {
-      const x=p.hp;
-      yield* this.drawCards(source,x,'逃亡');
+      const x=Math.max(0,p.max-p.hp);
+      const c=this.takeEscapeCard();
+      if (c) {
+        this.concealed.delete(c);
+        p.hand.push(c);
+        yield this.event(p.name+' 因【逃亡】获得【生命归还】',p,c,{kind:'status',label:'逃亡得牌'});
+        yield* this.afterHandGain(p,[c]);
+      }
+      if (!source?.alive || this.winner) return;
+      if (x) yield* this.drawCards(source,x,'逃亡');
       if (!source.alive || this.winner) return;
       yield* this.flipBySkill(source,'逃亡');
-      if (!source.alive || this.winner) return;
+      if (!source.alive || this.winner || !x) return;
       source.escapeBonus+=x;
       yield this.event(source.name+' 因【逃亡】本回合手牌上限 +'+x,source,null,{kind:'status',label:'上限 +'+x});
     }
@@ -4583,7 +4601,7 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
       if (p.hp <= 0) yield* this.dying(p,source);
       if (n>0 && p.alive && p.hp>0 && !this.winner && !this.ownTurn(p) &&
-          source?.alive && p.skills.includes('逃亡')) yield* this.escape(p,source);
+          p.skills.includes('逃亡')) yield* this.escape(p,source);
       // Only pre-existing armor absorbs this hit. Resolve dying before granting the new armor.
       if (shellArmor && p.alive && p.hp>0 && !this.winner) {
         p.armor+=shellArmor;
