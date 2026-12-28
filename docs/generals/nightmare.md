@@ -14,8 +14,8 @@
 | [卡文迪许](#cavendish) | 贼 | 3 | 斩 |
 | [托特姆吉卡](#tot-musica) | 民 | 1 | 特 |
 | [乌塔](#uta) | 民 | 4 | 特 |
-| [拉斐特](#laffitte) |  |  |  |
-| [赞高](#jango) |  |  |  |
+| [拉斐特](#laffitte) | 贼 | 4 | 打 |
+| [赞高](#jango) | 贼 | 4 | 特 |
 
 <a id="saturn"></a>
 
@@ -95,13 +95,17 @@
 
 ## 拉斐特
 
-立绘暂无
+魔鬼保安官 · 男 · 黑胡子海贼团 / 能力者 / 人类 · 立绘暂无
+
+[《生命卡》0268 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/5-（201902空岛住民+新鱼人海贼团）.txt#L170-L200)记载拉斐特是黑胡子海贼团五号船船长兼航海士。该版果实和霸气栏均留空，图鉴按本作设定保留「能力者」标签。
 
 <a id="jango"></a>
 
 ## 赞高
 
-立绘暂无
+催眠师 · 男 · 东海 / 黑猫海贼团 / 西罗布村 / 人类 · 立绘暂无
+
+图鉴采用西罗布村篇的赞高。[《生命卡》0066 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/3-（201810东海的猛者们+超新星集结）.txt#L162-L191)记载他出身东海，接替克洛成为黑猫海贼团船长，后来才加入海军。
 
 ---
 

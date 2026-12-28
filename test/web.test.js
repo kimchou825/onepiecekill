@@ -343,18 +343,36 @@ test('噩梦降临预告区分托特姆吉卡的魔王标签与乌塔的人类�
   }
 });
 
+test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力和标签区分',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
+  const {active}=require('../src/data/generals.json');
+  const nightmare=previewPacks.find(p=>p.name==='噩梦降临');
+  assert.ok(nightmare.keywords.includes('噩梦来临'));
+  for (const [name,alias,ability,tags] of [
+    ['拉斐特','魔鬼保安官','打',['黑胡子海贼团','能力者','人类']],
+    ['赞高','催眠师','特',['东海','黑猫海贼团','西罗布村','人类']]
+  ]) {
+    const hero=nightmare.heroes.find(h=>h.name===name);
+    assert.equal(hero.alias,alias);
+    assert.deepEqual(hero.tags,tags);
+    assert.ok(matchesLibraryProfile(hero,{faction:'贼',gender:'男',hp:'4',ability,tag:'人类'}));
+    assert.equal(haki[name],'');
+    for (const key of ['portrait','rarity','skills']) assert.equal(hero[key],undefined);
+    assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
+  }
+});
+
 test('仅公开姓名的预告归入对应扩展包，不进入对局或战绩名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
   const {active}=require('../src/data/generals.json');
-  const nightmare=previewPacks.find(p=>p.name==='噩梦降临');
   const phantom=previewPacks.find(p=>p.name==='幻');
   const signal=previewPacks.find(p=>p.name==='电波讯号');
   const signalNames=['摩根斯','斯潘达姆','山治【阿拉巴斯坦】'];
   assert.equal(signal.after,'永恒青绿');
   assert.deepEqual(signal.heroes.map(h=>h.name),signalNames);
-  assert.ok(nightmare.keywords.includes('噩梦来临'));
-  for (const [pack,names] of [[nightmare,['拉斐特','赞高']],[phantom,['利莫西弗·麒麟戈姆圣']],[signal,signalNames]]) {
+  for (const [pack,names] of [[phantom,['利莫西弗·麒麟戈姆圣']],[signal,signalNames]]) {
     for (const name of names) {
       const hero=pack.heroes.find(h=>h.name===name);
       assert.ok(hero,name);
