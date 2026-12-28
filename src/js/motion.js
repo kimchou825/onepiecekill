@@ -1819,46 +1819,116 @@ const TableMotion = (() => {
   }
 
 
-  // 黄泉以王冠和冥火升起，出窍用同一缕魂的升降表示距离变化。
-  function soulKing(id,cue) {
-    const revive=cue.skill==='黄泉';
-    const astral=cue.skill==='出窍' || cue.label==='出窍';
-    if (cue.skill==='魂汲' && 'drain' in cue) {
-      return cue.drain==null ? soulMend(id) : soulSever(id,cue.drain);
+  // 黄泉和出窍共用一缕冥火。黄泉托起体力勾玉，出窍以离印的距离表示远近。
+  function soulFlame() {
+    return `<path d="M99 145C58 143 46 107 66 79Q64 98 78 101C64 63 113 58 105 21C135 54 100 73 124 93Q135 83 131 67C166 112 130 146 99 145Z"
+      fill="url(#fx-jade)" stroke="#ffdf92" stroke-width="2.5"/>
+      <path d="M101 140Q65 133 72 106L86 115Q74 93 110 59Q97 87 119 104L132 95Q133 139 101 140" fill="#62ebc2"/>
+      <path d="M101 136C78 132 91 112 102 96C101 113 126 127 101 136" fill="#ffffd9"/>`;
+  }
+
+  function soulRise(id) {
+    const el=seatProp(id,'soul-rise',1.52);
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <g class="seal" stroke="#ffe4a0" stroke-width="2">
+        <ellipse cx="100" cy="159" rx="94" ry="25" fill="#083931" fill-opacity=".85"/>
+        <ellipse cx="100" cy="159" rx="84" ry="20" stroke-dasharray="16 4 2 4"/>
+        <ellipse cx="100" cy="159" rx="68" ry="12" stroke="#9cffdb" stroke-width="4"/>
+      </g>
+      ${[1,-1].map(side=>`<g transform="translate(${side===1?0:200} 0) scale(${side} 1)">
+        <g class="plume">
+          <path d="M98 166Q13 155 15 76L39 106Q21 69 49 33Q38 68 74 89L93 129Z" fill="url(#fx-jade)" stroke="#ffe09b" stroke-width="2"/>
+          <path d="M95 162Q42 151 28 108L54 129Q39 108 44 77Q56 106 79 112Z" fill="#63ecc4"/>
+          <path d="M88 157Q59 146 52 115Q66 136 83 132Z" fill="#ffffdd"/>
+        </g></g>`).join('')}
+      <g class="heart">
+        <circle cx="100" cy="109" r="49" fill="#093c37" stroke="url(#fx-gold)" stroke-width="5"/>
+        <circle cx="100" cy="109" r="43" stroke="#ffedb5" stroke-dasharray="12 4"/>
+        <use href="#vitality" x="67" y="72" width="66" height="78"/>
+      </g>
+      <g class="crown" fill="url(#fx-gold)" stroke="#673b18" stroke-width="2">
+        <path d="M56 71L43 24L77 47L100 10L123 47L157 24L144 71Q100 59 56 71Z"/>
+        <path d="M55 67Q100 54 145 67L143 77Q100 66 57 77Z" stroke="#fff3bd"/>
+        <path d="M100 26L112 45L100 60L88 45Z" fill="url(#fx-jade)" stroke="#fff6c8"/>
+        <circle cx="43" cy="24" r="5"/><circle cx="157" cy="24" r="5"/>
+      </g></svg>`;
+    for (const part of el.querySelectorAll('.seal,.plume,.heart')) {
+      part.style.transformOrigin='100px 159px';
+      const seal=part.matches('.seal');
+      animate(part,[
+        {transform:seal?'scale(.1)':'scaleY(.04)',opacity:0},
+        {transform:'scale(1.05)',opacity:1,offset:.42,easing:'ease-out'},
+        {transform:'none',opacity:1,offset:.78},
+        {transform:seal?'scale(1.1)':'translateY(-20px)',opacity:0}
+      ],seal?780:670,seal?0:110);
     }
-    const color=revive?'#29efae':astral?'#53d9ff':'#ff496c';
-    const el=seatProp(id,'soul-king',revive ? 1.48 : astral ? 1.17 : 1);
+    animate(el.querySelector('.crown'),[
+      {transform:'translateY(-66px)',opacity:0},{transform:'translateY(5px)',opacity:1,offset:.32},
+      {transform:'none',offset:.46},{transform:'none',opacity:1,offset:.72},
+      {transform:'translateY(-20px)',opacity:0}
+    ],510,270).onfinish=()=>el.remove();
+    glints(el,[[43,24,1],[101,44,1.4],[157,24,1],[133,134,.8]],345);
+    pulse(id,'#ffdf92',420);
+    seatTag(id,'soul','黄泉 +1',130,true,650);
+  }
+
+  function soulAstral(id,cue) {
+    const el=seatProp(id,'soul-astral',1.24);
+    const inward=cue.delta<0;
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <g class="seal" stroke="#ffdf92" stroke-width="3">
+        <ellipse cx="100" cy="151" rx="76" ry="24" fill="#093b37" fill-opacity=".9"/>
+        <ellipse cx="100" cy="151" rx="65" ry="18" stroke-dasharray="16 5 2 5"/>
+        <path d="M49 151L100 139L151 151L100 163Z" fill="url(#fx-jade)" stroke-width="2"/>
+      </g>
+      <g class="trail">
+        <path d="M100 152C31 117 159 119 100 67Q145 95 112 122Q87 138 100 152Z" fill="#86ffda"/>
+        <path d="M94 155C9 107 150 114 97 73" stroke="#ffdf92" stroke-width="2"/>
+      </g>
+      <g class="spirit">${soulFlame()}</g></svg>`;
+    const seal=el.querySelector('.seal'),trail=el.querySelector('.trail'),spirit=el.querySelector('.spirit');
+    seal.style.transformOrigin=trail.style.transformOrigin='100px 151px';
+    spirit.style.transformOrigin='100px 100px';
+    animate(seal,[{transform:'scale(.25)',opacity:0},{transform:'none',opacity:1,offset:.22},
+      {transform:'none',opacity:1,offset:.73},{transform:'scale(1.14)',opacity:0}],630).onfinish=()=>el.remove();
+    const path=cue.delta ? ['translateY(51px) scale(.12)','translate(-16px,24px) scale(.52)',
+      'translate(11px,-9px) scale(.76)','translateY(-44px) scale(.85)'] :
+      ['translateY(48px) scale(.2)','translateY(16px) scale(.72)','translateY(10px) scale(.8)'];
+    if (inward) path.reverse();
+    animate(spirit,[{transform:path[0],opacity:0},...path.map(transform=>({transform,opacity:1})),
+      {transform:path.at(-1),opacity:0}],590);
+    const ribbon=[{transform:'scaleY(.05)',opacity:0},{transform:'scaleY(.8)',opacity:1},
+      {transform:'none',opacity:1},{transform:'none',opacity:0}];
+    if (cue.delta) animate(trail,inward?ribbon.reverse():ribbon,420,90);
+    else trail.remove();
+    glints(el,inward?[[62,151,.8],[100,148,1.3],[141,151,.8]]:[[64,86,.8],[131,53,1],[96,40,.7]],inward?317:208);
+    pulse(id,'#89efce',inward?425:180);
+    seatTag(id,'soul',cue.label,90,true,570);
+  }
+
+  function soulKing(id,cue) {
+    if (cue.skill==='黄泉') return soulRise(id);
+    if (cue.skill==='出窍' || cue.label==='出窍') return soulAstral(id,cue);
+    if ('drain' in cue) return cue.drain==null ? soulMend(id) : soulSever(id,cue.drain);
+    const color='#ff496c';
+    const el=seatProp(id,'soul-king',1);
     el.style.color=color;
-    const wing=`<path d="M85 115Q46 115 3 61Q4 95 39 111L15 103Q19 130 61 133L32 137Q58 158 86 133Z"
-      fill="#c5fff2" stroke="currentColor" stroke-width="3"/>`;
     el.innerHTML=`<svg viewBox="0 0 200 200">
       <g class="wisp">
-        ${revive ? wing+'<g transform="translate(200 0) scale(-1 1)">'+wing+'</g>' : ''}
         <path d="M98 181C7 161 73 91 45 65Q78 69 73 100C115 67 67 46 124 9C106 65 165 67 141 116Q163 111 166 81C185 133 149 179 98 181Z"
           fill="currentColor" opacity=".83" stroke="#e6fff5" stroke-width="3"/>
         <path d="M104 170Q43 150 89 96Q90 111 104 114Q124 90 114 66Q171 137 104 170" fill="#ebffde"/>
-        ${astral || revive ? `<g fill="#f6ffe4" stroke="#062b39" stroke-width="4">
-          <path d="M77 128C22 93 75 50 100 59C149 50 170 106 123 128L120 145H80Z"/>
-          <path d="M92 130V145M107 130V145"/><g fill="#092232">
-          <ellipse cx="80" cy="103" rx="12" ry="15"/><ellipse cx="120" cy="103" rx="12" ry="15"/>
-          <path d="M100 114L96 122H104Z"/></g></g>` :
-          '<path d="M102 149C94 140 56 111 85 102Q96 99 102 111Q113 91 129 107Q139 121 102 149Z" fill="currentColor"/>'}
-        ${revive ? `<g class="soul-crown" stroke="#fff5bf" stroke-width="4" fill="#ed9b23">
-          <path d="M64 71L51 24L79 45L100 8L120 45L149 24L136 71Z"/>
-          <path d="M62 61H138"/><path d="M100 34L110 48L100 62L90 48Z" fill="#dc2853"/></g>` : ''}
+        <path d="M102 149C94 140 56 111 85 102Q96 99 102 111Q113 91 129 107Q139 121 102 149Z" fill="currentColor"/>
       </g></svg>`;
     const inward=cue.delta<0;
     const start=inward ? -24 : 24;
     animate(el.querySelector('.wisp'),[{transform:`translateY(${start}px) scale(.34) rotate(-17deg)`,opacity:0},
       {transform:'scale(1.06) rotate(5deg)',opacity:1,offset:.36},{transform:'none',opacity:1,offset:.67},
       {transform:`translateY(${-start}px) scale(${inward ? .18 : .86})`,opacity:0}],720);
-    if (revive) animate(el.querySelector('.soul-crown'),[{transform:'translateY(-55px)',opacity:0},
-      {transform:'translateY(6px)',opacity:1,offset:.67},{transform:'none'}],280,95);
     glints(el,[[42,114,1],[139,45,1.2],[125,144,.85]],185);
     animate(el,[{opacity:1,offset:.92},{opacity:0}],735).onfinish=()=>el.remove();
     pulse(id,color,210);
-    const text=revive ? '黄泉 +1' : cue.label;
-    seatTag(id,'soul',text,105,true,650);
+    seatTag(id,'soul',cue.label,105,true,650);
   }
 
 
