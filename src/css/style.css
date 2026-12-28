@@ -1454,6 +1454,11 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .form-burst.life .form-medallion { background:radial-gradient(circle,#7c193b,#3b0a1f 58%,#1a0510 82%); }
 .life .form-medallion :is(.locks,.pulse-ring,.staff) { transform-origin:50% 50%; }
 .life .form-spark { width:2.3%; border-radius:95% 0; background:linear-gradient(45deg,#ff6a95,#ffe8a3); }
+.flight.life-shuffle .face { box-shadow:0 0 12px #ff7da2cc,0 0 22px #ffe08a88; }
+.life-shuffle-ring {
+  position:absolute; aspect-ratio:1; border-radius:50%; pointer-events:none;
+  border:2px solid #ff9ebb; box-shadow:0 0 14px #e6456c,inset 0 0 12px #ffe38c88;
+}
 .form-burst.charity { --flare:#ffe89c; --aura:#e69b28; --ink:#361c12; }
 .form-burst.charity .form-medallion { background:radial-gradient(circle at 50% 62%,#8f2934,#43111d 60%,#1c080d 84%); }
 .charity .form-medallion .fan { transform-origin:50% 77%; }

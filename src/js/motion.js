@@ -1290,6 +1290,37 @@ const TableMotion = (() => {
     ],700));
   }
 
+  function shuffleLifeCards(face) {
+    const pile = document.querySelector('#draw .back');
+    if (!pile) return;
+    const end = point(pile);
+    const prints = [['♠','4'],['♥','4'],['♣','6'],['♦','6'],['♠','10'],['♥','10']];
+    const radius = Math.max(58, end.w * 1.15);
+    prints.forEach(([suit,rank], i) => {
+      const angle = (-150 + i * 60) * Math.PI / 180;
+      const ox = Math.cos(angle) * radius;
+      const oy = Math.sin(angle) * radius * 0.72;
+      const tile = place('flight life-shuffle', end);
+      tile.style.width = end.w + 'px';
+      tile.style.height = end.h + 'px';
+      tile.innerHTML = face({ id: -1 - i, name: '生命归还', suit, rank, pack: '专属' });
+      const rot = (i - 2.5) * 14;
+      animate(tile, [
+        { transform: `translate(-50%,-50%) translate(${ox*1.3}px,${oy*1.3}px) rotate(${rot*1.5}deg) scale(.7)`, opacity: 0 },
+        { transform: `translate(-50%,-50%) translate(${ox}px,${oy}px) rotate(${rot}deg) scale(1.08)`, opacity: 1, offset: .32 },
+        { transform: `translate(-50%,-50%) translate(${ox*0.35}px,${oy*0.35}px) rotate(${rot*0.4}deg) scale(.98)`, opacity: 1, offset: .68 },
+        { transform: 'translate(-50%,-50%) translate(0,0) rotate(0deg) scale(.92)', opacity: 0 }
+      ], 720, i * 48).onfinish = () => tile.remove();
+    });
+    const ring = place('life-shuffle-ring', end);
+    ring.style.width = end.w * 1.9 + 'px';
+    animate(ring, [
+      { transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) scale(1.05)', opacity: .9, offset: .45 },
+      { transform: 'translate(-50%,-50%) scale(1.45)', opacity: 0 }
+    ], 680, 260).onfinish = () => ring.remove();
+  }
+
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
@@ -1302,7 +1333,9 @@ const TableMotion = (() => {
     }
     const cut=cue.kind==='status' && !reduced.matches &&
       (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label,cue.ownerName || focus.name));
-    if (cut) cutIn(focus,cut,portraitSrc);
+    if (cue.kind==='status' && cue.label==='归还' && !reduced.matches) {
+      shuffleLifeCards(face);
+    } else if (cut) cutIn(focus,cut,portraitSrc);
     else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;
     if (cue.kind==='move' && cue.skill==='门门') shutDoor(cue.from);
