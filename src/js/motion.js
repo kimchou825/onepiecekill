@@ -641,6 +641,56 @@ const TableMotion = (() => {
         animate(fire,[{transform:'scaleY(.2)'},{transform:'scaleY(1.05) skewX(-6deg)'},
           {transform:'scaleY(.81) skewX(7deg)'},{transform:'scaleY(1.08) skewX(-8deg)'}],590,70+i*65);
       }
+    },
+    life(disc) {
+      const locks=Array.from({length:6},(_,i)=>`
+        <g transform="rotate(${i*60} 100 100)">
+          <path class="lock" d="M100 72C122 44 156 46 184 26C164 62 138 74 114 86Z" fill="#ff7aa2" stroke="#ffe4ec" stroke-width="2"/>
+          <circle class="ring" cx="100" cy="42" r="9" fill="none" stroke="#ffe38c" stroke-width="4"/>
+        </g>`).join('');
+      emblem(disc,`
+        <g class="locks">${locks}</g>
+        <circle class="pulse-ring" cx="100" cy="100" r="64" fill="none" stroke="#ff9ebb" stroke-width="3" stroke-dasharray="6 7"/>
+        <circle class="staff" cx="100" cy="100" r="36" fill="#2c0b1b" stroke="#ffdf7d" stroke-width="5"/>
+        <path class="staff" d="M100 64V186M84 100H116M100 84V116" stroke="#fff3c4" stroke-width="4" stroke-linecap="round"/>`);
+      animate(disc.querySelector('.locks'),[
+        {transform:'rotate(-150deg) scale(.35)',opacity:.2},
+        {transform:'rotate(18deg) scale(1.06)',opacity:1,offset:.58},
+        {transform:'rotate(36deg) scale(1)',opacity:1}
+      ],660);
+      animate(disc.querySelector('.pulse-ring'),[
+        {transform:'scale(.5)',opacity:.9},
+        {transform:'scale(1.18)',opacity:0}
+      ],620,80);
+      animate(disc.querySelector('.staff'),[
+        {transform:'scale(.45)'},{transform:'scale(1.12)',offset:.5},{transform:'scale(1)'}
+      ],420,40);
+    },
+    charity(disc) {
+      const ribs=Array.from({length:7},(_,i)=>`<line x1="100" y1="154" x2="${36+i*21.3}" y2="66" stroke="#fff2c2" stroke-width="2" opacity=".7"/>`).join('');
+      const coins=[[58,56,0],[142,58,70],[100,38,140],[44,104,190],[156,102,240]];
+      emblem(disc,`
+        <g class="fan">
+          <path d="M100 154L28 74A106 106 0 0 1 172 74Z" fill="#d9414e" stroke="#ffe18d" stroke-width="4"/>
+          ${ribs}
+          <circle cx="100" cy="154" r="8" fill="#ffe18d"/>
+        </g>
+        ${coins.map(([x,y])=>`<g class="coin" transform="translate(${x} ${y})">
+          <circle r="11" fill="#ffd454" stroke="#fff7cf" stroke-width="3"/>
+          <rect x="-3.5" y="-3.5" width="7" height="7" fill="#7d2c19" stroke="none"/>
+        </g>`).join('')}`);
+      animate(disc.querySelector('.fan'),[
+        {transform:'scale(.15) rotate(-42deg)'},
+        {transform:'scale(1.06) rotate(4deg)',offset:.55},
+        {transform:'scale(1) rotate(0deg)'}
+      ],480,30);
+      for (const [i,coin] of disc.querySelectorAll('.coin').entries()) {
+        animate(coin,[
+          {opacity:0,transform:`translate(${coins[i][0]}px,${coins[i][1]+24}px) scale(.4)`},
+          {opacity:1,transform:`translate(${coins[i][0]}px,${coins[i][1]-6}px) scale(1.12)`,offset:.55},
+          {opacity:1,transform:`translate(${coins[i][0]}px,${coins[i][1]}px) scale(1)`}
+        ],440,120+i*45);
+      }
     }
   };
 
@@ -1265,6 +1315,7 @@ const TableMotion = (() => {
         pulse(id,'#82f6a5',310+delay);
       });
     }
+    if (cue.kind==='status' && cue.label==='生命归还') pulse(focus.id,'#ff83a8',60);
     if (cue.flip) flipSeat(focus);
     if (cue.kind === 'judge') judgment(card,face);
     if (cue.kind === 'use' && card) use(cue,card,face);

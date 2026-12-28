@@ -176,6 +176,9 @@ const HeroProfiles = (() => {
       case '暗水': return {theme:'vortex',title:label,caption:(who || '蒂奇')+' · 封技'};
       case '烹刑': return {theme:'pyre',title:label,caption:who || '光月御田'};
       case '森森': return {theme:'forest',title:label,caption:(who || '荒牧')+' · 回复至上限'};
+      case '归还': return {theme:'life',title:label,caption:(who || '偎取')+' · 洗入六张'};
+      case '生命归还·改': return {theme:'life',title:'生命归还',caption:(who || '偎取')+' · 改'};
+      case '筹款': return {theme:'charity',title:label,caption:(who || '偎取')+' · 街头筹款'};
     }
   }
 
