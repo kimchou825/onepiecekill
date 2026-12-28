@@ -5,6 +5,21 @@
   const {haki,previewPacks,derivedHeroes,derivedCards,portraitFor,sulongBase,formsFor,initialHpFor,matchesLibraryProfile} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
+  const portraitLoops = JSON.parse($('portrait-loops').textContent);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  function loopAttr(hero) {
+    return portraitLoops[hero.name] && !reducedMotion.matches ? ' data-loop="'+hero.name+'"' : '';
+  }
+  // Let the gallery load its lightweight still first, including on slow connections.
+  document.addEventListener('load',({target:img})=>{
+    if (!img.dataset?.loop) return;
+    const loop = portraitLoops[img.dataset.loop];
+    delete img.dataset.loop;
+    if (reducedMotion.matches) return;
+    img.dataset.still = img.src;
+    img.addEventListener('error',()=>{ img.src = img.dataset.still; },{once:true});
+    img.src = loop;
+  },true);
   function portraitSrc(hero,full=false) {
     const portrait = portraitFor(hero);
     if (portrait.startsWith('data:')) return portrait;
@@ -1082,7 +1097,7 @@
     if (!h.portrait) return '';
     const preview = portraitSrc(h), full = portraitSrc(h,true);
     return `<button class="zoom-art" aria-label="放大${title}卡图">
-        <img class="hero-art" draggable="false" src="${preview}" ${full!==preview ? `data-full="${full}"` : ''} alt="${title}插画">
+        <img class="hero-art"${loopAttr(h)} draggable="false" src="${preview}" ${full!==preview ? `data-full="${full}"` : ''} alt="${title}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>`;
   }
   const genderSymbols = {男:'male', 女:'female', 人妖:'combined-gender', 无性别:'genderless'};
@@ -1163,7 +1178,7 @@
       ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
       : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
     return `<button class="${faction[h.faction] || 'unaffiliated'}${showFrame ? ' art-choice' : ''}" ${attrs}>
-      ${h.portrait ? `<img ${imageAttr}="${portraitSrc(h)}" alt="" draggable="false" ${role || defer ? '' : 'loading="lazy"'}>` : ''}
+      ${h.portrait ? `<img ${imageAttr}="${portraitSrc(h)}"${loopAttr(h)} alt="" draggable="false" ${role || defer ? '' : 'loading="lazy"'}>` : ''}
       ${h.preview && !h.portrait ? missingArt() : ''}
       ${factionBadge(h)}${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${titleWidth}">${title}</span>
@@ -2307,8 +2322,9 @@
       ? panel.querySelector('.choice-grid [aria-pressed=true]').dataset : btn.dataset;
     if (btn.classList.contains('zoom-art')) {
       const img = btn.querySelector('img');
-      const view = img.cloneNode();
-      view.removeAttribute('class');
+      const view = new Image();
+      view.alt = img.alt;
+      view.src = img.dataset.still || img.src;
       artView.querySelector('img').replaceWith(view);
       artView.showModal();
       if (img.dataset.full) {

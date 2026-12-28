@@ -129,6 +129,23 @@ test('卡片预览图与当前原画同步，首页和图鉴起始形态有内�
   assert.ok(css.includes(`/* voyage ${voyage} */`));
 });
 
+test('噩梦降临的动态卡面独立更新，放大仍保留静态原画',()=>{
+  const root=path.join(__dirname,'..');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
+  for (const [name,key] of [['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie']]) {
+    const file='assets/animations/'+key+'.webp';
+    const bytes=fs.readFileSync(path.join(root,file));
+    const hash=require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,12);
+    assert.equal(loops[name],file+'?v='+hash);
+    assert.equal(bytes.toString('ascii',8,12),'WEBP');
+    const anim=bytes.indexOf('ANIM');
+    assert.ok(anim>0 && bytes.includes('ANMF'));
+    assert.equal(bytes.readUInt16LE(anim+12),0,'无限循环');
+    assert.ok(fs.existsSync(path.join(root,'assets/generals',key+'.jpg')));
+  }
+});
+
 test('离线打包从首页和样式文件所在目录加载脚本、图片和字体', t => {
   const cwd = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'offline-'));
   t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
@@ -137,6 +154,8 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   const html = fs.readFileSync(path.join(cwd,'game.html'),'utf8');
   assert.equal(/<script src=|<link rel="stylesheet"|url\("\.\.\//.test(html),false);
   assert.doesNotMatch(html,/assets\/generals\//,'图鉴与对局立绘均应内嵌');
+  assert.doesNotMatch(html,/assets\/animations\//);
+  assert.match(html,/id="portrait-loops">\{"[^"]+":"data:image\/webp;base64,/);
   assert.doesNotMatch(html,/assets\/icons\/|rel="manifest"/);
   assert.match(html,/<link rel="icon"[^>]+href="data:image\/png;base64,/);
   assert.equal(html.split('<script>').length-1,11);
