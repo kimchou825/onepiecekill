@@ -182,7 +182,7 @@ const HeroProfiles = (() => {
       case '烹刑': return {theme:'pyre',title:label,caption:who || '光月御田'};
       case '森森': return {theme:'forest',title:label,caption:(who || '荒牧')+' · 回复至上限'};
       case '吞食': return {theme:'devour',title:label,caption:(who || '巴伦大男爵')+' · 莉莉康乃馨'};
-      case '生命归还·改': return {theme:'life',title:'生命归还',caption:(who || '偎取')+' · 改'};
+      case '生命归还·改': return {theme:'life',title:'归还',caption:(who || '偎取')+' · 生命归还·改'};
       case '筹款': return {theme:'charity',title:label,caption:(who || '偎取')+' · 街头筹款'};
     }
   }

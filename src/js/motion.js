@@ -1452,13 +1452,32 @@ const TableMotion = (() => {
     pulse(toId,'#ff5c93',420);
   }
 
+  function baronTag(id, kind, text, delay = 60, rise = true) {
+    const at = point(seat(id), .5, .42);
+    const width = Math.min(164, at.w * 1.16, 2 * Math.min(at.x, layer.clientWidth - at.x) - 4);
+    const tag = place('baron-tag ' + kind, { x: at.x, y: at.y + Math.min(at.h * .36, width * .44) });
+    tag.style.maxWidth = Math.max(56, width) + 'px';
+    tag.style.fontSize = Math.max(11, Math.min(15, width * .135)) + 'px';
+    tag.textContent = text;
+    animate(tag, rise ? [
+      {transform:'translateY(10px) scale(.8)',opacity:0},
+      {transform:'translateY(0) scale(1.04)',opacity:1,offset:.26,easing:'ease-out'},
+      {transform:'translateY(-4px) scale(1)',opacity:1,offset:.76},
+      {transform:'translateY(-14px) scale(.94)',opacity:0}
+    ] : [
+      {transform:'translateY(-6px) scale(.88)',opacity:0},
+      {transform:'translateY(0) scale(1.04)',opacity:1,offset:.25},
+      {transform:'translateY(4px) scale(1)',opacity:1,offset:.72},
+      {transform:'translateY(16px) scale(.92)',opacity:0}
+    ], 940, delay).onfinish = () => tag.remove();
+  }
+
   function bloomRecreate(id, gained) {
     const node = seat(id);
     if (!node) return;
-    const at = point(node, .5, .44);
-    const size = Math.max(78, at.w * 1.18);
-    const bloom = place('baron-bloom', at);
-    bloom.style.width = size + 'px';
+    const bloom = seatProp(id, 'baron-bloom', 1.18);
+    const size = parseFloat(bloom.style.width);
+    const center = { x: parseFloat(bloom.style.left), y: parseFloat(bloom.style.top) };
     const outer = Array.from({length:10},(_,i)=>`
       <path d="M50 8L56 22L63 17L60 40L50 50L40 40L37 17L44 22Z"
         transform="rotate(${i*36} 50 50)" fill="${i%2?'#d9326b':'#9c184c'}" stroke="#ffc4d9" stroke-width="1.4"/>`).join('');
@@ -1472,68 +1491,52 @@ const TableMotion = (() => {
     </svg>`;
     animate(bloom,[
       {transform:'scale(.18) rotate(-55deg)',opacity:0},
-      {transform:'scale(1.06) rotate(8deg)',opacity:.95,offset:.38,easing:'ease-out'},
-      {transform:'scale(1.16) rotate(18deg)',opacity:.88,offset:.72},
-      {transform:'scale(1.32) rotate(28deg)',opacity:0}
+      {transform:'scale(1.04) rotate(8deg)',opacity:.95,offset:.38,easing:'ease-out'},
+      {transform:'scale(1.12) rotate(18deg)',opacity:.88,offset:.72},
+      {transform:'scale(1.24) rotate(28deg)',opacity:0}
     ],840).onfinish = () => bloom.remove();
     for (let i=0;i<6;i++) {
       const a = (i*60 + 20) * Math.PI / 180;
-      const dist = size * 0.62;
-      const petal = place('baron-petal', at);
+      const dist = size * 0.56;
+      const petal = place('baron-petal', center);
       animate(petal,[
         {transform:'translate(0,0) rotate(0deg) scale(.4)',opacity:0},
         {transform:`translate(${Math.cos(a)*dist*.65}px,${Math.sin(a)*dist*.65}px) rotate(${i*50+90}deg) scale(1)`,opacity:.95,offset:.45},
-        {transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+14}px) rotate(${i*50+180}deg) scale(.5)`,opacity:0}
+        {transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+12}px) rotate(${i*50+180}deg) scale(.5)`,opacity:0}
       ],760,90+i*35).onfinish = () => petal.remove();
     }
-    const tag = place('baron-tag gain', { x: Math.max(76, Math.min(layer.clientWidth - 76, at.x)), y: at.y });
-    tag.textContent = gained ? `重现 ·【${gained}】` : '重现';
-    animate(tag,[
-      {transform:'translateY(10px) scale(.75)',opacity:0},
-      {transform:'translateY(-8px) scale(1.05)',opacity:1,offset:.26,easing:'ease-out'},
-      {transform:'translateY(-14px) scale(1)',opacity:1,offset:.76},
-      {transform:'translateY(-24px) scale(.94)',opacity:0}
-    ],980,80).onfinish = () => tag.remove();
+    baronTag(id, 'gain', gained ? `重现·${gained}` : '重现', 80, true);
     pulse(id,'#ff7aa8',80);
   }
 
   function witherGluttony(id, lost) {
     const node = seat(id);
     if (!node) return;
-    const at = point(node, .5, .48);
-    const ring = place('baron-wither', at);
-    ring.style.width = Math.max(74, at.w * 1.15) + 'px';
+    const ring = seatProp(id, 'baron-wither', 1.12);
+    const size = parseFloat(ring.style.width);
+    const center = { x: parseFloat(ring.style.left), y: parseFloat(ring.style.top) };
     animate(ring,[
-      {transform:'scale(1.3)',opacity:0},
+      {transform:'scale(1.25)',opacity:0},
       {transform:'scale(.92)',opacity:.88,offset:.38},
       {transform:'scale(.45)',opacity:0}
     ],740).onfinish = () => ring.remove();
     for (let i=0;i<7;i++) {
-      const petal = place('baron-petal dead', at);
-      const sx = (i - 3) * (at.w * 0.14);
-      const sy = -18 + (i % 3) * 8;
+      const petal = place('baron-petal dead', center);
+      const sx = (i - 3) * (size * 0.13);
+      const sy = -14 + (i % 3) * 7;
       animate(petal,[
         {transform:`translate(${sx}px,${sy}px) rotate(${i*25}deg) scale(1)`,opacity:0},
-        {transform:`translate(${sx*1.15}px,${sy+8}px) rotate(${i*25+40}deg) scale(1)`,opacity:.95,offset:.22},
-        {transform:`translate(${sx*1.35 + (i%2?10:-10)}px,${sy+54}px) rotate(${i*25+190}deg) scale(.45)`,opacity:0}
+        {transform:`translate(${sx*1.12}px,${sy+8}px) rotate(${i*25+40}deg) scale(1)`,opacity:.95,offset:.22},
+        {transform:`translate(${sx*1.28 + (i%2?8:-8)}px,${sy+48}px) rotate(${i*25+190}deg) scale(.45)`,opacity:0}
       ],820,i*40).onfinish = () => petal.remove();
     }
-    const tag = place('baron-tag loss', { x: Math.max(82, Math.min(layer.clientWidth - 82, at.x)), y: at.y });
-    tag.textContent = lost ? `暴食 · 失【${lost}】` : '暴食';
-    animate(tag,[
-      {transform:'translateY(-6px) scale(.88)',opacity:0},
-      {transform:'translateY(0) scale(1.04)',opacity:1,offset:.25},
-      {transform:'translateY(4px) scale(1)',opacity:1,offset:.72},
-      {transform:'translateY(18px) scale(.9)',opacity:0}
-    ],960,50).onfinish = () => tag.remove();
+    baronTag(id, 'loss', lost ? `暴食·失${lost}` : '暴食', 50, false);
   }
 
   function contractRing(id, amount) {
     const node = seat(id);
     if (!node) return;
-    const at = point(node, .5, .48);
-    const seal = place('baron-contract', at);
-    seal.style.width = Math.max(82, at.w * 1.24) + 'px';
+    const seal = seatProp(id, 'baron-contract', 1.2);
     const thorns = Array.from({length:12},(_,i)=>`
       <polygon points="48,6 50,0 52,6" transform="rotate(${i*30} 50 50)" fill="#ff5e8a"/>`).join('');
     seal.innerHTML = `<svg viewBox="0 0 100 100">
@@ -1544,15 +1547,9 @@ const TableMotion = (() => {
     animate(seal,[
       {transform:'scale(.55) rotate(-40deg)',opacity:0},
       {transform:'scale(1.04) rotate(10deg)',opacity:1,offset:.35,easing:'ease-out'},
-      {transform:'scale(1.16) rotate(35deg)',opacity:0}
+      {transform:'scale(1.14) rotate(35deg)',opacity:0}
     ],760).onfinish = () => seal.remove();
-    const tag = place('baron-tag contract', { x: Math.max(64, Math.min(layer.clientWidth - 64, at.x)), y: at.y });
-    tag.textContent = amount ? `契约 +${amount}` : '契约';
-    animate(tag,[
-      {transform:'translateY(8px) scale(.8)',opacity:0},
-      {transform:'translateY(-6px) scale(1.04)',opacity:1,offset:.3},
-      {transform:'translateY(-14px) scale(.96)',opacity:0}
-    ],840,40).onfinish = () => tag.remove();
+    baronTag(id, 'contract', amount ? `契约 +${amount}` : '契约', 40, true);
     pulse(id,'#e03e6f',50);
   }
 

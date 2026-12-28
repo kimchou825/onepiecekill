@@ -1,6 +1,6 @@
 @font-face {
   font-family: Ma;
-  src: url("../../assets/ma.woff?v=921d0bc0a869") format("woff");
+  src: url("../../assets/ma.woff?v=3969dddcb428") format("woff");
   font-display: swap;
 }
 @font-face {
@@ -1509,8 +1509,9 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .baron-tag {
   position:absolute; translate:-50% -50%; pointer-events:none; white-space:nowrap;
-  padding:3px 10px; border-radius:999px; font:700 14px/1.3 var(--serif);
-  letter-spacing:.04em; z-index:4;
+  overflow:hidden; text-overflow:ellipsis; text-align:center;
+  padding:2px 8px; border-radius:999px; font:700 13px/1.3 var(--serif);
+  letter-spacing:.03em; z-index:4;
 }
 .baron-tag.gain {
   color:#fff0f6; background:linear-gradient(135deg,#6e123a,#33081c);
