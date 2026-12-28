@@ -2660,7 +2660,7 @@
     const pack = previewPacks.find(p=>p.name===name);
     const active = generals.filter(h=>h.pack===name);
     const upcoming = (pack?.heroes || []).map(h=>({
-      ...h,pack:name,preview:true,skills:[],keywords:[...(h.keywords || []),...(pack.keywords || []),pack.type,h.portrait ? '' : '立绘暂无']
+      ...h,pack:name,preview:true,skills:[],keywords:[...(h.keywords || []),pack.type,h.portrait ? '' : '立绘暂无']
     }));
     return {name,type:pack?.type,preview:!active.length,heroes:active.concat(upcoming)};
   });

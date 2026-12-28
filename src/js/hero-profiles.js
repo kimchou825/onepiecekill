@@ -49,7 +49,7 @@ const HeroProfiles = (() => {
     {name:'幻',heroes:[
       {name:'利莫西弗·麒麟戈姆圣', tags:[], keywords:['幻·利莫西弗·麒麟戈姆圣']}
     ]},
-    {name:'噩梦降临',after:'生命游行',keywords:['噩梦来临'],heroes:[
+    {name:'噩梦降临',after:'生命游行',heroes:[
       {name:'杰伊戈路西亚·萨坦圣', portrait:'assets/generals/saturn.jpg', alias:'科学防卫武神', faction:'政', baseHp:3, gender:'男', ability:'特',
         tags:['五老星','天龙人','深深海契约','人类','能力者']},
       {name:'安普里奥·伊万科夫', portrait:'assets/generals/ivankov.jpg', alias:'人妖王', faction:'革', baseHp:4, gender:'人妖', ability:'特',
@@ -69,7 +69,7 @@ const HeroProfiles = (() => {
       {name:'赞高', alias:'催眠师', faction:'贼', baseHp:4, gender:'男', ability:'特',
         tags:['东海','黑猫海贼团','西罗布村','人类']}
     ]},
-    {name:'破壳新生',type:'6.0 大包',after:'噩梦降临',heroes:[
+    {name:'破壳新生',after:'噩梦降临',heroes:[
       {name:'乌索普【东海】', faction:'贼', tags:[]}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[

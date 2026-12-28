@@ -373,7 +373,7 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
   const {previewPacks,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
   const {active}=require('../src/data/generals.json');
   const nightmare=previewPacks.find(p=>p.name==='噩梦降临');
-  assert.ok(nightmare.keywords.includes('噩梦来临'));
+  assert.ok(![nightmare,...nightmare.heroes].some(item=>item.keywords?.includes('噩梦来临')));
   for (const [name,alias,ability,tags] of [
     ['拉斐特','魔鬼保安官','打',['黑胡子海贼团','能力者','人类']],
     ['赞高','催眠师','特',['东海','黑猫海贼团','西罗布村','人类']]
@@ -388,7 +388,7 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
   }
 });
 
-test('6.0 大包破壳新生紧接噩梦降临，乌索普【东海】仅在图鉴预告',()=>{
+test('破壳新生紧接噩梦降临，乌索普【东海】仅在图鉴预告',()=>{
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
   const order=libraryPackNames(packs);
@@ -397,7 +397,7 @@ test('6.0 大包破壳新生紧接噩梦降临，乌索普【东海】仅在图�
   assert.deepEqual(new Set(order),new Set([...packs,...previewPacks.map(p=>p.name)]));
   assert.equal(order.length,new Set(order).size);
   const pack=previewPacks.find(p=>p.name==='破壳新生');
-  assert.equal(pack.type,'6.0 大包');
+  assert.equal(pack.type,undefined);
   const hero=pack.heroes[0];
   assert.equal(hero.name,'乌索普【东海】');
   assert.ok(matchesLibraryProfile(hero,{faction:'贼'}));
