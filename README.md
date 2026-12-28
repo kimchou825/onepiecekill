@@ -10,6 +10,8 @@
 
 [![八人身份场，船长荒牧用火【杀】选中五号位宾兹，手中的雷【杀】和【桃】带有“芽”标记](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
+网页版布鲁诺现为 3 体力，【门门】在出牌阶段开始时判定，防御每轮限一次。[最新梯度榜](docs/tier-report.md)已收录全部 52 名角色，含首次参评的偎取和巴伦大男爵&莉莉康乃馨。
+
 ## v2.6 新内容
 
 [永恒青绿](docs/generals/evergreen.md)开放两名角色。两人都属于军势力，基础体力 3 点，能力为“特”。
@@ -21,7 +23,7 @@
 
 - **角色调整**　诺兰度分牌后获得护甲，黑炭大蛇新增【假死】，布鲁诺可将黑色手牌当【酒】。普通路飞的普通【杀】不计入手牌上限。五名月狮角色集齐三枚“疲”时，除失去 1 点体力外，还会失去 1 点体力上限。
 - **图鉴与对局**　新增性别、体力和形态筛选。可翻看乔巴和月狮角色的不同形态，对局中也会随变身切换立绘。新扩展包[电波讯号](docs/generals/radio-signals.md)预告摩根斯、斯潘达姆和山治【阿拉巴斯坦】。
-- **[梯度榜](docs/tier-report.md)**　按 80,000 局人机对战更新 50 名角色的综合和四身份梯度，荒牧、宾兹首次上榜。可与 [v2.5 的 48 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.5/docs/tier-report.md)对照。
+- **[v2.6 梯度榜](https://github.com/kimchou825/onepiecekill/blob/v2.6/docs/tier-report.md)**　按 80,000 局人机对战更新 50 名角色的综合和四身份梯度，荒牧、宾兹首次上榜。可与 [v2.5 的 48 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.5/docs/tier-report.md)对照。
 
 [查看 v2.6 完整公告](docs/releases/v2.6.md) · [下载 v2.6 离线包](https://github.com/kimchou825/onepiecekill/archive/e4540dbae6bc385707250dab6eb123cf64558793.zip) · [查看 v2.5 历史公告](docs/releases/v2.5.md)
 
