@@ -392,7 +392,7 @@
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.enduring===p && '卧薪', game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
-      p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魂'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '契约−'+p.contractPenalty].filter(Boolean);

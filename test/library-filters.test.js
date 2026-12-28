@@ -23,13 +23,15 @@ test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别�
 });
 
 test('初始体力与体力上限分开筛选，护甲不计入体力，预告未标体力可单独查找',()=>{
-  for (const [name,max] of [['布鲁克','4'],['布鲁克【灵魂之王】','4'],['蒙奇·D·路飞【五档】','5']]) {
+  for (const [name,max] of [['布鲁克','4'],['蒙奇·D·路飞【五档】','5']]) {
     const hero=library.find(h=>h.name===name);
     assert.ok(matchesLibraryProfile(hero,{hp:'3'}),name);
     assert.ok(matchesLibraryProfile(hero,{hp:'max:'+max}),name);
     assert.ok(!matchesLibraryProfile(hero,{hp:max}),name);
     assert.ok(!matchesLibraryProfile(hero,{hp:'max:3'}),name);
   }
+  for (const hp of ['4','max:4']) assert.ok(names({hp}).includes('布鲁克【灵魂之王】'));
+  assert.ok(!names({hp:'3'}).includes('布鲁克【灵魂之王】'));
   assert.ok(names({hp:'3'}).includes('战国'));
   assert.ok(names({hp:'max:3'}).includes('战国'));
   assert.deepEqual(names({hp:'unknown'}),library.filter(h=>h.baseHp==null).map(h=>h.name).sort());

@@ -34,7 +34,7 @@ test('灵魂之王与鼻歌分列，黄泉首次濒死自动发动，只补到�
   for (const role of ['忠','主']) {
     const [g,p,q]=table(role);
     assert.deepEqual([p.pack,p.alias,p.ability,p.skills,p.derived],['生命游行','灵魂之王','斩',['黄泉','魂汲'],['出窍']]);
-    assert.deepEqual([p.hp,p.max],role==='主'?[4,5]:[3,4]);
+    assert.deepEqual([p.hp,p.max],role==='主'?[5,5]:[4,4]);
     p.hand=[card(),card()];
     run(g.damage(p,q,p.hp),()=>assert.fail('黄泉无需确认'));
     assert.deepEqual([p.hp,p.max,p.hand.length,p.astral,p.used.has('黄泉')],[1,role==='主'?6:5,3,0,true]);
@@ -45,7 +45,7 @@ test('灵魂之王与鼻歌分列，黄泉首次濒死自动发动，只补到�
   assert.deepEqual(generals.find(h=>h.name===general).skills,['黄泉','魂汲']);
 });
 
-test('黄泉在负体力只回一点，保留超过三张的手牌，再用桃自救获得魂',()=>{
+test('黄泉在负体力只回一点，保留超过三张的手牌，再用桃自救获得魄',()=>{
   const [g,p]=table();
   p.hp=-1;
   p.hand=[card(),card(),card(),card(),card('药')];
@@ -56,19 +56,20 @@ test('黄泉在负体力只回一点，保留超过三张的手牌，再用桃�
   assert.deepEqual([p.hp,p.hand.length,p.soulMarks,p.spirits],[1,4,1,0]);
 });
 
-test('魂汲只统计使用的红色手牌，红桃当杀算使用，当闪打出不算，消极的灵独立',()=>{
+test('魂汲使用或打出红色手牌都获得魄，消极的灵独立',()=>{
   const [g,p,q]=table();
+  p.hp=3;
   p.spirits=1;
   p.hand=[card('药'),card('药'),card('药')];
   run(g.play(p,p.hand[0],[]));
   g.peachesChanged=true;
   run(g.reply(p,'闪','',q),first);
   run(g.play(p,p.hand[0],[q]));
-  assert.deepEqual([p.soulMarks,p.spirits,p.hp,q.hp],[2,1,4,3]);
-  assert.equal(g.log.filter(e=>e.text.includes('【魂汲】获得一枚“魂”')).length,2);
+  assert.deepEqual([p.soulMarks,p.spirits,p.hp,q.hp],[3,1,4,3]);
+  assert.equal(g.log.filter(e=>e.text.includes('【魂汲】获得一枚“魄”')).length,3);
 });
 
-test('魂汲只计对杀使用的红色手牌闪，人机优先使用红色，木牛存牌与万箭打出不计',()=>{
+test('魂汲对杀使用和万箭打出的红色手牌闪都计入，木牛存牌不计',()=>{
   const [g,p,t]=table();
   g.active=t;
   const firstDodge=card('闪','♦'),heart=card('闪');
@@ -80,7 +81,7 @@ test('魂汲只计对杀使用的红色手牌闪，人机优先使用红色，�
   run(g.strike(t,p,'雷攻',1,card('雷攻')),r=>r.options.at(-1));
   p.hand=[card('闪')];
   run(g.mass(t,'箭雨',[],[p]),first);
-  assert.deepEqual([p.soulMarks,p.cargo.length,p.hand.length,p.hp],[1,0,0,3]);
+  assert.deepEqual([p.soulMarks,p.cargo.length,p.hand.length,p.hp],[2,0,0,4]);
 });
 
 test('魂汲判黑按来源加成后的数值失去体力，跳过幽灵、白银狮子和连环，触发屠宰',()=>{
@@ -94,23 +95,23 @@ test('魂汲判黑按来源加成后的数值失去体力，跳过幽灵、白�
   g.pile.push(card('闪','♣'));
   const dealt=run(g.damage(q,p,1,'火'),r=>bot(g,r));
   assert.equal(dealt,false);
-  assert.deepEqual([p.hp,p.soulMarks,p.inspired,q.hp,q.spirits,t.hp,t.hand.length],[3,0,0,2,0,4,1]);
+  assert.deepEqual([p.hp,p.soulMarks,p.inspired,q.hp,q.spirits,t.hp,t.hand.length],[4,0,0,2,0,4,1]);
   assert.ok(q.linked && t.linked);
   assert.equal(g.hurtThisTurn.has(q),false);
 });
 
-test('放弃魂汲保留魂，判红消耗魂且伤害照常结算',()=>{
+test('放弃魂汲或判红保留魄且伤害照常结算',()=>{
   const [g,p,q]=table();
   p.soulMarks=1;
   run(g.damage(q,p,1),r=>{
-    assert.match(r.reason,/消耗一枚“魂”/);
+    assert.match(r.reason,/消耗一枚“魄”/);
     return null;
   });
   assert.equal(p.soulMarks,1);
   q.gear=[card('白银狮子')];
   run(g.damage(q,p,2),first);
-  assert.deepEqual([p.hp,p.soulMarks,q.hp],[3,0,2]);
-  assert.ok(g.log.some(e=>e.text.includes('【魂汲】，消耗一枚“魂”')));
+  assert.deepEqual([p.hp,p.soulMarks,q.hp],[4,1,2]);
+  assert.ok(!g.log.some(e=>e.text.includes('【魂汲】，消耗一枚“魄”')));
 });
 
 test('出窍时黑杀和红杀均正常命中',()=>{
@@ -132,7 +133,7 @@ test('出窍可叠加和减到负数，只改变其他角色到自己的距离�
   for (const n of [1,2,1,0,-1,-2]) {
     run(g.reply(p,'攻','决斗',q),first);
     assert.deepEqual([p.astral,g.distance(t,p),g.distance(p,t)],[n,Math.max(1,2+n),2]);
-    assert.equal(p.soulMarks,0);
+    assert.equal(p.soulMarks,Math.max(0,4-p.hand.length));
   }
 });
 
@@ -148,16 +149,17 @@ test('出窍不禁止群体牌、借刀、救援，存牌与手牌同样计算�
     assert.ok(g.canRescue(q,peach,p));
   }
   run(g.play(q,q.hand[2],[]));
-  assert.deepEqual([p.hp,t.hp],[2,3]);
+  assert.deepEqual([p.hp,t.hp],[3,3]);
   q.gear=[card('青釭剑')];
   assert.ok(g.plan(q,q.hand[0]).targets.includes(p));
   run(g.forcedStrike(q,p,'借刀'),first);
-  assert.equal(p.hp,1);
+  assert.equal(p.hp,2);
 });
 
 test('出窍响应、重铸和存牌分开判定，红色手牌自用仍然生效',()=>{
   const [g,p,q]=table();
   g.gainSkill(p,'出窍');
+  p.hp=3;
   p.hand=[card('攻','♣'),card('闪'),card('连营','♣'),card('药')];
   run(g.reply(p,'攻','决斗',q),first);
   assert.ok(p.astral);
@@ -172,7 +174,7 @@ test('出窍响应、重铸和存牌分开判定，红色手牌自用仍然生�
   run(g.play(p,p.cargo[0],[q]));
   assert.ok(p.astral);
   run(g.play(p,p.hand[0],[]));
-  assert.deepEqual([p.hp,p.astral,p.soulMarks],[4,0,1]);
+  assert.deepEqual([p.hp,p.astral,p.soulMarks],[4,0,2]);
 });
 
 test('出窍不影响群体锦囊和铁索目标',()=>{
@@ -191,13 +193,13 @@ test('黄泉兼具限定技与锁定技，坦克压制期间不能触发，获�
   const [g,p,,bege]=table();
   bege.skills=['坦克'];
   p.hand=[card('药')];
-  run(g.damage(p,bege,3),first);
+  run(g.damage(p,bege,4),first);
   assert.deepEqual([p.hp,p.max,p.used.has('黄泉'),p.soulMarks],[1,4,false,0]);
   run(g.loseHp(p,1,'测试'));
   assert.deepEqual([p.hp,p.max,p.used.has('黄泉')],[1,5,true]);
 });
 
-test('出窍时用一张红桃即可救人并获得魂',()=>{
+test('出窍时用一张红桃即可救人并获得魄',()=>{
   const [g,p,q]=table();
   g.gainSkill(p,'出窍');
   p.astral=1;
@@ -209,6 +211,7 @@ test('出窍时用一张红桃即可救人并获得魂',()=>{
 
 test('人机出窍时优先对自己用红色桃，没有桃时正常出杀',()=>{
   const [g,p,q]=table('主');
+  p.hp=3;
   g.gainSkill(p,'出窍');
   p.astral=1;
   q.support=-4;
@@ -223,6 +226,7 @@ test('魂汲判黑选择回复时仍造成正常伤害，白银狮子与传导�
   const [g,p,q,t]=table();
   q.gear=[card('白银狮子')];
   q.linked=t.linked=true;
+  p.hp=3;
   p.soulMarks=1;
   g.pile.push(card('闪','♠'));
   const prompts=[];
@@ -235,19 +239,19 @@ test('魂汲判黑选择回复时仍造成正常伤害，白银狮子与传导�
   assert.ok(g.hurtThisTurn.has(q));
 });
 
-test('魂汲红桃无懈、借刀出杀算使用，方块桃也产生魂，决斗打出、重铸、存牌不计',()=>{
+test('魂汲红桃无懈、借刀出杀算使用，方块桃也产生魂，决斗打出也计，重铸、存牌不计',()=>{
   const [g,p,q]=table();
   p.hand=[card('驳令'),card(),card(),card('连营'),card('药','♦')];
   run(g.reply(p,'驳令','',q),first);
   run(g.reply(p,'攻','决斗',q),first);
-  assert.equal(p.soulMarks,1);
-  run(g.forcedStrike(p,q,'借刀'),r=>r.type==='reply'?first(r):null);
   assert.equal(p.soulMarks,2);
+  run(g.forcedStrike(p,q,'借刀'),r=>r.type==='reply'?first(r):null);
+  assert.equal(p.soulMarks,3);
   run(g.play(p,p.hand[0],[]));
   run(g.play(p,p.hand[0],[]));
   p.cargo=[card('整军')];
   run(g.play(p,p.cargo[0],[]));
-  assert.equal(p.soulMarks,3);
+  assert.equal(p.soulMarks,4);
 });
 
 test('出窍人机可连续使用黑酒和黑杀，叠加距离并造成加伤',()=>{
@@ -295,4 +299,12 @@ test('出窍人机能预判红色武器解锁远处目标，装备后正常出�
   const attack=bot(g,{type:'play',p});
   assert.equal(attack.card,slash);
   assert.deepEqual(attack.targets,[enemy]);
+});
+
+test('魂汲判黑后仍可放弃，不消耗魄且伤害照常结算',()=>{
+  const [g,p,q]=table();
+  p.soulMarks=1;
+  g.pile.push(card('闪','♠'));
+  run(g.damage(q,p),r=>r.options[0]==='发动'?'发动':null);
+  assert.deepEqual([p.soulMarks,q.hp],[1,3]);
 });
