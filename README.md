@@ -4,7 +4,7 @@
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版收录 **11 个扩展包、52 名可选角色和 14 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版收录 **12 个扩展包、52 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
 网页版已开放[偎取](docs/generals/phantom.md#kumadori)和[巴伦大男爵&莉莉康乃馨](docs/generals/evergreen.md#baron-and-lily)。偎取在场时，发完起手牌后额外洗入 6 张[【生命归还】](docs/play.md#生命归还)。v2.6 离线版仍为 50 名可选角色和 16 名预告角色。
 
@@ -56,7 +56,7 @@
 
 ## 角色与扩展包
 
-[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md) · [电波讯号](docs/generals/radio-signals.md)（即将推出）
+[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [破壳新生](docs/generals/new-beginnings.md)（6.0 大包，即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md) · [电波讯号](docs/generals/radio-signals.md)（即将推出）
 
 在「角色图鉴」中可以按角色名、技能或标签搜索，还可按势力、能力、标签、霸气、性别、体力和形态组合筛选。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 

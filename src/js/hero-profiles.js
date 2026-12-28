@@ -23,6 +23,8 @@ const HeroProfiles = (() => {
     '卡文迪许':'见武', '白马':'见武',
     '托特姆吉卡':'', '乌塔':'', '拉斐特':'', '赞高':'',
 
+    '乌索普【东海】':'',
+
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
     '雷藏':'见武', '福禄寿':'', '日奈':'',
@@ -67,12 +69,26 @@ const HeroProfiles = (() => {
       {name:'赞高', alias:'催眠师', faction:'贼', baseHp:4, gender:'男', ability:'特',
         tags:['东海','黑猫海贼团','西罗布村','人类']}
     ]},
+    {name:'破壳新生',type:'6.0 大包',after:'噩梦降临',heroes:[
+      {name:'乌索普【东海】', faction:'贼', tags:[]}
+    ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
       {name:'摩根斯', tags:[]},
       {name:'斯潘达姆', tags:[]},
       {name:'山治【阿拉巴斯坦】', tags:[]}
     ]}
   ];
+
+  // 图鉴允许连续预告，选将和战绩仍沿用已开放的包序。
+  function libraryPackNames(packs) {
+    const names=[...packs];
+    for (const {name,after} of previewPacks) {
+      if (!after || names.includes(name)) continue;
+      const index=names.indexOf(after);
+      if (index!==-1) names.splice(index+1,0,name);
+    }
+    return names;
+  }
 
   // 衍生角色仅供所属角色的图鉴详情使用，不进入扩展包或选将名单。
   const derivedHeroes = {
@@ -185,7 +201,7 @@ const HeroProfiles = (() => {
   }
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
+  return {haki,previewPacks,libraryPackNames,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
     formsFor,initialHpFor,matchesLibraryProfile};
 })();
 

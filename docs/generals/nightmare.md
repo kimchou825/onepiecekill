@@ -109,4 +109,4 @@
 
 ---
 
-[返回本包目录](#噩梦降临) · [上一包 · 生命游行](life-parade.md) · [全部扩展包](README.md#扩展包) · [下一包 · 人人果实](human-human.md)
+[返回本包目录](#噩梦降临) · [上一包 · 生命游行](life-parade.md) · [全部扩展包](README.md#扩展包) · [下一包 · 破壳新生](new-beginnings.md)

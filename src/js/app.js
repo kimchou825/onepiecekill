@@ -2656,7 +2656,7 @@
     showHeroInfo(hero,'Q&A',html);
   }
 
-  const libraryPacks = packs.flatMap(name=>[name,...previewPacks.filter(p=>p.after===name).map(p=>p.name)]).map(name=>{
+  const libraryPacks = HeroProfiles.libraryPackNames(packs).map(name=>{
     const pack = previewPacks.find(p=>p.name===name);
     const active = generals.filter(h=>h.pack===name);
     const upcoming = (pack?.heroes || []).map(h=>({

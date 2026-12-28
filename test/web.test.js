@@ -388,6 +388,24 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
   }
 });
 
+test('6.0 大包破壳新生紧接噩梦降临，乌索普【东海】仅在图鉴预告',()=>{
+  const {packs}=require('../src/js/hero-history');
+  const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
+  const order=libraryPackNames(packs);
+  const first=order.indexOf('噩梦降临');
+  assert.deepEqual(order.slice(first,first+3),['噩梦降临','破壳新生','人人果实']);
+  assert.deepEqual(new Set(order),new Set([...packs,...previewPacks.map(p=>p.name)]));
+  assert.equal(order.length,new Set(order).size);
+  const pack=previewPacks.find(p=>p.name==='破壳新生');
+  assert.equal(pack.type,'6.0 大包');
+  const hero=pack.heroes[0];
+  assert.equal(hero.name,'乌索普【东海】');
+  assert.ok(matchesLibraryProfile(hero,{faction:'贼'}));
+  assert.equal(haki[hero.name],'');
+  assert.ok(!require('../src/js/game').generals.some(h=>h.name===hero.name));
+  assert.ok(!require('../src/data/generals.json').active.includes(hero.name));
+});
+
 test('仅公开姓名的预告归入对应扩展包，不进入对局或战绩名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
