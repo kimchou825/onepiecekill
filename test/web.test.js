@@ -429,6 +429,27 @@ test('所有角色和衍生技共用技能表，描述统一称角色',()=>{
   }
 });
 
+test('出牌阶段的技能描述区分每回合共用一次与每个阶段各一次',()=>{
+  const {skills}=require('../src/js/game');
+  const {select}=require('../src/js/hero-history');
+  for (const name of ['卧薪','狂死','夺果','爆笑','瞭望','求药','猫笑','月神','心脏','坚城']) {
+    assert.match(skills[name],/出牌阶段每回合限一次，/,name);
+  }
+  assert.match(skills.夺果,/^出牌阶段每回合限一次，当其他角色于回合外获得牌时，你可以/);
+  assert.match(skills.镜镜,/^出牌阶段限一次，/);
+  assert.match(skills.垂击,/^每回合限一次，/);
+  const oldTiming=/每回合限一次，(?:你的|自己的)?出牌阶段，|(?:你的|自己的)出牌阶段，?每回合限一次|出牌阶段，每回合限一次/;
+  for (const [name,text] of Object.entries(skills)) assert.doesNotMatch(text,oldTiming,name);
+  for (const {hero,items} of select()) {
+    for (const {comparison} of items) {
+      if (!comparison) continue;
+      for (const text of [comparison.before,comparison.after]) {
+        assert.doesNotMatch(text.replaceAll('**',''),oldTiming,hero+comparison.name);
+      }
+    }
+  }
+});
+
 test('技能和提示区分【杀】的牌种及伤害属性，实体牌名保持不变',()=>{
   const {skills,cardName,cardRef,attack}=require('../src/js/game');
   for (const [name,label,ref,damage] of [
