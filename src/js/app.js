@@ -553,7 +553,8 @@
     战象: 'assets/cards/zhanxiang.png',
     驽马: 'assets/cards/numa.png',
     信鸽: 'assets/cards/xinge.png',
-    木牛流马: 'assets/cards/muniu.png'
+    木牛流马: 'assets/cards/muniu.png',
+    生命归还: 'assets/cards/shengmingguihuan.png'
   };
   const art = new Map();
   function clearArt() {
