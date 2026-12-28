@@ -641,88 +641,6 @@ const TableMotion = (() => {
         animate(fire,[{transform:'scaleY(.2)'},{transform:'scaleY(1.05) skewX(-6deg)'},
           {transform:'scaleY(.81) skewX(7deg)'},{transform:'scaleY(1.08) skewX(-8deg)'}],590,70+i*65);
       }
-    },
-    life(disc) {
-      const locks=Array.from({length:6},(_,i)=>`
-        <g transform="rotate(${i*60} 100 100)">
-          <path class="lock" d="M100 72C122 44 156 46 184 26C164 62 138 74 114 86Z" fill="#ff7aa2" stroke="#ffe4ec" stroke-width="2"/>
-          <circle class="ring" cx="100" cy="42" r="9" fill="none" stroke="#ffe38c" stroke-width="4"/>
-        </g>`).join('');
-      emblem(disc,`
-        <g class="locks">${locks}</g>
-        <circle class="pulse-ring" cx="100" cy="100" r="64" fill="none" stroke="#ff9ebb" stroke-width="3" stroke-dasharray="6 7"/>
-        <circle class="staff" cx="100" cy="100" r="36" fill="#2c0b1b" stroke="#ffdf7d" stroke-width="5"/>
-        <path class="staff" d="M100 64V186M84 100H116M100 84V116" stroke="#fff3c4" stroke-width="4" stroke-linecap="round"/>`);
-      animate(disc.querySelector('.locks'),[
-        {transform:'rotate(-150deg) scale(.35)',opacity:.2},
-        {transform:'rotate(18deg) scale(1.06)',opacity:1,offset:.58},
-        {transform:'rotate(36deg) scale(1)',opacity:1}
-      ],660);
-      animate(disc.querySelector('.pulse-ring'),[
-        {transform:'scale(.5)',opacity:.9},
-        {transform:'scale(1.18)',opacity:0}
-      ],620,80);
-      animate(disc.querySelector('.staff'),[
-        {transform:'scale(.45)'},{transform:'scale(1.12)',offset:.5},{transform:'scale(1)'}
-      ],420,40);
-    },
-    charity(disc) {
-      const ribs=Array.from({length:7},(_,i)=>`<line x1="100" y1="154" x2="${36+i*21.3}" y2="66" stroke="#fff2c2" stroke-width="2" opacity=".7"/>`).join('');
-      const coins=[[58,56,0],[142,58,70],[100,38,140],[44,104,190],[156,102,240]];
-      emblem(disc,`
-        <g class="fan">
-          <path d="M100 154L28 74A106 106 0 0 1 172 74Z" fill="#d9414e" stroke="#ffe18d" stroke-width="4"/>
-          ${ribs}
-          <circle cx="100" cy="154" r="8" fill="#ffe18d"/>
-        </g>
-        ${coins.map(([x,y])=>`<g class="coin" transform="translate(${x} ${y})">
-          <circle r="11" fill="#ffd454" stroke="#fff7cf" stroke-width="3"/>
-          <rect x="-3.5" y="-3.5" width="7" height="7" fill="#7d2c19" stroke="none"/>
-        </g>`).join('')}`);
-      animate(disc.querySelector('.fan'),[
-        {transform:'scale(.15) rotate(-42deg)'},
-        {transform:'scale(1.06) rotate(4deg)',offset:.55},
-        {transform:'scale(1) rotate(0deg)'}
-      ],480,30);
-      for (const [i,coin] of disc.querySelectorAll('.coin').entries()) {
-        animate(coin,[
-          {opacity:0,transform:`translate(${coins[i][0]}px,${coins[i][1]+24}px) scale(.4)`},
-          {opacity:1,transform:`translate(${coins[i][0]}px,${coins[i][1]-6}px) scale(1.12)`,offset:.55},
-          {opacity:1,transform:`translate(${coins[i][0]}px,${coins[i][1]}px) scale(1)`}
-        ],440,120+i*45);
-      }
-    },
-    devour(disc) {
-      const petals=Array.from({length:8},(_,i)=>`
-        <g transform="rotate(${i*45} 100 100)">
-          <path d="M100 18L114 42L126 32L122 68L100 94L78 68L74 32L86 42Z"
-            fill="${i%2?'#c91f58':'#8c1242'}" stroke="#ffb8d1" stroke-width="2.5"/>
-        </g>`).join('');
-      const fangs=Array.from({length:8},(_,i)=>`
-        <g transform="rotate(${i*45+22.5} 100 100)">
-          <polygon points="93,56 100,82 107,56" fill="#fff3e0" stroke="#47071b" stroke-width="2"/>
-        </g>`).join('');
-      emblem(disc,`
-        <g class="petals">${petals}</g>
-        <circle cx="100" cy="100" r="46" fill="#1b0413" stroke="#ff7aa8" stroke-width="4"/>
-        <g class="fangs">${fangs}</g>
-        <circle class="eye" cx="100" cy="100" r="14" fill="#ffe66d" stroke="#ff3868" stroke-width="4"/>
-        <ellipse class="pupil" cx="100" cy="100" rx="4.5" ry="11" fill="#21030f"/>`);
-      animate(disc.querySelector('.petals'),[
-        {transform:'scale(.35) rotate(-60deg)'},
-        {transform:'scale(1.14) rotate(12deg)',offset:.42},
-        {transform:'scale(.92) rotate(22deg)',offset:.72},
-        {transform:'scale(1) rotate(18deg)'}
-      ],660);
-      animate(disc.querySelector('.fangs'),[
-        {transform:'scale(1.32)',opacity:.3},
-        {transform:'scale(1.12)',opacity:1,offset:.38},
-        {transform:'scale(.76)',opacity:1,offset:.68},
-        {transform:'scale(.92)',opacity:1}
-      ],640,40);
-      animate(disc.querySelector('.eye'),[
-        {transform:'scale(.4)'},{transform:'scale(1.25)',offset:.45},{transform:'scale(1)'}
-      ],460,80);
     }
   };
 
@@ -835,6 +753,12 @@ const TableMotion = (() => {
     return true;
   }
 
+  // 浮字本身可向内收，角色牌和特效仍保持对齐。留出放大时的余量。
+  function fitLabel(node,x,peak) {
+    const margin = node.offsetWidth * peak / 2 + 4;
+    node.style.left = Math.max(margin, Math.min(layer.clientWidth - margin, x)) + 'px';
+  }
+
   function result(focus,cue) {
     if (cue.kind==='status' && forecastResult(focus.id,cue)) return;
     const cut=!reduced.matches && cue.kind==='loss' && focus.name==='黑炭大蛇' && cue.amount>0;
@@ -855,6 +779,10 @@ const TableMotion = (() => {
       return;
     }
     if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
+    if (cue.kind==='status' && cue.label?.length>=4 && cue.label!=='疲 +1') {
+      badge.style.width='max-content';
+      fitLabel(badge,at.x,1.16);
+    }
     if (cue.label==='疲 +1') {
       badge.classList.add('moon-fatigue');
       badge.textContent='疲 '+focus.fatigue+'/3';
@@ -1331,7 +1259,10 @@ const TableMotion = (() => {
     const h = w / 0.71;
     const fit = deck.w / w;
     const lift = Math.max(44, deck.h * 0.72);
-    const spread = Math.min(layer.clientWidth * 0.34, Math.max(76, w * 1.65));
+    // 展开时以桌面中线为轴，预留外侧两张牌旋转 24° 后的半宽。
+    const angle = Math.PI * 24 / 180;
+    const half = (w * Math.cos(angle) + h * Math.sin(angle)) / 2;
+    const spread = Math.min(layer.clientWidth / 2 - half - 8, Math.max(76, w * 1.65));
     const cutX = Math.max(deck.w * 0.78, w * 0.62);
     const prints = [['♠','4'],['♥','4'],['♣','6'],['♦','6'],['♠','10'],['♥','10']];
 
@@ -1346,7 +1277,7 @@ const TableMotion = (() => {
 
       // 1) Fan out above the draw pile face-up
       const t = (i - 2.5) / 2.5;
-      const fx = t * spread;
+      const fx = layer.clientWidth / 2 - deck.x + t * spread;
       const fy = -lift + Math.abs(t) * Math.abs(t) * 16;
       const frot = t * 24;
 
@@ -1409,6 +1340,183 @@ const TableMotion = (() => {
     ], 480, 1060).onfinish = () => ring.remove();
   }
 
+  // 两束发丝从两侧卷入，改字落印后随角色收回。
+  function lifeLocks(id) {
+    const {middle,space}=tableSpace();
+    const target=point(seat(id));
+    const el=place('life-locks',middle);
+    const width=Math.min(layer.clientWidth*.94,Math.max(260,space*2),520);
+    el.style.width=width+'px';
+    const trails=[
+      'M6 112C78 109 38 6 122 24S338 158 411 91C436 68 414 45 399 60C386 75 406 82 409 71',
+      'M18 126C101 118 62 16 136 35S344 178 446 85',
+      'M35 138C93 117 80 40 141 47S365 184 469 99'
+    ];
+    const locks=trails.map((d,i)=>`<g transform="translate(${i*3} 0)">
+      ${[[14,'#750e46'],[11,'url(#lock-silk)'],[2,'#fff0ce']].map(([w,c])=>
+        `<path d="${d}" pathLength="1" stroke="${c}" stroke-width="${w}" ${w===2?'transform="translate(0 -3)"':''}/>`).join('')}
+    </g>`).join('');
+    el.innerHTML=`<svg viewBox="0 0 480 200">
+      <defs><linearGradient id="lock-silk">
+        <stop stop-color="#ab1150"/><stop offset=".17" stop-color="#ffa4bc"/>
+        <stop offset=".47" stop-color="#e53479"/><stop offset=".8" stop-color="#ff9db2"/><stop offset="1" stop-color="#c02b74"/>
+      </linearGradient></defs>
+      <g fill="none" stroke-linecap="round">${locks}<g transform="rotate(180 240 100)">${locks}</g></g>
+      <g class="lock-script">
+        <path fill="#350b25" d="M87 97L161 63L144 74L375 56L355 70L418 77L378 90L400 95L304 132L327 121L86 147L121 130L60 127L109 106Z"/>
+        <path fill="#ffdfa2" d="M100 149L320 120L285 128ZM143 72L370 48L310 58Z"/>
+        <text x="117" y="123" fill="#fff4da">生命归还</text>
+      </g>
+      <g class="life-stamp">
+        <rect x="316" y="68" width="60" height="60" rx="6" fill="#bc202c" stroke="#ffe59f" stroke-width="3"/>
+        <rect x="321" y="73" width="50" height="50" rx="3" fill="none" stroke="#ffd69a"/>
+        <text x="325" y="113" fill="#fff6c9">改</text>
+      </g>
+    </svg>`;
+    for (const [i,path] of el.querySelectorAll('path[pathLength]').entries()) {
+      animate(path,[{strokeDashoffset:1},{strokeDashoffset:0,offset:.48,easing:'ease-in'},
+        {strokeDashoffset:0,offset:.73},{strokeDashoffset:-1}],670,Math.floor(i%9/3)*34);
+    }
+    animate(el.querySelector('.lock-script'),[
+      {transform:'scaleX(.1)',opacity:0},{transform:'scaleX(1.04)',opacity:1,offset:.75},{transform:'none'}
+    ],195,80);
+    animate(el.querySelector('.life-stamp'),[
+      {opacity:0,transform:'scale(2) rotate(24deg)'},{opacity:1,transform:'scale(.86) rotate(9deg)',offset:.64},
+      {transform:'scale(1) rotate(9deg)'}
+    ],155,225);
+    glints(el,[[86,69,1.5],[365,74,1.8],[314,134,1.2],[380,116,1]],255);
+    animate(el,[{opacity:0},{opacity:1,offset:.14},{transform:'none',opacity:1,offset:.73,easing:'ease-in'},
+      {transform:`translate(${target.x-middle.x}px,${target.y-middle.y}px) scale(.12)`,opacity:0}
+    ],780).onfinish=()=>el.remove();
+    pulse(id,'#ff88b9',415);
+  }
+
+  function escapeCard(id,card,face,fromDiscard) {
+    const from=point(document.querySelector(fromDiscard ? '#discard > :first-child' : '#draw .back'));
+    const landing=id===0 ? handArrivals(1)[0] : null;
+    const to=point(landing || seat(id));
+    if (landing) landing.classList.add('dealing');
+    const tile=place('flying-card escape-card',from);
+    tile.style.width=Math.min(74,to.w*.77)+'px';
+    tile.innerHTML=face(card);
+    const dx=to.x-from.x,dy=to.y-from.y;
+    const arc=`translate(${dx*.48}px,${dy*.48-38}px) rotate(-9deg)`;
+    animate(tile,[
+      {opacity:0,transform:'rotate(19deg) scale(.35)',easing:'ease-out'},
+      {opacity:1,transform:arc,offset:.37},{transform:arc,offset:.6,easing:'ease-in'},
+      {transform:`translate(${dx}px,${dy}px) rotate(8deg) scale(.44)`,opacity:0}
+    ],580).onfinish=()=>{
+      if (landing) landing.classList.remove('dealing');
+      tile.remove();
+    };
+    pulse(id,'#ff9ac7',325);
+    seatTag(id,'gain','逃亡得牌',300,true,470);
+  }
+
+  // 每个扇面绕同一颗扇钉打开。后续奖励只收金，不重播整把扇子。
+  function charityFan(id,{ownerName,followUp,reward}) {
+    const {middle,space}=tableSpace();
+    const to=point(seat(id));
+    const width=Math.min(layer.clientWidth*.74,Math.max(184,space*1.2),358);
+    const pin={x:middle.x,y:middle.y+width*.19};
+    if (!followUp) {
+      const el=place('charity-fan',middle);
+      el.style.width=width+'px';
+      const folds=Array.from({length:12},(_,i)=>`<g class="fold">
+        <path fill="url(#fan-red)" stroke="#94212a" d="M0 -165L35 -161L13 -62L0 -63Z"/>
+        <path fill="#ffb757" opacity=".35" d="M0 -165L17 -163L7 -63L0 -63Z"/>
+        <path fill="#ffe5a1" d="M0 -166L35 -162L33 -155L0 -159ZM0 -150L32 -147L31 -145L0 -148ZM0 -75L16 -73L13 -62L0 -63Z"/>
+        <path d="M0 -85Q10 -106 19 -83M0 -90Q10 -111 20 -88" stroke="#ffcb65" fill="none" stroke-width="2"/>
+        <path d="M0 4L-3 -68L0 -165L3 -68L4 4Z" fill="#efb457" stroke="#713013" stroke-width=".85"/>
+        <circle cx="13" cy="-126" r="3" fill="#fff2a9"/>
+      </g>`).join('');
+      el.innerHTML=`<svg viewBox="0 0 360 230">
+        <defs><linearGradient id="fan-red" x2="0" y2="1">
+          <stop stop-color="#a31028"/><stop offset=".45" stop-color="#fa3841"/><stop offset="1" stop-color="#8d091e"/>
+        </linearGradient></defs>
+        <g transform="translate(180 184)">${folds}
+          <circle r="11" fill="#ffe9a3" stroke="#793415" stroke-width="3"/>
+          <circle r="5" fill="#c62b29"/>
+        </g>
+        <text x="180" y="117" text-anchor="middle">筹款</text>
+      </svg><span></span>`;
+      el.querySelector('span').textContent=ownerName;
+      for (const [i,fold] of el.querySelectorAll('.fold').entries()) {
+        const angle=i*12-72;
+        animate(fold,[{transform:'rotate(-6deg)'},{transform:`rotate(${angle*1.04}deg)`,offset:.4},
+          {transform:`rotate(${angle}deg)`,offset:.52},{transform:`rotate(${angle}deg)`,offset:.79},
+          {transform:'rotate(-6deg)'}],765);
+      }
+      for (const part of el.querySelectorAll('text,span')) {
+        animate(part,[{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.8},{opacity:0}],510,155);
+      }
+      glints(el,[[46,98,1.6],[159,29,1.5],[289,68,2],[181,183,1.5]],210);
+      animate(el,[{opacity:0,transform:'translateY(25%) scale(.55)'},{opacity:1,transform:'none',offset:.24},
+        {opacity:1,offset:.8},{opacity:0,transform:'translateY(9%) scale(.85)'}],780).onfinish=()=>el.remove();
+    }
+    const end=reward ? to : pin;
+    const n=followUp ? 5 : 9;
+    for(let i=0;i<n;i++) {
+      const side=i-(n-1)/2;
+      const coin=place('fan-coin',pin);
+      coin.style.width=width*(i%2 ? .072 : .089)+'px';
+      const x=side*width*.133, y=-width*(.65-.021*side*side);
+      animate(coin,[
+        {transform:'scale(.3)',opacity:0,easing:'ease-out'},
+        {transform:`translate(${x}px,${y}px) rotate(${side*28}deg) rotateY(180deg)`,opacity:1,offset:.42,easing:'ease-in'},
+        {transform:`translate(${end.x-pin.x}px,${end.y-pin.y}px) rotate(${side*60}deg) rotateY(360deg) scale(.4)`,opacity:0}
+      ],490,(followUp ? 0 : 130)+i*20).onfinish=()=>coin.remove();
+    }
+    pulse(id,'#ffcf5b',followUp ? 305 : 420);
+  }
+
+  // 花沿藤蔓扑向阵亡座位，咬合后缩回。光球沿同一条曲线逆向流动。
+  function devourFlower(from,to) {
+    const el=place('devour-flower',from);
+    const width=Math.min(188,Math.max(84,from.w*1.55),layer.clientWidth*.34);
+    el.style.width=width+'px';
+    const dx=to.x-from.x,dy=to.y-from.y;
+    const inset=Math.max(width/2+4-from.x,Math.min(layer.clientWidth-width/2-4-from.x,0));
+    const petal=`<path d="M0 -35Q-41 -55 -29 -86L-18 -80L-13 -97L-3 -89L7 -99L13 -83L27 -88Q37 -57 0 -35Z" fill="url(#lily-blood)" stroke="#ff91a9" stroke-width="1.6"/>
+      <path d="M0 -42Q-4 -66 -22 -78Q-8 -74 0 -59L6 -91L6 -64L21 -79Q11 -57 0 -42Z" fill="#ffd3ad" opacity=".57"/>`;
+    const wreath=(n,shape)=>Array.from({length:n},(_,i)=>`<g transform="rotate(${360*i/n})">${shape}</g>`).join('');
+    el.innerHTML=`<svg viewBox="-106 -106 212 212">
+      <defs>
+        <radialGradient id="lily-blood" cy="96%" r="98%">
+          <stop stop-color="#310821"/><stop offset=".48" stop-color="#a10748"/>
+          <stop offset=".9" stop-color="#fb3264"/><stop offset="1" stop-color="#ffb090"/>
+        </radialGradient>
+      </defs>
+      <g class="corolla">${wreath(10,petal)}</g>
+      <g transform="rotate(18) scale(.79)">${wreath(10,petal)}</g>
+      <circle r="53" fill="#230518" stroke="#ff7b86" stroke-width="4"/>
+      <circle r="44" fill="#100213" stroke="#780838" stroke-width="9"/>
+      <g class="pupil"><ellipse rx="20" ry="17" fill="#ffb32e"/>
+        <ellipse rx="13" ry="15" fill="#fff59e"/><path d="M0 -15Q10 0 0 15Q-10 0 0 -15" fill="#3c0716"/>
+        <circle cx="-6" cy="-7" r="4" fill="white"/></g>
+      ${wreath(12,'<path class="tooth" d="M-9 -51Q-10 -31 6 -21Q1 -34 10 -50Q3 -54 -9 -51" fill="#fff5d4" stroke="#620d2c" stroke-width="1.8"/>')}
+    </svg>`;
+    const travel=`translate(${dx}px,${dy}px)`;
+    const bite=`translateX(${inset}px)`;
+    animate(el,[
+      {opacity:0,transform:travel+' scale(.1) rotate(-130deg)',easing:'ease-out'},
+      {opacity:1,transform:bite+' scale(.65) rotate(-36deg)',offset:.23},
+      {transform:bite+' scale(1.02) rotate(7deg)',offset:.36},
+      {transform:bite+' scale(.79) rotate(18deg)',offset:.48},
+      {transform:bite+' scale(.93) rotate(22deg)',offset:.56,easing:'ease-in'},
+      {opacity:1,transform:travel+' scale(.34) rotate(115deg)',offset:.92},
+      {opacity:0,transform:travel+' scale(0) rotate(140deg)'}
+    ],980).onfinish=()=>el.remove();
+    animate(el.querySelector('.corolla'),[{transform:'rotate(-55deg)'},{transform:'rotate(56deg)'}],940);
+    animate(el.querySelector('.pupil'),[{transform:'scale(.2)'},{transform:'scale(1.2)',offset:.55},
+      {transform:'scale(.04)',offset:.77},{transform:'scale(.66)'}],500,100);
+    for (const tooth of el.querySelectorAll('.tooth')) {
+      animate(tooth,[{transform:'scaleY(.3)'},{transform:'scaleY(.62)',offset:.35,easing:'ease-in'},
+        {transform:'scaleY(1.68)',offset:.61},{transform:'scaleY(1.2)'}],465,165);
+    }
+    glints(el,[[-47,-32,1.2],[42,36,1],[6,-45,1.1]],387);
+  }
+
   function devourDrain(fromId, toId) {
     if (fromId == null || !seat(fromId) || !seat(toId)) return;
     const from = point(seat(fromId), .5, .45);
@@ -1422,7 +1530,7 @@ const TableMotion = (() => {
       const bend = side * Math.min(48, len * 0.18);
       const cx = (from.x + to.x) / 2 + nx * bend;
       const cy = (from.y + to.y) / 2 + ny * bend;
-      return `M${from.x} ${from.y} Q${cx} ${cy} ${to.x} ${to.y}`;
+      return `M${to.x} ${to.y} Q${cx} ${cy} ${from.x} ${from.y}`;
     });
     vineWrap.innerHTML = `<svg>${curves.map((d,i)=>
       `<path d="${d}" pathLength="1" class="${i===1?'core':'strand'}"/>`
@@ -1433,8 +1541,8 @@ const TableMotion = (() => {
         {strokeDashoffset:'1',opacity:0},
         {strokeDashoffset:'0',opacity:1,offset:.38},
         {strokeDashoffset:'0',opacity:.95,offset:.68},
-        {strokeDashoffset:'-1',opacity:0}
-      ],820,i*45).onfinish = i===2 ? ()=>vineWrap.remove() : null;
+        {strokeDashoffset:'1',opacity:0}
+      ],875,i*35).onfinish = i===2 ? ()=>vineWrap.remove() : null;
     }
     for (let i=0;i<6;i++) {
       const orb = place('baron-orb', from);
@@ -1446,19 +1554,21 @@ const TableMotion = (() => {
         {transform:'translate(0,0) scale(.3)',opacity:0},
         {transform:`translate(${mx}px,${my}px) scale(1.15)`,opacity:1,offset:.48},
         {transform:`translate(${dx}px,${dy}px) scale(.4)`,opacity:0}
-      ],660,110+i*55).onfinish = () => orb.remove();
+      ],490,370+i*40).onfinish = () => orb.remove();
     }
-    pulse(fromId,'#9d1e57',40);
-    pulse(toId,'#ff5c93',420);
+    devourFlower(from,to);
+    pulse(fromId,'#9d1e57',190);
+    pulse(toId,'#ff5c93',710);
+    seatTag(toId,'gain','吞食',640,true,610);
   }
 
-  function baronTag(id, kind, text, delay = 60, rise = true) {
+  function seatTag(id, kind, text, delay = 60, rise = true, duration = 940) {
     const at = point(seat(id), .5, .42);
-    const width = Math.min(164, at.w * 1.16, 2 * Math.min(at.x, layer.clientWidth - at.x) - 4);
+    const width = Math.min(164, at.w * 1.16);
     const tag = place('baron-tag ' + kind, { x: at.x, y: at.y + Math.min(at.h * .36, width * .44) });
-    tag.style.maxWidth = Math.max(56, width) + 'px';
     tag.style.fontSize = Math.max(11, Math.min(15, width * .135)) + 'px';
     tag.textContent = text;
+    fitLabel(tag, at.x, 1.04);
     animate(tag, rise ? [
       {transform:'translateY(10px) scale(.8)',opacity:0},
       {transform:'translateY(0) scale(1.04)',opacity:1,offset:.26,easing:'ease-out'},
@@ -1469,7 +1579,7 @@ const TableMotion = (() => {
       {transform:'translateY(0) scale(1.04)',opacity:1,offset:.25},
       {transform:'translateY(4px) scale(1)',opacity:1,offset:.72},
       {transform:'translateY(16px) scale(.92)',opacity:0}
-    ], 940, delay).onfinish = () => tag.remove();
+    ], duration, delay).onfinish = () => tag.remove();
   }
 
   function bloomRecreate(id, gained) {
@@ -1505,7 +1615,7 @@ const TableMotion = (() => {
         {transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+12}px) rotate(${i*50+180}deg) scale(.5)`,opacity:0}
       ],760,90+i*35).onfinish = () => petal.remove();
     }
-    baronTag(id, 'gain', gained ? `重现·${gained}` : '重现', 80, true);
+    seatTag(id, 'gain', gained ? `重现·${gained}` : '重现', 80, true);
     pulse(id,'#ff7aa8',80);
   }
 
@@ -1530,7 +1640,7 @@ const TableMotion = (() => {
         {transform:`translate(${sx*1.28 + (i%2?8:-8)}px,${sy+48}px) rotate(${i*25+190}deg) scale(.45)`,opacity:0}
       ],820,i*40).onfinish = () => petal.remove();
     }
-    baronTag(id, 'loss', lost ? `暴食·失${lost}` : '暴食', 50, false);
+    seatTag(id, 'loss', lost ? `暴食·失${lost}` : '暴食', 50, false);
   }
 
   function contractRing(id, amount) {
@@ -1549,7 +1659,7 @@ const TableMotion = (() => {
       {transform:'scale(1.04) rotate(10deg)',opacity:1,offset:.35,easing:'ease-out'},
       {transform:'scale(1.14) rotate(35deg)',opacity:0}
     ],760).onfinish = () => seal.remove();
-    baronTag(id, 'contract', amount ? `契约 +${amount}` : '契约', 40, true);
+    seatTag(id, 'contract', amount ? `契约 +${amount}` : '契约', 40, true);
     pulse(id,'#e03e6f',50);
   }
 
@@ -1558,16 +1668,19 @@ const TableMotion = (() => {
     const node = seat(id);
     if (!pile || !node) return;
     const from = point(pile);
-    const to = point(node, .5, .48);
+    const landing=id===0 ? handArrivals(1)[0] : null;
+    const to = landing ? point(landing) : point(node, .6, .48);
     const dx = to.x - from.x, dy = to.y - from.y;
+    const length = Math.max(1,Math.hypot(dx,dy));
     for (let i=0;i<5;i++) {
       const petal = place('baron-petal ghost', from);
-      const lift = (i - 2) * 18;
+      // 沿飞牌的法线散开，上下座位也能看到两侧花瓣。
+      const spread = (i - 2) * Math.min(21,length*.14) / length;
       animate(petal,[
         {transform:'translate(0,0) rotate(0deg) scale(.5)',opacity:0},
-        {transform:`translate(${dx*.48}px,${dy*.48 + lift}px) rotate(${110+i*35}deg) scale(1.05)`,opacity:.95,offset:.48},
+        {transform:`translate(${dx*.48 - dy*spread}px,${dy*.48 + dx*spread}px) rotate(${110+i*35}deg) scale(1.05)`,opacity:.95,offset:.48},
         {transform:`translate(${dx}px,${dy}px) rotate(${240+i*40}deg) scale(.4)`,opacity:0}
-      ],560,60+i*45).onfinish = () => petal.remove();
+      ],430,10+i*29).onfinish = () => petal.remove();
     }
   }
 
@@ -1579,12 +1692,22 @@ const TableMotion = (() => {
     } else if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) {
       draw(focus.id,cue.count);
-      if (cue.skill==='光合') sprout(focus.id,105);
+      if (cue.skill==='光合' || cue.bud) sprout(focus.id,105);
       if (cue.skill==='执念') obsessionPetals(focus.id);
     }
     const cut=cue.kind==='status' && !reduced.matches &&
       (HeroProfiles.transformationFor(focus,cue.label) || HeroProfiles.skillEffectFor(cue.label,cue.ownerName || focus.name));
-    if (cue.kind==='status' && cue.label==='归还' && !reduced.matches) {
+    if (cue.label==='筹款') {
+      if (!reduced.matches) charityFan(focus.id,cue);
+      else if (cue.kind==='status') result(focus,cue);
+      if (cue.kind==='recover') result(focus,{kind:'recover'});
+    } else if (cue.kind==='status' && cue.label==='生命归还·改' && !reduced.matches) {
+      lifeLocks(focus.id);
+    } else if (cue.kind==='status' && cue.label==='逃亡得牌' && card && !reduced.matches) {
+      escapeCard(focus.id,card,face,cue.fromDiscard);
+    } else if (cue.kind==='status' && cue.label==='吞食' && !reduced.matches) {
+      devourDrain(cue.from,focus.id);
+    } else if (cue.kind==='status' && cue.label==='归还' && !reduced.matches) {
       shuffleLifeCards(face);
     } else if (cue.kind==='status' && cue.label==='重现' && !reduced.matches) {
       bloomRecreate(focus.id,cue.gained);
@@ -1593,7 +1716,6 @@ const TableMotion = (() => {
     } else if (cue.kind==='status' && cue.label==='契约' && !reduced.matches) {
       contractRing(focus.id,cue.amount);
     } else if (cut) {
-      if (cue.label==='吞食' && cue.from!=null) devourDrain(cue.from,focus.id);
       cutIn(focus,cut,portraitSrc);
     } else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;

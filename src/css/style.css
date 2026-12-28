@@ -1450,10 +1450,6 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .forest .form-spark {
   width:2.5%; border-radius:95% 0; background:linear-gradient(45deg,#56cd55,#ffffa3);
 }
-.form-burst.life { --flare:#ffd6e2; --aura:#e6456c; --ink:#3d0e22; }
-.form-burst.life .form-medallion { background:radial-gradient(circle,#7c193b,#3b0a1f 58%,#1a0510 82%); }
-.life .form-medallion :is(.locks,.pulse-ring,.staff) { transform-origin:50% 50%; }
-.life .form-spark { width:2.3%; border-radius:95% 0; background:linear-gradient(45deg,#ff6a95,#ffe8a3); }
 .flying-card.life-shuffle .face {
   transform:none;
   box-shadow:0 4px 12px #00170dd6,0 0 12px #ff7da2cc,0 0 22px #ffe08a88;
@@ -1464,14 +1460,38 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   position:absolute; translate:-50% -50%; aspect-ratio:1; border-radius:50%; pointer-events:none;
   border:2px solid #ff9ebb; box-shadow:0 0 14px #e6456c,inset 0 0 12px #ffe38c88;
 }
-.form-burst.charity { --flare:#ffe89c; --aura:#e69b28; --ink:#361c12; }
-.form-burst.charity .form-medallion { background:radial-gradient(circle at 50% 62%,#8f2934,#43111d 60%,#1c080d 84%); }
-.charity .form-medallion .fan { transform-origin:50% 77%; }
-.charity .form-spark { width:2%; border-radius:50%; background:radial-gradient(circle,#fff6c7,#f5ad27); }
-.form-burst.devour { --flare:#ff9ec4; --aura:#c41c5e; --ink:#22081b; }
-.form-burst.devour .form-medallion { background:radial-gradient(circle,#680f39,#2b061a 60%,#12020b 84%); }
-.devour .form-medallion :is(.petals,.fangs,.eye) { transform-origin:50% 50%; }
-.devour .form-spark { width:2.4%; border-radius:80% 0 80% 0; background:linear-gradient(45deg,#d92166,#ffd2e3); }
+.life-locks,.charity-fan,.devour-flower {
+  position:absolute; translate:-50% -50%; pointer-events:none;
+  filter:drop-shadow(0 3px 5px #140318bd);
+}
+.life-locks svg,.charity-fan svg,.devour-flower svg { width:100%; height:auto; stroke:none; display:block; overflow:visible; }
+.life-locks path[pathLength] { stroke-dasharray:1; }
+.lock-script { transform-origin:240px 100px; font:49px var(--brush); }
+.life-stamp { transform-origin:346px 98px; font:700 42px var(--serif); }
+.escape-card { aspect-ratio:.71; }
+.escape-card .face { transform:none; box-shadow:0 0 12px #ff89b6,0 3px 8px #290621; }
+.charity-fan { container-type:inline-size; }
+.charity-fan text {
+  fill:#fff5ce; font:72px var(--brush); stroke:#80132a; stroke-width:6;
+  paint-order:stroke fill; filter:drop-shadow(1px 4px 1px #530c21);
+}
+.charity-fan span {
+  position:absolute; left:50%; top:85%; translate:-50% 0; white-space:nowrap;
+  border:1px solid #ffd682; background:linear-gradient(#752221,#3a0c14);
+  border-radius:3px; padding:.12em .7em; color:#ffedb6; font:700 clamp(12px,6cqw,20px)/1.25 var(--serif);
+}
+.fan-coin {
+  position:absolute; translate:-50% -50%; aspect-ratio:1; border-radius:50%;
+  background:linear-gradient(135deg,#ffda5f,#fff9bb 32%,#ffb22f 65%,#ffe776);
+  border:1px solid #ffeb95; box-shadow:0 0 6px #ff9915,0 2px 0 #973616;
+  display:grid; place-items:center;
+}
+.fan-coin::before,.fan-coin::after { content:''; position:absolute; }
+.fan-coin::before { inset:9%; border:1px solid #c27518; border-radius:50%; }
+.fan-coin::after { inset:32%; background:#702419; border:1px solid #fff6ad; }
+.devour-flower { filter:drop-shadow(0 0 8px #fa2669ab) drop-shadow(0 2px 4px #310a25); }
+.devour-flower .tooth { transform-origin:0 -51px; }
+
 .baron-vine { position:absolute; inset:0; pointer-events:none; }
 .baron-vine svg { width:100%; height:100%; overflow:visible; fill:none; }
 .baron-vine path { stroke-dasharray:1; stroke-linecap:round; }
@@ -1504,13 +1524,14 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   box-shadow:0 0 4px #3b0816aa;
 }
 .baron-petal.ghost {
+  width:15px; height:10px; border:1px solid #ffe6ff99;
   background:linear-gradient(135deg,#f4c7ff,#d44d8b);
   box-shadow:0 0 8px #e57bffcc;
 }
 .baron-tag {
   position:absolute; translate:-50% -50%; pointer-events:none; white-space:nowrap;
-  overflow:hidden; text-overflow:ellipsis; text-align:center;
-  padding:2px 8px; border-radius:999px; font:700 13px/1.3 var(--serif);
+  width:max-content; text-align:center;
+  padding:2px 6px; border-radius:999px; font:700 13px/1.3 var(--serif);
   letter-spacing:.03em; z-index:4;
 }
 .baron-tag.gain {

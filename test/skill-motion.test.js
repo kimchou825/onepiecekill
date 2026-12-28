@@ -157,3 +157,52 @@ test('黑炭大蛇只按实际扣血发出 loss，假死不重复扣血，船医
   assert.deepEqual(losses(g.activate(p,'假死',p)),[]);
   assert.equal(p.hp,p.max-4);
 });
+
+test('筹款始终署名发动者，移除技能后只给受益人播放收金，四种奖励保留原结算',()=>{
+  const [recharge,restore,grow,draw]=require('../src/js/game').skillOptions.筹款;
+  for (const reward of [recharge,restore,grow,draw]) {
+    for (const killed of [true,false]) {
+      const [g,p,q,t]=table('偎取');
+      t.skills=['黄泉'];
+      t.used.add('黄泉');
+      t.lostSkills=new Set(['铁拳']);
+      const cues=events(g.charity(p,killed?q:null),r=>r.p===p ? t : r.options.includes(reward) ? reward : first(r))
+        .filter(e=>e.cue?.label==='筹款');
+      assert.deepEqual(cues.map(e=>e.focus.id),killed?[q.id,t.id]:[t.id]);
+      assert.equal(cues.filter(e=>!e.cue.followUp).length,1);
+      assert.ok(cues.every(e=>e.cue.ownerName===p.name));
+      assert.equal(cues.at(-1).cue.kind,reward===grow?'recover':reward===draw?'draw':'status');
+    }
+  }
+});
+
+test('暴食后执念摸牌带上花瓣标记，同时触发光合时仍保留芽',()=>{
+  const [g,p]=table('巴伦大男爵&莉莉康乃馨');
+  g.round=2;
+  g.gainSkill(p,'铁拳');
+  const [loss,draw]=events(g.gluttony(p));
+  assert.equal(loss.cue.lost,'铁拳');
+  assert.deepEqual(draw.cue,{kind:'draw',count:1,skill:'执念'});
+  assert.deepEqual(events(g.drawCards(p,1))[0].cue,{kind:'draw',count:1});
+  g.gainSkill(p,'光合');
+  g.active=p;
+  g.phase='摸牌';
+  const [both]=events(g.afterSkillLoss(p,['橡胶']));
+  assert.deepEqual(both.cue,{kind:'draw',count:1,skill:'执念',bud:true});
+  assert.ok(g.hasBud(p.hand.at(-1)));
+});
+
+test('逃亡得牌从实际牌堆飞出，找不到生命归还时没有飞牌',()=>{
+  for (const zone of ['pile','discard',null]) {
+    const [g,p,q]=table('偎取');
+    const c=card('生命归还');
+    if (zone) g[zone].push(c);
+    const gains=events(g.escape(p,q)).filter(e=>e.cue?.label==='逃亡得牌');
+    assert.equal(gains.length,zone ? 1 : 0);
+    if (zone) {
+      assert.equal(gains[0].cue.fromDiscard,zone==='discard');
+      assert.equal(gains[0].card,c);
+      assert.equal(p.hand.at(-1),c);
+    }
+  }
+});

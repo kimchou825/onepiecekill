@@ -2681,11 +2681,16 @@ const ZhuLu = (() => {
       }
     }
 
-    *drawCards(p,n,skill) {
+    *drawCards(p,n,skill,extraCue) {
       const count = this.draw(p,n);
       const from=p.skills.includes('穿越') ? '从牌堆底' : '';
-      const cue={kind:'draw',count};
-      if (count && this.marksDraw(p)) cue.skill='光合';
+      const cue={kind:'draw',count,...extraCue};
+      // 摸牌来源和牌上的芽可以同时存在。
+      if (skill==='执念') cue.skill=skill;
+      if (count && this.marksDraw(p)) {
+        if (cue.skill) cue.bud=true;
+        else cue.skill='光合';
+      }
       yield this.event(`${p.name}${skill?' 因【'+skill+'】':''} ${from}摸了 ${count} 张牌`,p,null,cue);
       if (count<n) return;
       if (count) {
@@ -3848,9 +3853,12 @@ const ZhuLu = (() => {
       return options.concat(grow,draw);
     }
     *charity(p,source) {
-      if (source?.alive && source!==p) {
+      // 结算焦点是击杀者或受益人。折扇只在本次筹款的首个事件展开。
+      const strip=!!source?.alive && source!==p;
+      const charity={label:'筹款',ownerName:p.name};
+      if (strip) {
         yield* this.stripSkills(source);
-        yield this.event(source.name+' 因【筹款】失去所有技能',source,null,{kind:'status',label:'筹款'});
+        yield this.event(source.name+' 因【筹款】失去所有技能',source,null,{kind:'status',...charity});
       }
       const seats=this.skillRecipients(p).filter(t=>t!==source && t!==p);
       if (!seats.length || this.winner) return;
@@ -3860,6 +3868,7 @@ const ZhuLu = (() => {
       if (!t?.alive || t.resting || this.winner) return;
       const [recharge,restore,grow,draw]=skillOptions.筹款;
       const options=this.charityOptions(t);
+      const benefit={...charity,followUp:strip,reward:true};
       const rescue=this.spentLimitedSkills(t).find(name=>name==='黄泉' || name==='森森');
       const recommended=rescue ? recharge : t.hp<=2 ? grow : !t.hand.length && this.ownTurn(t) ? draw : grow;
       const reward=yield* this.choose(t,'筹款',p.name+'选择了你，请选择一项奖励。',options,recommended);
@@ -3867,16 +3876,16 @@ const ZhuLu = (() => {
         const names=this.spentLimitedSkills(t);
         const name=yield* this.choose(t,'筹款','选择一项已使用的限定技，恢复一次使用机会。',names,rescue || names[0]);
         t.used.delete(name);
-        yield this.event(t.name+' 因【筹款】可再发动一次【'+name+'】',t,null,{kind:'status',label:'筹款'});
+        yield this.event(t.name+' 因【筹款】可再发动一次【'+name+'】',t,null,{kind:'status',...benefit});
       } else if (reward===restore) {
         const name=yield* this.choose(t,'筹款','选择一个已失去的技能。',this.restoreOptions(t));
         if (!this.restoreSkill(t,name)) return;
-        yield this.event(t.name+' 因【筹款】恢复【'+name+'】',t,null,{kind:'status',label:'筹款'});
+        yield this.event(t.name+' 因【筹款】恢复【'+name+'】',t,null,{kind:'status',...benefit});
         if (t===this.lord) yield* this.afterSkillLoss(t,this.refreshKurozumi());
       } else if (reward===grow) {
         t.max++;
-        yield* this.heal(t,p,t.name+' 因【筹款】增加 1 点体力上限并回复 1 点体力');
-      } else yield* this.drawCards(t,2,'筹款');
+        yield* this.heal(t,p,t.name+' 因【筹款】增加 1 点体力上限并回复 1 点体力',null,{kind:'recover',...benefit});
+      } else yield* this.drawCards(t,2,'筹款',benefit);
     }
 
     // Direct death (隐居) and failed rescues share cleanup, death order and victory rules.
@@ -4377,18 +4386,19 @@ const ZhuLu = (() => {
       for (const zone of [this.pile,this.discard]) {
         for (let i=zone.length-1;i>=0;i--) {
           if (zone[i].name!=='生命归还') continue;
-          if (zone===this.pile && i===zone.length-1) return this.top();
-          return zone.splice(i,1)[0];
+          const card=zone===this.pile && i===zone.length-1 ? this.top() : zone.splice(i,1)[0];
+          return {card,fromDiscard:zone===this.discard};
         }
       }
     }
     *escape(p,source) {
       const x=Math.max(0,p.max-p.hp);
-      const c=this.takeEscapeCard();
-      if (c) {
+      const found=this.takeEscapeCard();
+      if (found) {
+        const {card:c,fromDiscard}=found;
         this.concealed.delete(c);
         p.hand.push(c);
-        yield this.event(p.name+' 因【逃亡】获得【生命归还】',p,c,{kind:'status',label:'逃亡得牌'});
+        yield this.event(p.name+' 因【逃亡】获得【生命归还】',p,c,{kind:'status',label:'逃亡得牌',fromDiscard});
         yield* this.afterHandGain(p,[c]);
       }
       if (!source?.alive || this.winner) return;
