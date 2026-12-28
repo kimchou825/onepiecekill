@@ -326,6 +326,20 @@ test('宾兹开放选用后仍可按宾滋检索，图鉴中不重复显示预�
   assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===binz.name)));
 });
 
+test('偎取开放选用并计入战绩，沿用幻包的立绘、称号、检索词和霸气',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks,haki}=require('../src/js/hero-profiles');
+  const {active}=require('../src/data/generals.json');
+  const hero=generals.find(h=>h.name==='偎取');
+  assert.deepEqual([hero.pack,hero.alias,hero.portrait,haki[hero.name]],
+    ['幻','雄狮','assets/generals/kumadori.jpg','见武']);
+  assert.deepEqual(hero.tags,['人类','CP']);
+  assert.deepEqual(hero.skills,['归还','逃亡','筹款']);
+  for (const term of ['幻·偎取','4.10']) assert.ok(hero.keywords.includes(term));
+  assert.ok(active.includes(hero.name));
+  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===hero.name)));
+});
+
 test('噩梦降临预告区分托特姆吉卡的魔王标签与乌塔的人类、能力者标签',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
@@ -504,7 +518,7 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有�
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
   const names=tiers.flatMap(t=>t.all).sort();
-  const pending=['巴伦大男爵&莉莉康乃馨']; // 仅列入本期采样后新开放、暂未参评的角色。
+  const pending=['巴伦大男爵&莉莉康乃馨','偎取']; // 仅列入本期采样后新开放、暂未参评的角色。
   assert.deepEqual([...names,...pending].sort(),generals.map(h=>h.name).sort());
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);

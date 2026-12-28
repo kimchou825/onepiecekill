@@ -45,8 +45,6 @@ const HeroProfiles = (() => {
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'幻',heroes:[
-      {name:'偎取', portrait:'assets/generals/kumadori.jpg', alias:'雄狮', faction:'幻', baseHp:4, gender:'男', ability:'打',
-        tags:['人类','CP'], keywords:['幻·偎取','4.10']},
       {name:'利莫西弗·麒麟戈姆圣', tags:[], keywords:['幻·利莫西弗·麒麟戈姆圣']}
     ]},
     {name:'噩梦降临',after:'生命游行',keywords:['噩梦来临'],heroes:[

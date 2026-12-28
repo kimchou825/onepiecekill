@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, bot, virtualCopy, validTargets, seatSelection, equipmentSlots, slot, cards, deck, identities, range, limit } = require('../src/js/game');
+const { Game, bot, virtualCopy, validTargets, seatSelection, equipmentSlots, slot, cards, deck, allCards, identities, range, limit } = require('../src/js/game');
 
 function seeded(seed) {
   return () => {
@@ -241,7 +241,8 @@ test('所有可主动使用的牌都按印刷牌名宣告，并提供出牌或�
     if (def.passive || def.reply) continue;
     const g = setup();
     const [p,q] = g.players;
-    const print = deck.find(c => c.name === name);
+    if (name==='生命归还') g.deck=allCards;
+    const print = allCards.find(c => c.name === name);
     p.hand.push(print);
     p.hp--;
     q.hand.push(card('闪'));
@@ -583,7 +584,7 @@ test('主忠、反贼及内奸的胜利条件', () => {
 
 test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不变', () => {
   const wins = new Set();
-  const size = Object.values(cards).reduce((n,c)=>n+c.count,0);
+  assert.equal(Object.values(cards).reduce((n,c)=>n+c.count,0),allCards.length);
   for (let i=1; i<=500; i++) {
     const g = new Game({ random:seeded(i) });
     wins.add(exhaust(g.run(),request=>bot(g,request)));
@@ -594,8 +595,8 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
       assert.equal(new Set(limited).size,limited.length);
     }
     const all = [...g.pile, ...g.discard, ...g.removed, ...g.players.flatMap(p=>[...p.hand,...p.gear.filter(c=>!virtualCopy(c)),...p.delays.filter(c=>!virtualCopy(c)),...p.cargo,...p.cooking,...p.books,...p.souls,...p.medicine,...p.fortress,...p.gold])];
-    assert.equal(all.length,size);
-    assert.equal(new Set(all.map(c => c.id)).size,size);
+    assert.equal(all.length,g.deck.length);
+    assert.deepEqual(all.map(c=>c.id).sort((a,b)=>a-b),g.deck.map(c=>c.id));
   }
   assert.deepEqual(new Set([...wins].filter(result=>result!=='平局')),new Set(['主忠','内','反']));
 });

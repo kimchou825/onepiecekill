@@ -1,6 +1,6 @@
 @font-face {
   font-family: Ma;
-  src: url("../../assets/ma.woff?v=03a144f8e61c") format("woff");
+  src: url("../../assets/ma.woff?v=921d0bc0a869") format("woff");
   font-display: swap;
 }
 @font-face {
@@ -661,6 +661,12 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 [data-kind="锦囊"] .kind,[data-kind="延时"] .kind { color: #5e5976; }
 .face strong { font: 32cqw/1 var(--brush); position: absolute; bottom: 15%; left: 0; width: 100%; color: #292820; }
 .face.red strong { color: #ae3526; }
+.life-print {
+  position:absolute; right:7%; bottom:38%; transform:rotate(-6deg);
+  padding:1cqw 2cqw; border:1px solid currentColor; border-radius:2px;
+  color:#695538; background:#f7ebd4eb; font:700 12cqw/1.15 var(--serif); white-space:nowrap;
+}
+[data-life-version="改"] .life-print { color:#8c2e24; }
 .ornament { position: absolute; width: 64%; height: 1px; background: linear-gradient(90deg,transparent,#bba270,transparent); bottom: 9%; left: 18%; }
 .ornament::after { content: ''; width: 4cqw; height: 4cqw; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(45deg); background: #b29762; }
 .card.selected { transform: translateY(-9%); z-index: 2; }
@@ -995,7 +1001,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
-.packs { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+.packs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 5px; }
 .packs button, #filter {
   background: #fffcf054;
   color: #352718;
@@ -1148,6 +1154,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .emblem.frost { color:#316283; }
 .emblem.guardian { color:#305748; }
 .emblem.cart { color:#784726; }
+.emblem.vitality { color:#356050; }
 .stored .face { border-color:#52989b; }
 .stored .ornament {
   bottom:0; left:0; width:100%; height:auto;

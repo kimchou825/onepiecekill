@@ -140,14 +140,14 @@ const ZhuLuDeck = (() => {
   gear('信鸽','宝具','出牌阶段限一次，你可将一张手牌暗中交给一名其他角色。');
   gear('木牛流马','宝具','出牌阶段限一次，你可在此牌下暗存一张手牌，然后可将此牌连同存牌移给一名宝具栏为空且未休整的其他角色。存牌可使用或打出，不计入手牌数。失去此装备后，重置存牌次数。若此牌未移入其他角色的装备区，弃置所有存牌，公开弃置其中的【毒】也不失去体力。');
 
-  const deck = [];
+  const allCards = [];
   function print(pack,suit,rank,tag) {
     const gift = tag.endsWith('*');
     const label = gift ? tag.slice(0,-1) : tag;
     const name = labels.get(label);
     if (!name) throw new Error('未知牌名 ' + label);
     cards[name].count++;
-    deck.push(Object.freeze({id:deck.length, pack, suit, rank, name, label, gift}));
+    allCards.push(Object.freeze({id:allCards.length, pack, suit, rank, name, label, gift}));
   }
   for (const [suit, lines] of Object.entries(rows)) {
     lines.forEach((line,i) => {
@@ -159,7 +159,16 @@ const ZhuLuDeck = (() => {
   print('标准','♥','Q','闪电');
   print('标准','♦','Q','无懈可击');
   print('军争','♦','5','木牛流马');
-  return { deck: Object.freeze(deck), cards };
+  // Skill printings follow the base deck so old replays keep their original IDs.
+  const deck = Object.freeze(allCards.slice());
+  const lifeText='对自己使用。你使用的下一张牌无距离限制且不能被响应。';
+  tactic('生命归还','生命归还',lifeText,{
+    modifiedText:lifeText+'该牌指定的所有目标的锁定技失效，直到该回合结束。'
+  });
+  for (const [suit,rank] of [['♠','4'],['♣','6'],['♠','10'],['♥','4'],['♦','6'],['♥','10']]) {
+    print('专属',suit,rank,'生命归还');
+  }
+  return {deck,allCards:Object.freeze(allCards),cards};
 })();
 
 if (typeof module !== 'undefined') module.exports = ZhuLuDeck;

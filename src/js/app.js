@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { Game, bot, virtualCopy, replyIsUse, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
+  const { Game, bot, virtualCopy, replyIsUse, phaseSkills, formTags, rumbleRanks, validTargets, seatSelection, equipmentSlots, slot, unlimitedWeapons, weaponRange, gearName, autumnBlade, generals, skills, skillOptions, cards, cardName, cardRef, deck, allCards, roles, identities, baseRange, range, limit, red, playable } = ZhuLu;
   const {haki,previewPacks,derivedHeroes,portraitFor,sulongBase,formsFor,initialHpFor,matchesLibraryProfile} = HeroProfiles;
   const $ = id => document.getElementById(id);
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
@@ -67,7 +67,7 @@
   let resumePreload;
   function prepareImages(match) {
     if (typeof MatchPreload==='undefined' || defaultArt.攻.startsWith('data:')) return {};
-    const plan = MatchPreload.plan(match,HeroProfiles,portraitSrc,deck,
+    const plan = MatchPreload.plan(match,HeroProfiles,portraitSrc,match.deck,
       name=>art.has(name) ? null : defaultArt[name]);
     const active = ()=>game===match && !match.winner && !gameBoard.hidden && !document.hidden;
     return MatchPreload.prepare(plan,active);
@@ -394,7 +394,10 @@
       p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
-      game.treatment?.target === p && '医', p.contractPenalty && '契约−'+p.contractPenalty].filter(Boolean);
+      game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '契约−'+p.contractPenalty].filter(Boolean);
+    if (p.lifeReturn) effects.unshift(p.lifeReturn==='改' ? '归还·改' : '归还');
+    if (p.lockedSeal) effects.unshift('封锁');
+    if (p.escapeBonus) effects.push('逃亡+'+p.escapeBonus);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && !detail && seatRequest.options.includes(p)) {
       const count = game.liberationCount([p]);
@@ -568,7 +571,7 @@
     let accepted = 0;
     for (const file of files) {
       const match = file.name.match(/^(.+)\.(?:png|webp|jpe?g)$/i);
-      const name = match && deck.find(c => c.name === match[1] || c.label === match[1])?.name;
+      const name = match && allCards.find(c => c.name === match[1] || c.label === match[1])?.name;
       if (!name || !['image/png','image/webp','image/jpeg'].includes(file.type)) continue;
       const img = new Image();
       const url = URL.createObjectURL(file);
@@ -594,7 +597,11 @@
     if (input.isConnected) $('art-clear').disabled = !art.size;
   }
 
-  function cardEffect(name) {
+  const lifeVersion = p => p.skills.includes('归还') ? '改' : '普通';
+  const lifeHint = version => '下一张牌无距离限制且不能被响应'+
+    (version==='改' ? '，其指定目标的锁定技在该回合失效' : '');
+  function cardEffect(name,version) {
+    if (name==='生命归还' && version==='改') return cards[name].modifiedText;
     if (name==='药' && game?.peachesChanged && !gameBoard.hidden) {
       return '牌堆已首次耗尽。此牌只能当普通【杀】或【闪】使用或打出，不能回血或救援。';
     }
@@ -614,20 +621,22 @@
     </svg>`;
   }
   // Only live, visible cards carry marks. The catalog and historical snapshots use the printed face.
-  function face(c, conversion = '', bud = game?.hasBud(c), ornament = '') {
+  function face(c, conversion = '', bud = game?.hasBud(c), ornament = '', holder) {
+    const version = holder && c.name==='生命归还' ? lifeVersion(holder) : '';
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
     const label = cardName(c.name);
-    const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart'}[c.name];
+    const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart',生命归还:'vitality'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
     const virtual = c.delaySkill || (c.timeCost ? '时间' : c.musician ? '乐师' : virtualCopy(c) ? c.pack : c.freedom ? '自由' : '');
-    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}" data-inspect="${virtual ? c.name : c.id}" data-virtual="${virtual}">
+    return `<span class="face ${red(c) ? 'red' : ''}" data-kind="${kind}"${version ? ' data-life-version="'+version+'"' : ''} data-inspect="${virtual ? c.name : c.id}" data-virtual="${virtual}">
       <span class="rank">${c.rank}<b>${c.suit}</b></span>
       <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
       ${bud ? '<span class="bud-seal">芽</span>' : ''}
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
+      ${version ? '<span class="life-print">'+version+'</span>' : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       ${ornament || '<span class="ornament"></span>'}
     </span>`;
@@ -662,7 +671,7 @@
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
     return `<button class="card${convertedClass}${gold ? ' stored gold-card' : fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}${bud ? ' 芽' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion,bud,bud && !stored ? budFrame(c) : '')}</button>`;
+      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${c.name==='生命归还' ? ' · '+lifeVersion(me) : ''}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}${bud ? ' 芽' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion,bud,bud && !stored ? budFrame(c) : '',me)}</button>`;
   }
   function seatPrompt() {
     const {title,reason,promptCard} = seatRequest;
@@ -721,12 +730,15 @@
     if (!selected.length && game.astral(me)) return ['出窍','手牌对他人无效，使用或打出红色手牌可解除'];
     if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时先失去 1 点体力，再按上限 0 弃牌'];
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
+    if (!selected.length && game.ransomDue && game.ransomCount>1) return ['赎女 ×'+game.ransomCount,
+      '出牌阶段结束时逐次结算，每次失去全部当前体力，获救后摸等量的牌'];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
     if (!playable(me).length) {
       const end = step.remaining ? '结束阶段' : '结束回合';
       return [label,game.skillTargets(me,'蒙士').length || game.skillTargets(me,'收容').length || me.skills.some(name=>game.skillTargets(me,name).length)
         ? `可发动技能或点「${end}」` : `暂无手牌，请点「${end}」`];
     }
+    if (!selected.length && me.lifeReturn) return ['生命归还'+(me.lifeReturn==='改'?'·改':''),lifeHint(me.lifeReturn)];
     if (!selected.length && step.remaining) return [label,`本阶段结束后还有 ${step.remaining} 个额外出牌阶段`];
     if (!selected.length) {
       if (me.skills.includes('八岐')) return ['八岐',me.hp*2>13
@@ -771,6 +783,7 @@
       if (choice.reason && pigeon && !game.sent) return [cardName(c.name),choice.reason+'，可用信鸽暗送'];
     }
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
+    if (!mode && c.name==='生命归还') return ['生命归还 · '+lifeVersion(me),'对自己使用，'+lifeHint(lifeVersion(me))];
     if (game.astral(me) && game.fromHand(me,c,mode) &&
         (targets.some(t=>t!==me) || cards[c.name].replyWith || ['分粮','休整'].includes(c.name))) {
       return ['出窍','将取消其他目标'+(['♥','♦'].includes(game.suit(me,c)) ? '，随后解除出窍' : '，保留出窍')];
@@ -1010,14 +1023,18 @@
   function skillSheet(h,compact=false) {
     const seals = h===game?.active && game.buddhaSeals.length ?
       `<p class="form-state">大佛 · ${game.buddhaSeals.map(s=>s.hidden?'暗牌':s.suit+s.rank).join('、')} · 本回合有效</p>` : '';
-    const listed=h.darkWaterSkills || h.tankSkills || h.skills;
+    const visible=h.darkWaterSkills || h.tankSkills || h.skills;
+    const listed=h.sealedSkills?.length ? [...new Set([...visible,...h.sealedSkills])] : visible;
+    const life=h.lifeReturn ? `<p class="form-state">生命归还 · ${h.lifeReturn}　${lifeHint(h.lifeReturn)}。效果可跨回合保留。</p>` : '';
+    const lock=h.lockedSeal ? '<p class="form-state">生命归还 · 本回合锁定技失效</p>' : '';
     const acquired=h.acquiredSkills || [];
     const rumble=listed.includes('蓝波') && listed.includes('怪物') ? '　蓝波 '+h.rumbleCount+'/3' : '';
     const state=h.id!==undefined && (h.rumble || h.form || listed.includes('变形')) ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}${rumble}${h.faceDown?' · 背面朝上':''}</p>` : '';
     const summary=compact && listed.length>6 && acquired.length ? `<p class="form-state">已获得 · ${acquired.join('、')}</p>` : '';
     const current=listed.map(name => `<section class="skill-copy"><b>${name}</b>
       ${!summary && acquired.includes(name) ? '<small>已获得</small>' : ''}
-      ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : !h.skills.includes(name) ? '<small>坦克 · 本次伤害结算中失效</small>' : ''}
+      ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : h.sealedSkills?.includes(name) ? '<small>生命归还 · 本回合失效</small>' :
+        !h.skills.includes(name) ? '<small>坦克 · 本次伤害结算中失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) ? '<small>本回合已发动</small>' : ''}
       ${name==='猫笑' && h.catLaugh ? '<small>效果持续至回合结束</small>' : ''}
@@ -1037,7 +1054,7 @@
       ${name==='夺果' && h===game?.active && game.phase==='出牌' && game.fruitTarget ? '<small>本阶段已对'+tableText(game.fruitTarget.name)+'发动</small>' : ''}
       ${name==='夺刀' && h===game?.active && game.disarmLost ? '<small>本回合已失去</small>' : ''}
       ${skillText(name,h)}</section>`).join('');
-    const body=seals+state+summary+current;
+    const body=seals+life+lock+state+summary+current;
     if (compact || (!h.derived && !acquired.length)) return body;
     // 获得的技能可来自多个角色，按当前拥有的来源展示尚未获得的衍生技。
     const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死'};
@@ -1432,7 +1449,8 @@
     const ownHand = (action==='pick' || action==='option' || action==='write') && me.hand.includes(card);
     const hidden = !card || (game.isHidden(card,me) && !ownHand);
     const label = !card ? '' : hidden ? '暗牌 '+(index+1) : cardName(card.name)+' '+card.suit+card.rank+(game.hasBud(card) ? ' 芽' : '');
-    const art = hidden ? '<span class="back"><span class="filigree"></span>'+icon('crest')+'</span>' : face(card);
+    const holder = !hidden && card.name==='生命归还' && (ownHand || me.cargo.includes(card) || card.freedom || card.timeCost || virtualCopy(card)) ? me : null;
+    const art = hidden ? '<span class="back"><span class="filigree"></span>'+icon('crest')+'</span>' : face(card,'',game.hasBud(card),'',holder);
     if (action==='pick' && step.title==='蓝波') {
       const name=game.rumbleResult(me,card);
       return `<div class="rumble-choice">
@@ -1656,12 +1674,15 @@
 
   function showPlayer(p) {
     const badges=hakiBadges(p.name);
+    const protectors=[...new Set(game.guards.filter(g=>g.target===p && g.owner.alive).map(g=>g.owner))];
+    const visits=game.treatments.reduce((sum,t)=>sum+(t.target===p ? t.pending.length : 0),0);
     const keep=p===me ? game.handLimit(p) : 0;
     const allowance=keep===Infinity ? '不限' : '可留 '+keep+' 张';
     const indicators=seatMarks(p,true).map(m=>m.text).join('、');
     const partners=game.living.filter(t=>game.tributeBetween(p,t)).map(t=>tableText(t.name));
     const hidden = !revealed(p);
     const reach = game.roomTarget(me,p) ? '（手术 · 无距离限制且不计入使用次数）' :
+      me.lifeReturn ? '（生命归还 · 下一张牌无距离限制）' :
       me.skills.includes('橡胶') ? '（橡胶 · 用牌无距离限制）' :
       game.swimReach(me,p) ? '（游泳 · 用牌无距离限制）' :
       game.mirrorReach(me,p) ? '（镜世 · 用牌无距离限制）' : '';
@@ -1677,6 +1698,7 @@
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
             ${p.initialArmor || p.armor ? '<dt>护甲</dt><dd>'+p.armor+' 点</dd>' : ''}
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
+            ${p.escapeBonus ? `<dt>逃亡</dt><dd>本回合手牌上限 +${p.escapeBonus}${p===me ? ' · '+allowance : ''}</dd>` : ''}
             ${p===me && p.contractPenalty ? `<dt>契约</dt><dd>手牌上限 −${p.contractPenalty} · ${allowance}</dd>` : ''}
             ${p===me && p.skills.includes('橡胶') ? `<dt>橡胶</dt><dd>${p.hand.filter(c=>c.name==='攻').length} 张普通【杀】 · ${allowance}</dd>` : ''}
             ${p===me && p.skills.includes('光合') ? `<dt>光合</dt><dd>${p.hand.filter(c=>game.hasBud(c)).length} 张有“芽” · ${allowance}</dd>` : ''}
@@ -1710,8 +1732,8 @@
       ${game.negative===p ? '<p>消极 · 此出牌阶段不能使用或打出手牌。</p>' : ''}
       ${game.ghostSuppressed===p ? '<p>炸弹 · 本回合【幽灵】失效。</p>' : ''}
       ${partners.length ? '<p>供金 · 本回合不能与'+partners.join('、')+'互相用牌、赠予或通过【信鸽】送牌。</p>' : ''}
-      ${game.protected(p) ? '<p>藏孤 · 只有该角色本人和'+game.guard.owner.name+'使用的牌能以该角色为目标。</p>' : ''}
-      ${game.treatment?.target === p ? '<p>寻医 · 还剩 '+game.treatment.pending.length+' 次。</p>' : ''}
+      ${protectors.length ? '<p>藏孤 · 只有该角色本人'+(protectors.length===1 ? '和'+protectors[0].name : '')+'使用的牌能以该角色为目标。</p>' : ''}
+      ${visits ? '<p>寻医 · 还剩 '+visits+' 次。</p>' : ''}
       ${skillSheet(p)}
       ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`
       : `<p>${roles[shownRole(p)].goal}</p>`}
@@ -1724,9 +1746,11 @@
     `);
   }
   function catalog(pack = '',backToRules) {
-    const byPack = key => deck.filter(c => !key || c.pack === key);
+    // 首页可查所有印刷牌，桌上只列出本局实际加入的牌包。
+    const catalogCards = gameBoard.hidden ? allCards : game.deck;
+    const byPack = key => catalogCards.filter(c => !key || c.pack === key);
     const subset = byPack(pack);
-    const tabs = ['', '标准', '军争', '用间'].map(key =>
+    const tabs = ['', ...new Set(catalogCards.map(c=>c.pack))].map(key =>
       `<button data-pack="${key}" aria-pressed="${pack === key}">${key || '全部'} ${byPack(key).length}</button>`).join('');
     const rows = Object.keys(cards).map(name => {
       const prints = subset.filter(c => c.name === name);
@@ -1737,10 +1761,12 @@
       return `<article class="entry">
         <div class="sample" aria-hidden="true">${face(first,'',false)}</div>
         <div><b class="entry-name">${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
-        <p class="entry-effect">${cardEffect(name)}</p>
+        <p class="entry-effect">${cardEffect(name)}${cards[name].modifiedText ? '<br><b>拥有【归还】时</b>　'+cards[name].modifiedText : ''}</p>
         <div class="prints">${tags}</div></div></article>`;
     }).join('');
-    modal('牌库 · 共 '+deck.length+' 张',`
+    const title = gameBoard.hidden ? '牌库 · 基础 '+deck.length+' 张 · 专属 '+(allCards.length-deck.length)+' 张'
+      : '本局牌库 · 共 '+catalogCards.length+' 张';
+    modal(title,`
       <div class="library-head">
         ${backToRules ? '<button id="back-rules">‹ 返回规则</button>' : ''}
         <div class="packs">${tabs}</div>
@@ -1860,7 +1886,8 @@
           '图鉴中用斜线圆环表示无性别。无性别角色不参与性别判定，不视为男性或女性，与任何角色都不构成同性或异性。',
           '例如，无性别角色使用【杀】或成为【杀】的目标时，均不触发【雌雄双股剑】。')}
         ${topic('技能何时发动',
-          '<b>领袖技、船长技</b>　只有本局船长能发动。每个<b>限定技</b>每局只能发动一次。出牌阶段可点发光的技能，再按提示选择目标。',
+          '<b>领袖技、船长技</b>　只有本局船长能发动。出牌阶段可点发光的技能，再按提示选择目标。',
+          '<b>限定技</b>　每个限定技通常每局只能发动一次。偎取的【筹款】可以恢复一个已用限定技的一次使用机会。',
           '<b>锁定技</b>　系统自动处理触发条件，写有“可以”的部分仍由你选择。',
           '技能时机中的“出牌阶段”默认指自己的出牌阶段。“出牌阶段限一次”在每个出牌阶段各有一次机会，额外出牌阶段也能再用。“每回合限一次”在同一回合内不重置。')}
         ${topic('哪些牌可以选',
@@ -1870,8 +1897,13 @@
           '乔巴未变形时按动物结算，【人兽】兼有人类和动物标签。萨博首次通过【夺果】选项①获得【火拳】后才有“能力者”标签。')}
       `],
       ['牌库赠予', `
-        ${topic('混合牌库 · 共 '+deck.length+' 张',
+        ${topic('基础牌库 · 共 '+deck.length+' 张',
           '标准 108 张（含 4 张 EX）、军争 53 张（含【木牛流马】）、用间 52 张。点牌堆可按牌包筛选，用牌名或牌效搜索，查看花色和点数。点弃牌堆可查看弃牌。')}
+        ${topic('专属牌 · 生命归还',
+          '偎取参战时，发完起手牌后发动【归还】，将 6 张【生命归还】洗入牌堆，本局共 '+allCards.length+' 张牌。',
+          '普通版　'+cards.生命归还.text,
+          '拥有【归还】时　'+cards.生命归还.modifiedText,
+          '效果保留至你使用下一张牌，跨回合仍有效。改版会让下一张牌指定的所有目标的锁定技失效，直到使用这张牌的回合结束。')}
         ${topic('牌堆耗尽后，桃还能救人吗？',
           '首次取走牌堆最后一张牌时，所有实体【桃】立即改作普通【杀】或【闪】，不能再回血或救人。轮次旁会显示「桃→杀/闪」。继续摸牌时会洗回弃牌，【桃】的原效果本局不再恢复。',
           '【鼓舞】和【服毒】转化的【桃】仍可回血。发动【自陨】后，手牌和存牌中的【桃】仍只能当【闪】。')}
@@ -1954,7 +1986,8 @@
     };
   }
   function replayCard(id,timeName,delaySkill) {
-    const c = delaySkill ? {...deck[id],name:'围城',gift:false,delaySkill,delayCost:deck[id]} : timeName ? {...deck[id],name:timeName,gift:false,timeCost:deck[id]} : deck[id];
+    const printed = allCards[id];
+    const c = delaySkill ? {...printed,name:'围城',gift:false,delaySkill,delayCost:printed} : timeName ? {...printed,name:timeName,gift:false,timeCost:printed} : printed;
     return reviewCard(c,false);
   }
   function reviewCard(c,bud = c && game.hasBud(c)) {
@@ -2019,11 +2052,13 @@
   }
   function showTip(el) {
     const key=el?.dataset.inspect;
+    const version=el?.dataset.lifeVersion;
+    const variant=version ? ' · '+version : '';
     if (cards[key]) {
       const source=el.dataset.virtual || '文书';
-      return placeTip(el,`<b>${cardName(key)} · ${source}</b><span>${skillInline(cards[key].text)}</span>`);
+      return placeTip(el,`<b>${cardName(key)}${variant} · ${source}</b><span>${skillInline(key==='生命归还' ? cardEffect(key,version) : cards[key].text)}</span>`);
     }
-    const c = deck[key];
+    const c = allCards[key];
     if (!c) return;
     const wearer = el.closest('.gear-slots,.choice-grid,.share-cards') && game?.players.find(p=>p.gear.includes(c));
     if (wearer && gearName(wearer,c)==='秋水') {
@@ -2043,7 +2078,7 @@
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
         : dose
           ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
-          : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name));
+          : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name,version));
     const wineHint=inHand && game.canBartend(me,c) ? '<span>'+game.wineSkill(me)+' · 可将此牌当【酒】使用'+(me.skills.includes('酒保')?'或打出':'')+'。</span>' : '';
     const budHint = el.querySelector('.bud-seal') && inHand && me.skills.includes('光合') ? '<span>光合 · 这张“芽”牌不计入手牌上限。洗牌完成后失去“芽”。</span>' : '';
     const rubberHint = inHand && c.name==='攻' && me.skills.includes('橡胶') ? '<span>橡胶 · 这张普通【杀】不计入手牌上限。</span>' : '';
@@ -2056,7 +2091,7 @@
     const label = gear ? ' · '+slotLabel(gear) : '';
     const result = el.closest('.rumble-grid') && game.rumbleResult(me,c);
     const form = result ? `<b>蓝波 · ${result}</b><span>${skillInline(skills[result])}</span>` : '';
-    placeTip(el,`${form}<b>${cardName(c.name)}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${budHint}${rubberHint}${restriction}${wineHint}<span>${info}${el.closest('.gold-card') ? ' 存金 · 每回合可用一张，按原牌使用或打出，也可当酒使用。' : el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
+    placeTip(el,`${form}<b>${cardName(c.name)}${variant}${label} · ${c.pack} ${c.suit}${c.rank}${suitHint}</b>${budHint}${rubberHint}${restriction}${wineHint}<span>${info}${el.closest('.gold-card') ? ' 存金 · 每回合可用一张，按原牌使用或打出，也可当酒使用。' : el.closest('.fortress') ? ' 坚城存牌，可使用或打出，不计入手牌。' : el.closest('.stored') ? ' 木牛存牌，可使用或打出，不计作手牌。' : c.gift ? ' 此牌可赠予。' : ''}</span>`);
   }
   function seatTipTarget(node) {
     const seat=node?.closest?.('[data-seat]');
@@ -2176,8 +2211,8 @@
     // Holding an anonymous choice must neither reveal it nor select it.
     const pileTarget=e.target.closest('[data-pile]') && seatTipTarget(e.target);
     if (!face && !pileTarget && !e.target.closest('.choice-grid button, .share-cards button')) return;
-    if (face?.closest('#discard')) topPreview = deck[face.dataset.inspect];
-    if (face?.closest('#hand,#harvest')) previewCard = deck[face.dataset.inspect];
+    if (face?.closest('#discard')) topPreview = allCards[face.dataset.inspect];
+    if (face?.closest('#hand,#harvest')) previewCard = allCards[face.dataset.inspect];
     const {clientX:x,clientY:y,pointerId:id} = e;
     const timer = setTimeout(()=>{
       heldCard = true;
@@ -2229,7 +2264,7 @@
     const el = inspectFace(e.target);
     if (!el || el===inspectFace(e.relatedTarget)) return;
     touchInput = false;
-    if (el.closest('#discard')) topPreview = deck[el.dataset.inspect];
+    if (el.closest('#discard')) topPreview = allCards[el.dataset.inspect];
     showTip(el);
   });
   document.addEventListener('pointerout',e=>{

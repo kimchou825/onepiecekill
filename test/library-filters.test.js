@@ -50,6 +50,13 @@ test('切换到白马算另一形态，图鉴仍只按卡文迪许的初始资�
   assert.deepEqual(names({...filters,hp:'4'}),[]);
 });
 
+test('偎取可按幻势力和 CP 标签组合筛选，不归入政势力',()=>{
+  const filters={tag:'CP',ability:'打',hp:'4',gender:'男',form:'single',haki:'见武'};
+  assert.deepEqual(names({...filters,faction:'幻'}),['偎取']);
+  assert.ok(!names({...filters,faction:'政'}).includes('偎取'));
+  assert.deepEqual(names({...filters,faction:'幻',haki:'霸'}),[]);
+});
+
 test('性别、体力和形态可与原筛选项组合，须同时满足全部条件',()=>{
   assert.deepEqual(names({gender:'女',hp:'4',form:'multi'}),['加洛特【月狮】']);
   const filters={gender:'男',hp:'max:4',form:'multi'};
