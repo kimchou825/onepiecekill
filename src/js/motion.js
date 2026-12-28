@@ -1293,32 +1293,88 @@ const TableMotion = (() => {
   function shuffleLifeCards(face) {
     const pile = document.querySelector('#draw .back');
     if (!pile) return;
-    const end = point(pile);
+    const deck = point(pile);
+    const {space} = tableSpace();
+    const w = Math.max(deck.w * 1.18, Math.min(72, space * 0.42));
+    const h = w / 0.71;
+    const fit = deck.w / w;
+    const lift = Math.max(44, deck.h * 0.72);
+    const spread = Math.min(layer.clientWidth * 0.34, Math.max(76, w * 1.65));
+    const cutX = Math.max(deck.w * 0.78, w * 0.62);
     const prints = [['♠','4'],['♥','4'],['♣','6'],['♦','6'],['♠','10'],['♥','10']];
-    const radius = Math.max(58, end.w * 1.15);
+
     prints.forEach(([suit,rank], i) => {
-      const angle = (-150 + i * 60) * Math.PI / 180;
-      const ox = Math.cos(angle) * radius;
-      const oy = Math.sin(angle) * radius * 0.72;
-      const tile = place('flight life-shuffle', end);
-      tile.style.width = end.w + 'px';
-      tile.style.height = end.h + 'px';
+      const tile = place('flying-card life-shuffle', deck);
+      tile.style.width = w + 'px';
+      tile.style.height = h + 'px';
+      const back = pile.cloneNode(true);
       tile.innerHTML = face({ id: -1 - i, name: '生命归还', suit, rank, pack: '专属' });
-      const rot = (i - 2.5) * 14;
+      const front = tile.firstElementChild;
+      tile.append(back);
+
+      // 1) Fan out above the draw pile face-up
+      const t = (i - 2.5) / 2.5;
+      const fx = t * spread;
+      const fy = -lift + Math.abs(t) * Math.abs(t) * 16;
+      const frot = t * 24;
+
+      // 2) Split into left/right halves like a real riffle shuffle
+      const right = i >= 3;
+      const rankInHalf = right ? i - 3 : i;
+      const sx = (right ? 1 : -1) * cutX;
+      const sy = -10 - rankInHalf * 4;
+      const srot = (right ? 1 : -1) * (10 + rankInHalf * 2);
+
+      // Interleave order: L0, R0, L1, R1, L2, R2
+      const interleaveIdx = rankInHalf * 2 + (right ? 1 : 0);
+      tile.style.zIndex = String(10 + interleaveIdx);
+
+      // Flip face-up -> face-down as the cards gather into the two shuffle halves
+      const flipDelay = 420 + i * 24;
+      animate(front, [
+        { transform: 'rotateY(0deg)' },
+        { transform: 'rotateY(180deg)' }
+      ], 280, flipDelay);
+      animate(back, [
+        { transform: 'rotateY(-180deg)' },
+        { transform: 'rotateY(0deg)' }
+      ], 280, flipDelay);
+
+      const enterOffset = 0.72 + interleaveIdx * 0.035;
+      const endOffset = Math.min(0.98, enterOffset + 0.14);
       animate(tile, [
-        { transform: `translate(-50%,-50%) translate(${ox*1.3}px,${oy*1.3}px) rotate(${rot*1.5}deg) scale(.7)`, opacity: 0 },
-        { transform: `translate(-50%,-50%) translate(${ox}px,${oy}px) rotate(${rot}deg) scale(1.08)`, opacity: 1, offset: .32 },
-        { transform: `translate(-50%,-50%) translate(${ox*0.35}px,${oy*0.35}px) rotate(${rot*0.4}deg) scale(.98)`, opacity: 1, offset: .68 },
-        { transform: 'translate(-50%,-50%) translate(0,0) rotate(0deg) scale(.92)', opacity: 0 }
-      ], 720, i * 48).onfinish = () => tile.remove();
+        { transform: `translate(0,0) rotate(0deg) scale(${fit * 0.85})`, opacity: 0 },
+        { transform: `translate(${fx}px,${fy}px) rotate(${frot}deg) scale(1)`, opacity: 1, offset: 0.2, easing: 'ease-out' },
+        { transform: `translate(${fx}px,${fy}px) rotate(${frot}deg) scale(1)`, opacity: 1, offset: 0.42 },
+        { transform: `translate(${sx}px,${sy}px) rotate(${srot}deg) scale(${fit * 1.04})`, opacity: 1, offset: 0.64, easing: 'ease-in-out' },
+        { transform: `translate(${sx}px,${sy}px) rotate(${srot}deg) scale(${fit * 1.04})`, opacity: 1, offset: enterOffset },
+        { transform: `translate(0,${-rankInHalf * 1.5}px) rotate(0deg) scale(${fit})`, opacity: 1, offset: endOffset, easing: 'ease-in' },
+        { transform: `translate(0,0) rotate(0deg) scale(${fit})`, opacity: 0 }
+      ], 1320).onfinish = () => tile.remove();
     });
-    const ring = place('life-shuffle-ring', end);
-    ring.style.width = end.w * 1.9 + 'px';
+
+    // Deck riffle-cut bounce on top of the real draw pile as cards finish interleaving
+    for (let k = 0; k < 2; k++) {
+      const cut = place('flying-card life-shuffle-cut', deck);
+      cut.style.width = deck.w + 'px';
+      cut.style.height = deck.h + 'px';
+      cut.append(pile.cloneNode(true));
+      const dir = k === 0 ? -1 : 1;
+      animate(cut, [
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 0 },
+        { transform: `translate(${dir * deck.w * 0.46}px,-4px) rotate(${dir * 7}deg)`, opacity: 0.95, offset: 0.35, easing: 'ease-out' },
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 0.95, offset: 0.75, easing: 'ease-in' },
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 0 }
+      ], 340, 1020 + k * 70).onfinish = () => cut.remove();
+    }
+
+    const ring = place('life-shuffle-ring', deck);
+    ring.style.width = deck.w * 1.8 + 'px';
     animate(ring, [
-      { transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 },
-      { transform: 'translate(-50%,-50%) scale(1.05)', opacity: .9, offset: .45 },
-      { transform: 'translate(-50%,-50%) scale(1.45)', opacity: 0 }
-    ], 680, 260).onfinish = () => ring.remove();
+      { transform: 'scale(.55)', opacity: 0 },
+      { transform: 'scale(1.05)', opacity: 0.9, offset: 0.4 },
+      { transform: 'scale(1.45)', opacity: 0 }
+    ], 480, 1060).onfinish = () => ring.remove();
   }
 
   function play({cue,focus,card},face,portraitSrc,auto) {

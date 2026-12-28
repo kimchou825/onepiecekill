@@ -183,7 +183,8 @@
       const actor = step.cue?.source ?? step.cue?.from ?? step.focus?.id;
       const automated = auto || game.active !== me || (actor!=null && actor!==me.id);
       const delay = step.type === 'event' && step.text.includes('阵亡') ? 2400 :
-        automated ? (step.text?.length > 24 ? 2300 : 1800) : step.cue?.kind==='judge' ? 1650 : 810;
+        automated ? (step.text?.length > 24 ? 2300 : 1800) :
+        step.cue?.kind==='judge' ? 1650 : step.cue?.label==='归还' ? 1550 : 810;
       // A null play ends the phase, just like pressing the pass button.
       timer = setTimeout(() => advance(bot(game,step)), delay / speed);
     }
