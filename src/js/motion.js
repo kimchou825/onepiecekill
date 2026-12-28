@@ -1731,13 +1731,102 @@ const TableMotion = (() => {
     seatTag(target,'iron','黑枪',170,true,590);
   }
 
+  // 消耗魄时复用牌桌的体力勾玉。回复聚向自己，流失只在受术者处碎裂。
+  function soulMend(id) {
+    const el=seatProp(id,'soul-mend',1.38);
+    const wisps=[0,120,240].map(angle=>`<g transform="rotate(${angle} 100 100)">
+      <path d="M13 108Q7 30 89 20Q56 27 54 41L72 34Q26 61 24 106Z" fill="#217e74"/>
+      <path d="M19 107Q11 47 75 31Q28 52 27 106Z" fill="#a9ffdc"/>
+      <path d="M8 102Q5 40 78 17" fill="none" stroke="#ffe5a0" stroke-width="2"/>
+      <path d="M20 70C17 90 42 102 27 116C13 129 3 102 10 91Q11 100 15 99Q10 87 20 70Z"
+        fill="#5decc4" stroke="#ffffcb" stroke-width="2"/>
+      <ellipse cx="20" cy="106" rx="5" ry="8" fill="#ffffe6"/>
+    </g>`).join('');
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <g class="halo" stroke="#ffdf92">
+        <circle cx="100" cy="100" r="70" stroke-width="2"/>
+        <circle cx="100" cy="100" r="64" stroke-dasharray="21 4 2 4" stroke-width="3"/>
+        <circle cx="100" cy="100" r="58" fill="#083931" opacity=".82" stroke="#8afac9"/>
+      </g>
+      <g class="orbit">${wisps}</g>
+      <use class="jade" href="#vitality" x="59" y="52" width="82" height="96"/>
+    </svg>`;
+    for (const node of el.querySelectorAll('.halo,.orbit,.jade')) node.style.transformOrigin='100px 100px';
+    animate(el.querySelector('.orbit'),[
+      {transform:'rotate(-160deg) scale(1.15)',opacity:0},
+      {transform:'rotate(-55deg) scale(.95)',opacity:1,offset:.45,easing:'ease-in'},
+      {transform:'rotate(135deg) scale(.18)',opacity:0}
+    ],510);
+    animate(el.querySelector('.halo'),[
+      {transform:'scale(.3)',opacity:0},{transform:'scale(1.04)',opacity:1,offset:.42},
+      {transform:'scale(1.12)',opacity:0}
+    ],460,230);
+    animate(el.querySelector('.jade'),[
+      {transform:'translateY(35px) rotate(-40deg) scale(.15)',opacity:0},
+      {transform:'translateY(-4px) rotate(6deg) scale(1.12)',opacity:1,offset:.4},
+      {transform:'none',opacity:1,offset:.7},
+      {transform:'translateY(-40px) scale(.54)',opacity:0}
+    ],540,210).onfinish=()=>el.remove();
+    glints(el,[[55,114,.9],[124,61,1.3],[150,97,.85],[86,42,1.1]],310);
+    pulse(id,'#a2efbc',360);
+    seatTag(id,'soul','魂汲 · 回复',128,true,642);
+  }
+
+  function soulSever(id,target) {
+    const el=seatProp(target,'soul-sever',1.42);
+    const halves=['M0 0H200V43L0 157Z','M0 157L200 43V200H0Z'].map((d,i)=>`
+      <clipPath id="soul-half-${i}"><path d="${d}"/></clipPath>
+      <g class="fragment" clip-path="url(#soul-half-${i})">
+        <use href="#vitality" x="56" y="49" width="88" height="102"/>
+        <path d="M55 126L141 77" stroke="#fff9cc" stroke-width="5"/>
+      </g>`).join('');
+    const shards=Array.from({length:10},(_,i)=>`<g transform="rotate(${i*36+9} 100 100)">
+      <path class="shard" d="M95 70L101 ${i%2 ? 46 : 57}L105 67L100 80Z" fill="${i%2 ? '#a9e8fc' : '#ffdf9c'}"/>
+    </g>`).join('');
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      ${halves}${shards}
+      <g transform="rotate(-29 100 100)">
+        <g class="blade">
+          <path d="M-13 113L50 94L32 92Q118 72 211 98L138 105L167 108L45 112L64 106Z" fill="#211532"/>
+          <path d="M-11 110Q91 70 215 97Q117 105 -11 110Z" fill="#ac9ef5"/>
+          <path d="M-16 111Q96 84 222 96Q123 95 -16 111Z" fill="#ffffe4"/>
+          <path d="M43 84L134 78L77 84ZM74 117L193 104L120 115Z" fill="#ffe7b6"/>
+        </g>
+      </g></svg>`;
+    if (id!==target) radiate(point(seat(id)),target,'#d7bafc',0);
+    for (const [i,half] of el.querySelectorAll('.fragment').entries()) {
+      half.style.transformOrigin='100px 100px';
+      const sign=i ? 1 : -1;
+      animate(half,[{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'none',offset:.19},
+        {transform:'none',offset:.34,easing:'ease-out'},
+        {transform:`translate(${sign*12}px,${sign*18}px) rotate(${sign*13}deg)`,opacity:1,offset:.57},
+        {transform:`translate(${sign*26}px,${sign*40}px) rotate(${sign*32}deg)`,opacity:0}
+      ],610,100);
+    }
+    const blade=el.querySelector('.blade');
+    blade.style.transformOrigin='100px 100px';
+    animate(blade,[{transform:'translateX(-75px) scaleX(.05)',opacity:0},
+      {transform:'scaleX(1.04)',opacity:1,offset:.29},{opacity:1,offset:.53},
+      {transform:'translateX(38px) scaleY(.02)',opacity:0}],300,221);
+    for (const [i,shard] of el.querySelectorAll('.shard').entries()) {
+      animate(shard,[{opacity:0},{opacity:1,offset:.2},
+        {transform:`translateY(-${i%2 ? 58 : 46}px)`,opacity:0}],315,316+i*8);
+    }
+    glints(el,[[68,116,1.4],[134,78,1],[161,60,.8]],264);
+    animate(el,[{opacity:1,offset:.93},{opacity:0}],740).onfinish=()=>el.remove();
+    pulse(target,'#bea9ff',300);
+    seatTag(target,'soul','魂汲 · 流失',184,false,600);
+  }
+
+
   // 黄泉以王冠和冥火升起，出窍用同一缕魂的升降表示距离变化。
   function soulKing(id,cue) {
     const revive=cue.skill==='黄泉';
     const astral=cue.skill==='出窍' || cue.label==='出窍';
-    const gain=cue.label==='魄 +1';
-    const drain=cue.drain!=null;
-    const color=gain?'#ff496c':drain?'#b074ff':astral?'#53d9ff':'#29efae';
+    if (cue.skill==='魂汲' && 'drain' in cue) {
+      return cue.drain==null ? soulMend(id) : soulSever(id,cue.drain);
+    }
+    const color=revive?'#29efae':astral?'#53d9ff':'#ff496c';
     const el=seatProp(id,'soul-king',revive ? 1.48 : astral ? 1.17 : 1);
     el.style.color=color;
     const wing=`<path d="M85 115Q46 115 3 61Q4 95 39 111L15 103Q19 130 61 133L32 137Q58 158 86 133Z"
@@ -1758,7 +1847,7 @@ const TableMotion = (() => {
           <path d="M64 71L51 24L79 45L100 8L120 45L149 24L136 71Z"/>
           <path d="M62 61H138"/><path d="M100 34L110 48L100 62L90 48Z" fill="#dc2853"/></g>` : ''}
       </g></svg>`;
-    const inward=cue.delta<0 || (!revive && !astral && !gain);
+    const inward=cue.delta<0;
     const start=inward ? -24 : 24;
     animate(el.querySelector('.wisp'),[{transform:`translateY(${start}px) scale(.34) rotate(-17deg)`,opacity:0},
       {transform:'scale(1.06) rotate(5deg)',opacity:1,offset:.36},{transform:'none',opacity:1,offset:.67},
@@ -1767,9 +1856,8 @@ const TableMotion = (() => {
       {transform:'translateY(6px)',opacity:1,offset:.67},{transform:'none'}],280,95);
     glints(el,[[42,114,1],[139,45,1.2],[125,144,.85]],185);
     animate(el,[{opacity:1,offset:.92},{opacity:0}],735).onfinish=()=>el.remove();
-    if (drain) radiate(point(seat(id)),cue.drain,color,230);
     pulse(id,color,210);
-    const text=revive ? '黄泉 +1' : astral ? cue.label : gain ? '魄 +1' : drain ? '魂汲 · 流失' : '魂汲 · 回复';
+    const text=revive ? '黄泉 +1' : cue.label;
     seatTag(id,'soul',text,105,true,650);
   }
 
