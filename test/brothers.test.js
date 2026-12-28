@@ -656,7 +656,7 @@ test('有杀但手牌被禁用时，乱打既不能追击也不能改为直接�
   assert.deepEqual([p.hand.length,q.hand.length,p.hp,q.hp],[2,0,p.max,q.max]);
 });
 
-test('目标使用黑闪进入出窍，手里的杀不能追击，木牛存牌仍可指定该目标',()=>{
+test('目标使用黑闪进入出窍，乱打仍可用手牌和木牛存牌追击',()=>{
   for (const stored of [false,true]) {
     const [g,p,q]=table();
     p.hand=[card(),card('雷攻')];
@@ -667,14 +667,13 @@ test('目标使用黑闪进入出窍，手里的杀不能追击，木牛存牌�
     q.skills=['出窍'];
     q.hand=[card('闪','♠')];
     run(g.play(p,p.hand[0],[q]),req=>{
-      if (req.flurry) assert.deepEqual(req.options,p.cargo);
+      if (req.flurry) assert.deepEqual(req.options,[...p.hand,...p.cargo]);
       else if (req.title==='乱打') {
-        assert.ok(stored);
         assert.deepEqual(req.options,['再使用一张【杀】']);
       }
       return req.options[0];
     });
     assert.ok(q.astral);
-    assert.deepEqual([q.hp,p.hand,p.cargo],[q.max-Number(stored),[card('雷攻')],[]]);
+    assert.deepEqual([q.hp,p.hand,p.cargo],[q.max-1,[],stored?[card('炎攻')]:[]]);
   }
 });

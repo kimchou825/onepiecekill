@@ -96,7 +96,7 @@ test('大话区分首次声明与每回合分牌，欺君只在首死时公开�
   }
 });
 
-test('门门只在弃牌防御时标出移动，主动开启、取消和普通弃牌不误触',()=>{
+test('门门判红弃牌防御时标出移动，主动开启、取消和普通弃牌不误触',()=>{
   const [g,p,q]=table('布鲁诺');
   p.hand=[card(),card()];
   const active=events(g.activate(p,'门门',p));
@@ -104,8 +104,9 @@ test('门门只在弃牌防御时标出移动，主动开启、取消和普通�
   assert.deepEqual(active.at(-1).cue,{kind:'status',label:'门门'});
   g.active=q;
   assert.deepEqual(events(g.avoidCard(p,q,'单挑'),()=>null),[]);
+  g.pile.push({...card(),suit:'♥'});
   const defense=events(g.single(q,p,'单挑'));
-  assert.deepEqual(defense.map(e=>e.cue),[{kind:'move',from:p.id,to:undefined,count:1,skill:'门门'}]);
+  assert.deepEqual(defense.filter(e=>e.cue.kind!=='judge').map(e=>e.cue),[{kind:'move',from:p.id,to:undefined,count:1,skill:'门门'}]);
   assert.equal(p.hp,p.max);
 });
 

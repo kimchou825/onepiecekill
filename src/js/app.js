@@ -392,7 +392,7 @@
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.enduring===p && '卧薪', game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
-      p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍', game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魂'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '契约−'+p.contractPenalty].filter(Boolean);
@@ -729,7 +729,6 @@
     const label = game.extraPlay ? '额外出牌' : '出牌阶段';
     if (!selected.length && me.resting) return ['休整','下回合开始前不能使用或打出手牌'];
     if (!selected.length && game.negative===me) return ['消极','此阶段不能使用或打出手牌'];
-    if (!selected.length && game.astral(me)) return ['出窍','手牌对他人无效，使用或打出红色手牌可解除'];
     if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时先失去 1 点体力，再按上限 0 弃牌'];
     if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
     if (!selected.length && game.ransomDue && game.ransomCount>1) return ['赎女 ×'+game.ransomCount,
@@ -786,10 +785,6 @@
     }
     if (choice.reason) return [cardName(selected[0].name),choice.reason];
     if (!mode && c.name==='生命归还') return ['生命归还 · '+lifeVersion(me),'对自己使用，'+lifeHint(lifeVersion(me))];
-    if (game.astral(me) && game.fromHand(me,c,mode) &&
-        (targets.some(t=>t!==me) || cards[c.name].replyWith || ['分粮','休整'].includes(c.name))) {
-      return ['出窍','将取消其他目标'+(['♥','♦'].includes(game.suit(me,c)) ? '，随后解除出窍' : '，保留出窍')];
-    }
     const targetHint=choice.max>1 ? `选择 1 至 ${choice.max} 名目标` : '选择目标';
     if (mode==='朱雀羽扇') return ['朱雀羽扇',targets.length ? '火杀 · '+targets.map(t=>t.name).join('、') : '火杀 · '+targetHint];
     if (choice.victims) {

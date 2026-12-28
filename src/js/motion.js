@@ -1600,7 +1600,7 @@ const TableMotion = (() => {
       cutIn(focus,cut,portraitSrc);
     } else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
     if (reduced.matches) return;
-    if (cue.kind==='move' && cue.skill==='门门') shutDoor(cue.from);
+    if (cue.skill==='门门') shutDoor(cue.from ?? focus.id);
     if (cue.kind==='use' && cue.skill==='酒保') serveWine(cue.source,card?.suit);
     if (cue.kind==='use' && cue.skill==='蔓生') {
       const start=point(seat(cue.source));
