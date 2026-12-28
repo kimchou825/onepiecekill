@@ -1486,7 +1486,7 @@ const TableMotion = (() => {
         {transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+14}px) rotate(${i*50+180}deg) scale(.5)`,opacity:0}
       ],760,90+i*35).onfinish = () => petal.remove();
     }
-    const tag = place('baron-tag gain', at);
+    const tag = place('baron-tag gain', { x: Math.max(76, Math.min(layer.clientWidth - 76, at.x)), y: at.y });
     tag.textContent = gained ? `重现 ·【${gained}】` : '重现';
     animate(tag,[
       {transform:'translateY(10px) scale(.75)',opacity:0},
@@ -1518,7 +1518,7 @@ const TableMotion = (() => {
         {transform:`translate(${sx*1.35 + (i%2?10:-10)}px,${sy+54}px) rotate(${i*25+190}deg) scale(.45)`,opacity:0}
       ],820,i*40).onfinish = () => petal.remove();
     }
-    const tag = place('baron-tag loss', at);
+    const tag = place('baron-tag loss', { x: Math.max(82, Math.min(layer.clientWidth - 82, at.x)), y: at.y });
     tag.textContent = lost ? `暴食 · 失【${lost}】` : '暴食';
     animate(tag,[
       {transform:'translateY(-6px) scale(.88)',opacity:0},
@@ -1546,7 +1546,7 @@ const TableMotion = (() => {
       {transform:'scale(1.04) rotate(10deg)',opacity:1,offset:.35,easing:'ease-out'},
       {transform:'scale(1.16) rotate(35deg)',opacity:0}
     ],760).onfinish = () => seal.remove();
-    const tag = place('baron-tag contract', at);
+    const tag = place('baron-tag contract', { x: Math.max(64, Math.min(layer.clientWidth - 64, at.x)), y: at.y });
     tag.textContent = amount ? `契约 +${amount}` : '契约';
     animate(tag,[
       {transform:'translateY(8px) scale(.8)',opacity:0},
