@@ -250,8 +250,9 @@ test('技能特效跟随结算焦点，取消、未封技和普通减伤不触�
 
   const [door,blueno]=table('布鲁诺'),card={name:'闪',suit:'♦',rank:'6'};
   blueno.hand=[card];
-  assert.deepEqual(effects(door.activate(blueno,'门门',blueno)),[]);
-  assert.deepEqual(effects(door.activate(blueno,'门门',blueno),card),[[blueno.id,'door','门门']]);
+  assert.deepEqual(effects(door.offerDoor(blueno)),[]);
+  door.pile.push({...card,suit:'♠'});
+  assert.deepEqual(effects(door.offerDoor(blueno),'发动'),[[blueno.id,'door','门门']]);
 
   const [dark,teach,target]=table('马歇尔·D·蒂奇');
   target.tags.push('能力者');

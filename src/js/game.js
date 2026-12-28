@@ -112,7 +112,7 @@ const ZhuLu = (() => {
     出窍:'锁定技，当你使用或打出黑色牌时，你获得一个“出窍”标记。当你使用或打出红色手牌时，你失去一个“出窍”标记。其他角色计算与你的距离+X。（X为你的“出窍”标记数，可以为负数）',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的角色牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的角色牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）',
     乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不计入使用次数的普通【杀】；\n♠，视为使用一张【酒】。',
-    门门:'出牌阶段，你可以弃置一张手牌，然后本回合你使用手牌无距离限制。每名其他角色的回合限一次，当你成为其他角色使用牌的目标时，你可以进行一次判定。若结果为黑色，令此牌对你无效；若结果为红色，你可以弃置一张手牌，令此牌对你无效。',
+    门门:'出牌阶段开始时，你可以进行一次判定，若结果为：\n① 黑色，本回合你使用手牌无距离限制。\n② 红色，你可以弃置一张手牌，若如此做，本回合你使用手牌无距离限制。\n每轮限一次，当你成为其他角色使用牌的目标时，你可以进行一次判定，若结果为：\n① 黑色，令此牌对你无效。\n② 红色，你可以弃置一张手牌，令此牌对你无效。',
     酒保:'你可以将一张黑色手牌视为【酒】使用或打出。',
     幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得一枚“灵”标记。',
     消极:'出牌阶段限一次，你可以将一个“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为黑色，则其在出牌阶段不能使用或打出手牌。',
@@ -289,7 +289,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'布鲁诺', alias:'蠢牛', portrait:'assets/generals/blueno.jpg',
-    pack:'异世之旅', faction:'政', baseHp:4, gender:'男',
+    pack:'异世之旅', faction:'政', baseHp:3, gender:'男',
     tags:['CP','七水之都','司法岛','人类','能力者'], ability:'特', rarity:'稀有', skills:['门门','酒保']
   });
   generals.push({
@@ -836,7 +836,6 @@ const ZhuLu = (() => {
         p.drank = false;
         p.oiranUsed=false;
         p.kindnessRange=0;
-        p.doorUsed = false;
         p.hammerUsed = false;
         p.goldUsed = false;
         p.reformUsed = false;
@@ -1288,7 +1287,6 @@ const ZhuLu = (() => {
         return this.skillRecipients(p).filter(t=>t!==p && t.hp<t.max && t.tags.includes('心脏海贼团'));
       }
       if (skill==='坚城') return p.hand.some(canFortify) && p.fortress.length<this.fortressLimit(p) ? [p] : [];
-      if (skill==='门门') return p.hand.length ? [p] : [];
       if (skill==='消极' || skill==='炸弹') {
         if (!p.spirits) return [];
         return skill==='炸弹' ? [p] : this.skillRecipients(p).filter(t=>t!==p);
@@ -1349,16 +1347,6 @@ const ZhuLu = (() => {
       if (skill==='蒙士') return yield* this.incite(p,target);
       if (skill==='心脏') return yield* this.heart(p,target);
       if (skill==='坚城') return yield* this.fortify(p);
-      if (skill==='门门') {
-        const cost=yield* this.choose(p,skill,'弃置一张手牌，本回合使用手牌无距离限制。',p.hand.slice(),doorPlan(this,p),true);
-        if (!cost) return;
-        yield* this.drop(p,[cost],{message:p.name+' 发动【门门】弃置一张手牌'});
-        if (p.alive && !this.winner) {
-          this.openDoor=p;
-          yield this.event(p.name+' 本回合使用手牌无距离限制',p,null,{kind:'status',label:'门门'});
-        }
-        return;
-      }
       if (skill==='消极' || skill==='炸弹') return yield* this.spendSpirit(p,skill,target);
       if (phaseSkills.includes(skill)) return yield* this.useFormSkill(p,skill);
       if (skill==='卧薪') {
@@ -1403,17 +1391,32 @@ const ZhuLu = (() => {
       } else this.guards.push({owner:p,target});
       yield this.event(`${p.name} 对${target.name}发动「${skill}」`,target,null,{kind:'status',label:skill});
     }
+    *offerDoor(p) {
+      if (!p.skills.includes('门门') || !(yield* this.confirm(p,'门门','是否判定？黑色本回合使用手牌无距离限制，红色可弃一张手牌获得相同效果。',!!doorPlan(this,p,true)))) return;
+      const free=yield* this.judge(p,'门门',c=>black(c.suit));
+      if (!free) {
+        if (!p.alive || this.winner || !p.hand.length) return;
+        const cost=yield* this.choose(p,'门门','判定为红色。是否弃置一张手牌，本回合使用手牌无距离限制？',p.hand.slice(),doorPlan(this,p),true);
+        if (!cost) return;
+        yield* this.drop(p,[cost],{message:p.name+' 发动【门门】弃置一张手牌'});
+      }
+      if (p.alive && !this.winner) {
+        this.openDoor=p;
+        yield this.event(p.name+' 本回合使用手牌无距离限制',p,null,{kind:'status',label:'门门'});
+      }
+    }
+
     // A target can cancel only its own effect, even on an unanswerable card.
     *avoidCard(p,source,name) {
-      if (p===source || p===this.active || !p.alive || !p.skills.includes('门门') ||
-          p.doorUsed || this.winner || !this.ownTurn(this.active)) return false;
+      if (p===source || !p.alive || !p.skills.includes('门门') ||
+          p.doorRound===this.round || this.winner) return false;
       const hidden=this.quietFor(p);
       const label=hidden ? '暗牌' : cardRef(name);
       const recommend=hidden ? threat(this,p,source)>0 :
         !['分粮','休整','整军','解毒','易装','药','酒'].includes(name) &&
         (cards[name].attack || !p.hand.length || shouldCloseDoor(this,p,source,name,doorCost(this,p,p.hand)));
       if (!(yield* this.confirm(p,'门门',source.name+'对你使用了'+label+'。是否判定？黑色直接抵消，红色可弃一张手牌抵消。',!!recommend))) return false;
-      p.doorUsed=true;
+      p.doorRound=this.round;
       const result=yield* this.judge(p,'门门',c=>black(c.suit));
       if (result) {
         yield this.event(p.name+' 发动【门门】，此牌对其无效',p,null,{kind:'status',label:'门门',skill:'门门'});
@@ -5963,6 +5966,7 @@ const ZhuLu = (() => {
       if (p.alive && !this.winner) yield* this.offerTribute(p);
       if (p.alive && !this.winner) yield* this.offerDream(p);
       if (p.alive && !this.winner) yield* this.offerVines(p);
+      if (p.alive && !this.winner) yield* this.offerDoor(p);
       // An empty hand is still a play phase. Only a pass ends it voluntarily.
       let previousPlays;
       while (p.alive && !this.winner) {
@@ -6749,8 +6753,8 @@ const ZhuLu = (() => {
     return spareForDoor(g,p,c,play.card);
   }
 
-  function doorPlan(g,p) {
-    if (g.openDoor===p || p.hand.length<2) return null;
+  function doorPlan(g,p,free=false) {
+    if (g.openDoor===p || !p.hand.length) return null;
     // Keep the card that needs the extra reach, and never pay a public poison.
     for (const card of p.hand) {
       if (!cards[g.playName(p,card)].attack && !['夺粮','断粮','互市'].includes(card.name)) continue;
@@ -6759,6 +6763,7 @@ const ZhuLu = (() => {
       const name=g.playName(p,card,mode), element=cards[name].attack;
       const best=targets=>Math.max(0,...targets.filter(t=>!element || !immuneToHit(g,p,t,element,name)).map(t=>threat(g,p,t)));
       if (best(effectiveTargets(g.plan(p,card,mode,{door:true})))<=best(normal)) continue;
+      if (free) return true;
       const cost=doorCost(g,p,p.hand.filter(c=>spareForDoor(g,p,c,card)));
       if (cost) return cost;
     }
@@ -7219,10 +7224,6 @@ const ZhuLu = (() => {
       }
       if (skill==='坚城') {
         if (g.skillTargets(p,skill).length && fortressChoice(g,p)) return {skill,target:p};
-        continue;
-      }
-      if (skill==='门门') {
-        if (g.skillTargets(p,skill).length && doorPlan(g,p)) return {skill,target:p};
         continue;
       }
       if (skill==='消极' || skill==='炸弹' || skill==='镜镜') continue;

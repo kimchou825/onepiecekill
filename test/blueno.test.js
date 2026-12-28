@@ -20,24 +20,25 @@ function run(stream,answer=()=>null) {
 }
 const accept=r=>r.title==='门门'?r.options[0]:null;
 
-test('布鲁诺基础体力和上限均为四，船长加一点',()=>{
+test('布鲁诺基础体力和上限均为三，船长加一点',()=>{
   for (const role of '主忠反内') {
     const p=new Game({general:'布鲁诺',role,random:()=>.32}).players[0];
-    const hp=role==='主'?5:4;
+    const hp=role==='主'?4:3;
     assert.deepEqual([p.hp,p.max],[hp,hp]);
   }
 });
 
 test('布鲁诺入局，主动门门只弃手牌，取消不消耗，手牌越距仍须满足目标和防具限制',()=>{
   const g=table(),[p,,t]=g.players;
-  assert.deepEqual([p.pack,p.faction,p.baseHp,p.gender,p.ability,p.skills],['异世之旅','政',4,'男','特',['门门','酒保']]);
+  assert.deepEqual([p.pack,p.faction,p.baseHp,p.gender,p.ability,p.skills],['异世之旅','政',3,'男','特',['门门','酒保']]);
   const cost=card('闪'),slash=card(),steal=card('夺粮'),delay=card('断粮'),stored=card();
   p.gear=[card('木牛流马')];p.cargo=[stored];
   assert.deepEqual(g.skillTargets(p,'门门'),[]);
   p.hand=[cost,slash,steal,delay];t.hand=[card()];
-  run(g.activate(p,'门门',p),r=>{assert.deepEqual(r.options,p.hand);return null});
+  run(g.offerDoor(p),()=>null);
   assert.ok(!g.plan(p,slash).targets.includes(t));
-  run(g.activate(p,'门门',p),accept);
+  g.pile.push(card('攻','♥'));
+  run(g.playPhase(p),accept);
   assert.ok(g.discard.includes(cost));
   for (const c of p.hand) assert.ok(g.plan(p,c).targets.includes(t));
   assert.ok(!g.inAttackRange(p,t));
@@ -56,45 +57,47 @@ test('布鲁诺入局，主动门门只弃手牌，取消不消耗，手牌越�
   assert.ok(!g.plan(p,slash).targets.includes(t));
 });
 
-test('门门空手判黑能挡实体和虚拟杀，只保护自己，每回合一次',()=>{
+test('门门空手判黑能挡实体和虚拟杀，只保护自己，每轮一次',()=>{
   for (const name of ['攻','炎攻','雷攻','刺攻']) {
     const g=table(),[p,a,b]=g.players;
     g.active=a;
     g.pile.push(card('闪','♣'));
     run(g.attackTargets(a,[p,b],name,1,card(name)),accept);
-    assert.deepEqual([p.hp,b.hp,p.doorUsed],[p.max,3,true]);
+    assert.deepEqual([p.hp,b.hp,p.doorRound===g.round],[p.max,3,true]);
     run(g.attackTargets(b,[p],name,1,null,true),accept);
     assert.equal(p.hp,p.max-1);
-    g.resetTurn();
+    g.resetTurn();g.round++;
     g.pile.push(card());
     run(g.attackTargets(b,[p],name,1,null,true),accept);
     assert.equal(p.hp,p.max-1);
   }
 });
 
-test('门门判红可放弃弃牌，仍消耗本回合的判定',()=>{
+test('门门判红可放弃弃牌，仍消耗本轮的判定',()=>{
   const g=table(),[p,a]=g.players;
   g.active=a;
   p.hand=[card('酒')];
   g.pile.push(card('药','♦'));
   run(g.attackTargets(a,[p],'攻',1,card()),r=>r.options[0]==='发动'?'发动':null);
-  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max-1,1,true]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorRound===g.round],[p.max-1,1,true]);
 });
 
-test('其他角色回合的门门取消不计次，挡锦囊后额外阶段不重置，换回合可再用',()=>{
+test('其他角色回合的门门取消不计次，挡锦囊后额外阶段不重置，换回合仍不能用，下轮可再用',()=>{
   const g=table(),[p,a,b]=g.players;
   g.active=a;
   p.hand=[card('酒'),card('酒')];
   g.pile.push(card('药','♥'),card('药','♥'));
   run(g.single(b,p,'单挑'));
-  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-1,false,2]);
+  assert.deepEqual([p.hp,p.doorRound===g.round,p.hand.length],[p.max-1,false,2]);
   run(g.single(b,p,'单挑'),accept);
-  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-1,true,1]);
+  assert.deepEqual([p.hp,p.doorRound===g.round,p.hand.length],[p.max-1,true,1]);
   g.extraPlay=true;
   run(g.playPhase(a));
   run(g.single(a,p,'单挑'),accept);
   assert.equal(p.hp,p.max-2);
   g.active=b;g.resetTurn();
+  assert.equal(run(g.avoidCard(p,b,'单挑'),accept),false);
+  g.round++;
   run(g.single(b,p,'单挑'),accept);
   assert.deepEqual([p.hp,p.hand.length],[p.max-2,0]);
 });
@@ -111,7 +114,7 @@ test('门门对群体锦囊和铁索只保护自己，未跳过其他目标',()=
   }
 });
 
-test('门门能拒绝延时锦囊和普通锦囊，自身回合、技能伤害不能发动，空手判红不能弃牌',()=>{
+test('门门能拒绝延时锦囊和普通锦囊，自身回合也能判，技能伤害不能发动，空手判红不能弃牌',()=>{
   for(const name of ['断粮','单挑','夺粮']) {
     const g=table(),[p,a]=g.players;
     g.active=a;p.hand=[card('闪'),card('药')];
@@ -121,14 +124,17 @@ test('门门能拒绝延时锦囊和普通锦囊，自身回合、技能伤害�
     assert.ok(g.discard.includes(c));
   }
   const g=table(),[p,a]=g.players;
+  g.active=p;
   p.hand=[card('酒')];
+  g.pile.push(card('攻','♠'));
   run(g.attackTargets(a,[p],'攻',1,card()),accept);
   g.active=a;
   run(g.damage(p,a,1,'火'),accept);
-  assert.deepEqual([p.hp,p.doorUsed,p.hand.length],[p.max-2,false,1]);
+  assert.deepEqual([p.hp,p.doorRound===g.round,p.hand.length],[p.max-1,true,1]);
+  g.round++;g.pile.push(card('攻','♥'));
   p.hand=[];p.cargo=[card('酒')];
   run(g.attackTargets(a,[p],'攻',1,card()),accept);
-  assert.equal(p.hp,p.max-3);
+  assert.equal(p.hp,p.max-2);
 });
 
 test('酒保保留原牌用法和实体牌，酒次数共用，酒杀只加一次',()=>{
@@ -185,9 +191,9 @@ test('人机保留能越距的牌，并能以另一张黑桃发动酒保',()=>{
   t.support=-6;
   const slash=card('攻','♥'),cost=card('落雷'),spare=card('单挑');
   p.hand=[slash,cost,spare];
-  const action=bot(g,{type:'play',p});
-  assert.equal(action.skill,'门门');
-  run(g.activate(p,action.skill,p),r=>bot(g,r));
+  g.pile.push(card('闪','♦'));
+  run(g.offerDoor(p),r=>bot(g,r));
+  assert.equal(g.openDoor,p);
   assert.ok(p.hand.includes(slash));
   assert.equal(bot(g,{type:'play',p}).mode,'酒保');
 });
@@ -205,10 +211,10 @@ test('借刀杀人的受击者能用门门防火杀，之后不能再挡决斗',
     return accept(r);
   });
   assert.equal(reasons.length,1);
-  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,1,true]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorRound===g.round],[p.max,1,true]);
   assert.ok(g.discard.includes(slash));
   run(g.single(user,p,'单挑'),accept);
-  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max-1,1,true]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorRound===g.round],[p.max-1,1,true]);
 });
 
 test('布鲁诺正常出闪，仍能在同回合防下一张锦囊',()=>{
@@ -217,9 +223,9 @@ test('布鲁诺正常出闪，仍能在同回合防下一张锦囊',()=>{
   const dodge=card('闪','♥');
   p.hand=[card('酒'),dodge];
   run(g.strike(t,p,'攻',1,card()),r=>r.type==='reply'?dodge:null);
-  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,1,false]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorRound===g.round],[p.max,1,false]);
   run(g.single(t,p,'单挑'),accept);
-  assert.deepEqual([p.hp,p.hand.length,p.doorUsed],[p.max,0,true]);
+  assert.deepEqual([p.hp,p.hand.length,p.doorRound===g.round],[p.max,0,true]);
 });
 
 test('布鲁诺人机保留最后的桃，让船长拆掉忠臣的乐不思蜀',()=>{
@@ -232,7 +238,7 @@ test('布鲁诺人机保留最后的桃，让船长拆掉忠臣的乐不思蜀',
   run(g.play(q,trick,[p]),r=>bot(g,r));
   assert.deepEqual(p.hand,[peach]);
   assert.deepEqual(p.delays,[]);
-  assert.equal(p.doorUsed,false);
+  assert.equal(p.doorRound===g.round,false);
 });
 
 test('门门人机识别友方拆负面装备，仍可拒绝敌方拆牌，手动可以选择发动',()=>{
@@ -248,7 +254,7 @@ test('门门人机识别友方拆负面装备，仍可拒绝敌方拆牌，手�
     assert.equal(bot(g,ask()),'发动');
     a.support=5;
     run(g.avoidCard(p,a,name),accept);
-    assert.ok(p.doorUsed);
+    assert.ok(p.doorRound===g.round);
   }
 });
 
@@ -269,12 +275,17 @@ test('布鲁诺人机一血保留最后一张可自救的黑桃，不为免疫�
   const slash=card('雷攻','♥'),spade=card('落雷');
   p.hand=[slash,spade];p.hp=1;
   const next=()=>bot(g,{type:'play',p});
-  assert.notEqual(next()?.skill,'门门');
+  g.pile.push(card('闪','♥'));
+  run(g.offerDoor(p),r=>bot(g,r));
+  assert.equal(g.openDoor,null);
   assert.notEqual(next()?.mode,'酒保');
   p.hp=4;far.skills=['橡胶'];
-  assert.notEqual(next()?.skill,'门门');
+  g.pile.push(card('闪','♥'));
+  run(g.offerDoor(p),r=>bot(g,r));
+  assert.equal(g.openDoor,null);
   far.skills=[];
-  assert.equal(next()?.skill,'门门');
+  run(g.offerDoor(p),r=>bot(g,r));
+  assert.equal(g.openDoor,p);
 });
 
 test('酒保可使用两种黑色手牌，饮酒仍限黑桃，非手牌不能转酒',()=>{
@@ -294,10 +305,12 @@ test('低血时主动门门保留最后可转酒的梅花，优先弃掉其他�
   far.support=-6;
   const a=card('雷攻','♥'),b=card('落雷','♣');
   p.hp=2;p.hand=[a,b];
-  assert.notEqual(bot(g,{type:'play',p})?.skill,'门门');
+  g.pile.push(card('闪','♥'),card('闪','♥'));
+  run(g.offerDoor(p),r=>bot(g,r));
+  assert.equal(g.openDoor,null);
   p.hand.push(card('落雷','♥'));
-  assert.equal(bot(g,{type:'play',p})?.skill,'门门');
-  run(g.activate(p,'门门',p),r=>bot(g,r));
+  run(g.offerDoor(p),r=>bot(g,r));
+  assert.equal(g.openDoor,p);
   assert.deepEqual(p.hand,[a,b]);
 });
 
@@ -344,5 +357,24 @@ test('人机正常响应群攻可保留门门防备同一回合的后续牌',()=
     assert.equal(run(g.avoidCard(p,t,mass),r=>bot(g,r)),false);
     assert.equal(p.hand.length,1);
     assert.equal(bot(g,g.avoidCard(p,t,'单挑').next().value),'发动');
+  }
+});
+
+test('出牌阶段开始时判黑无需手牌，防御另计，判红不弃牌不能在阶段中重试',()=>{
+  for (const black of [true,false]) {
+    const g=table(),[p,q]=g.players;
+    g.active=p;
+    if (!black) p.hand=[card('闪')];
+    g.pile.push(card(),card('闪',black?'♣':'♦'));
+    let asks=0;
+    run(g.playPhase(p),r=>{
+      if (r.title==='门门' && r.options[0]==='发动') { asks++; return '发动'; }
+      return null;
+    });
+    assert.equal(asks,1);
+    assert.equal(g.openDoor===p,black);
+    assert.deepEqual(g.skillTargets(p,'门门'),[]);
+    assert.equal(run(g.avoidCard(p,q,'攻'),accept),true);
+    assert.equal(run(g.avoidCard(p,q,'攻'),accept),false);
   }
 });

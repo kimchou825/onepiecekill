@@ -391,7 +391,7 @@
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.enduring===p && '卧薪', game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门',p.spirits && '灵'+p.spirits,
+      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits,
       p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
@@ -864,7 +864,7 @@
     }
   }
   // 只为可主动发动的技能提供入口，濒死等时机的限定技由引擎询问。
-  const playSkills=new Set([...phaseSkills,'慈爱','魅惑','坚城','门门','夺刀','爆笑','卧薪','狂死','假死',
+  const playSkills=new Set([...phaseSkills,'慈爱','魅惑','坚城','夺刀','爆笑','卧薪','狂死','假死',
     '瞭望','求药','猫笑','月神','书室','文书','时间','重现','森森','寻医','藏孤','自陨','赎女']);
   function render(animate = false) {
     const top = game.discard.at(-1);
@@ -901,7 +901,6 @@
         phaseSkills.includes(name) || name==='卧薪' || name==='爆笑' ? (ready ? '可用' : '每阶段') :
         name==='心脏' ? '弃红桃' :
         name==='坚城' ? me.fortress.length+'/'+game.fortressLimit(me) :
-        name==='门门' ? (game.openDoor===me ? '已开启' : me.doorUsed ? '已用' : '弃手牌') :
         name==='书室' ? '拼点' :
         name==='时间' ? cardName(me.lastHandName) || '待用牌' :
         name==='夺刀' ? (game.disarmLost ? '已失去' : ready ? '可用' : '拼点') :
@@ -1382,7 +1381,7 @@
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
     }
-    if ((phaseSkills.includes(name) && options.length===1 && options[0]===me) || ['文书','时间','门门','猫笑','坚城','重现'].includes(name)) return playSoundAndAdvance({skill:name,target:me});
+    if ((phaseSkills.includes(name) && options.length===1 && options[0]===me) || ['文书','时间','猫笑','坚城','重现'].includes(name)) return playSoundAndAdvance({skill:name,target:me});
     beginSeats({type:'pick',title:name,skill:name,options});
   }
   function askSkill(action = 'data-begin') {

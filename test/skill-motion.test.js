@@ -99,7 +99,8 @@ test('大话区分首次声明与每回合分牌，欺君只在首死时公开�
 test('门门判红弃牌防御时标出移动，主动开启、取消和普通弃牌不误触',()=>{
   const [g,p,q]=table('布鲁诺');
   p.hand=[card(),card()];
-  const active=events(g.activate(p,'门门',p));
+  g.pile.push({...card(),suit:'♥'});
+  const active=events(g.offerDoor(p));
   assert.equal(active[0].cue.skill,undefined);
   assert.deepEqual(active.at(-1).cue,{kind:'status',label:'门门'});
   g.active=q;
