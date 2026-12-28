@@ -14,6 +14,16 @@ test('首页的样式与游戏脚本按文件内容区分缓存版本', () => {
   assert.equal(versionAssets(html.replaceAll(/\?v=[a-f0-9]+/g,'')),html);
 });
 
+test('首页元素 ID 唯一，体力勾玉和生命归还的备用图标互不冲突', () => {
+  const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const ids = new Set();
+  for (const [,id] of html.matchAll(/\sid=["']([^"']+)["']/g)) {
+    assert.ok(!ids.has(id),'重复的 ID：'+id);
+    ids.add(id);
+  }
+  assert.ok(ids.has('vitality') && ids.has('life-return'));
+});
+
 test('毛笔字体覆盖全部印刷牌名，不让个别字回退到系统字体', () => {
   const { cards } = require('../src/js/deck');
   const font = fs.readFileSync(path.join(__dirname,'../assets/ma.woff'));

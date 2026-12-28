@@ -627,7 +627,7 @@
     const kind = cards[c.name].kind;
     const img = art.get(c.name) || defaultArt[c.name];
     const label = cardName(c.name);
-    const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart',生命归还:'vitality'}[c.name];
+    const emblem = {寒冰剑:'frost',仁王盾:'guardian',木牛流马:'cart',生命归还:'life-return'}[c.name];
     const title = c.name === '炎攻' ? 'ember' : c.name === '雷攻' ? 'thunder' :
       label.length === 5 ? 'long five' : label.length > 2 ? 'long' : '';
     const virtual = c.delaySkill || (c.timeCost ? '时间' : c.musician ? '乐师' : virtualCopy(c) ? c.pack : c.freedom ? '自由' : '');
