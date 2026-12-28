@@ -1561,7 +1561,7 @@ const TableMotion = (() => {
     tag.textContent = text;
     fitLabel(tag, at.x, 1.04);
     animate(tag, rise ? [
-      {transform:'translateY(10px) scale(.8)',opacity:0},
+      {transform:'translateY(1px) scale(.88)',opacity:0},
       {transform:'translateY(0) scale(1.04)',opacity:1,offset:.26,easing:'ease-out'},
       {transform:'translateY(-4px) scale(1)',opacity:1,offset:.76},
       {transform:'translateY(-14px) scale(.94)',opacity:0}
@@ -1819,12 +1819,32 @@ const TableMotion = (() => {
   }
 
 
-  // 黄泉和出窍共用一缕冥火。黄泉托起体力勾玉，出窍以离印的距离表示远近。
-  function soulFlame() {
-    return `<path d="M99 145C58 143 46 107 66 79Q64 98 78 101C64 63 113 58 105 21C135 54 100 73 124 93Q135 83 131 67C166 112 130 146 99 145Z"
-      fill="url(#fx-jade)" stroke="#ffdf92" stroke-width="2.5"/>
-      <path d="M101 140Q65 133 72 106L86 115Q74 93 110 59Q97 87 119 104L132 95Q133 139 101 140" fill="#62ebc2"/>
-      <path d="M101 136C78 132 91 112 102 96C101 113 126 127 101 136" fill="#ffffd9"/>`;
+  // 取自灵魂之王立绘背后的魂影。两侧镜像，黄泉时再展开骨爪。
+  function brookSpirit(arms=false) {
+    const sides=[1,-1].map(side=>`<g transform="translate(${side===1?0:200} 0) scale(${side} 1)">
+      <path d="M101 96C52 94 83 68 55 64Q75 79 56 83C39 83 51 57 32 62C50 70 20 88 53 94Q34 96 29 87Q26 107 58 105C87 103 69 136 102 155Z"
+        fill="#96dfbd" fill-opacity=".88"/>
+      <path d="M100 114C68 84 52 110 39 74C38 103 69 89 66 104Q85 103 100 139Z" fill="#e3ffcf"/>
+      ${arms ? `<g class="claw" fill="#a1dcbc" stroke="#e0ffcf" stroke-width="2" stroke-linejoin="round">
+        <path d="M88 98Q75 76 46 108L30 71L19 75Q33 97 38 123Q42 129 52 119Q70 99 87 110"/>
+        <path d="M25 76Q20 65 9 71L6 78Q-1 69 8 64L15 62Q10 55 3 57Q0 47 9 44L8 51L19 54L11 35Q12 22 25 23L17 33L26 49L28 33Q34 22 43 34L34 35L33 53Q41 62 46 44Q56 58 40 63L31 76Z"/>
+        <path d="M12 54Q23 54 27 68Q28 59 40 58L27 73ZM30 81L45 116L72 99L43 122Z" fill="#eeffdc" stroke="none"/>
+      </g>` : ''}
+      <path d="M101 6L88 28L78 13L77 36L58 22L68 48L46 39L66 66L54 65Q78 78 85 102L101 119"
+        fill="#9dd8b7" stroke="#ecffd5" stroke-width="3"/>
+      <path d="M100 18L87 42L83 29L80 51L69 36L77 60L60 51L85 81L100 70Z" fill="#c7efc7"/>
+    </g>`).join('');
+    const teeth=Array.from({length:6},(_,i)=>`<path d="M${85+i*5} 72v-5q2.5-6 5 0v5Z M${85+i*5} 103v-5q2.5-5 5 0v5Z"
+      fill="#f6ffe0" stroke="#89b69e" stroke-width=".8"/>`).join('');
+    return `<g style="filter:drop-shadow(0 0 5px #81ffc0)">
+      ${sides}
+      <path d="M77 53Q80 32 100 32Q120 32 123 53L121 59Q132 65 119 68L115 106Q100 116 85 106L81 68Q68 65 79 59Z"
+        fill="#e1f9d7" stroke="#89bfaa" stroke-width="2"/>
+      <path d="M97 54Q78 37 82 54Q86 66 97 54M103 54Q122 37 118 54Q114 66 103 54M96 63L100 56L104 63L100 61Z
+        M84 69Q100 57 116 69L112 102Q100 108 88 102Z" fill="#173e44"/>
+      <path d="M93 99Q92 73 100 86Q108 73 107 99Z" fill="#89aab2"/>
+      ${teeth}
+    </g>`;
   }
 
   function soulRise(id) {
@@ -1835,40 +1855,29 @@ const TableMotion = (() => {
         <ellipse cx="100" cy="159" rx="84" ry="20" stroke-dasharray="16 4 2 4"/>
         <ellipse cx="100" cy="159" rx="68" ry="12" stroke="#9cffdb" stroke-width="4"/>
       </g>
-      ${[1,-1].map(side=>`<g transform="translate(${side===1?0:200} 0) scale(${side} 1)">
-        <g class="plume">
-          <path d="M98 166Q13 155 15 76L39 106Q21 69 49 33Q38 68 74 89L93 129Z" fill="url(#fx-jade)" stroke="#ffe09b" stroke-width="2"/>
-          <path d="M95 162Q42 151 28 108L54 129Q39 108 44 77Q56 106 79 112Z" fill="#63ecc4"/>
-          <path d="M88 157Q59 146 52 115Q66 136 83 132Z" fill="#ffffdd"/>
-        </g></g>`).join('')}
+      <g class="spirit">${brookSpirit(true)}</g>
       <g class="heart">
-        <circle cx="100" cy="109" r="49" fill="#093c37" stroke="url(#fx-gold)" stroke-width="5"/>
-        <circle cx="100" cy="109" r="43" stroke="#ffedb5" stroke-dasharray="12 4"/>
-        <use href="#vitality" x="67" y="72" width="66" height="78"/>
-      </g>
-      <g class="crown" fill="url(#fx-gold)" stroke="#673b18" stroke-width="2">
-        <path d="M56 71L43 24L77 47L100 10L123 47L157 24L144 71Q100 59 56 71Z"/>
-        <path d="M55 67Q100 54 145 67L143 77Q100 66 57 77Z" stroke="#fff3bd"/>
-        <path d="M100 26L112 45L100 60L88 45Z" fill="url(#fx-jade)" stroke="#fff6c8"/>
-        <circle cx="43" cy="24" r="5"/><circle cx="157" cy="24" r="5"/>
+        <circle cx="100" cy="138" r="27" fill="#093c37" stroke="url(#fx-gold)" stroke-width="4"/>
+        <use href="#vitality" x="81" y="116" width="38" height="44"/>
       </g></svg>`;
-    for (const part of el.querySelectorAll('.seal,.plume,.heart')) {
-      part.style.transformOrigin='100px 159px';
-      const seal=part.matches('.seal');
-      animate(part,[
-        {transform:seal?'scale(.1)':'scaleY(.04)',opacity:0},
-        {transform:'scale(1.05)',opacity:1,offset:.42,easing:'ease-out'},
-        {transform:'none',opacity:1,offset:.78},
-        {transform:seal?'scale(1.1)':'translateY(-20px)',opacity:0}
-      ],seal?780:670,seal?0:110);
+    const seal=el.querySelector('.seal'),spirit=el.querySelector('.spirit'),heart=el.querySelector('.heart');
+    seal.style.transformOrigin=spirit.style.transformOrigin='100px 159px';
+    heart.style.transformOrigin='100px 138px';
+    animate(seal,[{transform:'scale(.1)',opacity:0},{transform:'none',opacity:1,offset:.28},
+      {transform:'scale(1.06)',opacity:0}],780).onfinish=()=>el.remove();
+    animate(spirit,[{transform:'scale(.25,.06)',opacity:0},
+      {transform:'scale(1.03)',opacity:1,offset:.4},{transform:'none',opacity:1,offset:.74},
+      {transform:'translateY(-25px)',opacity:0}],720,60);
+    for (const claw of el.querySelectorAll('.claw')) {
+      claw.style.transformOrigin='80px 100px';
+      animate(claw,[{transform:'rotate(-58deg)',opacity:0},{transform:'rotate(5deg)',opacity:1,offset:.78},
+        {transform:'none'}],325,110);
     }
-    animate(el.querySelector('.crown'),[
-      {transform:'translateY(-66px)',opacity:0},{transform:'translateY(5px)',opacity:1,offset:.32},
-      {transform:'none',offset:.46},{transform:'none',opacity:1,offset:.72},
-      {transform:'translateY(-20px)',opacity:0}
-    ],510,270).onfinish=()=>el.remove();
-    glints(el,[[43,24,1],[101,44,1.4],[157,24,1],[133,134,.8]],345);
-    pulse(id,'#ffdf92',420);
+    animate(heart,[{transform:'translateY(24px) scale(.1)',opacity:0},
+      {transform:'scale(1.14)',opacity:1,offset:.35},{transform:'none',opacity:1,offset:.72},
+      {transform:'translateY(-12px) scale(.6)',opacity:0}],500,280);
+    glints(el,[[28,53,1],[100,121,1.2],[171,49,1],[127,135,.8]],330);
+    pulse(id,'#c8ffcb',420);
     seatTag(id,'soul','黄泉 +1',130,true,650);
   }
 
@@ -1885,15 +1894,15 @@ const TableMotion = (() => {
         <path d="M100 152C31 117 159 119 100 67Q145 95 112 122Q87 138 100 152Z" fill="#86ffda"/>
         <path d="M94 155C9 107 150 114 97 73" stroke="#ffdf92" stroke-width="2"/>
       </g>
-      <g class="spirit">${soulFlame()}</g></svg>`;
+      <g class="spirit"><g transform="translate(0 27)">${brookSpirit()}</g></g></svg>`;
     const seal=el.querySelector('.seal'),trail=el.querySelector('.trail'),spirit=el.querySelector('.spirit');
     seal.style.transformOrigin=trail.style.transformOrigin='100px 151px';
     spirit.style.transformOrigin='100px 100px';
     animate(seal,[{transform:'scale(.25)',opacity:0},{transform:'none',opacity:1,offset:.22},
       {transform:'none',opacity:1,offset:.73},{transform:'scale(1.14)',opacity:0}],630).onfinish=()=>el.remove();
     const path=cue.delta ? ['translateY(51px) scale(.12)','translate(-16px,24px) scale(.52)',
-      'translate(11px,-9px) scale(.76)','translateY(-44px) scale(.85)'] :
-      ['translateY(48px) scale(.2)','translateY(16px) scale(.72)','translateY(10px) scale(.8)'];
+      'translate(9px,-12px) scale(.86)','translateY(-32px) scale(.92)'] :
+      ['translateY(48px) scale(.2)','translateY(16px) scale(.72)','translateY(1px) scale(.88)'];
     if (inward) path.reverse();
     animate(spirit,[{transform:path[0],opacity:0},...path.map(transform=>({transform,opacity:1})),
       {transform:path.at(-1),opacity:0}],590);
