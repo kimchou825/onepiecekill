@@ -51,6 +51,7 @@ function versionAssets(html,{updatePreviews=false}={}) {
     '2be52a858ca4':'40b43fb182eb', // 荒牧、宾兹动画事件
     'c3c7da309420':'b1974301dfbf', // 大话、欺君、门门、酒保和乱打动画事件
     '74c57088d9a4':'2c9a6dbefd0b', // 户子、日奈图鉴检索
+    '82d56551e205':'dc27b670ba4e', // 萨坦圣技能动画事件
     '5b5b29592a31':'ccd12f765283'  // 统一出牌阶段每回合限一次的措辞
   })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);

@@ -729,7 +729,12 @@ const ZhuLu = (() => {
         this.syncSerpentSkills(p);
       }
       for (const name of added) this.gainSkill(p,name);
-      if (reason && lost.length) yield this.event(p.name+' 因【'+reason+'】失去【'+lost.join('】【')+'】',p,null,{kind:'status',label:reason,...(reason==='暴食' ? {lost:lost[0]} : {})});
+      if (reason && lost.length) {
+        const cue={kind:'status',label:reason};
+        if (reason==='暴食') cue.lost=lost[0];
+        if (reason==='革职' || reason==='恶梦') cue.lostSkills=lost;
+        yield this.event(p.name+' 因【'+reason+'】失去【'+lost.join('】【')+'】',p,null,cue);
+      }
       yield* this.afterSkillLoss(p,lost);
     }
 
@@ -819,7 +824,7 @@ const ZhuLu = (() => {
         if (t.alive && !this.winner) yield* this.gainPoison(t,'广播');
         if (t.alive && !this.winner && !t.broadcast) {
           t.broadcast=true;
-          yield this.event(t.name+' 获得“广播”标记',t,null,{kind:'status',label:'广播'});
+          yield this.event(t.name+' 获得“广播”标记',t,null,{kind:'status',label:'广播',sender:p.id});
           yield* this.checkBroadcast();
         }
         material=null;
@@ -845,7 +850,7 @@ const ZhuLu = (() => {
       const x=this.dismissalAmount;
       p.dismissBonus+=x;
       effects.push('本回合手牌上限 +'+x);
-      yield this.event(owner.name+' 发动【革职】，'+p.name+effects.join('，'),p,null,{kind:'status',label:'革职'});
+      yield this.event(owner.name+' 发动【革职】，'+p.name+effects.join('，'),p,null,{kind:'status',label:'革职',amount:x});
       yield* this.drawCards(p,x,'革职');
       yield* this.checkBroadcast();
     }
@@ -4823,26 +4828,37 @@ const ZhuLu = (() => {
     }
 
     *poison(p,count) {
-      yield* this.loseHp(p,this.poisonCost(p,count),'毒');
+      const cost=this.poisonCost(p,count);
+      if (count>0 && !cost && p.alive && !this.winner) {
+        yield this.event(p.name+' 因【牛鬼】免疫【毒】的体力流失',p,null,{kind:'status',label:'牛鬼',immune:true});
+      }
+      yield* this.loseHp(p,cost,'毒');
     }
 
     turnToPoison(list,actor) {
       if (!actor?.alive || this.phase==='弃牌' || !actor.skills.includes('牛鬼')) return;
+      let visible=false;
       for (const card of list) {
         if (card.name==='毒') continue;
         this.poisoned.set(card,{owner:actor,name:card.name,label:card.label});
         card.name=card.label='毒';
+        // 暗牌仍会转化，但不通过动画暴露原牌是否为毒。
+        if (!this.concealed.has(card)) visible=true;
       }
+      return visible;
     }
     // Only actual arrivals are eligible. A batch gives one choice, never access to older discards.
     *discardCards(list,actor,operator=actor,message) {
       if (!list.length) return;
       const destination=this.discardPileFor(actor);
-      if (destination===this.discard) this.turnToPoison(list,actor);
+      const converted=destination===this.discard && this.turnToPoison(list,actor);
       // Snapshot the discarded faces before 再生 or 卷卷 moves them again.
-      if (message) this.record(message,null,actor,null,list);
+      const notice=converted && this.event(message || actor.name+' 发动【牛鬼】',actor,null,
+        {...moveCue(actor,null,list.length),venomOwner:actor.id},list);
+      if (message && !notice) this.record(message,null,actor,null,list);
       if (destination===this.discard) yield* this.moveToDiscard(list,operator);
       else destination.push(...list);
+      if (notice) yield notice;
     }
     // Resolving a used card is not a discard cost for 穿越. Track the operator separately.
     *moveToDiscard(list,operator) {
@@ -4969,7 +4985,7 @@ const ZhuLu = (() => {
         } else moved.push(this.physical(c));
       }
       destination.push(...moved);
-      if (!asUse && !asBook && destination===this.discard) this.turnToPoison(moved,actor);
+      const converted=!asUse && !asBook && destination===this.discard && this.turnToPoison(moved,actor);
       // Snapshot before equipment loss or poison can start a nested resolution.
       // Keep the original animation timing and avoid a second log row for the same cost.
       let notice;
@@ -4978,13 +4994,14 @@ const ZhuLu = (() => {
       } else if (by) {
         const card = list[0];
         notice = this.event(`${by.name} 弃置了${p.name}的「${cardLabel(card)}」`,p,card,moveCue(p,null));
-      } else if (message) {
+      } else if (message || converted) {
         const cue=moveCue(p,null,list.length);
         if (skill) cue.skill=skill;
-        notice = this.event(message,p,null,cue,list);
+        notice = this.event(message || `${p.name} 弃置了 ${list.length} 张牌`,p,null,cue,list);
       } else if (list.length) {
         this.record(`${p.name} 弃置了 ${list.length} 张牌`,null,p,null,list);
       }
+      if (converted) notice.cue.venomOwner=actor.id;
       if (destination===this.removed && list.some(c=>!virtualCopy(c))) this.record(actor.name+' 发动【穿越】，将弃置的牌移出本局。');
       if (destination===this.discard) yield* this.afterDiscard(moved,operator);
       if (lostHand) yield* this.offerFreedom(p);

@@ -768,7 +768,7 @@ const TableMotion = (() => {
     const at = shield ? point(vines) : point(seat(focus.id),cut || cue.growth ? .5 : .6,cut ? .78 : .37);
     const badge = place('outcome '+cue.kind,at);
     if (cue.growth==='guard') badge.classList.add('guard');
-    badge.textContent = cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
+    badge.textContent = cue.lostSkills ? cue.lostSkills.join('、')+'失效' : cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
     if (shield) {
       // 先露出盾面的变化，再显示免疫或护甲结算后的实际扣血。
       const guard=cue.growth==='guard';
@@ -779,7 +779,7 @@ const TableMotion = (() => {
       return;
     }
     if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
-    if (cue.kind==='status' && cue.label?.length>=4 && cue.label!=='疲 +1') {
+    if (cue.kind==='status' && badge.textContent.length>=4 && cue.label!=='疲 +1') {
       badge.style.width='max-content';
       fitLabel(badge,at.x,1.16);
     }
@@ -1382,12 +1382,13 @@ const TableMotion = (() => {
     pulse(id,'#ff88b9',415);
   }
 
-  function escapeCard(id,card,face,fromDiscard) {
+  function gainCard(id,card,face,{fromDiscard,label}) {
+    const poison=label!=='逃亡得牌';
     const from=point(document.querySelector(fromDiscard ? '#discard > :first-child' : '#draw .back'));
     const landing=id===0 ? handArrivals(1)[0] : null;
     const to=point(landing || seat(id));
     if (landing) landing.classList.add('dealing');
-    const tile=place('flying-card escape-card',from);
+    const tile=place('flying-card '+(poison?'venom-card':'escape-card'),from);
     tile.style.width=Math.min(74,to.w*.77)+'px';
     tile.innerHTML=face(card);
     const dx=to.x-from.x,dy=to.y-from.y;
@@ -1400,8 +1401,8 @@ const TableMotion = (() => {
       if (landing) landing.classList.remove('dealing');
       tile.remove();
     };
-    pulse(id,'#ff9ac7',325);
-    seatTag(id,'gain','逃亡得牌',300,true,470);
+    pulse(id,poison?'#db82ff':'#ff9ac7',325);
+    seatTag(id,poison?'abyss':'gain',label,300,true,470);
   }
 
   // 每个扇面绕同一颗扇钉打开。后续奖励只收金，不重播整把扇子。
@@ -1941,6 +1942,176 @@ const TableMotion = (() => {
   }
 
 
+  // 萨坦圣及其衍生技。所有部件跟随牌桌倍速，最迟在下一条常规事件前收起。
+  function abyssArt(id,kind,body,tag,scale=1.25,signal=false) {
+    const el=seatProp(id,'abyss-art '+kind,scale);
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+    animate(el,[{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.77},{opacity:0}],770).onfinish=()=>el.remove();
+    seatTag(id,signal?'signal':'abyss',tag,95,true,670);
+    return el;
+  }
+
+  // 同一束碎片，复原时向内嵌合，失效时沿裂纹向外飞散。
+  function oathShards(el,lost) {
+    for (const [i,shard] of el.querySelectorAll('.shard').entries()) {
+      const angle=i*Math.PI/5;
+      const x=Math.sin(angle), y=-Math.cos(angle);
+      const move=(r,spin)=>`translate(${x*r}px,${y*r}px) rotate(${36*i+spin}deg)`;
+      const frames=[
+        {transform:move(26,0),opacity:0},
+        {transform:move(70,65),opacity:1,offset:.38},
+        {transform:move(i%2?111:129,145),opacity:0}
+      ];
+      if (!lost) frames.reverse();
+      animate(shard,frames,lost?410:285,lost?255:0);
+    }
+  }
+
+  function deepOath(id,lost) {
+    const el=abyssArt(id,'deep-oath',`
+      <g class="flare" color="#ff1855">
+        <circle cx="100" cy="100" r="90" stroke="#ff6478" stroke-width="2"/>
+        ${Array.from({length:5},(_,i)=>`<path transform="rotate(${i*72} 100 100)" d="M100 0L109 18 100 33 91 18Z" fill="url(#fx-gold)"/>`).join('')}
+      </g>
+      ${['west','east'].map(side=>`<g class="half"><use href="#oath-seal" clip-path="url(#oath-${side})"/></g>`).join('')}
+      ${Array.from({length:10},(_,i)=>`<g class="shard"><path d="M94 82L107 95 97 114Z" fill="${i%2?'#ff3262':'#ffbf65'}" stroke="#fff5cc" stroke-width="2"/></g>`).join('')}
+      <path class="crack flare" color="#ff2852" stroke="#fff4cc" stroke-width="5" pathLength="1" stroke-dasharray="1"
+        d="M108 0L87 74 113 87 86 127 100 136 88 200"/>`,
+      lost ? lost.join('、')+'失效' : '契约 · 回满');
+    animate(el.querySelector('g'),[
+      {transform:'rotate(-95deg) scale(.45)'},{transform:'rotate(0deg) scale(1)',opacity:1,offset:.45},
+      {transform:'rotate(26deg) scale(1.12)',opacity:0}
+    ],680);
+    for (const [i,half] of el.querySelectorAll('.half').entries()) {
+      const side=i?1:-1;
+      const split=`translate(${side*43}px,${side*23}px) rotate(${side*32}deg)`;
+      animate(half,lost ? [
+        {transform:'none'},{transform:'none',opacity:1,offset:.38,easing:'ease-out'},
+        {transform:split,opacity:0}
+      ] : [
+        {transform:split,opacity:0,easing:'ease-in'},
+        {transform:'none',opacity:1,offset:.4},{transform:'scale(1.1)',offset:.53},{transform:'none'}
+      ],670);
+    }
+    animate(el.querySelector('.crack'),[
+      {strokeDashoffset:lost?1:0,opacity:lost?1:0},{strokeDashoffset:0,opacity:1,offset:.49},
+      {strokeDashoffset:lost?0:-1,opacity:0}
+    ],300,120);
+    oathShards(el,lost);
+    glints(el,[[100,36,1.3],[53,113,.76],[147,92,1],[99,144,.86]],245);
+    if (!lost) pulse(id,'#ff6b83',294);
+  }
+
+  // 卷轴展开，朱印砸下。上限增量取自结算时的 X，不依赖之后实际摸到的数量。
+  function dismissal(id,amount) {
+    const el=abyssArt(id,'dismissal',`
+      <g>
+        <path d="M44 26H156V160H44Z" fill="#ffedbf" stroke="#7e3922" stroke-width="4"/>
+        <path d="M52 34H148V153H52Z" stroke="#c57732" stroke-width="2"/>
+        <path d="M68 58H132M68 74H132M68 90H116M68 106H94M68 122H82" stroke="#98602e" stroke-width="5"/>
+        ${[29,159].map(y=>`<g transform="translate(100 ${y})">
+          <rect x="-79" y="-6" width="158" height="12" rx="5" fill="url(#fx-gold)"/>
+          <rect x="-63" y="-10" width="126" height="20" rx="5" fill="url(#abyss-ruby)" stroke="#66233a" stroke-width="2"/>
+          <path d="M-54-9V9M54-9V9" stroke="#ffdf85" stroke-width="6"/></g>`).join('')}
+      </g>
+      <g class="stamp">
+        <path d="M102 137L84 186 110 174 125 188 136 135" fill="#a31236" stroke="#ffbc57" stroke-width="3"/>
+        <circle cx="116" cy="115" r="43" fill="url(#abyss-ruby)" stroke="url(#fx-gold)" stroke-width="6"/>
+        <circle cx="116" cy="115" r="34" stroke="#ffab77" stroke-width="2"/>
+        <path d="M93 115H139M116 92V138" stroke="#fff5bb" stroke-width="5"/>
+        <path d="M93 115H139M116 92V138" stroke="#fff5bb" stroke-width="15" stroke-dasharray=".01 22.99"/>
+      </g>
+      <circle class="shock" cx="116" cy="115" r="46" stroke="#ffe299" stroke-width="5"/>`,'革职 · 上限 +'+amount,1.2);
+    animate(el.querySelector('g'),[{transform:'rotate(-12deg) scaleY(.04)'},{transform:'rotate(-6deg)'}],190);
+    animate(el.querySelector('.stamp'),[
+      {opacity:0,transform:'translateY(-40px) scale(2.2)',easing:'ease-in'},
+      {opacity:1,transform:'scale(.88)',offset:.64},{transform:'scale(1.09)',offset:.82},{transform:'none'}
+    ],250,123);
+    animate(el.querySelector('.shock'),[{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.94)'}],255,278);
+    glints(el,[[142,85,1],[80,138,.8]],310);
+  }
+
+  // 广播发射端可以就是接收端。恶梦收拢同一组声波并用眼睑切断它。
+  function airwaves(id,sender) {
+    const cancel=sender==null;
+    if (!cancel && sender!==id) radiate(point(seat(sender)),id,'#66ffe9',0);
+    const waves=[40,58,77].map(r=>`<path class="wave flare" color="#22f8fc" stroke="#b4ffff" stroke-width="7"
+      d="M${100-r*.74} ${79-r*.67}a${r} ${r} 0 0 0 0 ${r*1.34}M${100+r*.74} ${79-r*.67}a${r} ${r} 0 0 1 0 ${r*1.34}"/>`).join('');
+    const eye=`<g class="eye">
+      ${[1,-1].map(s=>`<g transform="translate(100 100) scale(${s} 1)">
+        <path d="M9-20L48-74 84-83 61-64 45-21 77-45 101-26 78-30 63-4 94 17 99 49 82 25 44 15 69 61 51 77 51 59 20 29Z"
+          fill="#210922" stroke="#e54783" stroke-width="3"/></g>`).join('')}
+      <path d="M14 100Q100 3 186 100Q100 197 14 100Z" fill="#240724" stroke="#ff6c8b" stroke-width="4"/>
+      <path d="M28 100Q100 32 172 100Q100 168 28 100" fill="#ffedca"/>
+      <circle cx="100" cy="100" r="34" fill="url(#abyss-ruby)" stroke="#72163c" stroke-width="4"/>
+      <path d="M100 66Q79 100 100 134Q121 100 100 66" fill="#15091f"/>
+      <circle cx="85" cy="85" r="7" fill="white"/></g>`;
+    const tower=`<g>
+      <path d="M61 167L100 76 139 167Z" fill="#073a4a" stroke="url(#fx-gold)" stroke-width="9"/>
+      <path d="M73 151L113 118H87L127 151M52 168H148" stroke="url(#fx-gold)" stroke-width="8"/>
+      <circle class="flare" color="#4fffdc" cx="100" cy="79" r="23" fill="url(#fx-jade)" stroke="url(#fx-gold)" stroke-width="6"/>
+      <circle cx="94" cy="72" r="6" fill="#fffbe0"/></g>`;
+    const el=abyssArt(id,cancel?'nightmare':'broadcast',waves+(cancel?eye:tower),cancel?'恶梦 · 断讯':'广播',1.23,!cancel);
+    for (const [i,wave] of el.querySelectorAll('.wave').entries()) {
+      animate(wave,cancel ? [{opacity:1},{opacity:0,transform:'scale(.3)'}] :
+        [{opacity:0,transform:'scale(.5)'},{opacity:1,offset:.35},{opacity:1,offset:.7},{opacity:0,transform:'scale(1.1)'}],
+        cancel?240:380,cancel?40*i:160+75*i);
+    }
+    animate(el.querySelector('svg > g'),cancel ? [
+      {transform:'scale(.12,0)'},{transform:'scale(1,.08)',offset:.19},{transform:'scale(1,1.14)',offset:.4},
+      {transform:'none',offset:.53},{transform:'none',offset:.8},{transform:'scale(1,0)'}
+    ] : [{transform:'translateY(30px) scale(.3)',opacity:0},{transform:'scale(1.1)',opacity:1,offset:.7},{transform:'none'}],
+    cancel?700:230,cancel?0:85);
+    if (cancel) glints(el,[[85,85,1.6],[154,101,.8]],260);
+    pulse(id,cancel?'#fc5075':'#69ffde',245);
+  }
+
+  // 角托毒珠。转毒时滴落到弃牌堆，免疫时弹开，重铸则沿双箭头回旋。
+  function oxVenom(id,mode) {
+    const drip=mode==='convert', guard=mode==='immune';
+    const horns=[1,-1].map(s=>`<g transform="translate(100 100) scale(${s} 1)">
+      <path d="M0 18C58 30 66-17 75-55Q102 38 16 57L0 71Z" fill="#35113f" stroke="#fa97ff" stroke-width="4"/>
+      <path d="M4 34Q66 32 75-42Q76 30 5 50Z" fill="url(#fx-gold)"/>
+      <path d="M44 10L56 36M55-1L67 20" stroke="#ffc182" stroke-width="4"/></g>`).join('');
+    const arrows=[0,180].map(a=>`<path transform="rotate(${a} 100 100)" d="M19 114A82 82 0 0 1 123 21L127 9 155 40 112 47 118 34A68 68 0 0 0 32 111Z"
+      fill="url(#fx-gold)" stroke="#843350" stroke-width="2"/>`).join('');
+    const el=abyssArt(id,'ox-'+mode,`
+      <g>${guard||drip?horns:arrows}
+        ${guard?'<path d="M55 69L100 50 145 69Q140 114 100 136Q60 114 55 69Z" fill="#481657b8" stroke="url(#fx-gold)" stroke-width="6"/>':''}
+      </g>
+      <g class="venom flare" color="#c047ff"><use href="#abyss-drop" x="100" y="101"/></g>`,
+      '牛鬼 · '+(drip?'化毒':guard?'免疫':'重铸'),1.15);
+    animate(el.querySelector('g'),drip||guard ? [
+      {transform:'translateY(32px) scaleX(.3)'},{transform:'scale(1.12)',offset:.54},{transform:'none'}
+    ] : [{transform:'scale(.45) rotate(-160deg)'},{transform:'scale(1) rotate(210deg)',opacity:1,easing:'ease-out',offset:.8},
+      {transform:'scale(.5) rotate(250deg)',opacity:0}],drip||guard?330:710);
+    const drop=el.querySelector('.venom');
+    if (drip) {
+      const to=point(document.getElementById('discard'),.5,.4);
+      const from=point(el), k=200/from.w;
+      animate(drop,[{transform:'scale(0)'},{transform:'scale(1.3)',offset:.32},
+        {transform:'scale(.87,1.3)',offset:.47,easing:'ease-in'},
+        {transform:`translate(${(to.x-from.x)*k}px,${(to.y-from.y)*k}px) scale(.58)`}],510);
+      animate(el.querySelector('g'),[{opacity:1},{opacity:0}],200,360);
+      animate(drop,[{opacity:1},{opacity:0}],120,510);
+      const splash=place('seat-prop abyss-art',to);
+      splash.style.width=Math.min(to.w*1.45,120)+'px';
+      splash.innerHTML=`<svg viewBox="0 0 200 200">
+        <path fill="url(#abyss-venom)" stroke="#ffcaff" stroke-width="3"
+          d="M99 132Q75 97 17 100Q72 84 46 30Q88 79 110 39Q109 90 174 42Q126 101 185 112Q122 99 128 155Z"/>
+        <circle cx="27" cy="62" r="8" fill="#ff9dff"/><circle cx="147" cy="24" r="6" fill="#ffe2ff"/></svg>`;
+      animate(splash,[{opacity:0,transform:'scale(.15)'},{opacity:1,transform:'scale(.85)',offset:.35},
+        {opacity:0,transform:'scale(1.16)'}],260,490).onfinish=()=>splash.remove();
+    } else if (guard) {
+      animate(drop,[{transform:'translateY(-68px)',easing:'ease-in'},{transform:'scale(1.2,.63)',opacity:1,offset:.46},
+        {transform:'translate(40px,-80px) rotate(42deg)',opacity:0}],545);
+      glints(el,[[101,119,1.6],[63,104,.9],[144,86,1]],245);
+    } else {
+      animate(drop,[{transform:'scale(0)'},{transform:'scale(1.45)',offset:.49},{transform:'scale(0)'}],645);
+      glints(el,[[88,82,1],[151,42,1]],230);
+    }
+  }
+
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
@@ -1953,6 +2124,18 @@ const TableMotion = (() => {
       if (cue.skill==='执念') obsessionPetals(focus.id);
     }
     if (!reduced.matches) {
+      if (cue.kind==='recover' && cue.skill==='契约') return deepOath(focus.id);
+      if (cue.kind==='status') {
+        if (cue.label==='革职') return cue.lostSkills ? deepOath(focus.id,cue.lostSkills) : dismissal(focus.id,cue.amount);
+        if (cue.label==='广播') return airwaves(focus.id,cue.sender);
+        if (cue.label==='恶梦') {
+          if (cue.lostSkills) return seatTag(focus.id,'abyss','失去技能 · 广播',40,false,620);
+          return airwaves(focus.id);
+        }
+        if (cue.label==='牛鬼' && cue.immune) return oxVenom(focus.id,'immune');
+      }
+      if (cue.kind==='move' && cue.venomOwner!=null) oxVenom(cue.venomOwner,'convert');
+      if (cue.kind==='use' && cue.skill==='牛鬼') oxVenom(cue.source,'recast');
       if (cue.cage) ironCage(cue.source ?? focus.id,cue.cage);
       if (cue.skill==='黒槛') {
         ironCage(cue.linkedSeat);
@@ -1977,8 +2160,8 @@ const TableMotion = (() => {
       if (cue.kind==='recover') result(focus,{kind:'recover'});
     } else if (cue.kind==='status' && cue.label==='生命归还' && !reduced.matches) {
       lifeLocks(focus.id);
-    } else if (cue.kind==='status' && cue.label==='逃亡得牌' && card && !reduced.matches) {
-      escapeCard(focus.id,card,face,cue.fromDiscard);
+    } else if (cue.kind==='status' && ['逃亡得牌','广播得毒','恶梦得毒'].includes(cue.label) && card && !reduced.matches) {
+      gainCard(focus.id,card,face,cue);
     } else if (cue.kind==='status' && cue.label==='吞食' && !reduced.matches) {
       devourDrain(cue.from,focus.id);
     } else if (cue.kind==='status' && cue.label==='归还' && !reduced.matches) {

@@ -594,3 +594,50 @@ test('牛鬼弃置的木牛和存牌按当时牌面回放，阵亡还原不改�
     }
   }
 });
+
+test('革职动画区分上限增量和技能失效，广播提供实际发送者',()=>{
+  const [g,p,q,t]=table();
+  q.faction='政';
+  const dismiss=run(g.dismiss(q,p)).find(c=>c.label==='革职');
+  assert.equal(dismiss.amount,3);
+  assert.equal(dismiss.lostSkills,undefined);
+  for (const u of g.living) if (u!==p && u!==t) u.broadcast=true;
+  const cues=run(g.designateCard(q,[t]));
+  assert.equal(cues.find(c=>c.label==='广播').sender,q.id);
+  const broken=cues.find(c=>c.label==='革职');
+  assert.deepEqual(broken.lostSkills,['契约','革职']);
+  assert.equal(broken.amount,undefined);
+});
+
+test('恶梦只断讯一次，保留牛鬼化毒和弃牌堆得毒的动画顺序',()=>{
+  const [g,p,q]=table();
+  const cost=card();
+  p.hand=[cost];
+  q.skills=['广播'];
+  q.broadcast=true;
+  const cues=run(g.activate(p,'恶梦',q),()=>cost);
+  assert.equal(cues[0].venomOwner,p.id);
+  const nightmare=cues.filter(c=>c.label==='恶梦');
+  assert.deepEqual(nightmare.map(c=>c.lostSkills),[['广播'],undefined]);
+  assert.equal(cues.at(-1).label,'恶梦得毒');
+  assert.equal(cues.at(-1).fromDiscard,true);
+  assert.equal(q.hand[0],cost);
+});
+
+test('牛鬼化毒跟随弃牌操作者，公开弃毒只免疫，暗牌不提示转化',()=>{
+  const [g,p,q]=table();
+  const a=card(),b=card('毒'),c=card('药');
+  q.hand=[a];
+  p.hand=[b,c];
+  const other=run(g.drop(q,[a],{by:p}));
+  assert.equal(other[0].from,q.id);
+  assert.equal(other[0].venomOwner,p.id);
+  const immune=run(g.drop(p,[b]));
+  assert.equal(immune.length,1);
+  assert.ok(immune[0].immune && immune[0].venomOwner==null);
+  g.active=q;
+  g.silence={owner:q,group:[q]};
+  const hidden=run(g.drop(p,[c],{message:'弃牌'}));
+  assert.equal(c.name,'毒');
+  assert.ok(hidden.every(c=>c.venomOwner==null && !c.immune));
+});

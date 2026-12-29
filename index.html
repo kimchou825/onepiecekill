@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=798da1b53474">
+  <link rel="stylesheet" href="src/css/style.css?v=494f8e6d76f3">
   <link rel="stylesheet" href="src/css/previews.css?v=604b81ceae92">
 </head>
 <body>
@@ -37,6 +37,31 @@
         <stop offset=".9" stop-color="#062c40"/><stop offset="1" stop-color="#031626"/>
       </radialGradient>
       <path id="fx-gleam" d="M0 -16Q1 -1 11 0Q1 1 0 16Q-1 1 -11 0Q-1 -1 0 -16Z" fill="#fffedf"/>
+      <!-- 深海契约。碎裂和复原使用同一枚星印，两半沿雷纹分离。 -->
+      <radialGradient id="abyss-ruby" cx=".42" cy=".32" r=".7">
+        <stop stop-color="#ff967a"/><stop offset=".38" stop-color="#ec234f"/>
+        <stop offset=".8" stop-color="#8f0c47"/><stop offset="1" stop-color="#340c37"/>
+      </radialGradient>
+      <radialGradient id="abyss-venom" cx=".35" cy=".2" r=".85">
+        <stop stop-color="#ffdcff"/><stop offset=".32" stop-color="#dc6bff"/>
+        <stop offset=".71" stop-color="#8225bf"/><stop offset="1" stop-color="#30104f"/>
+      </radialGradient>
+      <clipPath id="oath-west"><path d="M0 0H108L87 74 113 87 86 127 100 136 88 200H0Z"/></clipPath>
+      <clipPath id="oath-east"><path d="M200 0H108L87 74 113 87 86 127 100 136 88 200H200Z"/></clipPath>
+      <g id="oath-seal" stroke-linejoin="round">
+        <circle cx="100" cy="100" r="83" fill="#1e062ce8" stroke="#ff5066" stroke-width="4"/>
+        <circle cx="100" cy="100" r="76" fill="none" stroke="#ffc584" stroke-width="6" stroke-dasharray="2 5.96"/>
+        <circle cx="100" cy="100" r="68" fill="#530b37" stroke="#ff7994" stroke-width="2"/>
+        <path d="M100 22L146 163 26 76H174L54 163Z" fill="#30052a" stroke="#ff305b" stroke-width="9"/>
+        <path d="M100 22L146 163 26 76H174L54 163Z" fill="none" stroke="#fff0a9" stroke-width="3"/>
+        <path d="M100 129C92 119 62 104 71 85Q80 68 100 84Q120 68 129 85C138 104 108 119 100 129Z"
+              fill="url(#abyss-ruby)" stroke="url(#fx-gold)" stroke-width="4"/>
+        <path d="M76 94Q77 79 92 85Q82 85 76 94" fill="#fffdd9"/>
+      </g>
+      <g id="abyss-drop">
+        <path d="M0-38C-4-19-25-5-25 10A25 25 0 0 0 25 10C25-5 4-19 0-38Z" fill="url(#abyss-venom)" stroke="#ffd8ff" stroke-width="3"/>
+        <path d="M-18 12Q-18 2-7-9Q-11 0-11 10T-18 12M0 27Q13 25 18 11Q16 28 0 27" fill="#fff2ff"/>
+      </g>
       <!-- 乱打。拳头以手腕为原点，与伸缩的前臂共用落点。 -->
       <linearGradient id="fist-skin" x2=".23" y2="1">
         <stop stop-color="#ffe5a4"/><stop offset=".32" stop-color="#ffb578"/>
@@ -356,8 +381,8 @@
   <div id="tip" role="tooltip" hidden></div>
   <script src="src/js/deck.js?v=db77b5a0a827"></script>
   <script src="src/js/hero-profiles.js?v=76ec77dacfe8"></script>
-  <script src="src/js/game.js?v=64f99fd0f246"></script>
-  <script src="src/js/motion.js?v=ec325229571c"></script>
+  <script src="src/js/game.js?v=cf015a11932e"></script>
+  <script src="src/js/motion.js?v=faf34e65489a"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>
