@@ -1819,7 +1819,7 @@
       return `<article class="entry">
         <div class="sample" aria-hidden="true">${face(first,'',false)}</div>
         <div><b class="entry-name">${cardName(first.name)}</b><small>${slotLabel(cards[name].slot) || cards[name].kind} × ${prints.length}</small>
-        <p class="entry-effect">${cardEffect(name)}${cards[name].modifiedText ? '<br><b>拥有【归还】时</b>　'+cards[name].modifiedText : ''}</p>
+        <p class="entry-effect">${cards[name].modifiedText ? '<b>普通版</b>　'+cardEffect(name)+'<br><b>修改版（拥有【归还】时）</b>　'+cards[name].modifiedText : cardEffect(name)}</p>
         ${cardPrints(prints)}</div></article>`;
     }).join('');
     const title = gameBoard.hidden ? '牌库 · 基础 '+deck.length+' 张 · 专属 '+(allCards.length-deck.length)+' 张'
@@ -1964,8 +1964,8 @@
           '标准 108 张（含 4 张 EX）、军争 53 张（含【木牛流马】）、用间 52 张。点牌堆可按牌包筛选，用牌名或牌效搜索，查看花色和点数。点弃牌堆可查看弃牌。')}
         ${topic('专属牌 · 生命归还',
           '偎取参战时，发完起手牌后发动【归还】，将 6 张【生命归还】洗入牌堆，本局共 '+allCards.length+' 张牌。',
-          cards.生命归还.text,
-          '若使用【生命归还】时拥有【归还】，下一张牌还会让其指定的所有目标的锁定技失效，直到使用这张牌的回合结束。',
+          '普通版　'+cards.生命归还.text,
+          '修改版（拥有【归还】时）　'+cards.生命归还.modifiedText,
           '效果保留至你使用下一张牌，跨回合仍有效。')}
         ${topic('牌堆耗尽后，桃还能救人吗？',
           '首次取走牌堆最后一张牌时，所有实体【桃】立即改作普通【杀】或【闪】，不能再回血或救人。轮次旁会显示「桃→杀/闪」。继续摸牌时会洗回弃牌，【桃】的原效果本局不再恢复。',
@@ -3041,8 +3041,8 @@
         </div>
       </header>
       ${cardPrints(prints)}
-      <section class="skill-copy"><b>牌效</b><p>${skillInline(cardEffect(name))}</p></section>
-      <section class="skill-copy"><b>拥有【${source}】时</b><p>${skillInline(cardEffect(name,true))}</p></section>`);
+      <section class="skill-copy"><b>普通版</b><p>${skillInline(cardEffect(name))}</p></section>
+      <section class="skill-copy"><b>修改版（拥有【${source}】时）</b><p>${skillInline(cardEffect(name,true))}</p></section>`);
     showCardStack(h.name+' · 衍生牌',[owner,derived]);
   }
 

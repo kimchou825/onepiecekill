@@ -33,7 +33,7 @@ const ZhuLu = (() => {
     革职:'锁定技，当你成为其他角色使用牌的唯一目标时，此牌结算后，若当前为其出牌阶段，其结束此阶段。然后其获得“广播”标记和技能“广播”，摸X张牌，本回合手牌上限+X。（X为场上存活的“政”势力角色数+1）当场上除你以外的所有角色均有“广播”标记时，你失去“契约”和“革职”。',
     牛鬼:'锁定技，你免疫【毒】的负面效果。出牌阶段，你可以重铸【毒】。你于弃牌阶段外弃置的牌均视为【毒】，直至你死亡。',
     广播:'锁定技，当你使用牌指定唯一目标时，若其没有“广播”标记，其摸一张牌，并从牌堆或弃牌堆中获得一张【毒】，然后获得“广播”标记。',
-    归还:'锁定技，游戏开始时，将6张【生命归还】洗入牌堆。你使用【生命归还】后，下一张牌指定的所有目标的锁定技失效，直到使用该牌的回合结束。当有角色使用【生命归还】时，你摸一张牌。',
+    归还:'锁定技，游戏开始时，将6张【生命归还】洗入牌库。你修改你的【生命归还】，当有角色使用【生命归还】时，你摸一张牌。',
     逃亡:'锁定技，“政”势力的角色计算与你的距离+1。当你在回合外受到伤害后，你获得一张【生命归还】，然后令伤害来源摸X张牌并翻面，其本回合手牌上限+X。（X为你已损失的体力值）',
     筹款:'锁定技，当你死亡时，击杀你的角色失去全部技能，然后你选择一名除击杀者以外的角色，令其从以下合法选项中选择一项：',
     吞食:'锁定技，当你杀死其他角色后，你获得其所有技能。',
@@ -3325,7 +3325,6 @@ const ZhuLu = (() => {
           if (use && p.lifeReturn) {
             context.lifeReturn=this.takeLifeReturn(p);
             context.unanswerable=true;
-            if (context.rescue && context.lifeReturn==='改') yield* this.sealLockedSkills([other]);
           }
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
           const cue = context.forced ? attackCue(p,context.targets || [other],played,context)
@@ -3923,6 +3922,8 @@ const ZhuLu = (() => {
           const extra = yield* this.coexist(rescuer,name,[p],context.fromHand);
           const targets=extra ? [p,extra] : [p];
           const exempt=context.fromHand ? yield* this.reflected(rescuer,name,targets) : [];
+          // 共处和反射决定最终指定的目标。
+          if (context.lifeReturn==='改') yield* this.sealLockedSkills(targets);
           const dismissal=yield* this.designateCard(rescuer,targets,aid.writing ? null : this.physical(aid));
           for (const t of targets) {
             if (!t.alive || this.winner || exempt.includes(t)) continue;
@@ -5772,6 +5773,7 @@ const ZhuLu = (() => {
       const buddha=!virtual && (yield* this.applyBuddha(p,card));
       const unanswerable=!!life || buddha;
       if (def.slot) {
+        if (life==='改') yield* this.sealLockedSkills([p]);
         yield* this.designateCard(p,[p],virtual ? null : this.physical(card));
         if (!p.alive || this.winner) {
           if (!virtual) yield* this.moveToDiscard([this.physical(card)],p);

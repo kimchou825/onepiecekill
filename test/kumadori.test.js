@@ -218,6 +218,53 @@ test('人机会先于杀使用生命归还，已有强化时不再重复使用',
   assert.notEqual(bot(g,{type:'play',p})?.card,life);
 });
 
+test('修改版生命归还后的装备指定自己，仅封本人的锁定技，到本回合结束恢复',()=>{
+  for (const name of ['八卦阵','仁王盾','诸葛连弩','木牛流马']) {
+    const [g,p,q]=table();
+    q.skills=['茂盛'];
+    p.skills=[...p.skills,'共处'];
+    const before=p.skills.slice();
+    use(g,p,life);
+    const gear=card(name);
+    use(g,p,gear);
+    assert.ok(!p.lifeReturn && p.lockedSeal);
+    assert.deepEqual(p.skills,['共处']);
+    assert.deepEqual(q.skills,['茂盛']);
+    assert.ok(p.gear.includes(gear));
+    g.restoreTurnSkills();
+    assert.deepEqual(p.skills,before);
+    assert.ok(!p.lockedSeal);
+  }
+});
+
+test('普通版生命归还后的装备照常消耗效果，不封锁技能',()=>{
+  const [g,p]=table();
+  p.skills=['茂盛'];
+  use(g,p,life);
+  assert.equal(p.lifeReturn,'普通');
+  use(g,p,card('八卦阵'));
+  assert.ok(!p.lifeReturn && !p.lockedSeal);
+  assert.deepEqual(p.skills,['茂盛']);
+});
+
+test('修改版生命归还用于自救时，封锁共处增加的目标和自己',()=>{
+  const [g,p,q]=table();
+  p.skills=[...p.skills,'共处'];
+  q.skills=['茂盛'];
+  q.tags=['人类'];
+  use(g,p,life);
+  p.hand=[card('药')];
+  p.hp=0;
+  q.hp=2;
+  run(g.dying(p,null),r=>r.title==='共处' ? q : reply(r));
+  assert.equal(p.hp,1);
+  assert.equal(q.hp,3);
+  assert.ok(p.lockedSeal && q.lockedSeal);
+  assert.deepEqual(q.skills,[]);
+  g.restoreTurnSkills();
+  assert.deepEqual(q.skills,['茂盛']);
+});
+
 test('改版在乐师使用酒时消耗并令自己本回合的锁定技失效，使用下一张生命归还可重新获得普通效果',()=>{
   const [g,p]=table();
   use(g,p,life);
