@@ -19,6 +19,7 @@
     const loop = portraitLoops[img.dataset.loop];
     delete img.dataset.loop;
     if (reducedMotion.matches) return;
+    if (img.closest('[data-seat]')) img.fetchPriority = 'low';
     img.dataset.still = img.src;
     img.addEventListener('error',()=>{ img.src = img.dataset.still; },{once:true});
     img.src = loop;
@@ -117,6 +118,8 @@
     auto = false;
     enterBoard();
     matchSaved = false;
+    $('mine').replaceChildren();
+    $('opponents').replaceChildren();
     game = match;
     if (game.players.some(p=>p.skills.includes('大话'))) game.forecastHistory=journal.read().forecasts;
     me = game.players[0];
@@ -461,16 +464,12 @@
   }
 
   const armorLabel = n => n ? '，护甲 '+n+' 点' : '';
-  function general(p, detail = false) {
+  function generalInfo(p, detail) {
     const role = revealed(p) ? shownRole(p) : marks[p.id] || '?';
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     const order = '一二三四五六七八'[seatNumber(p)-1];
-    return `<span class="general ${faction[p.faction] || 'unaffiliated'}${p.portrait ? ' has-portrait' : ''}">
-      <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
-        ${p.portrait ? `<img alt="" draggable="false" src="${portraitSrc(p)}">` : icon('cloud-border')}
-      </span>
-      ${!detail && p.alive && (p.faceDown || (step.focus===p && step.cue?.flip)) ?
+    return `${!detail && p.alive && (p.faceDown || (step.focus===p && step.cue?.flip)) ?
         `<span class="turn-back${p.faceDown?' down':''}" aria-hidden="true">${icon('crest')}<span>翻面</span></span>` : ''}
       ${p.linked ? '<svg class="chain-mark" aria-hidden="true"><use href="#chain-mark"/></svg>' : ''}
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
@@ -484,11 +483,20 @@
         ${badge(role,!detail && !revealed(p))}
         <span class="order">${order}号位</span>
         <span class="held" title="手牌 ${p.hand.length} 张">${icon('cards')}${p.hand.length}</span>
+      </span>`;
+  }
+
+  const generalClass = p => 'general '+(faction[p.faction] || 'unaffiliated')+(p.portrait ? ' has-portrait' : '');
+  function general(p, detail = false) {
+    return `<span class="${generalClass(p)}">
+      <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
+        ${p.portrait ? `<img alt="" draggable="false" src="${portraitSrc(p)}"${loopAttr(p)}>` : icon('cloud-border')}
       </span>
+      <span class="seat-info">${generalInfo(p,detail)}</span>
     </span>`;
   }
 
-  function seat(p) {
+  function renderSeat(p) {
     const active = !game.winner && game.active === p && p.alive;
     const measuring = ['寂静','供金','炸弹'].includes(seatRequest?.title) && p.alive && p!==me;
     const distance = measuring ? game.distance(me,p) : null;
@@ -505,16 +513,36 @@
       p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'可抵挡此【杀】，仍可指定',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
-    return `<button class="${classes}" data-seat="${p.id}" aria-label="${tableText(label)}"
-      ${revealed(p)?'':'aria-keyshortcuts="M"'}
-      ${targetable ? `aria-pressed="${targets.includes(p)}"` : ''}>
-      ${general(p)}
+    const parent = p===me ? $('mine') : $('opponents');
+    let button = parent.querySelector(`[data-seat="${p.id}"]`);
+    if (!button) {
+      button = document.createElement('button');
+      button.dataset.seat = p.id;
+      parent.append(button);
+    }
+    button.className = classes;
+    button.setAttribute('aria-label',tableText(label));
+    if (revealed(p)) button.removeAttribute('aria-keyshortcuts');
+    else button.setAttribute('aria-keyshortcuts','M');
+    if (targetable) button.setAttribute('aria-pressed',String(targets.includes(p)));
+    else button.removeAttribute('aria-pressed');
+
+    // 保留正在播放或下载中的 img。选牌、扣血和标记身份只更新牌面信息。
+    const key = HeroProfiles.portraitLoopKey(p) + ':' + reducedMotion.matches;
+    if (button.dataset.portraitKey !== key) {
+      button.dataset.portraitKey = key;
+      button.innerHTML = general(p)+'<span class="seat-overlays"></span>';
+    } else {
+      // 【假投】改变势力和牌框颜色，立绘继续播放。
+      button.querySelector('.general').className = generalClass(p);
+      button.querySelector('.seat-info').innerHTML = generalInfo(p,false);
+    }
+    button.querySelector('.seat-overlays').innerHTML = `
       ${markRail(indicators)}
       ${delayStrip(delays)}
       ${blocked ? `<span class="reach">${blocked}挡</span>` : ''}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
-      ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}
-    </button>`;
+      ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}`;
   }
   // Built-in card illustrations from noname; user-selected illustrations override them.
   const defaultArt = {
@@ -913,8 +941,7 @@
     else $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
-    $('opponents').innerHTML = game.players.slice(1).map(seat).join('');
-    $('mine').innerHTML = seat(me);
+    game.players.forEach(renderSeat);
     const shared=step.type==='play' && myTurn() ? ['蒙士','收容'].filter(name=>game.sharedOwner(me,name)) : [];
     const abilities=me.skills.filter(name=>playSkills.has(name) || (name==='心脏' && me===game.lord));
     $('skills').innerHTML = me.alive ? [...new Set([...abilities,...shared])].map(name => {
@@ -1673,7 +1700,7 @@
     if (as==='?') delete marks[p.id];
     else marks[p.id]=as;
     // Only refresh this seat. In-progress targets, hand and effects stay intact.
-    $('opponents').querySelector(`[data-seat="${p.id}"]`).outerHTML=seat(p);
+    renderSeat(p);
   }
   function openMark(anchor) {
     const p=game.players[anchor.closest('[data-seat]').dataset.seat];
@@ -2300,6 +2327,9 @@
   });
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
+  reducedMotion.addEventListener('change',()=>{
+    if (game && !gameBoard.hidden) game.players.forEach(renderSeat);
+  });
   gameBoard.addEventListener('pointerover',e=>{
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const target = seatTipTarget(e.target);

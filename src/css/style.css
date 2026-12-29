@@ -245,6 +245,7 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .phantom { --banner: #763c83; --deep: #32173e; --wash: #be81c3; }
 .state { --banner: #635370; --deep: #282133; --wash: #998699; }
 
+.seat-info, .seat-overlays { display:contents; }
 .general {
   display: block;
   position: relative;

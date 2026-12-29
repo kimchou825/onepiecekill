@@ -35,7 +35,7 @@ git diff --check
 | [src/data/generals.json](../src/data/generals.json) | 游戏中可选的角色进入 `active`，改名或移除的旧名保留在 `retired`，供后台核对历史战绩。 |
 | [src/js/hero-qa.js](../src/js/hero-qa.js) | [问答脚本](../scripts/hero-qa.js)读取扩展包文档中的问答，按角色和技能分组。 |
 | [卡片预览图](../assets/previews/)和[首屏样式](../src/css/previews.css) | [预览图脚本](../scripts/previews.js)从原画生成 360 × 480 的 WebP。首页背景和图鉴默认立绘还会生成内嵌小图，下载期间先显示小图。点放大使用静态原画。 |
-| [动态立绘](../assets/animations/) | 放入与原画同名的循环 WebP，再运行版本脚本。图鉴小卡和详情先显示静态图，再播放动图。系统开启减少动态效果时保留静态图。 |
+| [动态立绘](../assets/animations/) | 放入与原画同名的循环 WebP，再运行版本脚本。选将、图鉴和对局角色牌先显示静态图，再播放动图。刷新牌桌时保留图片节点，切换形态时再换图。系统开启减少动态效果时保留静态图。 |
 | [index.html](../index.html) 中的版本信息 | 脚本、样式和角色立绘各自按内容更新缓存版本。战绩筛选使用的规则版本取决于 `game.js`、`deck.js` 及可选角色中的霸王色名单。 |
 
 ## 维护角色资料
