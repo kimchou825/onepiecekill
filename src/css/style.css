@@ -37,7 +37,7 @@ body {
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
 button:disabled { cursor: default; }
 button:focus-visible { outline: 2px solid #ffdf88; outline-offset: 4px; }
-button:active:not(:disabled) { filter: brightness(1.18); }
+button:active:not(:disabled, .card) { filter: brightness(1.18); }
 svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .symbols { position: absolute; width: 0; height: 0; }
 h1,h2,h3,p { margin: 0; }
@@ -545,14 +545,16 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 }
 .seat.targetable { box-shadow: 0 0 0 2px #ffe189,0 0 18px #ffc750de; }
 /* Dim the frame without filtering every new frame of the looping portrait. */
-#opponents:has(.targetable) .seat:not(.targetable,.active,.dead)::after {
+#opponents .seat::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   border-radius: inherit;
   background: #080c1047;
+  opacity:0;
 }
+#opponents.aiming .seat:not(.targetable,.active,.dead)::after { opacity:1; }
 .seat.chosen { box-shadow: 0 0 0 3px #ffedaf,0 0 4px 6px #f9b24199,0 0 32px #f2b643; }
 .seat.chosen .portrait::before { background: #f9ac34; }
 .seat em {
@@ -675,7 +677,12 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .ornament::after { content: ''; width: 4cqw; height: 4cqw; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(45deg); background: #b29762; }
 /* Isolate frequent selection changes from the textured table and dock.
    Avoid allocating a layer per card in unusually large hands. */
-#status, #hand:not(.crowded) .card, #hand.crowded { will-change: transform; }
+#status, #controls, #hand:not(.crowded) .card, #hand.crowded { will-change: transform; }
+.card::after {
+  content:''; position:absolute; inset:0; border-radius:inherit; background:#fff4d833;
+  pointer-events:none; z-index:2; opacity:0;
+}
+.card:not(.dim):active::after { opacity:1; }
 .card.selected { transform: translateY(-9%); z-index: 2; }
 .selected .face,.glow .face { box-shadow: 0 0 0 3px #ffce65,0 0 20px #ffca5399; }
 .card.dim { filter: brightness(.55); cursor: default; }
@@ -1111,13 +1118,13 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   font-size:16px; letter-spacing:.06em; color:#593c24;
 }
 .rule-index button+button { margin-top:4px; }
-.rule-index span { color:#916533; font:18px/1 var(--brush); }
+.rule-index span { color:var(--chapter-number,#916533); font:18px/1 var(--brush); }
 .rule-index button:hover { background:#a5824820; }
 .rule-index button[aria-pressed=true] {
+  --chapter-number:var(--gold);
   color:#fff2cd; background:linear-gradient(110deg,#153e38,#21554b);
   border-color:#12352e; box-shadow:inset 0 0 0 2px #21463c,inset 0 0 0 3px #ddb97799;
 }
-.rule-index button[aria-pressed=true] span { color:var(--gold); }
 #rule-pages {
   overflow:auto; padding:19px 24px; scrollbar-color:var(--brass) transparent;
   scrollbar-width:thin; overscroll-behavior:contain;
@@ -1220,7 +1227,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   height: 100%;
   pointer-events: none;
 }
-#effects { z-index: 5; overflow: hidden; }
+#effects { z-index: 5; overflow: hidden; contain: layout paint; }
 [data-attack] { --glint: #ffc356; --seal: #8d2e1c; }
 [data-attack="炎攻"] { --glint: #ff6936; --seal: #b2320d; }
 [data-attack="雷攻"] { --glint: #71caff; --seal: #1d4979; }
@@ -1732,9 +1739,10 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   box-shadow: 0 0 0 2px var(--glow),0 0 22px var(--glow),0 5px 16px #00100dcc;
 }
 .judge-card { width:clamp(62px,19vmin,142px); aspect-ratio:.707; }
-.game:has(.played-card,.judge-card) .center { opacity:0; }
-.game:has(.judge-card.turning) #status span { display:none; }
-.game:has(.judge-card.turning) #status::after { content:attr(data-judging); margin-left:1em; }
+/* 把判定和出牌的观察范围限定在特效层，避免更新手牌和提示时匹配整桌。 */
+#effects:has(> .played-card, > .judge-card, > .moon-volley) + .table .center { opacity:0; }
+#effects:has(> .judge-card.turning) + .table #status span { display:none; }
+#effects:has(> .judge-card.turning) + .table #status::after { content:attr(data-judging); margin-left:1em; }
 .ripple {
   position: absolute;
   transform-origin: left;
@@ -2046,10 +2054,9 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .hero-picker .art-choice i { left:4px; padding:0; font-size:clamp(11px,15cqw,14px); }
 .art-choice > svg {
   right:4px; padding:2px; color:#492512; background:#ffdd92;
-  stroke-width:3; visibility:hidden;
+  stroke-width:3; visibility:var(--pick-check,hidden);
 }
-.art-choice[aria-pressed=true] { border-color:#ffdd92; box-shadow:0 0 0 1px #805121,0 2px 6px #58320063; }
-.art-choice[aria-pressed=true] svg { visibility:visible; }
+.art-choice[aria-pressed=true] { --pick-check:visible; border-color:#ffdd92; box-shadow:0 0 0 1px #805121,0 2px 6px #58320063; }
 @media (hover:hover) {
   .hero-picker button:hover { outline:2px solid #ac783a; outline-offset:1px; }
 }
@@ -2273,9 +2280,10 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 
 /* Show alternate actions beside the selected card without a nested menu. */
-#modes { display:contents; }
-#controls:has(#modes:not(:empty)) { gap:min(1.6%,12px); }
-#controls:has(#modes:not(:empty)) button {
+#modes { display:none; }
+.has-modes #modes { display:contents; }
+#controls.has-modes { gap:min(1.6%,12px); }
+#controls.has-modes button {
   flex:1 1 auto; width:auto; max-width:148px; min-width:0;
   font:600 clamp(12px,5.2cqw,18px)/1 var(--serif);
   text-indent:0; letter-spacing:0; white-space:nowrap;
@@ -2306,7 +2314,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   content:''; position:absolute; inset:-15% -10%; z-index:-1;
   background:radial-gradient(ellipse,#193f63 12%,#081224ea 50%,transparent 72%);
 }
-.game:has(.moon-volley) .center { opacity:0; }
 .moon-title {
   display:flex; align-items:center; justify-content:center; gap:3cqw;
   font:900 6.6cqw/1.18 var(--serif); letter-spacing:.16em; color:#f0faff;
@@ -3001,7 +3008,7 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 .shelf-filter select:focus-visible + span { outline:2px solid var(--gold); outline-offset:-3px; }
 .shelf-filter:hover span { color:var(--gold); }
-.shelf-filter.selected span { color:var(--gold); background:#cea75c1a; font-weight:600; }
+.shelf-filter.filtered span { color:var(--gold); background:#cea75c1a; font-weight:600; }
 .active-filters { display:flex; flex-wrap:wrap; gap:6px; }
 .active-filters button {
   margin-top:8px; min-height:34px; padding:0 10px; color:var(--gold); font-size:14px;

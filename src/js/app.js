@@ -490,16 +490,20 @@
   }
 
   const armorLabel = n => n ? '，护甲 '+n+' 点' : '';
-  function generalInfo(p, detail) {
-    const role = revealed(p) ? shownRole(p) : marks[p.id] || '?';
+  const hpTitle = p => '体力 '+Math.max(0,p.hp)+' / '+p.max+armorLabel(p.armor);
+  function healthIcons(p) {
     const hp = p.max > 5 ? icon('vitality')+'<b>'+Math.max(0,p.hp)+'/'+p.max+'</b>' : Array.from({length:p.max}, (_,i) =>
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
+    return hp+('<i class="full">'+icon('armor')+'</i>').repeat(p.armor);
+  }
+  function generalInfo(p, detail) {
+    const role = revealed(p) ? shownRole(p) : marks[p.id] || '?';
     const order = '一二三四五六七八'[seatNumber(p)-1];
     return `${!detail && p.alive && (p.faceDown || (step.focus===p && step.cue?.flip)) ?
         `<span class="turn-back${p.faceDown?' down':''}" aria-hidden="true">${icon('crest')}<span>翻面</span></span>` : ''}
       ${p.linked ? '<svg class="chain-mark" aria-hidden="true"><use href="#chain-mark"/></svg>' : ''}
       <span class="corners" aria-hidden="true">${icon('fret')}${icon('fret')}</span>
-      <span class="hp" title="体力 ${Math.max(0,p.hp)} / ${p.max}${armorLabel(p.armor)}">${hp}${('<i class="full">'+icon('armor')+'</i>').repeat(p.armor)}</span>
+      ${detail ? `<span class="hp" title="${hpTitle(p)}">${healthIcons(p)}</span>` : '<span class="hp"></span>'}
       <span class="flag">${icon('seal-rim')}<span>${p.faction || '无'}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
@@ -508,7 +512,7 @@
       <span class="stats">
         ${badge(role,!detail && !revealed(p))}
         <span class="order">${order}号位</span>
-        <span class="held" title="手牌 ${p.hand.length} 张">${icon('cards')}${p.hand.length}</span>
+        <span class="held"${detail ? ` title="手牌 ${p.hand.length} 张"` : ''}>${icon('cards')}<span>${detail ? p.hand.length : ''}</span></span>
       </span>`;
   }
 
@@ -524,7 +528,10 @@
 
   function updateText(node,value) {
     const text = String(value);
-    if (node.textContent !== text) node.textContent = text;
+    if (node.textContent === text) return;
+    const child = node.firstChild;
+    if (child?.nodeType===Node.TEXT_NODE && !child.nextSibling) child.data = text;
+    else node.textContent = text;
   }
 
   function general(p, detail = false) {
@@ -577,6 +584,7 @@
       ${blocked ? `<span class="reach">${blocked}挡</span>` : ''}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
       ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}`);
+    return targetable;
   }
   function renderSeatInfo(button,p) {
     // 保留正在播放或下载中的 img。选牌、扣血和标记身份只更新牌面信息。
@@ -590,7 +598,17 @@
       const frameClass = generalClass(p);
       if (frame.className !== frameClass) frame.className = frameClass;
     }
-    updateBlock(button.querySelector('.seat-info'),generalInfo(p,false));
+    // 摸牌、出牌和扣血时只更新数值，保留其余牌框及 SVG 节点。
+    const info=button.querySelector('.seat-info');
+    updateBlock(info,generalInfo(p,false));
+    const hp=info.querySelector('.hp'), held=info.querySelector('.held');
+    const title=hpTitle(p);
+    if (hp.title!==title) {
+      hp.title=title;
+      updateBlock(hp,healthIcons(p));
+    }
+    updateAttribute(held,'title','手牌 '+p.hand.length+' 张');
+    updateText(held.lastElementChild,p.hand.length);
     updateAttribute(button,'aria-keyshortcuts',revealed(p) ? null : 'M');
     const indicators=seatMarks(p), delays=delayNames(p);
     const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
@@ -1084,10 +1102,16 @@
   function renderChoice(selectionOnly) {
     const choice = plan();
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!choice?.victims);
-    game.players.forEach(p=>renderSeat(p,choice,selectionOnly));
+    let aiming=false;
+    for (const p of game.players) {
+      if (renderSeat(p,choice,selectionOnly) && p!==me) aiming=true;
+    }
+    $('opponents').classList.toggle('aiming',aiming);
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     const canSkipCounters = myTurn() && step.canSkipCounters;
-    updateBlock($('modes'),canSkipCounters ? '<button class="secondary" data-skip-counters>跳过其他人</button>' :
+    const showModes=!!(canSkipCounters || mode || modes.length);
+    $('controls').classList.toggle('has-modes',showModes);
+    if (showModes) updateBlock($('modes'),canSkipCounters ? '<button class="secondary" data-skip-counters>跳过其他人</button>' :
       mode ? '<button class="secondary" data-mode="">取消</button>' :
       modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m==='存金'?'存金·酒':m==='牛鬼'?'重铸':m}</button>`).join(''));
     $('accept').toggleAttribute('hidden',!!(modes.length && !mode && choice?.reason));
@@ -2952,7 +2976,7 @@
       filters.forEach((select,i)=>{
         const button = clearButtons[i];
         button.hidden = !select.value;
-        select.parentElement.classList.toggle('selected',!!select.value);
+        select.parentElement.classList.toggle('filtered',!!select.value);
         if (!button.hidden) {
           criteria[select.name] = select.value;
           const option = select.selectedOptions[0];

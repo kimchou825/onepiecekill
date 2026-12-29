@@ -543,19 +543,43 @@ test('噩梦降临开放萨坦圣和伊万科夫，图鉴和选人保留原包�
 function motionScene(left=0) {
   const nodes=[];
   const layer={clientWidth:320,clientHeight:640,getBoundingClientRect:()=>({left:20,top:35}),append:el=>nodes.push(el)};
-  const seat={getBoundingClientRect:()=>({left:left+20,top:105,width:64,height:90})};
+  const seats=Array.from({length:8},()=>({
+    left:left+20,width:64,reads:0,
+    getBoundingClientRect() {
+      this.reads++;
+      return {left:this.left,top:105,width:this.width,height:90};
+    }
+  }));
+  const center={getBoundingClientRect:()=>({left:140,top:315,width:80,height:80})};
   const document={
-    getElementById:()=>layer,querySelector:()=>seat,
-    createElement:()=>({style:{},offsetWidth:80,animate:()=>({})})
+    getElementById:id=>id==='effects'?layer:center,
+    querySelector:selector=>selector==='.center'?center:seats[selector.match(/\d+/)[0]],
+    createElement:()=>({style:{setProperty(){}},offsetWidth:80,animate:()=>({})})
   };
   const source=fs.readFileSync(path.join(__dirname,'../src/js/motion.js'),'utf8');
   const reduced={matches:false,addEventListener(){}};
   const motion=require('node:vm').runInNewContext(source+'\nTableMotion',{
-    document,matchMedia:()=>reduced,HeroProfiles:require('../src/js/hero-profiles')
+    document,matchMedia:()=>reduced,HeroProfiles:require('../src/js/hero-profiles'),ZhuLu:require('../src/js/game')
   });
-  const play=(name,cue)=>motion.play({focus:{name,id:0},cue});
-  return {nodes,play};
+  const play=(name,cue,card)=>motion.play({focus:{name,id:0},cue,card},()=>'');
+  return {nodes,play,seats};
 }
+
+test('多目标出牌时连线与光圈共用一次座位测量，下次出牌重新计算落点',()=>{
+  const {nodes,play,seats}=motionScene();
+  const targets=[1,2,4];
+  for (const round of [1,2]) {
+    nodes.length=0;
+    for (const id of targets) {
+      seats[id].left=20+id*50;
+      seats[id].width=40*round;
+    }
+    play('乙姬',{kind:'use',source:0,targets},{name:'箭雨'});
+    assert.deepEqual(targets.map(id=>seats[id].reads),[round,round,round]);
+    const rings=nodes.filter(el=>el.className==='focus-ring');
+    assert.deepEqual(rings.map(el=>el.style.left),targets.map(id=>(id*50+20*round)+'px'));
+  }
+});
 
 test('边缘座位以整张角色牌的中心为落点，长标题缩放时仍与图案同轴',()=>{
   for (const left of [4,252]) {

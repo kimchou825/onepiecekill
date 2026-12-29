@@ -27,12 +27,30 @@ const TableMotion = (() => {
 
   function animate(node, frames, duration, delay = 0) {
     const a = node.animate(frames,{duration,delay,fill:'both'});
-    a.playbackRate = speed;
+    if (speed !== 1) a.playbackRate = speed;
     return a;
   }
+
+  // 只在一次同步的预览或结算中复用测量值。下一条事件、滚动和转屏后重新取值。
+  let snapshot;
+  function perCue(paint) {
+    return (...args)=>{
+      try { return paint(...args); }
+      finally { snapshot=null; }
+    };
+  }
+  function layout() {
+    return snapshot ??= {base:layer.getBoundingClientRect(), width:layer.clientWidth,
+      height:layer.clientHeight, boxes:new Map()};
+  }
+  function boxOf(node) {
+    const {boxes}=layout();
+    if (!boxes.has(node)) boxes.set(node,node.getBoundingClientRect());
+    return boxes.get(node);
+  }
   function point(node, x = .5, y = .5) {
-    const box = node.getBoundingClientRect();
-    const base = layer.getBoundingClientRect();
+    const box = boxOf(node);
+    const {base} = layout();
     return { x:box.left - base.left + box.width*x, y:box.top - base.top + box.height*y,
       w:box.width, h:box.height };
   }
@@ -51,14 +69,14 @@ const TableMotion = (() => {
     const dx = b.x-a.x, dy = b.y-a.y;
     const horizontal = Math.abs(dx) > Math.abs(dy);
     const midX = (a.x+b.x)/2, midY = (a.y+b.y)/2;
-    const side = horizontal ? Math.sign(dx)*(midY < layer.clientHeight*.34 ? 1 : -1)
-      : Math.sign(dy)*(midX < layer.clientWidth*.5 ? -1 : 1);
-    const bend = side*Math.min(.23,layer.clientHeight*.3/Math.hypot(dx,dy));
+    const side = horizontal ? Math.sign(dx)*(midY < layout().height*.34 ? 1 : -1)
+      : Math.sign(dy)*(midX < layout().width*.5 ? -1 : 1);
+    const bend = side*Math.min(.23,layout().height*.3/Math.hypot(dx,dy));
     let x = midX-dy*bend, y = midY+dx*bend;
     // In portrait the prompt sits immediately above the bottom-left seat.
     // Route incoming and outgoing lines along its left margin.
     const lower = a.y > b.y ? a : b;
-    if (includesSelf && layer.clientWidth < layer.clientHeight) {
+    if (includesSelf && layout().width < layout().height) {
       x = lower.x - Math.max(24,Math.abs(dx)*.24);
       y = midY - Math.min(Math.abs(dy)*.7,Math.abs(dx)*.56);
     }
@@ -72,8 +90,9 @@ const TableMotion = (() => {
   function aim(source,targets,name,preview = true,moon = false) {
     const start = point(seat(source));
     const moving = !preview && !reduced.matches;
-    for (const id of targets) {
-      const end = point(seat(id));
+    const ends = targets.map(id=>point(seat(id)));
+    for (const [i,id] of targets.entries()) {
+      const end = ends[i];
       const path = trajectory(start,end,source === 0 || id === 0);
       const trace = document.createElement('div');
       trace.className = preview ? 'trace preview' : 'trace';
@@ -174,7 +193,7 @@ const TableMotion = (() => {
   function moonVolley(cue,face,id) {
     const {middle,space}=tableSpace();
     const el=place('moon-volley',middle);
-    el.style.width=Math.min(490,layer.clientWidth*.88,Math.max(190,space*2.26))+'px';
+    el.style.width=Math.min(490,layout().width*.88,Math.max(190,space*2.26))+'px';
     el.innerHTML='<div class="moon-title">月神</div>'+moonRow(cue,face);
     if (reduced.matches) return;
     pulse(id,'#a3e9ff',40);
@@ -195,6 +214,7 @@ const TableMotion = (() => {
     const from = point(pile);
     const to = point(seat(id));
     const landings = id===0 ? handArrivals(count) : [];
+    for (const card of landings) boxOf(card);
     for (let i=0; i<count; i++) {
       const card = landings[i];
       const fan = i - (count-1)/2;
@@ -421,7 +441,7 @@ const TableMotion = (() => {
     const bend=Math.min(84,length*.32);
     // 同侧上下座位之间的藤蔓向桌内弯，避开中间的角色。
     const vertical=Math.abs(dx)<start.w && length>start.w*2;
-    const arc=Math.sign((start.x-layer.clientWidth/2)*dy)*Math.min(start.w*1.4,length*.32);
+    const arc=Math.sign((start.x-layout().width/2)*dy)*Math.min(start.w*1.4,length*.32);
     const reach=length-Math.min(end.w*.35,length*.24);
     const d=`M0 0C${length*.35} ${vertical?arc:-bend} ${length*.65} ${vertical?arc:bend} ${reach} 0`;
     vine.innerHTML=`<svg>
@@ -434,17 +454,23 @@ const TableMotion = (() => {
     const trace=[{strokeDashoffset:1},{strokeDashoffset:0}];
     for (const path of svg.children) animate(path,trace,350,delay);
     const count=Math.min(7,Math.floor(reach/68));
-    const total=stem.getTotalLength();
+    // 先量完整条主藤，避免每加一根卷须都让 SVG 重新布局。
+    const total=count ? stem.getTotalLength() : 0;
+    const curls=[];
     for (let i=1;i<=count;i++) {
       const t=i/(count+1);
       const {x,y}=stem.getPointAtLength(total*t);
       const tip=stem.getPointAtLength(total*t+1);
       const angle=Math.atan2(tip.y-y,tip.x-x)*180/Math.PI;
       const scale=[.85,1,.65][i%3];
-      svg.insertAdjacentHTML('beforeend',`<path pathLength="1" stroke="#9df17b" stroke-width="2.8"
+      curls.push(`<path pathLength="1" stroke="#9df17b" stroke-width="2.8"
         transform="translate(${x} ${y}) rotate(${angle}) scale(${scale} ${i%2?scale:-scale})"
         d="M0 0C18 0 10 -22 27 -22C41 -22 39 -4 29 -7C22 -9 26 -17 31 -14"/>`);
-      animate(svg.lastElementChild,trace,165,delay+t*350);
+    }
+    if (count) {
+      const offset=svg.children.length;
+      svg.insertAdjacentHTML('beforeend',curls.join(''));
+      for (let i=0;i<count;i++) animate(svg.children[offset+i],trace,165,delay+(i+1)/(count+1)*350);
     }
     animate(vine,[{opacity:1,offset:.7},{opacity:0}],640,delay).onfinish=()=>vine.remove();
   }
@@ -675,7 +701,7 @@ const TableMotion = (() => {
   function cutIn(focus,{theme,title,caption,waning},portraitSrc) {
     const id=focus.id;
     const {middle,space}=tableSpace();
-    const width=Math.min(690,layer.clientWidth*.97,Math.max(244,space*2.65));
+    const width=Math.min(690,layout().width*.97,Math.max(244,space*2.65));
     const burst=place('form-burst '+theme,middle);
     burst.style.width=width+'px';
     burst.innerHTML=`
@@ -781,7 +807,7 @@ const TableMotion = (() => {
 
   // 以牌心为轴，按两侧较小的余量等比缩放。独立的 scale 不覆盖入场动画。
   function centeredWidth(x) {
-    return 2*Math.min(x,layer.clientWidth-x);
+    return 2*Math.min(x,layout().width-x);
   }
 
   function fitLabel(node,x,peak) {
@@ -842,7 +868,7 @@ const TableMotion = (() => {
   // 以整张角色牌的中心为落点。边缘座位只缩小画布，不移动图案。
   function seatProp(id,name,scale=1.3,aspect=1) {
     const at=point(seat(id));
-    const h=layer.clientHeight;
+    const h=layout().height;
     const height=Math.min(h*.65,2*Math.min(at.y,h-at.y));
     // 留出门扉回弹、花环旋转时的放大空间。
     const size=Math.min(centeredWidth(at.x)*.94,height*aspect*.94,Math.min(140,at.w)*scale);
@@ -1291,7 +1317,7 @@ const TableMotion = (() => {
     // 展开时以桌面中线为轴，预留外侧两张牌旋转 24° 后的半宽。
     const angle = Math.PI * 24 / 180;
     const half = (w * Math.cos(angle) + h * Math.sin(angle)) / 2;
-    const spread = Math.min(layer.clientWidth / 2 - half - 8, Math.max(76, w * 1.65));
+    const spread = Math.min(layout().width / 2 - half - 8, Math.max(76, w * 1.65));
     const cutX = Math.max(deck.w * 0.78, w * 0.62);
     const prints = [['♠','4'],['♥','4'],['♣','6'],['♦','6'],['♠','10'],['♥','10']];
 
@@ -1306,7 +1332,7 @@ const TableMotion = (() => {
 
       // 1) Fan out above the draw pile face-up
       const t = (i - 2.5) / 2.5;
-      const fx = layer.clientWidth / 2 - deck.x + t * spread;
+      const fx = layout().width / 2 - deck.x + t * spread;
       const fy = -lift + Math.abs(t) * Math.abs(t) * 16;
       const frot = t * 24;
 
@@ -1374,7 +1400,7 @@ const TableMotion = (() => {
     const {middle,space}=tableSpace();
     const target=point(seat(id));
     const el=place('life-locks',middle);
-    const width=Math.min(layer.clientWidth*.94,Math.max(260,space*2),520);
+    const width=Math.min(layout().width*.94,Math.max(260,space*2),520);
     el.style.width=width+'px';
     const trails=[
       'M6 112C78 109 38 6 122 24S338 158 411 91C436 68 414 45 399 60C386 75 406 82 409 71',
@@ -1438,7 +1464,7 @@ const TableMotion = (() => {
   function charityFan(id,{ownerName,followUp,reward}) {
     const {middle,space}=tableSpace();
     const to=point(seat(id));
-    const width=Math.min(layer.clientWidth*.74,Math.max(184,space*1.2),358);
+    const width=Math.min(layout().width*.74,Math.max(184,space*1.2),358);
     const pin={x:middle.x,y:middle.y+width*.19};
     if (!followUp) {
       const el=place('charity-fan',middle);
@@ -1494,10 +1520,10 @@ const TableMotion = (() => {
   // 花沿藤蔓扑向阵亡座位，咬合后缩回。光球沿同一条曲线逆向流动。
   function devourFlower(from,to) {
     const el=place('devour-flower',from);
-    const width=Math.min(188,Math.max(84,from.w*1.55),layer.clientWidth*.34);
+    const width=Math.min(188,Math.max(84,from.w*1.55),layout().width*.34);
     el.style.width=width+'px';
     const dx=to.x-from.x,dy=to.y-from.y;
-    const inset=Math.max(width/2+4-from.x,Math.min(layer.clientWidth-width/2-4-from.x,0));
+    const inset=Math.max(width/2+4-from.x,Math.min(layout().width-width/2-4-from.x,0));
     const petal=`<path d="M0 -35Q-41 -55 -29 -86L-18 -80L-13 -97L-3 -89L7 -99L13 -83L27 -88Q37 -57 0 -35Z" fill="url(#lily-blood)" stroke="#ff91a9" stroke-width="1.6"/>
       <path d="M0 -42Q-4 -66 -22 -78Q-8 -74 0 -59L6 -91L6 -64L21 -79Q11 -57 0 -42Z" fill="#ffd3ad" opacity=".57"/>`;
     const wreath=(n,shape)=>Array.from({length:n},(_,i)=>`<g transform="rotate(${360*i/n})">${shape}</g>`).join('');
@@ -1983,13 +2009,14 @@ const TableMotion = (() => {
   // 两个半阵共用投影与旋转。远半阵和光柱在座位后，近半阵在牌脚前。
   function oathReturn(id) {
     const card=seat(id), at=point(card);
+    const origin=point(card.offsetParent,0,0);
+    const base=getComputedStyle(card).transform;
     const front=seatProp(id,'oath-return',1.53);
     const floor=Math.round(at.h*.405);
     front.innerHTML=`<div class="oath-plane"><svg viewBox="0 0 200 200"><use href="#oath-seal"/></svg></div>`;
     const rear=front.cloneNode(true);
     rear.className='seat-prop oath-rear';
     rear.setAttribute('aria-hidden','true');
-    const origin=point(card.offsetParent,0,0);
     rear.style.left=at.x-origin.x+'px';
     rear.style.top=at.y-origin.y+'px';
     rear.insertAdjacentHTML('beforeend',`<svg class="oath-rays" viewBox="0 0 200 200">
@@ -1999,7 +2026,6 @@ const TableMotion = (() => {
     card.before(rear);
 
     // 保留上排座位原有的水平平移，旋转不会改变布局或重新加载动图。
-    const base=getComputedStyle(card).transform;
     const pose=(angle,y,scale)=>
       `${base==='none'?'':base} perspective(620px) translateY(${y}px) rotateY(${angle}deg) scale(${scale})`;
     const spin=animate(card,[
@@ -2022,15 +2048,15 @@ const TableMotion = (() => {
         {opacity:1,transform:disc(floor,69,0,1.03),offset:.82},
         {opacity:0,transform:disc(floor,72,0,.48)}
       ],610,165);
-      animate(half.querySelector('.oath-plane svg'),[
+      const wheel=animate(half.querySelector('.oath-plane svg'),[
         {transform:'rotate(-31deg)'},{transform:'rotate(0deg)',offset:.27,easing:'ease-in'},
         {transform:'rotate(128deg)'}
       ],610,165);
-      return plane;
+      return [plane,wheel];
     };
-    project(rear);
-    const portal=project(front);
-    animate(rear.querySelector('.oath-rays'),[
+    const rearSpin=project(rear);
+    const [portal]=project(front);
+    const rays=animate(rear.querySelector('.oath-rays'),[
       {transform:'rotate(-23deg) scale(.35)',opacity:0},
       {transform:'rotate(-8deg) scale(.92)',opacity:1,offset:.35},
       {transform:'rotate(17deg) scale(1.32)',opacity:0}
@@ -2038,10 +2064,10 @@ const TableMotion = (() => {
     const beam=rear.querySelector('.oath-beam');
     beam.style.bottom=`calc(50% - ${floor}px)`;
     beam.style.height=at.h*1.12+'px';
-    animate(beam,[{transform:'scale(.15,0)',opacity:0},{transform:'scale(.55,1.1)',opacity:1,offset:.37},
+    const lift=animate(beam,[{transform:'scale(.15,0)',opacity:0},{transform:'scale(.55,1.1)',opacity:1,offset:.37},
       {transform:'scale(1,.9)',opacity:.86,offset:.62},{transform:'scale(1.2,.08)',opacity:0}],350,389);
     // 后半阵随座位渲染，和翻牌一样纳入调速与中断清理。
-    const outside=[spin,...rear.getAnimations({subtree:true})];
+    const outside=[spin,...rearSpin,rays,lift];
     for (const a of outside) turning.add(a);
     portal.onfinish=portal.oncancel=()=>{
       front.remove();
@@ -2484,6 +2510,10 @@ const TableMotion = (() => {
       if (cue.skill==='狂死') return frenzyCut(focus.id,cue);
       if (cue.skill==='遇害') return ambush(focus.id,cue.source);
     }
+    // 多目标出牌及连击先读完所有落点，再创建飞牌、连线和光圈。
+    if (!reduced.matches && (cue.kind==='use' || cue.skill==='乱打') && cue.targets?.length>1) {
+      for (const id of cue.targets) boxOf(seat(id));
+    }
     if (!reduced.matches && cue.skill==='乱打' && (cue.kind==='attack' || cue.kind==='use')) {
       for (const id of cue.targets) rubberBarrage(cue.source,id);
     } else if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
@@ -2573,5 +2603,5 @@ const TableMotion = (() => {
     if (cue.kind === 'use' && card) use(cue,card,face);
     if (cue.kind === 'move') transfer(cue,card,face);
   }
-  return { play, aim, clear, setSpeed, moonRow, turnMoonCards, venomMark };
+  return { play:perCue(play), aim:perCue(aim), clear, setSpeed, moonRow, turnMoonCards, venomMark };
 })();
