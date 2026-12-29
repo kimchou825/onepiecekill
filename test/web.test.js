@@ -477,12 +477,12 @@ test('噩梦降临首位开放萨坦圣，图鉴和选人保留原包序',()=>{
   assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,9);
 });
 
-test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发男爵花环',()=>{
+function motionScene(left=0) {
   const nodes=[];
-  const box={left:0,top:0,width:100,height:132};
-  const layer={clientWidth:1000,clientHeight:640,getBoundingClientRect:()=>box,append:el=>nodes.push(el)};
+  const layer={clientWidth:320,clientHeight:640,getBoundingClientRect:()=>({left:20,top:35}),append:el=>nodes.push(el)};
+  const seat={getBoundingClientRect:()=>({left:left+20,top:105,width:64,height:90})};
   const document={
-    getElementById:()=>layer,querySelector:()=>layer,
+    getElementById:()=>layer,querySelector:()=>seat,
     createElement:()=>({style:{},offsetWidth:80,animate:()=>({})})
   };
   const source=fs.readFileSync(path.join(__dirname,'../src/js/motion.js'),'utf8');
@@ -491,6 +491,28 @@ test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发�
     document,matchMedia:()=>reduced,HeroProfiles:require('../src/js/hero-profiles')
   });
   const play=(name,cue)=>motion.play({focus:{name,id:0},cue});
+  return {nodes,play};
+}
+
+test('边缘座位以整张角色牌的中心为落点，长标题缩放时仍与图案同轴',()=>{
+  for (const left of [4,252]) {
+    const {nodes,play}=motionScene(left);
+    play('巴伦大男爵&莉莉康乃馨',{kind:'status',label:'交易',amount:3});
+    const ring=nodes.find(el=>el.className.includes('baron-trade'));
+    const title=nodes.find(el=>el.textContent==='交易 +3');
+    assert.equal(title.style.left,ring.style.left);
+    assert.ok(title.style.scale*title.offsetWidth*1.04<=72);
+    assert.ok(parseFloat(ring.style.width)<=72);
+    play('乙姬',{kind:'loss',amount:1});
+    for (const el of [ring,nodes.at(-1)]) {
+      assert.equal(el.style.left,(left+32)+'px');
+      assert.equal(el.style.top,'115px');
+    }
+  }
+});
+
+test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发男爵花环',()=>{
+  const {nodes,play}=motionScene();
   play('巴伦大男爵&莉莉康乃馨',{kind:'status',label:'交易',amount:3});
   assert.ok(nodes.some(el=>el.className.includes('baron-trade')));
   assert.ok(nodes.some(el=>el.textContent==='交易 +3'));

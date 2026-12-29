@@ -68,10 +68,10 @@ const TableMotion = (() => {
   }
 
   function aim(source,targets,name,preview = true,moon = false) {
-    const start = point(seat(source),.6,.38);
+    const start = point(seat(source));
     const moving = !preview && !reduced.matches;
     for (const id of targets) {
-      const end = point(seat(id),.6,.38);
+      const end = point(seat(id));
       const path = trajectory(start,end,source === 0 || id === 0);
       const trace = document.createElement('div');
       trace.className = preview ? 'trace preview' : 'trace';
@@ -191,7 +191,7 @@ const TableMotion = (() => {
   function draw(id,count) {
     const pile = document.querySelector('#draw .back');
     const from = point(pile);
-    const to = point(seat(id),.6,.48);
+    const to = point(seat(id));
     const landings = id===0 ? handArrivals(count) : [];
     for (let i=0; i<count; i++) {
       const card = landings[i];
@@ -433,7 +433,7 @@ const TableMotion = (() => {
   }
 
   function sprout(id,delay,onFinish) {
-    const at=point(seat(id),.5,.44);
+    const at=point(seat(id));
     const bud=place('leaf-burst',at);
     bud.style.width=at.w*.84+'px';
     bud.innerHTML=`<svg viewBox="0 0 100 100">
@@ -747,9 +747,9 @@ const TableMotion = (() => {
       cue.skill==='大话' && cue.label==='护甲 +1' ? goldGuard : null;
     if (!effect) return false;
     if (!reduced.matches) effect(id,cue.correct);
-    const at=point(seat(id),.5,.42);
-    const width=Math.min(160,at.w*1.14,2*Math.min(at.x,layer.clientWidth-at.x)-4);
-    if (!reduced.matches) at.y+=Math.min(at.h*.42,width*.52);
+    const at=point(seat(id));
+    const width=Math.min(160,at.w*1.14,centeredWidth(at.x)-4);
+    if (!reduced.matches) at.y+=Math.min(at.h*.36,width*.46);
     const badge=place('outcome status legend',at);
     badge.style.width=width+'px';
     badge.style.fontSize=width*(verdict ? .167 : .216)+'px';
@@ -762,10 +762,15 @@ const TableMotion = (() => {
     return true;
   }
 
-  // 浮字本身可向内收，角色牌和特效仍保持对齐。留出放大时的余量。
+  // 以牌心为轴，按两侧较小的余量等比缩放。独立的 scale 不覆盖入场动画。
+  function centeredWidth(x) {
+    return 2*Math.min(x,layer.clientWidth-x);
+  }
+
   function fitLabel(node,x,peak) {
-    const margin = node.offsetWidth * peak / 2 + 4;
-    node.style.left = Math.max(margin, Math.min(layer.clientWidth - margin, x)) + 'px';
+    const room = centeredWidth(x)-6;
+    const width = node.offsetWidth*peak;
+    if (width>room) node.style.scale = String(room/width);
   }
 
   function result(focus,cue) {
@@ -774,7 +779,8 @@ const TableMotion = (() => {
     if (cut) serpentCut(focus,cue.amount);
     const vines=!reduced.matches && cue.growth && growthImpact(focus.id,cue.growth);
     const shield=vines && cue.growth!=='hit';
-    const at = shield ? point(vines) : point(seat(focus.id),cut || cue.growth ? .5 : .6,cut ? .78 : .37);
+    const at = shield ? point(vines) : point(seat(focus.id));
+    if (cut) at.y += at.h*.28;
     const badge = place('outcome '+cue.kind,at);
     if (cue.growth==='guard') badge.classList.add('guard');
     badge.textContent = cue.lostSkills ? cue.lostSkills.join('、')+'失效' : cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
@@ -788,7 +794,7 @@ const TableMotion = (() => {
       return;
     }
     if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
-    if (cue.kind==='status' && badge.textContent.length>=4 && cue.label!=='疲 +1') {
+    if (cue.kind==='status' && badge.textContent.length>=3 && cue.label!=='疲 +1') {
       badge.style.width='max-content';
       fitLabel(badge,at.x,1.16);
     }
@@ -811,22 +817,19 @@ const TableMotion = (() => {
       {opacity:0,transform:'scale(.6)'},
       {opacity:1,transform:'scale(1.16)',offset:.17},
       {opacity:1,transform:'scale(1)',offset:.3},
-      {opacity:1,transform:'translateY(-.12em)',offset:.7},
+      {opacity:1,transform:'none',offset:.7},
       {opacity:0,transform:'translateY(-.55em)'}
     ],700).onfinish = () => badge.remove();
   }
 
-  // 图文与角色牌共用中线，边缘座位缩小留白，不横移图案。宽幅的八岐仍向桌内展开。
+  // 以整张角色牌的中心为落点。边缘座位只缩小画布，不移动图案。
   function seatProp(id,name,scale=1.3,aspect=1) {
-    const at=point(seat(id),.5,.42);
-    const w=layer.clientWidth,h=layer.clientHeight;
-    const wide=aspect>1;
-    const room=wide ? w*.9 : 2*Math.min(at.x,w-at.x);
-    const size=Math.min(room,h*.65*aspect,Math.min(140,wide ? Math.max(76,at.w) : at.w)*scale);
-    const inset=(v,span,extent)=>Math.max(extent*.54,Math.min(v,span-extent*.54));
-    const el=place('seat-prop '+name,{
-      x:wide ? inset(at.x+at.w*.64*(.5-at.x/w),w,size) : at.x,y:inset(at.y,h,size/aspect)
-    });
+    const at=point(seat(id));
+    const h=layer.clientHeight;
+    const height=Math.min(h*.65,2*Math.min(at.y,h-at.y));
+    // 留出门扉回弹、花环旋转时的放大空间。
+    const size=Math.min(centeredWidth(at.x)*.94,height*aspect*.94,Math.min(140,at.w)*scale);
+    const el=place('seat-prop '+name,at);
     el.style.width=size+'px';
     return el;
   }
@@ -913,7 +916,7 @@ const TableMotion = (() => {
       [[108,54,.85],[92,92,1.2],[122,117,.75],[65,141,.6]],189);
     pulse(id,correct?'#ffda64':'#ff6f49',277);
     animate(el,[{opacity:0,transform:'scale(1.28)'},{opacity:1,transform:'scale(.92)',offset:.19},
-      {transform:'none',offset:.31},{opacity:1,offset:.81},{opacity:0,transform:'translateY(-6%)'}],760).onfinish=()=>el.remove();
+      {transform:'none',offset:.31},{opacity:1,transform:'none',offset:.81},{opacity:0,transform:'translateY(-6%)'}],760).onfinish=()=>el.remove();
   }
 
   function goldGuard(id) {
@@ -949,7 +952,7 @@ const TableMotion = (() => {
     glints(el,[[46,36,1.2],[88,70,.82],[100,24,1],[131,104,.66],[153,38,1.2]],199);
     pulse(id,'#ffe585',243);
     animate(el,[{opacity:0,transform:'translateY(16%) scale(.63)'},{opacity:1,transform:'scale(1.04)',offset:.25},
-      {transform:'none',offset:.36},{opacity:1,offset:.79},{opacity:0,transform:'translateY(-7%)'}],760).onfinish=()=>el.remove();
+      {transform:'none',offset:.36},{opacity:1,transform:'none',offset:.79},{opacity:0,transform:'translateY(-7%)'}],760).onfinish=()=>el.remove();
   }
 
   // 主动开门和弃牌防御是同一扇门。门轴固定在左边，合闸时门环受惯性回摆。
@@ -1133,7 +1136,7 @@ const TableMotion = (() => {
         {transform:'translate(51px,46px) rotate(92deg) scale(.58)',opacity:0}],257,when);
     });
     animate(el,[{opacity:0,transform:'translateY(15%) scale(.55)'},{opacity:1,transform:'scale(1.03)',offset:.18},
-      {transform:'none',offset:.26},{opacity:1,offset:.8},{opacity:0,transform:'translateY(7%) scale(.94)'}],776).onfinish=()=>el.remove();
+      {transform:'none',offset:.26},{opacity:1,transform:'none',offset:.8},{opacity:0,transform:'translateY(7%) scale(.94)'}],776).onfinish=()=>el.remove();
   }
 
   // 局部坐标的正向为出拳方向。手腕和肘弯分别运动，回收时弯曲从手腕传回肩头。
@@ -1190,7 +1193,7 @@ const TableMotion = (() => {
   }
 
   function rubberBarrage(source,target) {
-    const a=point(seat(source),.5,.42), b=point(seat(target),.5,.4);
+    const a=point(seat(source)), b=point(seat(target));
     const x=b.x-a.x,y=b.y-a.y,length=Math.hypot(x,y);
     if (!length) return;
     const el=place('rubber-barrage',a);
@@ -1520,8 +1523,8 @@ const TableMotion = (() => {
 
   function devourDrain(fromId, toId) {
     if (fromId == null || !seat(fromId) || !seat(toId)) return;
-    const from = point(seat(fromId), .5, .45);
-    const to = point(seat(toId), .5, .45);
+    const from = point(seat(fromId));
+    const to = point(seat(toId));
     const dx = to.x - from.x, dy = to.y - from.y;
     const len = Math.max(1, Math.hypot(dx, dy));
     const nx = -dy / len, ny = dx / len;
@@ -1564,7 +1567,7 @@ const TableMotion = (() => {
   }
 
   function seatTag(id, kind, text, delay = 60, rise = true, duration = 940) {
-    const at = point(seat(id), .5, .42);
+    const at = point(seat(id));
     const width = Math.min(164, at.w * 1.16);
     const tag = place('baron-tag ' + kind, { x: at.x, y: at.y + Math.min(at.h * .36, width * .44) });
     tag.style.fontSize = Math.max(11, Math.min(15, width * .135)) + 'px';
@@ -1670,7 +1673,7 @@ const TableMotion = (() => {
     if (!pile || !node) return;
     const from = point(pile);
     const landing=id===0 ? handArrivals(1)[0] : null;
-    const to = landing ? point(landing) : point(node, .6, .48);
+    const to = landing ? point(landing) : point(node);
     const dx = to.x - from.x, dy = to.y - from.y;
     const length = Math.max(1,Math.hypot(dx,dy));
     for (let i=0;i<5;i++) {
@@ -2124,7 +2127,7 @@ const TableMotion = (() => {
   // 传递与反击共用牌桌曲线，方向由结算事件决定。自己救自己时只播落点。
   function skillFlight(from,to,color,shape) {
     if (from===to) return;
-    const a=point(seat(from),.5,.42),b=point(seat(to),.5,.42);
+    const a=point(seat(from)),b=point(seat(to));
     const path=trajectory(a,b,from===0 || to===0);
     const trail=place('skill-flight',{x:0,y:0});
     trail.style.color=color;
@@ -2173,15 +2176,15 @@ const TableMotion = (() => {
     const petal='<use href="#fx-sakura"/>';
     skillFlight(cue.healer,id,'#ff9b7e',`<g transform="rotate(90) scale(.7)">${petal}</g>`);
     const el=seatArt(id,'blossom',`
-      ${Array.from({length:5},(_,i)=>`<g class="petal"><g transform="translate(100 91) rotate(${72*i}) scale(1.55)">${petal}</g></g>`).join('')}
-      <path class="cross" d="M100 66V116M75 91H125" stroke="#962c3d" stroke-width="19"/>
-      <path class="cross" d="M100 66V116M75 91H125" stroke="#fff9bd" stroke-width="12"/>`,cue.skill+' +1',1.07,'wano');
+      ${Array.from({length:5},(_,i)=>`<g class="petal"><g transform="translate(100 100) rotate(${72*i}) scale(1.55)">${petal}</g></g>`).join('')}
+      <path class="cross" d="M100 75V125M75 100H125" stroke="#962c3d" stroke-width="19"/>
+      <path class="cross" d="M100 75V125M75 100H125" stroke="#fff9bd" stroke-width="12"/>`,cue.skill+' +1',1.07,'wano');
     for (const [i,part] of el.querySelectorAll('.petal').entries()) {
       animate(part,[{opacity:0,transform:'rotate(-75deg) scale(.05)'},{opacity:1,transform:'scale(1.12)',offset:.72},
         {transform:'none'}],270,175+i*30);
     }
     for (const line of el.querySelectorAll('.cross')) animate(line,[{opacity:0},{opacity:1}],100,265);
-    glints(el,[[100,61,1],[132,89,.75]],390);
+    glints(el,[[100,70,1],[132,98,.75]],390);
   }
 
   function bearHit(id,cue) {
@@ -2206,7 +2209,7 @@ const TableMotion = (() => {
       <g class="halo"><circle cx="100" cy="100" r="67" fill="#480c31c9" stroke="url(#fx-gold)" stroke-width="7"/>
         <path d="M62 85Q100 108 138 85Q101 151 62 85" fill="#ffbe46"/></g>
       <g class="blade"><use href="#fx-katana"/></g><g class="blade"><use href="#fx-katana"/></g>
-      <g class="hit"><use href="#flurry-hit" transform="translate(100 94) scale(.85)"/></g>`,
+      <g class="hit"><use href="#flurry-hit" transform="translate(100 100) scale(.85)"/></g>`,
       '愚君 · 转移',1.28,'wano');
     animate(el.querySelector('.halo'),[{opacity:0,transform:'scale(.35)'},{opacity:1,transform:'none',offset:.38},
       {opacity:0,transform:'scale(.45)'}],480,145);
@@ -2277,7 +2280,7 @@ const TableMotion = (() => {
         <path d="M39 162Q157 97 174 49" stroke="currentColor" stroke-width="4"/>
       </g>
       <g class="blade"><use href="#fx-katana"/></g>
-      <g class="hit"><use href="#flurry-hit" transform="translate(100 92) scale(.78)"/></g>`,
+      <g class="hit"><use href="#flurry-hit" transform="translate(100 100) scale(.78)"/></g>`,
       block?'狂死 · 闪':'狂死 · 杀',1.28,'fox');
     animate(el.querySelector('.blade'),block ? [
       {opacity:0,transform:'translateY(64px) rotate(63deg)'},{opacity:1,transform:'rotate(-8deg)',offset:.39},
@@ -2332,8 +2335,8 @@ const TableMotion = (() => {
       '<path d="M-62 0H16" stroke="#39213e" stroke-width="9"/><path d="M-51 0H17" stroke="#ffcd81" stroke-width="3"/><path d="M54 0L3-18 14 0 3 18Z" fill="#27152f" stroke="#ffbd83" stroke-width="3"/>');
     const el=seatArt(id,'ambush',`
       <g class="sight" stroke="#ff6a88" stroke-width="5">
-        <circle cx="100" cy="94" r="54" fill="#3d0e32aa"/>
-        <path d="M100 18V55M100 133V170M24 94H61M139 94H176" stroke="#ffe0b1"/>
+        <circle cx="100" cy="100" r="54" fill="#3d0e32aa"/>
+        <path d="M100 24V61M100 139V176M24 100H61M139 100H176" stroke="#ffe0b1"/>
       </g>
       <g class="arrow" stroke="#ffbf88" stroke-width="3">
         <path d="M86 112L156 42" stroke="#261137" stroke-width="12"/><path d="M86 112L157 41" stroke-width="4"/>
