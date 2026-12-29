@@ -226,7 +226,7 @@ test('修改版生命归还后的装备指定自己，仅封本人的锁定技�
     const before=p.skills.slice();
     use(g,p,life);
     const gear=card(name);
-    use(g,p,gear);
+    use(g,p,gear,[],r=>assert.notEqual(r.title,'共处'));
     assert.ok(!p.lifeReturn && p.lockedSeal);
     assert.deepEqual(p.skills,['共处']);
     assert.deepEqual(q.skills,['茂盛']);
@@ -247,7 +247,7 @@ test('普通版生命归还后的装备照常消耗效果，不封锁技能',()=
   assert.deepEqual(p.skills,['茂盛']);
 });
 
-test('修改版生命归还用于自救时不能共处，只封锁自己的锁定技',()=>{
+test('修改版生命归还用于自救时，封锁共处增加的目标和自己',()=>{
   const [g,p,q]=table();
   p.skills=[...p.skills,'共处'];
   q.skills=['茂盛'];
@@ -256,26 +256,25 @@ test('修改版生命归还用于自救时不能共处，只封锁自己的锁�
   p.hand=[card('药')];
   p.hp=0;
   q.hp=2;
-  run(g.dying(p,null),r=>{
-    assert.notEqual(r.title,'共处');
-    return reply(r);
-  });
+  run(g.dying(p,null),r=>r.title==='共处' ? q : reply(r));
   assert.equal(p.hp,1);
-  assert.equal(q.hp,2);
-  assert.ok(p.lockedSeal && !q.lockedSeal);
+  assert.equal(q.hp,3);
+  assert.ok(p.lockedSeal && q.lockedSeal);
+  assert.deepEqual(q.skills,[]);
+  g.restoreTurnSkills();
   assert.deepEqual(q.skills,['茂盛']);
 });
 
-test('修改版生命归还强化共处的装备，封锁自己和额外目标的锁定技',()=>{
+test('修改版生命归还强化共处的闪电，封锁自己和额外目标的锁定技',()=>{
   const [g,p,q]=table();
   p.skills=[...p.skills,'共处'];
   q.skills=['茂盛'];
   q.tags=['人类'];
   use(g,p,life);
-  const gear=card('八卦阵');
-  use(g,p,gear,[],r=>r.title==='共处' ? q : null);
-  assert.equal(p.gear[0],gear);
-  assert.equal(q.gear[0].name,gear.name);
+  const lightning=card('落雷');
+  use(g,p,lightning,[],r=>r.title==='共处' ? q : null);
+  assert.equal(p.delays[0],lightning);
+  assert.equal(q.delays[0].name,lightning.name);
   assert.ok(p.lockedSeal && q.lockedSeal);
   assert.deepEqual(q.skills,[]);
   g.restoreTurnSkills();

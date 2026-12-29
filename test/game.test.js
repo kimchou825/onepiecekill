@@ -3756,39 +3756,45 @@ function otohimeGame() {
   return g;
 }
 
-test('共处只适用于指定自己的非基本牌，桃、酒、重铸、只指定他人的牌都不能追加目标',()=>{
+test('共处只适用于指定自己的非装备牌，装备、重铸、只指定他人或全场已指定时都不能追加目标',()=>{
   const g=otohimeGame(), [p,q]=g.players;
   assert.equal(p.name,'乙姬');
   assert.equal(p.max,3);
   assert.deepEqual(p.tags,['人鱼','龙宫王国','鱼人岛']);
   assert.deepEqual(p.skills,['感化','共处','遇害']);
-  assert.equal(require('../src/js/game').skills.共处,'当你使用非基本牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。');
-  p.hp--;
+  assert.equal(require('../src/js/game').skills.共处,'当你使用非装备牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。（拥有“人鱼”或“鱼人”标签的角色均视为与你同族）');
   const siege=card('围城');
-  for (const [c,targets] of [[card('药'),[]],[card('酒'),[]],[card('连营'),[]],
-    [siege,[q]],[card('分粮'),[]]]) {
+  q.hp--;
+  q.skills=['鼓舞'];
+  for (const [c,targets] of [[card('连营'),[]],[card('药'),[q]],[siege,[q]],[card('分粮'),[]]]) {
     p.hand=[c];
     exhaust(g.play(p,c,targets),req=>assert.notEqual(req.title,'共处'));
   }
   assert.deepEqual(q.delays,[siege]);
-  assert.equal(p.hp,p.max);
-  assert.deepEqual([g.attackPower(p),g.attackPower(p),g.attackPower(q)],[2,1,1]);
+  assert.equal(q.hp,q.max);
+  q.hand=[card('闪')];
+  for (const [name,def] of Object.entries(cards)) {
+    assert.equal(g.coexist(p,name,[p],true).next().done,def.kind==='装备',name);
+    assert.equal(g.coexist(p,name,[q],true).next().done,true,name);
+  }
 });
 
-test('共处允许 MMA、鱼人和无种族标签的角色，兼有人鱼则排除',()=>{
-  const g=otohimeGame(), [p,mma,fish,empty,mixed,mermaid]=g.players;
+test('共处排除人鱼、鱼人及兼具任一种族的角色，鱼人岛属地不算种族',()=>{
+  const g=otohimeGame(), [p,mma,fish,empty,mixed,mermaid,hybrid,islander]=g.players;
   mma.tags=['MMA'];
   fish.tags=['鱼人'];
   empty.tags=[];
   mixed.tags=['人类','人鱼'];
   mermaid.tags=['人鱼'];
-  const extra=exhaust(g.coexist(p,'整军',[p]),req=>{
-    if (req.title!=='共处') return null;
-    for (const t of [mma,fish,empty]) assert.ok(req.options.includes(t));
-    for (const t of [p,mixed,mermaid]) assert.ok(!req.options.includes(t));
-    return mma;
-  });
-  assert.equal(extra,mma);
+  hybrid.tags=['鱼人','人类'];
+  islander.tags=['鱼人岛','人类'];
+  for (const name of ['药','酒','整军','落雷']) {
+    const req=g.coexist(p,name,[p],true).next().value;
+    assert.equal(req.title,'共处');
+    assert.deepEqual(req.options,[mma,empty,islander]);
+  }
+  for (const t of [mma,empty,islander]) t.tags=['鱼人'];
+  assert.equal(g.coexist(p,'整军',[p],true).next().done,true);
 });
 
 test('共处排除已有目标、同族和不可指定者，铁索连环可多指定一人',()=>{
@@ -3810,20 +3816,19 @@ test('共处排除已有目标、同族和不可指定者，铁索连环可多�
   assert.deepEqual([p,q,r,s,t,u].map(x=>x.linked),[true,true,true,false,false,false]);
 });
 
-test('共处先结算无距离限制的遇害，原装备留给乙姬，异族的同名虚拟装备离场后消失',()=>{
+test('满血异族可成为桃的额外目标，遇害无距离限制且可闪避，先结算杀再回血',()=>{
   const g=otohimeGame(), p=g.active, q=g.players[4];
-  const weapon=deck.find(c=>c.name==='诸葛连弩'), old=card('贯石斧'), dodge=card('闪');
-  p.hand=[weapon,dodge];
-  q.gear=[old];
+  p.hp=2;
+  const peach=card('药'), dodge=card('闪');
+  p.hand=[peach,dodge];
   assert.ok(g.distance(q,p)>range(q));
   let strikes=0;
-  exhaust(g.play(p,weapon,[]),req=>{
+  exhaust(g.play(p,peach,[]),req=>{
     if (req.title==='共处') return q;
     if (req.cue?.kind==='attack') {
       strikes++;
       assert.equal(req.cue.source,q.id);
-      assert.deepEqual(p.gear,[]);
-      assert.deepEqual(q.gear,[old]);
+      assert.equal(p.hp,2);
     }
     if (req.type==='reply') return reply(req);
     assert.notEqual(req.title,'感化');
@@ -3832,18 +3837,7 @@ test('共处先结算无距离限制的遇害，原装备留给乙姬，异族�
   assert.equal(p.hp,3);
   assert.equal(q.hp,4);
   assert.equal(g.attacks,0);
-  assert.ok(g.discard.includes(dodge) && g.discard.includes(old));
-  assert.equal(p.gear[0],weapon);
-  const copy=q.gear[0];
-  assert.ok(virtualCopy(copy));
-  assert.deepEqual([copy.name,copy.suit,copy.rank,copy.id,copy.pack],[weapon.name,'','',undefined,'共处']);
-  assert.equal(limit(q),Infinity);
-  exhaust(g.take(p,q,'夺粮'),()=>copy);
-  assert.deepEqual(q.gear,[]);
-  assert.deepEqual(p.hand,[]);
-  assert.ok(!g.discard.includes(copy));
-  exhaust(g.drop(p,[weapon]));
-  assert.deepEqual(g.discard.filter(c=>c.name===weapon.name),[weapon]);
+  assert.ok(g.discard.includes(dodge));
 });
 
 test('共处的虚拟闪电独立判定，不给已持有闪电的角色再放置，也不产生第二张实体牌',()=>{
@@ -3871,18 +3865,16 @@ test('共处的虚拟闪电独立判定，不给已持有闪电的角色再放�
   assert.deepEqual(g.discard.filter(c=>c.name===lightning.name),[lightning]);
 });
 
-test('共处增加装备或闪电目标后，门门只抵消副本，不影响乙姬的原牌',()=>{
-  for (const [name,zone] of [['八卦阵','gear'],['落雷','delays']]) {
-    const g=otohimeGame(), [p,q]=g.players, c=card(name);
-    p.hand=[c,card('闪')];
-    q.skills=['门门'];
-    g.round=1;
-    exhaust(g.play(p,c,[]),req=>req.title==='共处' ? q : reply(req));
-    assert.equal(q.doorRound,g.round);
-    assert.deepEqual(q[zone],[]);
-    assert.equal(p[zone][0],c);
-    assert.ok(!g.discard.some(x=>x.name===name));
-  }
+test('共处增加闪电目标后，门门只抵消副本，不影响乙姬的原牌',()=>{
+  const g=otohimeGame(), [p,q]=g.players, c=card('落雷');
+  p.hand=[c,card('闪')];
+  q.skills=['门门'];
+  g.round=1;
+  exhaust(g.play(p,c,[]),req=>req.title==='共处' ? q : reply(req));
+  assert.equal(q.doorRound,g.round);
+  assert.deepEqual(q.delays,[]);
+  assert.equal(p.delays[0],c);
+  assert.ok(!g.discard.some(x=>x.name===c.name));
 });
 
 test('遇害未闪避时感化由伤害来源选择，先摸两张，再分别结算无中生有',()=>{
@@ -3991,21 +3983,26 @@ test('感化第四项由伤害来源选两张手牌，不能用装备抵扣',()=
   assert.equal(p.hp,1);
 });
 
-test('濒死自救的桃和酒都是基本牌，不触发共处',()=>{
+test('共处在濒死自救时共享桃或酒的回复效果',()=>{
   for (const name of ['药','酒']) {
     const g=otohimeGame(), [p,q]=g.players;
     p.hp=1;
     q.hp=2;
     p.hand=[card(name),card('闪')];
-    exhaust(g.damage(p,null),req=>{
-      assert.notEqual(req.title,'共处');
-      if (req.type==='reply') return reply(req);
-    });
-    assert.deepEqual([p.alive,p.hp,q.hp,g.hasWine(q)],[true,1,2,false]);
+    exhaust(g.damage(p,null),req=>req.title==='共处' ? q : req.type==='reply' ? reply(req) : null);
+    assert.deepEqual([p.alive,p.hp,q.hp,g.hasWine(q)],[true,1,3,false]);
   }
 });
 
-test('使用装备或闪电时可放弃共处，不触发遇害且只结算原牌',()=>{
+test('共处共享出牌阶段的酒，两人的加伤分别生效',()=>{
+  const g=otohimeGame(), [p,q]=g.players;
+  const wine=card('酒');
+  p.hand=[wine,card('闪')];
+  exhaust(g.play(p,wine,[]),req=>req.title==='共处' ? q : req.type==='reply' ? reply(req) : null);
+  assert.deepEqual([g.attackPower(p),g.attackPower(p),g.attackPower(q),g.attackPower(q)],[2,1,2,1]);
+});
+
+test('装备不触发共处，使用闪电时可放弃共处，均不触发遇害且只结算原牌',()=>{
   for (const [name,zone] of [['八卦阵','gear'],['落雷','delays']]) {
     const g=otohimeGame(), p=g.active, c=card(name);
     p.hand=[c];
@@ -4017,7 +4014,7 @@ test('使用装备或闪电时可放弃共处，不触发遇害且只结算原�
       }
       assert.notEqual(req.cue?.kind,'attack');
     });
-    assert.equal(asks,1);
+    assert.equal(asks,zone==='gear' ? 0 : 1);
     assert.equal(p[zone][0],c);
     assert.deepEqual(g.players.flatMap(t=>t[zone]),[c]);
   }
@@ -4407,7 +4404,7 @@ function burningGame(general,role='主') {
   return g;
 }
 
-test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种族',()=>{
+test('泰格和康家按设定进入燃烧生命，泰格的鱼人标签使其不能成为共处额外目标',()=>{
   const g=burningGame('费舍尔·泰格','忠'),[p,q]=g.players;
   assert.deepEqual([p.alias,p.pack,p.gender,p.baseHp,p.ability,p.faction,p.rarity],
     ['英雄泰格','燃烧生命','男',4,'打','贼','稀有']);
@@ -4415,7 +4412,10 @@ test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种�
   assert.deepEqual(p.skills,['解放','不屈','除烙']);
   q.skills=['共处'];
   q.tags=['人鱼'];
-  assert.equal(exhaust(g.coexist(q,'整军',[q]),()=>p),p);
+  assert.equal(exhaust(g.coexist(q,'整军',[q]),req=>{
+    assert.ok(!req.options.includes(p));
+    return p;
+  }),null);
   const y=burningGame('霜月康家').players[0];
   assert.deepEqual([y.alias,y.pack,y.gender,y.baseHp,y.ability,y.faction,y.rarity],
     ['白舞大名','燃烧生命','男',4,'知','民','稀有']);

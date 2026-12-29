@@ -750,8 +750,12 @@ test('同日按角色总体评价排序，筛选保留整条记录',()=>{
   assert.equal(tags.after,'和之国 / **光月家** / 人类');
   assert.equal(fire.before.replaceAll('**',''),cooking.after.replaceAll('**',''));
   assert.equal(opening.before.replaceAll('**',''),oden.items[1].comparison.after.replaceAll('**',''));
-  assert.equal(fire.after.replaceAll('**',''),require('../src/js/game').skills.烹刑);
-  assert.equal(opening.after.replaceAll('**',''),require('../src/js/game').skills.开国);
+  const current=select('光月御田').find(c=>c.date==='2026-12-29');
+  for (const last of [fire,opening]) {
+    const skill=current.items.find(i=>i.comparison?.name===last.name).comparison;
+    assert.equal(skill.before.replaceAll('**',''),last.after.replaceAll('**',''));
+    assert.equal(skill.after.replaceAll('**',''),require('../src/js/game').skills[last.name.slice(1,-1)]);
+  }
   assert.match(oden.items[1].text,/每张都要结算一次火焰伤害/);
   const chopper=select('托尼·托尼·乔巴','加强').find(c=>c.date==='2026-12-17');
   assert.deepEqual(chopper.items.map(i=>i.comparison.name),['【变形】','【怪物】','【船医】']);
@@ -785,7 +789,7 @@ test('各角色的调整按自身技能顺序展示，希鲁鲁克对照当天�
   const revision=select('希鲁鲁克','加强').find(c=>c.date==='2026-12-23').items[0].comparison;
   assert.equal(diagnosis.after.replaceAll('**',''),revision.before.replaceAll('**',''));
   assert.equal(revision.after.replaceAll('**',''),skills.庸医);
-  assert.ok(select('乙姬','削弱')[0].items.some(i=>i.comparison?.after.includes('每回合限一次')));
+  assert.ok(select('乙姬','削弱').find(c=>c.date==='2026-12-16').items.some(i=>i.comparison?.after.includes('每回合限一次')));
 });
 
 test('12 月 19 日体力上限对照使用可绘制的勾玉数，技能调整与图鉴一致',()=>{

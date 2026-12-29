@@ -140,8 +140,8 @@ const ZhuLu = (() => {
     镜世: '锁定技，游戏开始时，你令所有角色获得“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。',
     反射: '每轮限一次，当场上的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以弃置一张牌，令该牌或该技能对拥有“镜”标记的角色无效。当场上的角色使用指定单目标的手牌或发动指定单目标的技能时，若指定的对象拥有“镜”标记，你可以弃置一张牌，将目标修改为另一名拥有“镜”标记的角色。',
     镜镜: '出牌阶段限一次，你可以弃置一张牌，令一名没有“镜”标记的角色获得“镜”标记。',
-    烹刑: '若你的角色牌上有“烹”标记时，当你使用了与“烹”花色或点数相同的牌时，你受到一点火焰伤害，并将这张“烹”放入弃牌区。之后你可以选择场上除你以外的任意一名角色回复一点体力，然后你摸一张牌，若该角色含“赤鞘九侠”特征，则改为你摸两张牌。',
-    开国: '锁定技，除你以外，若你的“烹”标记未达到上限，每轮每名角色在回合外首次获得手牌时，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。之后你将牌堆最上方的一张牌置于角色牌上作为“烹”标记。（X为“烹”标记的数量，上限为你的剩余体力值）',
+    烹刑: '当你使用的牌与角色牌上的“烹”花色或点数相同时，你受到一点火焰伤害，并将该“烹”置入弃牌堆。然后你可以选择一名其他角色，令其回复一点体力或摸一张牌。若其含“赤鞘九侠”特征，则你也获得相同效果。',
+    开国: '锁定技，除你以外，若你的“烹”标记未达到上限，每轮每名角色在回合外首次获得手牌时，你将牌堆最上方的一张牌置于角色牌上作为“烹”标记。若如此做，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。（X为“烹”标记的数量，上限为你的剩余体力值-1）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
     笑颜: '锁定技，你的出牌阶段开始时，你回复所有体力，并将手牌摸至体力上限。在你的回合内，你免疫所有伤害。出牌阶段结束时，将体力流失至与回合开始前相同。',
@@ -188,7 +188,7 @@ const ZhuLu = (() => {
     故友: '摸牌阶段，你可以多摸一张牌。',
     金乡: '领袖技，当你将手牌交给其他词条中含“空岛”，“咚塔塔一族”的角色时，你摸一张牌。',
     感化: '每回合限一次，当你受到伤害时，你可以令伤害来源选择一项：',
-    共处: '当你使用非基本牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。',
+    共处: '当你使用非装备牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。（拥有“人鱼”或“鱼人”标签的角色均视为与你同族）',
     遇害: '锁定技，当你发动【共处】时，被指定的目标视为对你使用一张无距离限制的普通【杀】。',
     橘园: '当你使用【杀】对别人造成伤害后，你可以选择除你以外的至多X名角色（若你的体力值为1，则可以选择自己），令其回复一点体力。（X为此【杀】造成的伤害值）',
     赎女: '限定技，出牌阶段，你可以将手牌摸至十张并展示，然后你可以选择将手牌平均分给其他两个角色，被选择的两名角色回复一点体力。\n当前阶段结束时，你扣除X点体力（X为你的体力值），并摸X张牌。'
@@ -675,7 +675,6 @@ const ZhuLu = (() => {
       this.concealed = new Map();
       this.buds = new Set();
       this.pendingCooking = new Set();
-      this.pendingOpenings = 0;
       this.unanswerableDelays = new WeakSet();
       this.resetTurn();
       // 求药 reserves the first card before the opening hands are dealt.
@@ -1127,7 +1126,7 @@ const ZhuLu = (() => {
         if (name==='魅惑' && !hasGender(x)) return false;
         if (cards[name] && !this.canTarget(actor,x,name,true)) return false;
         if (needsHand && (!x.hand.length || (x===owner && x.hand.length===1 && !x.gear.length))) return false;
-        if (['借势','服药','缚身','求援','仁义','夺刀','心脏','狂死','筹款','恶梦'].includes(name) && !legal?.includes(x)) return false;
+        if (['借势','服药','缚身','求援','仁义','夺刀','心脏','狂死','烹刑','筹款','恶梦'].includes(name) && !legal?.includes(x)) return false;
         if (['围城','断粮','落雷'].includes(name) && x.delays.some(c=>c.name===name)) return false;
         return x!==actor || !['书室','夺刀','隐居','瞭望','互市','夺粮','索贡','魅惑','鹿角','供金','蒙士'].includes(name);
       });
@@ -3517,16 +3516,17 @@ const ZhuLu = (() => {
     }
 
     *coexist(p,name,targets,fromHand=false) {
-      if (!p.skills.includes('共处') || !targets.includes(p) || cards[name].kind==='基本') return null;
-      const options = this.living.filter(t=>!targets.includes(t) && !t.tags.some(tag=>tag.includes('人鱼')) &&
+      if (!p.skills.includes('共处') || !targets.includes(p) || cards[name].kind==='装备') return null;
+      // 共处按种族排除混血角色。“鱼人岛”是地域标签。
+      const options = this.living.filter(t=>!targets.includes(t) &&
+        !t.tags.includes('人鱼') && !t.tags.includes('鱼人') &&
         this.canTarget(p,t,name,fromHand) && (name!=='火计' || t.hand.length>0) &&
         (cards[name].kind!=='延时' || !t.delays.some(c=>c.name===name)));
       if (!options.length) return null;
-      const helpful = t=>cards[name].slot ? equipGain(this,p,t,{name})>=0 :
-        cards[name].kind==='延时' || name==='火计' ? false : name==='连营' ? t.linked : true;
+      const helpful = t=>cards[name].kind!=='延时' && name!=='火计' && (name!=='连营' || t.linked);
       const best = options.filter(t=>helpful(t)===(threat(this,p,t)<0) &&
         (!['药','休整','解毒'].includes(name) || t.hp<t.max)).sort((a,b)=>a.hp-b.hp)[0];
-      const reason = `为${cardRef(name)}增加一名不同种族的目标。触发【遇害】，该角色会先对你使用普通【杀】。`;
+      const reason = `为${cardRef(name)}增加一名不含“人鱼”或“鱼人”标签的目标。${p.skills.includes('遇害')?'触发【遇害】，该角色会先对你使用普通【杀】。':''}`;
       const extra = yield* this.choose(p,'共处',reason,options,p.hp>1 ? best || null : null,true,null,{coexistCard:name});
       if (!extra) return null;
       yield this.event(`${p.name} 发动共处，增加目标${extra.name}`,extra,null,{kind:'status',label:'共处'});
@@ -4125,19 +4125,19 @@ const ZhuLu = (() => {
         const help=Number(scabbard(t))+Number(recovery)*2+Number(t.hp===1)*2+Number(inspire)*2;
         return help-threat(this,p,t);
       };
-      // A full-health target still grants the draw without healing an opponent.
-      const best=others.filter(t=>t.hp<t.max && threat(this,p,t)<0)
-        .sort((a,b)=>score(b)-score(a))[0]
-        ?? others.find(t=>t.hp===t.max && scabbard(t))
-        ?? others.find(t=>t.hp===t.max);
-      const t=yield* this.chooseSkillTarget(p,'烹刑','可选一名其他角色回复 1 点体力，然后你摸 1 张牌。若其含“赤鞘九侠”特征，改为你摸 2 张牌。',others,best ?? null,true);
-      if (!t) return;
-      const count=scabbard(t) ? 2 : 1;
-      if (t.hp<t.max) {
-        this.signal(p,t,true);
-        yield* this.heal(t,p,t.name+' 因【烹刑】回复 1 点体力');
+      const best=others.filter(t=>threat(this,p,t)<0)
+        .sort((a,b)=>score(b)-score(a))[0];
+      const t=yield* this.chooseSkillTarget(p,'烹刑','选一名其他角色回复 1 点体力或摸 1 张牌，满体力时只能摸牌。选赤鞘九侠时，你也获得相同效果。',others,best ?? null,true);
+      if (!t || !t.alive || t===p || this.winner) return;
+      const bonus=scabbard(t);
+      const options=t.hp<t.max ? ['回复体力','摸牌'] : ['摸牌'];
+      const pick=yield* this.choose(p,'烹刑','令'+t.name+'回复 1 点体力或摸 1 张牌。'+(bonus?'你也获得相同效果。':''),options,options[0]);
+      this.signal(p,t,true);
+      for (const q of bonus ? [t,p] : [t]) {
+        if (!q.alive || this.winner) continue;
+        if (pick==='回复体力') yield* this.heal(q,p,q.name+' 因【烹刑】回复 1 点体力');
+        else yield* this.drawCards(q,1,'烹刑');
       }
-      if (p.alive && !this.winner) yield* this.drawCards(p,count,'烹刑');
     }
 
     *offerDream(p) {
@@ -4336,20 +4336,19 @@ const ZhuLu = (() => {
       t.openingRound=this.round;
       for (const p of owners) {
         if (t.resting || !t.alive || this.winner) break;
-        if (!p.alive || p.cooking.length>=p.hp) continue;
-        this.pendingOpenings++;
-        try {
-          yield* this.giveOpening(p,t,p.cooking.length+1);
-        } finally {
-          this.pendingOpenings--;
-        }
+        if (!p.alive || p.cooking.length>=p.hp-1) continue;
+        yield* this.giveOpening(p,t);
       }
     }
 
-    *giveOpening(p,t,n) {
+    *giveOpening(p,t) {
       const who=t.name;
       yield this.event(p.name+' 对'+who+'发动【开国】',p,null,{kind:'status',label:'开国'});
-      yield* this.drawCards(p,n);
+      const mark=this.top();
+      if (!mark) return;
+      p.cooking.push(mark);
+      yield this.event(p.name+' 将牌堆顶的「'+cardLabel(mark)+'」置为“烹”（共 '+p.cooking.length+' 张）',p,mark,moveCue(null,p));
+      yield* this.drawCards(p,p.cooking.length+1);
       if (!p.alive || !t.alive || this.winner || !p.hand.length) return;
       const cost=c=>openingCost(this,p,t,c);
       const best=p.hand.slice().sort((a,b)=>cost(a)-cost(b))[0];
@@ -4365,11 +4364,6 @@ const ZhuLu = (() => {
         yield this.event(p.name+' 因【开国】交给'+who+'一张手牌',t,null,moveCue(p,t));
         yield* this.afterHandGain(t,[card]);
       }
-      if (!p.alive || this.winner || p.cooking.length>=p.hp) return;
-      const mark=this.top();
-      if (!mark) return;
-      p.cooking.push(mark);
-      yield this.event(p.name+' 将牌堆顶的「'+cardLabel(mark)+'」置为“烹”（共 '+p.cooking.length+' 张）',p,mark,moveCue(null,p));
     }
 
     // null leaves the hit on its original target. Otherwise return the result of the redirected hit.
@@ -5656,12 +5650,11 @@ const ZhuLu = (() => {
 
     // Resolve one use with two recipients. Only the first receives the original.
     // The second card has no id, material, suit, rank, gift flag, buds or cargo.
-    *coexistPersistent(p,card,name,extra,reflectable,life,virtual,unanswerable) {
-      const targets=[p,extra],gear=!!cards[name].slot;
+    *coexistDelay(p,card,name,extra,reflectable,life,virtual,unanswerable) {
+      const targets=[p,extra];
       let pending=!virtual;
       try {
-        const helpful=t=>gear && equipGain(this,p,t,card)>0;
-        const exempt=reflectable ? yield* this.reflected(p,name,targets,helpful) : [];
+        const exempt=reflectable ? yield* this.reflected(p,name,targets,()=>false) : [];
         if (life==='改' && !this.winner) yield* this.sealLockedSkills(targets);
         yield* this.designateCard(p,targets);
         for (const t of targets) {
@@ -5670,25 +5663,16 @@ const ZhuLu = (() => {
           if (t===extra && (!this.canTarget(p,t,name,reflectable) || (yield* this.avoidCard(t,p,name)))) continue;
           if (!t.alive || this.winner) continue;
           const copy = t===p ? card : {name,coexistCopy:true,rank:'',suit:'',pack:'共处'};
-          if (gear) {
-            if (t===p) pending=false;
-            if (t===extra && !this.quietPlay) {
-              const gain=equipGain(this,p,t,copy);
-              if (gain) this.signal(p,t,gain>0);
-            }
-            yield* this.equip(t,copy,p);
-          } else {
-            if (t.delays.some(d=>d.name===name)) continue;
-            if (t!==p && ['围城','断粮'].includes(name) && (yield* this.protectCrew(t,name))) continue;
-            if (!t.alive || this.winner) continue;
-            if (t===p) pending=false;
-            if (t!==p) this.signal(p,t,false);
-            if (this.quietPlay) this.conceal(copy);
-            if (unanswerable) this.unanswerableDelays.add(copy);
-            else this.unanswerableDelays.delete(copy);
-            t.delays.push(copy);
-          }
-          if (t===extra && !this.winner && t.alive && (gear ? t.gear : t.delays).includes(copy))
+          if (t.delays.some(d=>d.name===name)) continue;
+          if (t!==p && ['围城','断粮'].includes(name) && (yield* this.protectCrew(t,name))) continue;
+          if (!t.alive || this.winner) continue;
+          if (t===p) pending=false;
+          else this.signal(p,t,false);
+          if (this.quietPlay) this.conceal(copy);
+          if (unanswerable) this.unanswerableDelays.add(copy);
+          else this.unanswerableDelays.delete(copy);
+          t.delays.push(copy);
+          if (t===extra)
             yield this.event(t.name+' 因【共处】获得虚拟'+(this.quietPlay?'暗牌':cardRef(name)),t,copy,moveCue(p,t));
         }
       } finally {
@@ -5810,7 +5794,7 @@ const ZhuLu = (() => {
       }
       const buddha=!virtual && (yield* this.applyBuddha(p,card));
       const unanswerable=!!life || buddha;
-      if ((def.slot || (def.kind==='延时' && (!q || q===p))) && p.skills.includes('共处')) {
+      if (def.kind==='延时' && (!q || q===p) && p.skills.includes('共处')) {
         let extra;
         try {
           extra=yield* this.coexist(p,name,[p],fromHand);
@@ -5818,7 +5802,7 @@ const ZhuLu = (() => {
           if (this.winner && !virtual) yield* this.moveToDiscard([this.physical(card)],p);
         }
         if (this.winner) return;
-        if (extra) return yield* this.coexistPersistent(p,card,name,extra,reflectable,life,virtual,unanswerable);
+        if (extra) return yield* this.coexistDelay(p,card,name,extra,reflectable,life,virtual,unanswerable);
       }
       if (def.slot) {
         if (life==='改') yield* this.sealLockedSkills([p]);
@@ -6905,7 +6889,7 @@ const ZhuLu = (() => {
       const gain=equipGain(g,p,t,c);
       return value(g,p,c)-(friend ? gain : -gain)*2;
     }
-    const exposed=p.hp<=(p.cooking.length+g.pendingOpenings)*cookingDamage(p);
+    const exposed=p.hp<=p.cooking.length*cookingDamage(p);
     if (exposed && g.canSelfRescue(p,c)) return 20;
     if (friend && t.hp<=2 && p.hp>1) {
       if (c.name==='药' && !g.peachesChanged) return -9;
@@ -7399,19 +7383,6 @@ const ZhuLu = (() => {
       !(g.visibleEffect(t,'古锭刀',p) && !p.hand.length);
   }
   function coexistPartner(g,p,options,name,fallback) {
-    // Equipment is shared only when the replacement actually helps.
-    if (cards[name].slot) {
-      if (p.hp<=1 && p.skills.includes('遇害')) return null;
-      const choices=options.filter(t=>threat(g,p,t)<0 &&
-        !(p.skills.includes('遇害') && (t.skills.includes('奋起') || g.roomTarget(t,p)))).map(t=>{
-        const gain=equipGain(g,p,t,{name});
-        const safe=canShareReform(g,p,t,1+g.wineBonus(t)) || !p.skills.includes('遇害') ||
-          g.slashBlocker(t,p,t.skills.includes('火拳') ? '炎攻' : '攻',null,true);
-        const score=gain+(safe ? 4 : 0)+Number(t.hp<=2)-0.2*threat(g,p,t);
-        return {t,score,gain,safe};
-      }).filter(x=>x.gain>0 && (x.safe || (p.hp>=3 && x.gain>=5)));
-      return choices.sort((a,b)=>b.score-a.score)[0]?.t ?? null;
-    }
     if (cards[name].kind==='延时') {
       if (p.skills.includes('遇害') && (p.hp<=2 || !p.hand.some(c=>c.name==='闪'))) return null;
       return options.filter(t=>threat(g,p,t)>0 && (name!=='落雷' ||
