@@ -122,7 +122,7 @@ test('猫笑无视八卦阵、白银狮子和藤甲，不影响手牌闪、护�
   }
 });
 
-test('猫笑配合月神无视防具，月神不计次，三疲后保留猫笑',()=>{
+test('月神先于猫笑，额外出牌阶段沿用猫笑无视防具，月神不计次，三疲后保留猫笑',()=>{
   const [g,p,,far]=setup();
   run(g.offerSulong(p));
   assert.equal(g.pile.length,20);
@@ -130,13 +130,26 @@ test('猫笑配合月神无视防具，月神不计次，三疲后保留猫笑',
   assert.deepEqual([p.hp,p.max,p.skills],[5,5,['猫笑','月神','月力']]);
   far.gear=[card('仁王盾')];
   p.hand=[card(),card()];
-  laugh(g,p);
   p.hp=2;
-  p.fatigue=2;
-  g.attacks=1;
+  p.fatigue=1;
+  g.pile.push(card('攻'));
+  run(g.playPhase(p),r=>{
+    if (r.title==='月神') {
+      assert.equal(p.catLaugh,false);
+      return [far];
+    }
+    if (r.type==='play' && !p.catLaugh) {
+      assert.deepEqual([p.fatigue,far.hp],[2,4]);
+      return {skill:'猫笑',target:p};
+    }
+    if (r.type==='multi') return r.options.slice(0,2);
+    if (r.type==='pick') return '不摸牌';
+  });
+  assert.equal(p.catLaugh,true);
+  g.extraPlay=true;
   g.pile.push(...['雷攻','刺攻','炎攻','攻','闪'].map(n=>card(n)));
-  run(g.activate(p,'月神',p),r=>r.type==='multi'?[far]:null);
-  assert.deepEqual([far.hp,g.attacks,p.hp,p.max,p.faceDown,p.skills],[2,1,1,4,true,['猫笑']]);
+  run(g.playPhase(p),r=>r.type==='multi'?[far]:null);
+  assert.deepEqual([far.hp,g.attacks,p.hp,p.max,p.faceDown,p.skills],[2,0,1,4,true,['猫笑']]);
   assert.equal(p.catLaugh,true);
 });
 
@@ -212,18 +225,18 @@ test('没有杀时猫笑人机先用有价值的牌，代价不足时不拆最�
   assert.equal(bot(g,g.activate(p,'猫笑',p).next().value),null);
 });
 
-test('有月神时人机可带杀发动猫笑，先破防再翻牌，保留杀和救命牌',()=>{
+test('月神先翻牌，有月神时人机可带杀发动猫笑，保留杀和救命牌',()=>{
   const [g,p,q]=setup('反');
   q.support=5;
   q.gear=[card('仁王盾')];
   p.skills=['猫笑','月神','月力'];
   p.hand=['攻','雷攻','药','拆营','夺粮'].map(n=>card(n));
-  const action=bot(g,{p,type:'play'});
-  assert.equal(action.skill,'猫笑');
-  run(g.activate(p,action.skill,action.target),r=>bot(g,r));
+  run(g.playPhase(p));
+  assert.equal(p.fatigue,1);
+  run(g.activate(p,'猫笑',p),r=>bot(g,r));
   assert.deepEqual(p.hand.map(c=>c.name),['攻','雷攻','药','闪']);
   assert.equal(p.catLaugh,true);
-  assert.equal(bot(g,{type:'play',p}).skill,'月神');
+  assert.notEqual(bot(g,{type:'play',p})?.skill,'月神');
 });
 
 test('月神本阶段已发动仍算拥有，猫笑人机能在次数用完后继续出杀',()=>{
@@ -231,8 +244,8 @@ test('月神本阶段已发动仍算拥有，猫笑人机能在次数用完后�
   q.support=5;
   p.skills=['猫笑','月神','月力'];
   p.hand=['攻','拆营','夺粮'].map(n=>card(n));
+  run(g.playPhase(p));
   g.attacks=1;
-  g.phaseUsed.add('月神');
   const action=bot(g,{p,type:'play'});
   assert.equal(action.skill,'猫笑');
   run(g.activate(p,action.skill,action.target),r=>bot(g,r));

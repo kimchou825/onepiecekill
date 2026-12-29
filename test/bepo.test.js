@@ -143,7 +143,7 @@ test('护主后共用月神和月力，三疲各减一点体力和体力上限�
   p.fatigue=2;
   g.pile.push(...['攻','刺攻','雷攻','炎攻','闪'].map(n=>card('2',n)));
   const t=g.players[3];
-  run(g.activate(p,'月神',p),r=>r.type==='multi'?[t]:null);
+  run(g.playPhase(p),r=>r.type==='multi'?[t]:null);
   assert.deepEqual([t.hp,p.hp,p.max,p.faceDown,p.fatigue],[2,2,3,true,3]);
   assert.deepEqual(p.skills,['求药','护主']);
   assert.deepEqual(g.skillTargets(p,'求药'),[p]);

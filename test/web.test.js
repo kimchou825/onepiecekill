@@ -598,7 +598,7 @@ test('出牌阶段限一次的技能和酒统一按阶段计次，保留回合�
   const {skills,cards}=require('../src/js/game');
   assert.match(cards.酒.text,/^出牌阶段限一次，/);
   const {select}=require('../src/js/hero-history');
-  for (const name of ['卧薪','狂死','夺果','爆笑','瞭望','求药','猫笑','月神','心脏','坚城']) {
+  for (const name of ['卧薪','狂死','夺果','爆笑','瞭望','求药','猫笑','心脏','坚城']) {
     assert.match(skills[name],/出牌阶段限一次，/,name);
   }
   assert.match(skills.夺果,/^出牌阶段限一次，当其他角色于回合外获得牌时，你可以/);
@@ -637,7 +637,7 @@ test('技能和提示区分【杀】的牌种及伤害属性，实体牌名保�
   }
   assert.match(skills.橡胶,/每回合第一次对你使用【杀】时，你获得此【杀】/);
   assert.match(skills.乱打,/【杀】未造成伤害时.*再使用一张【杀】.*手牌中没有【杀】/);
-  assert.match(skills.月神,/普通【杀】和雷【杀】/);
+  assert.match(skills.月神,/^锁定技，出牌阶段开始时，你翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】/);
   assert.match(skills.铁拳,/普通【杀】伤害\+1/);
   assert.match(skills.震震,/普通【杀】对其他角色造成的伤害值大于1/);
   assert.equal(skills.黑枪,'锁定技，你普通【杀】造成的伤害视为属性伤害。');

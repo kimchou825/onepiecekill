@@ -61,7 +61,7 @@ const ZhuLu = (() => {
     犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】，此雷【杀】无视目标的防具。',
     猫笑:'出牌阶段限一次，你可以弃置两张牌。若如此做，你可以摸一张牌，然后本回合你使用的【杀】无视防具且没有次数限制。',
     月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
-    月神:'出牌阶段限一次，你可以翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
+    月神:'锁定技，出牌阶段开始时，你翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一个“疲”标记，当“疲”标记数量为3时，你失去一点体力和一点体力上限并翻面，然后失去所有包含“月”字的技能。',
     附身:'觉醒技，出牌阶段，若你的体力值为1，你减少一点体力上限，获得技能“狂死”和标签“黑炭家”。',
     卧薪:'出牌阶段限一次，你可以失去一点体力并摸两张牌，然后本回合你没有手牌上限。',
@@ -1419,7 +1419,7 @@ const ZhuLu = (() => {
       if (skill==='求药' && p.medicine.length && (this.pile.length || this.discard.length)) return [p];
       if (skill==='假死') return [p];
       if (skill==='猫笑' && p.hand.length+p.gear.length>=2) return [p];
-      if (skill==='月神' || skill==='卧薪' || skill==='爆笑') return [p];
+      if (skill==='卧薪' || skill==='爆笑') return [p];
       if (skill==='狂死' && p.hand.length && this.canAttackAgain(p)) {
         return this.living.filter(t=>t!==p && this.inAttackRange(p,t) && this.canTarget(p,t,'攻'));
       }
@@ -1473,7 +1473,6 @@ const ZhuLu = (() => {
         return;
       }
       if (skill==='猫笑') return yield* this.catLaugh(p);
-      if (skill==='月神') return yield* this.moonVolley(p);
       if (skill==='狂死') return yield* this.frenzy(p,target);
       if (skill==='森森') return yield* this.forest(p);
       if (skill === '爆笑') return yield* this.laugh(p);
@@ -2684,7 +2683,7 @@ const ZhuLu = (() => {
 
     // A single decision can refer to a card, a seat or a named alternative.
     // The browser only receives legal choices. A null option means decline.
-    *choose(p, title, reason, options, suggested = options[0], optional = false, promptCard = null) {
+    *choose(p, title, reason, options, suggested = options[0], optional = false, promptCard = null, botContext) {
       if (!options.length) return null;
       // Let players inspect even a sole harvest or point-duel card.
       if (!optional && !promptCard && options.length === 1 && !['分粮','蔓生','夺刀','书室','义愤'].includes(title)) return options[0];
@@ -2695,13 +2694,13 @@ const ZhuLu = (() => {
         if (this.isHidden(o,p) && !p.hand.includes(o)) return '暗牌 ' + (options.indexOf(o)+1);
         return (p.gear.includes(o) ? '装备区 · ' : '') + cardLabel(o);
       });
-      const pick = yield { type:'pick', p, title:cardName(title), reason, options, labels, suggested, optional, promptCard };
+      const pick = yield { type:'pick', p, title:cardName(title), reason, options, labels, suggested, optional, promptCard, ...botContext };
       if (options.includes(pick)) return pick;
       return optional ? null : options[0];
     }
 
-    *confirm(p, title, reason, recommend = true) {
-      return !!(yield* this.choose(p,title,reason,['发动'],recommend ? '发动' : null,true));
+    *confirm(p, title, reason, recommend = true, botContext) {
+      return !!(yield* this.choose(p,title,reason,['发动'],recommend ? '发动' : null,true,null,botContext));
     }
 
     *chooseMany(p,title,reason,options,count,suggested,optional = false,min = count) {
@@ -3256,7 +3255,7 @@ const ZhuLu = (() => {
           if (!p.alive || this.winner) return false;
           const prompt=diagrams.length>1 ? '是否发动第 '+(i+1)+' 张八卦阵判定？' : '是否先尝试判定？';
           const recommend=!(use && p.skills.includes('八岐') && p.hp*2>13);
-          if (!(yield* this.confirm(p,'八卦阵',reason+'。'+prompt,recommend))) continue;
+          if (!(yield* this.confirm(p,'八卦阵',reason+'。'+prompt,recommend,context.coexistHit ? {coexistHit:true,other,slashPower:context.slashPower} : null))) continue;
           const label=this.isHidden(diagram) ? '暗置装备' : '八卦阵';
           if (yield* this.judge(p,label,red)) {
             if (use) this.takeLifeReturn(p);
@@ -3533,13 +3532,13 @@ const ZhuLu = (() => {
       const best = options.filter(t=>helpful(t)===(threat(this,p,t)<0) &&
         (!['药','休整','解毒'].includes(name) || t.hp<t.max)).sort((a,b)=>a.hp-b.hp)[0];
       const reason = `为${cardRef(name)}增加一名不同种族的目标。触发【遇害】，该角色会先对你使用普通【杀】。`;
-      const extra = yield* this.choose(p,'共处',reason,options,p.hp>1 ? best || null : null,true);
+      const extra = yield* this.choose(p,'共处',reason,options,p.hp>1 ? best || null : null,true,null,{coexistCard:name});
       if (!extra) return null;
       yield this.event(`${p.name} 发动共处，增加目标${extra.name}`,extra,null,{kind:'status',label:'共处'});
       if (p.skills.includes('遇害') && this.canTarget(extra,p)) {
         // Resolve the virtual attack before the original card takes effect.
         yield this.event(`遇害 · ${extra.name} 对${p.name}使用「杀」`,p,null,attackCue(extra,[p],'攻'));
-        yield* this.attackTargets(extra,[p],'攻',this.attackPower(extra),{name:'攻'});
+        yield* this.attackTargets(extra,[p],'攻',this.attackPower(extra),{name:'攻',coexistTarget:p});
       }
       return extra;
     }
@@ -5170,7 +5169,7 @@ const ZhuLu = (() => {
       for (let i=1; dodged && i<=dodges; i++) {
         const progress=dodges>1 ? '，秋水 · 请使用第 '+i+'/'+dodges+' 张【闪】' : '';
         dodged = yield* this.reply(q,'闪',`${p.name} 对你使用「${cardName(name)}」`+progress,p,
-          {ignore,useDodge:true,slashPower:n,...(this.quietFor(q) ? {element:null} : {element,slash:name})});
+          {ignore,useDodge:true,slashPower:n,coexistHit:card?.coexistTarget===q,...(this.quietFor(q) ? {element:null} : {element,slash:name})});
         if (!q.alive || this.winner) return;
       }
       if (dodged && name === '刺攻' && q.hand.length) {
@@ -5402,7 +5401,8 @@ const ZhuLu = (() => {
         if (!targets.includes(q) || (appeal ? protectedByRest(p,q) : !this.canTarget(p,q,name))) continue;
         let result;
         if (!exempt.includes(q)) {
-          this.signal(p,q,false);
+          // A mandatory attack ordered by the recipient reveals no hostility.
+          if (card?.coexistTarget!==q) this.signal(p,q,false);
           result=yield* this.strike(p,q,name,n+Number(boosted),card,targets.length===1,unanswerable,boosted ? 2 : 1,true,enhanced,!!appeal);
         }
         if (result===true) hit=true;
@@ -6158,6 +6158,8 @@ const ZhuLu = (() => {
       p.drank=false;
       yield* this.offerSilence(p);
       yield* this.awakenKyoshiro(p);
+      if (this.playContinues(p) && p.skills.includes('月神')) yield* this.moonVolley(p);
+      if (!this.playContinues(p)) return;
       if (p.skills.includes('笑颜')) {
         if (p.hp<p.max) yield* this.heal(p,p,p.name+' 发动【笑颜】，回复至体力上限',null,{kind:'recover'},p.max-p.hp);
         if (p.hand.length<p.max) yield* this.drawCards(p,p.max-p.hand.length,'笑颜');
@@ -6591,10 +6593,8 @@ const ZhuLu = (() => {
 
   function lookoutTarget(g,p,targets) {
     if (!targets.length) return;
-    const moon=g.skillTargets(p,'月神').length>0;
     const reachable=new Set(carrotAttacks(g,p,playable(p)).flatMap(a=>a.targets));
-    const useful=targets.filter(t=>reachable.has(t) ||
-      (moon && !immuneToHit(g,p,t,'普通','攻') && g.canTarget(p,t,'攻')));
+    const useful=targets.filter(t=>reachable.has(t));
     const score=t=>threat(g,p,t)+Number(t.hand.length<=p.hp)+Math.min(p.hp,t.hand.length)*.3;
     return (useful.length ? useful : targets).sort((a,b)=>score(b)-score(a))[0];
   }
@@ -7330,9 +7330,39 @@ const ZhuLu = (() => {
     ]);
   }
 
+  // Only rely on the acting player's information. If a hit could be fatal
+  // or boosted, a suspected ally could still choose to pay and push it through.
+  function canShareReform(g,p,t,power) {
+    return p.hp>1 && p.skills.includes('感化') && !p.reformUsed && t.alive && !t.resting &&
+      threat(g,p,t)<0 && power===1 && !t.skills.includes('铁拳') &&
+      !(t.skills.includes('坦克') && g.distance(t,p)>baseRange(t)) &&
+      !(t.skills.includes('暗水') && p.tags.includes('能力者')) &&
+      !(g.visibleEffect(t,'古锭刀',p) && !p.hand.length);
+  }
+  function coexistPartner(g,p,options,name,fallback) {
+    if (p.hp<=1 || !p.skills.includes('遇害') || !p.skills.includes('感化')) return fallback ?? null;
+    if (name==='火计') return null;
+    const score=t=>{
+      if (threat(g,p,t)>=0 || (name==='连营' && !t.linked)) return -Infinity;
+      const canReform=canShareReform(g,p,t,1+g.wineBonus(t)) &&
+        !g.slashBlocker(t,p,t.skills.includes('火拳') ? '炎攻' : '攻',null,true);
+      const healing=['药','休整','解毒'].includes(name);
+      const heal=healing && t.hp<t.max;
+      if (healing && !heal && !canReform) return -Infinity;
+      if (!canReform && p.reformUsed && p.hp<=2 && !heal) return -Infinity;
+      return Number(canReform)*5 + Number(heal)*4 + Number(t.hp===1)*3 +
+        Number(t.hp<t.max)*2 - Math.min(5,t.hand.length)*0.5 - threat(g,p,t)*0.25;
+    };
+    return options.map(t=>({t,n:score(t)})).filter(x=>Number.isFinite(x.n)).sort((a,b)=>b.n-a.n)[0]?.t ?? null;
+  }
+
   function bot(g, request) {
     const { p, type, other } = request;
     let {options}=request;
+    if (type==='pick' && request.title==='共处' && request.coexistCard)
+      return coexistPartner(g,p,options,request.coexistCard,request.suggested);
+    if (request.coexistHit && ((type==='reply' && request.need==='闪') || (type==='pick' && request.title==='八卦阵')) &&
+        canShareReform(g,p,other,request.slashPower)) return null;
     if (type==='pick' && request.title==='供金' && request.suggested?.hand &&
         spyEndgame(g,p) && wouldBlockOffense(g,p,request.suggested)) return null;
     if (type==='pick' && request.title==='大话' && options.includes(p)) return forecastTarget(g,p,options);
@@ -7549,12 +7579,6 @@ const ZhuLu = (() => {
       }
       if (skill==='猫笑') {
         if (!p.catLaugh && g.skillTargets(p,skill).length && catLaughPlan(g,p)) {
-          // Pair with 月神 before it reveals cards. Otherwise play useful cards first.
-          if (p.skills.includes('月神') && !g.phaseUsed.has('月神') && !ignoresSlashArmor(p) &&
-              g.living.some(t=>threat(g,p,t)>0 && g.canTarget(p,t,'攻') &&
-                g.visibleGears(t,'防具',p).some(c=>['八卦阵','仁王盾','藤甲'].includes(c.name)))) {
-            return {skill,target:p};
-          }
           deferredSkill={skill,target:p};
         }
         continue;
@@ -7569,14 +7593,6 @@ const ZhuLu = (() => {
             deferredSkill={skill,target:p};
           }
         }
-        continue;
-      }
-      if (skill==='月神') {
-        if (!g.skillTargets(p,skill).length) continue;
-        // At two fatigue Carrot risks skipping her next turn. Wait for a finishing opportunity.
-        const finish=p.skills.includes('电气') && p.fatigue===2 && !p.faceDown;
-        if (g.living.some(t=>threat(g,p,t)>0 && (!finish || t.hp+t.armor<=1) &&
-            !immuneToHit(g,p,t,'普通','攻') && g.canTarget(p,t,'攻'))) return {skill,target:p};
         continue;
       }
       if (skill==='卧薪') {

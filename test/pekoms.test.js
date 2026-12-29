@@ -37,7 +37,7 @@ test('贝克慕斯沿用预告资料，判黑后与加洛特共用月狮规则�
   assert.deepEqual([p.hp,p.max,p.skills],[5,5,['仁义','龟龟','月神','月力']]);
   p.fatigue=2;
   let slashes=0;
-  run(g.activate(p,'月神',p),r=>{
+  run(g.playPhase(p),r=>{
     if (r.type==='multi') {
       assert.equal(r.count,1);
       slashes++;
@@ -214,7 +214,7 @@ test('人机仁义保护残血船长，月神普通杀能打橡胶，雷杀可�
   p.skills=['月神','月力'];
   g.pile=['闪','闪','闪','雷攻','攻'].map(n=>card(n));
   const picks=[];
-  run(g.activate(p,'月神',p),req=>{
+  run(g.playPhase(p),req=>{
     if (req.type==='multi') picks.push(req.suggested[0]);
     return bot(g,req);
   });

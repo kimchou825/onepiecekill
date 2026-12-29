@@ -46,7 +46,7 @@ test('犬岚沿用预告资料，月狮是可选觉醒技，判红可重试，�
   run(g.offerSulong(p),r=>r.suggested);
   assert.deepEqual([p.hp,p.max,p.skills],[5,5,['犬斩','月神','月力']]);
   p.fatigue=2;
-  run(g.activate(p,'月神',p));
+  run(g.playPhase(p));
   assert.deepEqual([p.hp,p.max,p.faceDown,p.skills],[4,4,true,['犬斩']]);
 });
 
@@ -64,7 +64,7 @@ test('犬岚三疲先流失体力，船医可阻止流失但不阻止降上限�
     p.armor=1;
     p.fatigue=2;
     let offered=false;
-    run(g.activate(p,'月神',p),r=>{
+    run(g.playPhase(p),r=>{
       if (r.title==='船医' && prevent) return r.options.includes('发动') ? '发动' : r.options[0];
       if (r.title==='愚君') offered=true;
       return null;
@@ -81,7 +81,7 @@ test('三疲时若濒死，先求救，救回才继续降上限、翻面和移�
     p.hp=1;
     if (rescued) p.hand=[card('药')];
     p.fatigue=2;
-    run(g.activate(p,'月神',p),r=>bot(g,r));
+    run(g.playPhase(p),r=>bot(g,r));
     assert.equal(p.alive,rescued);
     if (rescued) assert.deepEqual([p.hp,p.max,p.faceDown,p.skills],[1,4,true,['犬斩']]);
     else assert.deepEqual([p.max,p.faceDown],[5,false]);
@@ -193,7 +193,7 @@ test('月神忽略距离和次数，犬斩只追击范围内的目标且消耗�
   p.hand=[card(),card()];
   g.pile.push(card('攻'),card('雷攻'));
   const targets=[far,q];
-  run(g.activate(p,'月神',p),r=>{
+  run(g.playPhase(p),r=>{
     if (r.title==='月神') return [targets.shift()];
     if (r.title==='犬斩') assert.equal(targets.length,0);
     return pay(r);

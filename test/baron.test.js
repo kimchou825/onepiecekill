@@ -345,7 +345,7 @@ test('月狮觉醒去重并触发一次执念，失去多个带月技能时逐�
   assert.deepEqual(p.acquiredSkills,['月神','月力']);
   assert.equal(p.hand.length,1);
   p.fatigue=2;
-  run(g.moonVolley(p));
+  run(g.playPhase(p));
   assert.deepEqual(p.skills,original);
   assert.equal(p.hand.length,3);
 });

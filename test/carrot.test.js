@@ -133,7 +133,7 @@ test('月神连续命中同一目标，有护甲时龟龟全部免疫，普通�
   q.skills=['龟龟'];
   q.armor=1;
   g.pile=['闪','闪','攻','雷攻','攻'].map(n=>card(n));
-  run(g.activate(p,'月神',p),r=>r.type==='multi' ? [q] : null);
+  run(g.playPhase(p),r=>r.type==='multi' ? [q] : null);
   assert.deepEqual([q.hp,q.armor],[4,1]);
 });
 
@@ -141,13 +141,17 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   const [g,p,q,r,s,t]=transformed();
   const top=['炎攻','攻','刺攻','雷攻','药'].map(n=>card(n));
   g.pile=top.slice().reverse();
-  g.attacks=1;
   g.negative=p;
   p.hand=[card('药')];
   p.gear=[card('方天画戟')];
   const used=[];
-  run(g.activate(p,'月神',p),req=>{
-    if (req.cue?.kind==='moon') assert.deepEqual(req.cue,{kind:'moon',count:5,cards:top});
+  let reveals=0;
+  run(g.playPhase(p),req=>{
+    if (req.cue?.kind==='moon') {
+      reveals++;
+      assert.deepEqual(req.cue,{kind:'moon',count:5,cards:top});
+      g.attacks=1; // 即使次数已满，翻出的杀也须依次使用。
+    }
     if (req.type==='multi') {
       assert.equal(req.optional,false);
       assert.equal(req.min,1);
@@ -160,18 +164,34 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
       used.push(req.card);
     }
   });
+  assert.equal(reveals,1);
   assert.deepEqual(used,[top[1],top[3]]);
   assert.deepEqual([q.hp,r.hp,s.hp,t.hp,p.fatigue,p.hand.length,g.attacks],[4,3,3,3,1,1,1]);
   assert.equal(g.discard.length,6);
   assert.ok(top.every(c=>g.discard.includes(c)));
   assert.deepEqual(g.skillTargets(p,'月神'),[]);
   g.extraPlay=true;
-  run(g.playPhase(p));
-  assert.equal(p.fatigue,1);
-  assert.deepEqual(g.skillTargets(p,'月神'),[p]);
+  g.pile=Array.from({length:6},()=>card());
+  run(g.playPhase(p),r=>{if (r.cue?.kind==='moon') reveals++;});
+  assert.deepEqual([reveals,p.fatigue,g.pile.length],[2,2,1]);
+  assert.deepEqual(g.skillTargets(p,'月神'),[]);
   p.hand=[card('攻')];
   const attack=g.play(p,p.hand[0],[q]).next().value.cue;
   assert.deepEqual(attack,{kind:'attack',source:p.id,targets:[q.id],name:'攻'});
+});
+
+test('月神有合法目标时必须选择，不能指定自己或休整中的角色',()=>{
+  for (const invalid of ['放弃','自己','休整']) {
+    const [g,p,q,t]=transformed();
+    q.resting=true;
+    g.pile.push(card('攻'));
+    assert.throws(()=>run(g.playPhase(p),r=>{
+      if (r.type!=='multi') return;
+      assert.equal(r.title,'月神');
+      assert.ok(r.options.includes(t) && !r.options.includes(p) && !r.options.includes(q));
+      return invalid==='放弃' ? null : [invalid==='自己' ? p : q];
+    }),/月神选择无效/);
+  }
 });
 
 test('月神无目标或无杀也加疲，第三次先结算杀，再减体力和体力上限、翻面并失去含月字的技能',()=>{
@@ -179,16 +199,16 @@ test('月神无目标或无杀也加疲，第三次先结算杀，再减体力�
   p.skills=[...p.skills,'明月'];
   g.pile.push(card('攻'));
   for (const t of g.players.slice(1)) t.resting=true;
-  run(g.activate(p,'月神',p));
+  run(g.playPhase(p));
   assert.deepEqual([p.fatigue,p.hp,p.max],[1,5,5]);
   g.resetTurn();
-  run(g.activate(p,'月神',p));
+  run(g.playPhase(p));
   assert.deepEqual([p.fatigue,p.hp,p.max],[2,5,5]);
   g.resetTurn();
   q.resting=false;
   g.pile.push(card('攻'));
   const steps=[];
-  run(g.activate(p,'月神',p),r=>{
+  run(g.playPhase(p),r=>{
     if (r.type==='multi') return [q];
     if (r.cue?.kind==='attack') assert.deepEqual([p.fatigue,p.faceDown,p.hp,p.max],[2,false,5,5]);
     if (r.focus===p && r.cue?.kind==='loss') steps.push(['流失',p.hp,p.max]);
@@ -218,7 +238,7 @@ test('寂静外月神只公开翻牌张数，出杀动画仅显示暗牌流向',
   g.silence={owner:q,group:[p,q]};
   g.pile=[card(),card('雷攻')];
   const cues=[];
-  run(g.activate(p,'月神',p),req=>{
+  run(g.playPhase(p),req=>{
     if (req.type==='multi') return [q];
     if (req.type==='event') {
       assert.ok(!req.card);
@@ -237,9 +257,9 @@ test('月神人机只剩友方时优先指定免疫雷伤者，寂静不公开�
   const thunder=card('雷攻');
   g.pile.push(thunder);
   const revealed=g.pile.slice(-5);
-  run(g.activate(p,'月神',p),req=>{
+  run(g.playPhase(p),req=>{
     if (req.type==='multi') assert.deepEqual(req.suggested,[q]);
-    return bot(g,req);
+    return req.type==='play' ? null : bot(g,req);
   });
   assert.deepEqual([q.hp,r.hp,p.fatigue],[4,4,1]);
   assert.deepEqual(q.hand,[thunder]);
@@ -313,20 +333,39 @@ test('瞭望人机优先查看能打到的敌人，只依据看过且仍在手�
   assert.equal(attack(),other);
 });
 
-test('加洛特人机两疲时等斩杀机会，自己仅一血且无救援牌也可发动月神',()=>{
+test('月神没有主动入口，两疲也必须先结算月神，再允许瞭望，继续出牌不会重复翻牌',()=>{
   const [g,p,q]=transformed();
   p.fatigue=2;
-  const next=()=>bot(g,{type:'play',p})?.skill;
-  assert.notEqual(next(),'月神');
-  assert.deepEqual(g.skillTargets(p,'月神'),[p]);
-  q.hp=1;
-  q.armor=1;
-  assert.notEqual(next(),'月神');
-  q.armor=0;
-  assert.equal(next(),'月神');
-  p.hp=1;
-  assert.equal(next(),'月神');
-  q.hp=4;
-  p.skills=['月神','月力'];
-  assert.equal(next(),'月神');
+  q.hand=[card()];
+  assert.deepEqual(g.skillTargets(p,'月神'),[]);
+  assert.throws(()=>run(g.activate(p,'月神',p)),/技能或目标无效/);
+  const order=[];
+  run(g.playPhase(p),r=>{
+    if (r.cue?.kind==='moon') order.push('月神');
+    if (r.type==='play') {
+      assert.equal(p.fatigue,3);
+      assert.ok(!p.skills.includes('月神'));
+      order.push('出牌');
+      if (g.skillTargets(p,'瞭望').includes(q)) return {skill:'瞭望',target:q};
+    }
+  });
+  assert.deepEqual(order,['月神','出牌','出牌']);
+});
+
+test('跳过出牌阶段或锁定技失效时月神不翻牌、不加疲，恢复后下一阶段照常发动',()=>{
+  const [g,p]=transformed();
+  p.delays.push(card('围城'));
+  run(g.turn(p),r=>assert.notEqual(r.cue?.kind,'moon'));
+  assert.ok(g.skipPlay);
+  assert.equal(p.fatigue,0);
+  g.resetTurn();
+  g.phase='出牌';
+  run(g.sealLockedSkills([p]));
+  assert.ok(!p.skills.includes('月神'));
+  const before=g.pile.length;
+  run(g.playPhase(p));
+  assert.deepEqual([g.pile.length,p.fatigue],[before,0]);
+  g.restoreTurnSkills();
+  run(g.playPhase(p));
+  assert.deepEqual([g.pile.length,p.fatigue],[before-5,1]);
 });

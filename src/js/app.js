@@ -921,7 +921,7 @@
   }
   // 只为可主动发动的技能提供入口，濒死等时机的限定技由引擎询问。
   const playSkills=new Set([...phaseSkills,'慈爱','魅惑','坚城','夺刀','爆笑','卧薪','狂死','假死',
-    '瞭望','求药','猫笑','月神','书室','文书','时间','重现','恶梦','森森','寻医','藏孤','自陨','赎女']);
+    '瞭望','求药','猫笑','书室','文书','时间','重现','恶梦','森森','寻医','藏孤','自陨','赎女']);
   function render(animate = false) {
     const top = game.discard.at(-1);
     // Keep the preview and its touch target stable across unrelated bot actions.
@@ -964,7 +964,6 @@
         name==='瞭望' ? '看牌' :
         name==='求药' ? '换牌' :
         name==='猫笑' ? '弃两张' :
-        name==='月神' ? '疲 '+me.fatigue+'/3' :
         name==='重现' || name==='恶梦' ? '弃一张' :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
@@ -1434,7 +1433,7 @@
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
     if (options.length===1 && ['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
-    if (['赎女','爆笑','卧薪','假死','求药','月神','炸弹','森森'].includes(name)) {
+    if (['赎女','爆笑','卧薪','假死','求药','炸弹','森森'].includes(name)) {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
@@ -1896,7 +1895,7 @@
         ${topic('用牌次数与顺序',
           '<b>不计入使用次数</b>　须有剩余次数，使用后保留次数。小紫和户子通常先用♣【杀】，再用其他花色的【杀】。',
           '<b>无次数限制</b>　次数用完仍能使用，用后照常计次。贝波和佩德洛可以先正常出杀，再分别发动【求药】和【自陨】。',
-          '<b>两者兼有</b>　【月神】的【杀】何时使用都不占次数，也不受剩余次数限制。')}
+          '<b>两者兼有</b>　【月神】在出牌阶段开始时发动，其中的【杀】不占次数，也不受剩余次数限制。')}
         ${topic('濒死与救援',
           '体力降至 0 或以下时依次求救。可用【桃】救人，回复到至少 1 点体力才脱离濒死。例如体力为 −1 时还需回复 2 点。')}
         ${topic('多目标锦囊与无懈可击',
