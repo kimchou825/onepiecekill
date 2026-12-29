@@ -4829,13 +4829,13 @@ const ZhuLu = (() => {
 
     turnToPoison(list,owner) {
       if (!owner?.alive || this.phase==='弃牌' || !owner.skills.includes('牛鬼')) return;
-      let visible=false;
+      let visible=0;
       for (const card of list) {
         if (card.name==='毒') continue;
         this.poisoned.set(card,{owner,name:card.name,label:card.label});
         card.name=card.label='毒';
         // 暗牌仍会转化，但不通过动画暴露原牌是否为毒。
-        if (!this.concealed.has(card)) visible=true;
+        if (!this.concealed.has(card)) visible++;
       }
       return visible;
     }
@@ -4846,7 +4846,7 @@ const ZhuLu = (() => {
       const converted=destination===this.discard && this.turnToPoison(list,actor);
       // Snapshot the discarded faces before 再生 or 卷卷 moves them again.
       const notice=converted && this.event(message || actor.name+' 发动【牛鬼】',actor,null,
-        {...moveCue(actor,null,list.length),venomOwner:actor.id},list);
+        {...moveCue(actor,null,list.length),venomOwner:actor.id,venomCount:converted},list);
       if (message && !notice) this.record(message,null,actor,null,list);
       if (destination===this.discard) yield* this.moveToDiscard(list,operator);
       else destination.push(...list);
@@ -4993,7 +4993,7 @@ const ZhuLu = (() => {
       } else if (list.length) {
         this.record(`${p.name} 弃置了 ${list.length} 张牌`,null,p,null,list);
       }
-      if (converted) notice.cue.venomOwner=p.id;
+      if (converted) Object.assign(notice.cue,{venomOwner:p.id,venomCount:converted});
       if (destination===this.removed && list.some(c=>!virtualCopy(c))) this.record(actor.name+' 发动【穿越】，将弃置的牌移出本局。');
       if (destination===this.discard) yield* this.afterDiscard(moved,operator);
       if (lostHand) yield* this.offerFreedom(p);

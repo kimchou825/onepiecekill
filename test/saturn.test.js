@@ -489,6 +489,7 @@ test('过河拆桥只让萨坦圣被拆的牌化毒，手牌、装备和判定�
       assert.ok(g.discard.includes(lost) && g.discard.includes(trick));
       assert.equal(trick.name,'拆营');
       assert.equal(lost.name,targetIsSaturn ? '毒' : name);
+      assert.deepEqual(cues.filter(c=>c.venomCount).map(c=>c.venomCount),targetIsSaturn ? [1] : []);
       assert.deepEqual(cues.filter(c=>c.venomOwner!=null).map(c=>c.venomOwner),targetIsSaturn ? [p.id] : []);
     }
   }
@@ -635,6 +636,7 @@ test('恶梦只断讯一次，保留牛鬼化毒和弃牌堆得毒的动画顺�
   q.broadcast=true;
   const cues=run(g.activate(p,'恶梦',q),()=>cost);
   assert.equal(cues[0].venomOwner,p.id);
+  assert.equal(cues[0].venomCount,1);
   const nightmare=cues.filter(c=>c.label==='恶梦');
   assert.deepEqual(nightmare.map(c=>c.lostSkills),[['广播'],undefined]);
   assert.equal(cues.at(-1).label,'恶梦得毒');
@@ -650,6 +652,7 @@ test('牛鬼化毒跟随失牌者，公开弃毒只免疫，暗牌不提示转�
   const other=run(g.drop(q,[a],{by:p}));
   assert.equal(other[0].from,q.id);
   assert.equal(other[0].venomOwner,undefined);
+  assert.equal(other[0].venomCount,undefined);
   const immune=run(g.drop(p,[b]));
   assert.equal(immune.length,1);
   assert.ok(immune[0].immune && immune[0].venomOwner==null);
@@ -658,4 +661,18 @@ test('牛鬼化毒跟随失牌者，公开弃毒只免疫，暗牌不提示转�
   const hidden=run(g.drop(p,[c],{by:q}));
   assert.equal(c.name,'毒');
   assert.ok(hidden.every(c=>c.venomOwner==null && !c.immune));
+});
+
+test('牛鬼的飞牌毒印仅计入本次公开转化的牌',()=>{
+  const [g,p]=table();
+  const list=[card(),card('毒'),card('药'),card('攻')];
+  g.concealed.set(list[2],[]);
+  const [cue]=run(g.discardCards(list,p));
+  assert.equal(cue.count,4);
+  assert.equal(cue.venomCount,2);
+  assert.ok(list.every(c=>c.name==='毒'));
+  p.hand=g.discard.splice(0);
+  p.hand.push(card());
+  const again=run(g.drop(p,[...p.hand],{message:'弃置手牌'})).find(c=>c.kind==='move');
+  assert.equal(again.venomCount,1);
 });

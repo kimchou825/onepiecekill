@@ -322,7 +322,19 @@ const TableMotion = (() => {
     });
   }
 
-  function transfer({from,to,count,toPile,skill},card,face) {
+  // 飞牌与牌面共用毒印，牌背只提示公开的转化数量。
+  const venomMark=`<svg class="venom-mark" viewBox="0 0 100 140" aria-hidden="true">
+    <path fill="#742291" stroke="#e3a0ff" stroke-width="1.5"
+      d="M98 31Q89 39 74 34Q66 32 67 45L68 64Q71 71 73 64L74 56Q78 51 80 63Q84 75 89 61Q94 50 95 78Q98 85 99 73Z"/>
+    <path fill="url(#abyss-venom)" stroke="#58105e" stroke-width="2"
+      d="M83 26C78 35 68 37 68 47A15 15 0 1 0 98 47C98 38 89 36 83 26Z"/>
+    <path fill="#fff5e7" fill-rule="evenodd"
+      d="M77 55V52C69 47 74 38 83 38S97 47 89 52V55H86V52H84V55H82V52H80V55Z M76 44Q76 51 82 48L81 45Z M90 44Q90 51 84 48L85 45Z"/>
+    <g class="bead"><use href="#abyss-drop" transform="translate(84 70) scale(.24)"/></g>
+    <ellipse class="pool" cx="84" cy="114" rx="11" ry="3.5" stroke="#9737c5" stroke-width="2" fill="#c55afa73"/>
+  </svg>`;
+
+  function transfer({from,to,count,toPile,skill,venomCount=0},card,face) {
     const regrow=skill==='再生';
     const origin = card && document.querySelector(`#harvest [data-inspect="${card.id}"]`);
     const pile = document.getElementById('discard');
@@ -336,7 +348,10 @@ const TableMotion = (() => {
       if (regrow) tile.classList.add('regrowing');
       if (skill==='大话') tile.classList.add('gift-flight');
       if (card) tile.innerHTML = face(card);
-      else tile.append(document.querySelector('#draw .back').cloneNode(true));
+      else {
+        tile.append(document.querySelector('#draw .back').cloneNode(true));
+        if (i>=copies-venomCount) tile.insertAdjacentHTML('beforeend',venomMark);
+      }
       const dx = end.x-start.x, dy = end.y-start.y;
       animate(tile,[
         {opacity:0,transform:'scale(.4)'},
@@ -1963,8 +1978,81 @@ const TableMotion = (() => {
     return el;
   }
 
-  // 同一束碎片，复原时向内嵌合，失效时沿裂纹向外飞散。
-  function oathShards(el,lost) {
+  // 两个半阵共用投影与旋转。远半阵和光柱在座位后，近半阵在牌脚前。
+  function oathReturn(id) {
+    const card=seat(id), at=point(card);
+    const front=seatProp(id,'oath-return',1.53);
+    const floor=Math.round(at.h*.405);
+    front.innerHTML=`<div class="oath-plane"><svg viewBox="0 0 200 200"><use href="#oath-seal"/></svg></div>`;
+    const rear=front.cloneNode(true);
+    rear.className='seat-prop oath-rear';
+    rear.setAttribute('aria-hidden','true');
+    const origin=point(card.offsetParent,0,0);
+    rear.style.left=at.x-origin.x+'px';
+    rear.style.top=at.y-origin.y+'px';
+    rear.insertAdjacentHTML('beforeend',`<svg class="oath-rays" viewBox="0 0 200 200">
+      ${Array.from({length:12},(_,i)=>`<path transform="rotate(${30*i} 100 100)"
+        d="M97 23L100 ${i%2?-5:-22} 103 23 100 16Z" fill="${i%2?'#ae72ff':'#93eeff'}"/>`).join('')}
+    </svg><div class="oath-beam"></div>`);
+    card.before(rear);
+
+    // 保留上排座位原有的水平平移，旋转不会改变布局或重新加载动图。
+    const base=getComputedStyle(card).transform;
+    const pose=(angle,y,scale)=>
+      `${base==='none'?'':base} perspective(620px) translateY(${y}px) rotateY(${angle}deg) scale(${scale})`;
+    const spin=animate(card,[
+      {transform:pose(0,0,1),opacity:1,easing:'ease-in'},
+      {transform:pose(90,0,.85),opacity:1,offset:.25},
+      {transform:pose(90,0,.85),opacity:0,offset:.26},
+      {transform:pose(270,floor,.16),opacity:0,offset:.57},
+      {transform:pose(293,floor*.54,.45),opacity:1,boxShadow:'0 0 24px 4px #77cdff',offset:.65,easing:'ease-out'},
+      {transform:pose(360,-5,1.04),opacity:1,boxShadow:'0 0 18px 3px #907eff',offset:.9},
+      {transform:pose(360,0,1),opacity:1}
+    ],760);
+    const disc=(y,x,turn,k)=>
+      `perspective(600px) translateY(${y}px) rotateX(${x}deg) rotateY(${turn}deg) scale(${k})`;
+    const project=half=>{
+      const plane=animate(half.querySelector('.oath-plane'),[
+        {opacity:0,transform:disc(0,0,-90,.72)},
+        {opacity:1,transform:disc(0,0,0,1.02),offset:.17,easing:'ease-out'},
+        {opacity:1,transform:disc(0,0,0,.96),offset:.34,easing:'ease-in-out'},
+        {opacity:1,transform:disc(floor,65,0,1),offset:.54},
+        {opacity:1,transform:disc(floor,69,0,1.03),offset:.82},
+        {opacity:0,transform:disc(floor,72,0,.48)}
+      ],610,165);
+      animate(half.querySelector('.oath-plane svg'),[
+        {transform:'rotate(-31deg)'},{transform:'rotate(0deg)',offset:.27,easing:'ease-in'},
+        {transform:'rotate(128deg)'}
+      ],610,165);
+      return plane;
+    };
+    project(rear);
+    const portal=project(front);
+    animate(rear.querySelector('.oath-rays'),[
+      {transform:'rotate(-23deg) scale(.35)',opacity:0},
+      {transform:'rotate(-8deg) scale(.92)',opacity:1,offset:.35},
+      {transform:'rotate(17deg) scale(1.32)',opacity:0}
+    ],300,162);
+    const beam=rear.querySelector('.oath-beam');
+    beam.style.bottom=`calc(50% - ${floor}px)`;
+    beam.style.height=at.h*1.12+'px';
+    animate(beam,[{transform:'scale(.15,0)',opacity:0},{transform:'scale(.55,1.1)',opacity:1,offset:.37},
+      {transform:'scale(1,.9)',opacity:.86,offset:.62},{transform:'scale(1.2,.08)',opacity:0}],350,389);
+    // 后半阵随座位渲染，和翻牌一样纳入调速与中断清理。
+    const outside=[spin,...rear.getAnimations({subtree:true})];
+    for (const a of outside) turning.add(a);
+    portal.onfinish=portal.oncancel=()=>{
+      front.remove();
+      rear.remove();
+      for (const a of outside) {
+        turning.delete(a);
+        a.cancel();
+      }
+    };
+    seatTag(id,'oath','契约 · 回满',490,true,305);
+  }
+
+  function oathShards(el) {
     for (const [i,shard] of el.querySelectorAll('.shard').entries()) {
       const angle=i*Math.PI/5;
       const x=Math.sin(angle), y=-Math.cos(angle);
@@ -1974,22 +2062,21 @@ const TableMotion = (() => {
         {transform:move(70,65),opacity:1,offset:.38},
         {transform:move(i%2?111:129,145),opacity:0}
       ];
-      if (!lost) frames.reverse();
-      animate(shard,frames,lost?410:285,lost?255:0);
+      animate(shard,frames,410,255);
     }
   }
 
-  function deepOath(id,lost) {
+  function breakOath(id,lost) {
     const el=seatArt(id,'deep-oath',`
-      <g class="flare" color="#ff1855">
-        <circle cx="100" cy="100" r="90" stroke="#ff6478" stroke-width="2"/>
-        ${Array.from({length:5},(_,i)=>`<path transform="rotate(${i*72} 100 100)" d="M100 0L109 18 100 33 91 18Z" fill="url(#fx-gold)"/>`).join('')}
+      <g class="flare" color="#825cff">
+        <circle cx="100" cy="100" r="90" stroke="#ac96ff" stroke-width="2"/>
+        ${Array.from({length:5},(_,i)=>`<path transform="rotate(${i*72} 100 100)" d="M100 0L109 18 100 33 91 18Z" fill="#c4eeff"/>`).join('')}
       </g>
       ${['west','east'].map(side=>`<g class="half"><use href="#oath-seal" clip-path="url(#oath-${side})"/></g>`).join('')}
-      ${Array.from({length:10},(_,i)=>`<g class="shard"><path d="M94 82L107 95 97 114Z" fill="${i%2?'#ff3262':'#ffbf65'}" stroke="#fff5cc" stroke-width="2"/></g>`).join('')}
-      <path class="crack flare" color="#ff2852" stroke="#fff4cc" stroke-width="5" pathLength="1" stroke-dasharray="1"
+      ${Array.from({length:10},(_,i)=>`<g class="shard"><path d="M94 82L107 95 97 114Z" fill="${i%2?'#985aff':'#65cbff'}" stroke="#fff5cc" stroke-width="2"/></g>`).join('')}
+      <path class="crack flare" color="#704aff" stroke="#fff4cc" stroke-width="5" pathLength="1" stroke-dasharray="1"
         d="M108 0L87 74 113 87 86 127 100 136 88 200"/>`,
-      lost ? lost.join('、')+'失效' : '契约 · 回满');
+      lost.join('、')+'失效');
     animate(el.querySelector('g'),[
       {transform:'rotate(-95deg) scale(.45)'},{transform:'rotate(0deg) scale(1)',opacity:1,offset:.45},
       {transform:'rotate(26deg) scale(1.12)',opacity:0}
@@ -1997,21 +2084,17 @@ const TableMotion = (() => {
     for (const [i,half] of el.querySelectorAll('.half').entries()) {
       const side=i?1:-1;
       const split=`translate(${side*43}px,${side*23}px) rotate(${side*32}deg)`;
-      animate(half,lost ? [
+      animate(half,[
         {transform:'none'},{transform:'none',opacity:1,offset:.38,easing:'ease-out'},
         {transform:split,opacity:0}
-      ] : [
-        {transform:split,opacity:0,easing:'ease-in'},
-        {transform:'none',opacity:1,offset:.4},{transform:'scale(1.1)',offset:.53},{transform:'none'}
       ],670);
     }
     animate(el.querySelector('.crack'),[
-      {strokeDashoffset:lost?1:0,opacity:lost?1:0},{strokeDashoffset:0,opacity:1,offset:.49},
-      {strokeDashoffset:lost?0:-1,opacity:0}
+      {strokeDashoffset:1,opacity:1},{strokeDashoffset:0,opacity:1,offset:.49},
+      {strokeDashoffset:0,opacity:0}
     ],300,120);
-    oathShards(el,lost);
+    oathShards(el);
     glints(el,[[100,36,1.3],[53,113,.76],[147,92,1],[99,144,.86]],245);
-    if (!lost) pulse(id,'#ff6b83',294);
   }
 
   // 卷轴展开，朱印砸下。上限增量取自结算时的 X，不依赖之后实际摸到的数量。
@@ -2416,7 +2499,7 @@ const TableMotion = (() => {
         reform(focus.id,cue);
         if (cue.kind==='loss') return;
       }
-      if (cue.kind==='recover' && cue.skill==='契约') return deepOath(focus.id);
+      if (cue.kind==='recover' && cue.skill==='契约') return oathReturn(focus.id);
       if (cue.kind==='status') {
         if (cue.label==='开国') return openingGate(focus.id,cue.recipient);
         if (cue.skill==='愚君') return bearHit(focus.id,cue);
@@ -2424,7 +2507,7 @@ const TableMotion = (() => {
         if (cue.skill==='附身' || cue.label==='伪装') return foxMask(focus.id,cue.label==='伪装');
         if (cue.label==='共处') return coexistTide(focus.id,cue.sender);
         if (cue.label==='感化') return reform(focus.id,cue);
-        if (cue.label==='革职') return cue.lostSkills ? deepOath(focus.id,cue.lostSkills) : dismissal(focus.id,cue.amount);
+        if (cue.label==='革职') return cue.lostSkills ? breakOath(focus.id,cue.lostSkills) : dismissal(focus.id,cue.amount);
         if (cue.label==='广播') return airwaves(focus.id,cue.sender);
         if (cue.label==='恶梦') {
           if (cue.lostSkills) return seatTag(focus.id,'abyss','失去技能 · 广播',40,false,620);
@@ -2488,5 +2571,5 @@ const TableMotion = (() => {
     if (cue.kind === 'use' && card) use(cue,card,face);
     if (cue.kind === 'move') transfer(cue,card,face);
   }
-  return { play, aim, clear, setSpeed, moonRow, turnMoonCards };
+  return { play, aim, clear, setSpeed, moonRow, turnMoonCards, venomMark };
 })();

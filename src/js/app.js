@@ -727,6 +727,7 @@
       <span class="face-meta"><span class="kind">${virtual || conversion || kind}</span>
         ${c.gift ? '<svg class="gift-seal" role="img" aria-label="赠"><use href="#gift-stamp"/></svg>' : ''}</span>
       ${bud ? '<span class="bud-seal">芽</span>' : ''}
+      ${poisoned ? TableMotion.venomMark : ''}
       ${img ? `<img class="illustration" alt="" src="${img}">` : emblem ? `<svg class="illustration emblem ${emblem}" aria-hidden="true"><use href="#${emblem}"/></svg>` : ''}
       <strong class="${title}" style="--chars:${label.length}">${label}</strong>
       ${ornament || '<span class="ornament"></span>'}

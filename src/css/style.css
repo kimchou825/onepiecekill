@@ -962,6 +962,37 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   color:#fff9d9; background:#206044; box-shadow:0 0 0 1px #fbf0cd;
   font:700 max(10px,17cqw)/1 var(--serif);
 }
+/* 牛鬼化毒的牌面标记。避开左上角花色、牌名和下方的存牌栏。 */
+.face[data-poisoned] {
+  border-color:#c67ef3;
+  background:linear-gradient(120deg,#fff2d7 30%,#f6e5fa 70%,#e1b8f5);
+}
+.face[data-poisoned]::after { border-color:#92549e8f; }
+.face[data-poisoned] strong { color:#662489; }
+.venom-mark {
+  stroke:none;
+  position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none;
+}
+.venom-mark .bead { transform-origin:84px 63px; }
+.venom-mark .pool { transform-origin:84px 114px; }
+@media (prefers-reduced-motion:no-preference) {
+  :is(#discard,#hand,.discard-grid) .venom-mark .bead { animation:venom-drip 1.28s infinite; }
+  :is(#discard,#hand,.discard-grid) .venom-mark .pool { animation:venom-ripple 1.28s infinite; }
+}
+@keyframes venom-drip {
+  0% { transform:scale(.2); opacity:0; }
+  20% { opacity:1; }
+  40% { transform:scale(1,.9); }
+  54% { transform:translateY(5px) scale(.78,1.35); animation-timing-function:ease-in; }
+  76% { transform:translateY(43px) scale(.94,1); opacity:1; }
+  81%,100% { transform:translateY(51px) scale(1.5,.12); opacity:0; }
+}
+@keyframes venom-ripple {
+  0%,72% { transform:scale(.3); opacity:0; }
+  80% { transform:scale(.8); opacity:1; }
+  100% { transform:scale(1.22); opacity:0; }
+}
+
 .face:has(.bud-frame) {
   border-color:#afca91;
   background:linear-gradient(150deg,#fff2d5,#f8f4db 65%,#e1edc9);
@@ -1541,6 +1572,22 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .baron-tag.signal { color:#eaffff; background:#073b45; border:1px solid #85ffef; }
 .seat-art { z-index:2; }
+.oath-return { z-index:2; }
+.baron-tag.oath { margin-top:-1.1em; background:linear-gradient(#3f2572,#0e123a); color:#f2faff; border:1px solid #93dfff; }
+.oath-rear,.oath-return { filter:drop-shadow(0 0 4px #633bff); pointer-events:none; }
+.oath-plane,.oath-rays { position:absolute; inset:0; }
+.oath-plane,.oath-rays,.oath-beam { opacity:0; }
+.oath-rear .oath-plane { clip-path:inset(-5% -5% 50%); }
+.oath-return .oath-plane { clip-path:inset(50% -5% -5%); }
+.oath-beam {
+  position:absolute; left:8%; width:84%; transform-origin:50% 100%;
+  background:
+    linear-gradient(90deg,transparent 16%,#9784ffbb 18%,transparent 21% 78%,#9784ffbb 81%,transparent 83%),
+    linear-gradient(90deg,transparent,#4c20f4bc 25%,#638fff 42%,#d3fbff 50%,#638fff 58%,#4c20f4bc 75%,transparent);
+  mask-image:linear-gradient(transparent,#000 76%);
+  clip-path:polygon(0 100%,7% 0,20% 49%,23% 0,38% 35%,50% 0,58% 38%,79% 0,80% 48%,94% 0,100% 100%);
+}
+
 .baron-tag.wano { background:linear-gradient(#802f23,#341013); border:1px solid #ffc579; color:#fff8cf; }
 .baron-tag.fox { background:linear-gradient(#492163,#181025); border:1px solid #f4afde; color:#fff4cf; }
 .baron-tag.tide { background:linear-gradient(#095a71,#112340); border:1px solid #92fff0; color:#fff9dd; }
