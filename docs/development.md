@@ -34,7 +34,7 @@ git diff --check
 | --- | --- |
 | [src/data/generals.json](../src/data/generals.json) | 游戏中可选的角色进入 `active`，改名或移除的旧名保留在 `retired`，供后台核对历史战绩。 |
 | [src/js/hero-qa.js](../src/js/hero-qa.js) | [问答脚本](../scripts/hero-qa.js)读取扩展包文档中的问答，按角色和技能分组。 |
-| [卡片预览图](../assets/previews/)和[首屏样式](../src/css/previews.css) | [预览图脚本](../scripts/previews.js)从原画生成 360 × 480 的 WebP。首页背景和图鉴默认立绘还会生成内嵌小图，下载期间先显示小图。点放大使用静态原画。 |
+| [卡片预览图](../assets/previews/)和[首屏样式](../src/css/previews.css) | [预览图脚本](../scripts/previews.js)按原画比例生成宽度不超过 360 像素的 WebP。首页背景和图鉴默认立绘还会生成内嵌小图，下载期间先显示小图。点放大使用静态原画。 |
 | [动态立绘](../assets/animations/) | 放入与原画同名的循环 WebP，再运行版本脚本。选将、图鉴和对局角色牌先显示静态图，再播放动图。刷新牌桌时保留图片节点，切换形态时再换图。系统开启减少动态效果时保留静态图。 |
 | [index.html](../index.html) 中的版本信息 | 脚本、样式和角色立绘各自按内容更新缓存版本。战绩筛选使用的规则版本取决于 `game.js`、`deck.js` 及可选角色中的霸王色名单。 |
 
@@ -46,6 +46,7 @@ git diff --check
 - **开放选用**　在 [game.js](../src/js/game.js) 中实现角色和技能，移除对应预告，补齐测试、图鉴索引和扩展包文档。检查入口页中的名单与开放状态。改名时同步检查 [stats.js](../src/js/stats.js) 中的旧名合并规则和[后台名单](community.md#改名与预告)。
 - **调整技能或属性**　同步修改扩展包中的原文、相关问答和测试。按[项目约定](../AGENTS.md#角色调整记录)在 [hero-history.js](../src/js/hero-history.js) 中记录调整，按北京时间合并同一角色当天的改动。
 - **更换立绘**　更新 [assets/generals](../assets/generals/) 下的图片。若文件名变化，还需更新角色配置和文档中的插画链接。即使同名替换也要运行版本脚本。新增或更换图片以及补齐缺失的预览图时需要 ImageMagick 7 的 `magick` 命令。预览图已随仓库提供，日常运行游戏和打包离线版无需安装 ImageMagick。
+- **检查放大构图**　新增或更换立绘时，在手机和电脑上逐一检查各形态的静态大图。放大框与循环立绘统一用 3:4，长图从上下两端裁掉多余背景，保留原图文件。默认居中，若切到帽顶、脚尖或武器，在 [style.css](../src/css/style.css) 中为该角色的预览图和高清图一起调整 `object-position`，可参考卡文迪许。
 
 ### 扩展包与问答格式
 
