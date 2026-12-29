@@ -148,7 +148,7 @@
 
 ## 卡文迪许
 
-海贼贵公子 · 男 · 德雷斯罗萨 / 俊美海贼团 / 超新星 / 草帽大船团 / 人类 · 立绘暂无
+海贼贵公子 · 男 · 德雷斯罗萨 / 俊美海贼团 / 超新星 / 草帽大船团 / 人类 · [查看插画](../../assets/generals/cavendish.jpg)
 
 **霸气 · 见、武**　[《生命卡》0849 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/11-（201906水之都CP9+德岛竞技场）.txt#L860-L891)记载卡文迪许拥有见闻色和武装色。白马是他的另一个人格，资料未单列白马的霸气，图鉴按同一人共用这两色。
 

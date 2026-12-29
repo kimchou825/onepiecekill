@@ -2100,8 +2100,9 @@
     return game?.cardsById[id] || allCards[id];
   }
   function showTip(el) {
-    const key=el?.dataset.inspect;
-    const seals=el?.hasAttribute('data-life-seal');
+    if (!el) return;
+    const key=el.dataset.inspect;
+    const seals=el.hasAttribute('data-life-seal');
     if (cards[key]) {
       const source=el.dataset.virtual || '文书';
       return placeTip(el,`<b>${cardName(key)} · ${source}</b><span>${skillInline(key==='生命归还' ? cardEffect(key,seals) : cards[key].text)}</span>`);
