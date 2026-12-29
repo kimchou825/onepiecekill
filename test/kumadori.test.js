@@ -9,8 +9,8 @@ test('游戏开始时加入六张生命归还，起手不发，原有牌号不�
   assert.equal(allCards.length,219);
   assert.equal(g.deck,allCards);
   assert.ok(deck.every(c=>allCards[c.id]===c));
-  assert.ok(g.players.every(p=>p.hand.length===4 && p.hand.every(c=>deck.includes(c))));
-  assert.ok(g.pile.every(c=>deck.includes(c)));
+  assert.ok(g.players.every(p=>p.hand.length===4 && p.hand.every(c=>c.id<deck.length && g.cardsById[c.id]===c)));
+  assert.ok(g.pile.every(c=>c.id<deck.length && g.cardsById[c.id]===c));
   const stream=g.run();
   assert.equal(stream.next().value.cue.label,'归还');
   assert.equal(g.pile.filter(c=>c.name==='生命归还').length,6);

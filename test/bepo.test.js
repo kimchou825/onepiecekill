@@ -43,7 +43,8 @@ test('贝波沿用预告资料，求药先于起手牌明置且不计入手牌',
   assert.deepEqual(p.skills,['求药','护主']);
   assert.deepEqual(p.derived,['月神','月力']);
   assert.deepEqual(p.medicine,[deck.at(-1)]);
-  assert.equal(p.hand[0],deck.at(-2));
+  assert.equal(p.hand[0],g.cardsById[deck.at(-2).id]);
+  assert.deepEqual(p.hand[0],deck.at(-2));
   assert.ok(g.players.every(t=>t.hand.length===4 && !g.isHidden(p.medicine[0],t)));
   assert.ok(!playable(p).includes(p.medicine[0]));
   assert.equal(g.log[0].cardId,p.medicine[0].id);

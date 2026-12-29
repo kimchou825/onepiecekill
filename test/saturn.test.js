@@ -97,35 +97,58 @@ test('男爵可单独重现契约，取消死亡后仍会因暴食失去它',()=
   assert.ok(!trade.some(c=>c.label==='契约'));
 });
 
-test('革职等杀结算后才授予标记和技能，按存活势力数摸牌，不再出牌、弃牌或结算结束技',()=>{
+test('革职等杀结算后才授予标记和技能，按存活政角色数摸牌和加上限，仍弃牌并结算结束技',()=>{
   const [g,p,q]=table();
   const dead=g.players.find(t=>t!==p && t!==q && t!==g.lord);
   dead.alive=false;
-  dead.faction='幻';
+  dead.faction=q.faction='政';
   const slash=card('攻'),dodge=card();
   p.hand=[dodge];
-  q.hand=[slash];
+  q.hand=[slash,card(),card(),card(),card()];
   q.skills=['屹立'];
   const steps=[];
   run(g.turn(q),r=>{
     steps.push(r.type);
     if (r.type==='play' && steps.length===1) return {card:slash,targets:[p]};
+    if (r.type==='discard') {
+      assert.ok(q.broadcast && q.skills.includes('广播'));
+      assert.deepEqual([q.hand.length,g.handLimit(q),r.count],[8,6,2]);
+      return q.hand.slice(0,r.count);
+    }
     assert.equal(r.need,'闪');
     assert.ok(!q.broadcast && !q.skills.includes('广播'));
-    assert.equal(q.hand.length,2);
+    assert.deepEqual([q.hand.length,g.handLimit(q)],[6,4]);
     return dodge;
   });
-  assert.deepEqual(steps,['play','reply']);
+  assert.deepEqual(steps,['play','reply','discard']);
   assert.ok(g.discard.includes(slash) && g.discard.includes(dodge));
-  assert.deepEqual([p.hp,p.hand.length,q.hp,q.hand.length],[3,0,4,5]);
-  assert.ok(!p.broadcast && q.broadcast && q.skills.includes('广播'));
-  let played=false;
+  assert.deepEqual([p.hp,p.hand.length,q.hp,q.hand.length,g.handLimit(q)],[3,0,3,8,3]);
+  assert.ok(!p.broadcast);
+});
+
+test('革职只结束当前出牌阶段，笑颜仍结算，额外出牌阶段可以再次触发且上限累加',()=>{
+  const [g,p,q]=table();
+  q.hp=2;
+  q.skills=['笑颜'];
+  q.delays=[card('断粮')];
+  g.pile.push({...card(),suit:'♥'});
+  g.offerExtraPlay=function*(){return true;};
+  const a=card('连营'),b=card('连营');
+  q.hand=[a,b,card(),card(),card(),card()];
+  const phases=[];
   run(g.turn(q),r=>{
-    if (r.type==='play') played=true;
-    if (r.type==='discard') return q.hand.slice(0,r.count);
+    if (r.type==='play') {
+      assert.ok(phases.length<2);
+      phases.push([g.extraPlay,q.hp,g.handLimit(q)]);
+      return {card:g.extraPlay?b:a,targets:[p]};
+    }
+    if (r.type==='discard') {
+      assert.deepEqual([q.hp,q.hand.length,g.handLimit(q),r.count],[2,6,4,2]);
+      return q.hand.slice(0,r.count);
+    }
   });
-  assert.ok(played);
-  assert.equal(q.hp,3);
+  assert.deepEqual(phases,[[false,4,4],[true,4,5]]);
+  assert.deepEqual([q.hp,q.hand.length,g.handLimit(q)],[2,4,2]);
 });
 
 test('革职不取消锦囊和延时锦囊，已有广播的角色再次指定萨坦圣仍受革职且不重复获技',()=>{
@@ -135,12 +158,37 @@ test('革职不取消锦囊和延时锦囊，已有广播的角色再次指定�
   assert.equal(p.hp,2);
   assert.ok(g.discard.includes(duel));
   assert.ok(q.broadcast && !p.broadcast);
-  assert.equal(q.hand.length,3);
+  assert.equal(q.hand.length,1);
   g.resetTurn();
+  g.players[2].faction='政';
+  q.escapeBonus=2;
   const delay=play(g,q,'围城',[p]);
   assert.deepEqual(p.delays,[delay]);
   assert.ok(p.broadcast && !p.skills.includes('广播'));
-  assert.deepEqual([p.hand.length,q.hand.length,q.skills],[1,6,['广播']]);
+  assert.deepEqual([p.hand.length,q.hand.length,q.skills,g.handLimit(q)],[1,3,['广播'],8]);
+});
+
+test('场上没有政势力时革职仍结束出牌阶段并授予广播，不摸牌也不加上限',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  p.faction='贼';
+  play(g,q,'连营',[p]);
+  assert.ok(p.linked && q.broadcast && q.skills.includes('广播') && g.playEnded);
+  assert.deepEqual([q.hand.length,g.handLimit(q)],[0,4]);
+});
+
+test('青龙偃月刀追杀补齐最后一枚广播后，前一张杀已经触发的革职仍结算',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  for (const t of g.living) if (t!==p && t!==q) t.broadcast=true;
+  const first=card('攻'),second=card('攻'),dodge=card();
+  p.hand=[dodge];
+  q.hand=[first,second];
+  q.gear=[card('青龙偃月刀')];
+  run(g.play(q,first,[p]),r=>r.need==='闪'?dodge:r.need==='攻'?second:null);
+  assert.ok(q.broadcast && !p.broadcast);
+  assert.deepEqual(p.skills,['恶梦','牛鬼']);
+  assert.deepEqual([p.hp,q.hand.length,g.handLimit(q),q.skills],[2,2,6,['广播']]);
 });
 
 test('借刀令回合外角色对萨坦圣使用杀，仅该角色遭革职，借刀者可继续出牌',()=>{
@@ -153,17 +201,20 @@ test('借刀令回合外角色对萨坦圣使用杀，仅该角色遭革职，�
   run(g.turn(t),r=>{
     if (r.type==='play' && ++plays===1) return {card:trick,targets:[q,p]};
     if (r.type==='reply' && r.p===q) return slash;
+    if (r.type==='play') assert.deepEqual([g.handLimit(q),g.handLimit(t)],[5,4]);
   });
   assert.equal(plays,2);
   assert.equal(p.hp,2);
   assert.ok(q.broadcast && !t.broadcast && !t.skills.includes('广播'));
-  assert.deepEqual([q.hand.length,q.gear,t.hand.length],[3,[weapon],2]);
+  assert.deepEqual([q.hand.length,q.gear,t.hand.length,g.handLimit(q)],[1,[weapon],2,4]);
 });
 
-test('他人用桃救回萨坦圣也触发革职，自救不触发，救回后无需契约',()=>{
+test('判定阶段用桃救回萨坦圣也触发革职，不会结束阶段或回合，自救不触发',()=>{
   for (const self of [false,true]) {
     const [g,p,q]=table();
     const rescuer=self?p:q;
+    g.active=rescuer;
+    g.phase='判定';
     const peach=card('药');
     rescuer.hand=[peach];
     p.hp=1;
@@ -171,7 +222,8 @@ test('他人用桃救回萨坦圣也触发革职，自救不触发，救回后�
     assert.ok(g.discard.includes(peach));
     assert.equal(p.hp,1);
     assert.equal(rescuer.skills.includes('广播'),!self);
-    assert.equal(rescuer.hand.length,self?0:3);
+    assert.equal(rescuer.hand.length,self?0:1);
+    assert.ok(!g.playEnded && g.turnContinues(rescuer));
   }
 });
 
@@ -199,7 +251,7 @@ test('多目标牌、重铸和指定角色的技能不触发革职或广播',()=
   assert.ok(g.living.every(x=>!x.broadcast && !x.hand.length));
 });
 
-test('广播只给没有标记的唯一目标摸一张并加标记，不转授技能，也可指定自己',()=>{
+test('广播无毒可取时仍给没有标记的唯一目标摸一张并加标记，不转授技能，也可指定自己',()=>{
   const [g,,q,t]=table();
   q.skills=['广播'];
   g.active=q;
@@ -210,6 +262,30 @@ test('广播只给没有标记的唯一目标摸一张并加标记，不转授�
   play(g,q,'整军',[]);
   assert.ok(q.broadcast);
   assert.equal(q.hand.length,3);
+});
+
+test('广播先摸后取毒，摸到的毒可转交，额外取得的毒不能立即转交，再指定同一目标不重复',()=>{
+  const [g,,q,t,u]=table();
+  g.active=q;
+  q.skills=['广播'];
+  const use=card('连营'),draw=card('毒'),extra=card('毒'),discarded=card('毒');
+  q.hand=[use];
+  g.pile=[extra,card(),draw];
+  g.discard=[discarded];
+  let offers=0;
+  run(g.play(q,use,[t]),r=>{
+    assert.equal(r.title,'摸到毒');
+    assert.ok(r.p===t && !t.broadcast && t.hand.length===1 && t.hand[0]===draw);
+    offers++;
+    return u;
+  });
+  assert.equal(offers,1);
+  assert.equal(u.hand[0],draw);
+  assert.ok(t.broadcast && t.hand[0]===extra && g.discard.includes(discarded));
+  play(g,q,'连营',[t]);
+  assert.equal(t.hand.length,1);
+  assert.equal(g.pile.length,1);
+  assert.ok(g.discard.includes(discarded));
 });
 
 test('广播在指定目标时摸不到牌而判平，正在结算的实体牌仍进入弃牌堆且只进入一次',()=>{
@@ -230,7 +306,7 @@ test('广播在指定目标时摸不到牌而判平，正在结算的实体牌�
   }
 });
 
-test('最后一人因革职或广播获得标记时，萨坦圣先失去契约，随后失去体力且不重复扣减',()=>{
+test('最后一人因革职或广播获得标记时，同时失去契约和革职，体力不变，之后不再触发革职',()=>{
   for (const via of ['革职','广播']) {
     const [g,p,q,t]=table();
     g.active=q;
@@ -238,24 +314,37 @@ test('最后一人因革职或广播获得标记时，萨坦圣先失去契约�
     for (const x of g.living) if (x!==p && x!==last) x.broadcast=true;
     if (via==='广播') q.skills=['广播'];
     play(g,q,'连营',[via==='革职'?p:t]);
-    assert.ok(last.broadcast && !p.broadcast && !p.skills.includes('契约'));
-    assert.equal(p.hp,2);
+    assert.ok(last.broadcast && !p.broadcast && q.skills.includes('广播'));
+    assert.deepEqual(p.skills,['恶梦','牛鬼']);
+    assert.equal(p.hp,3);
+    if (via==='革职') assert.equal(q.hand.length,1);
     g.resetTurn();
+    g.active=p;
+    p.hand=[card()];
+    run(g.activate(p,'恶梦',q),r=>r.options[0]);
+    assert.ok(!q.broadcast && !q.skills.includes('广播'));
+    const n=q.hand.length;
+    g.active=q;
     play(g,q,'连营',[p]);
-    assert.equal(p.hp,2);
+    assert.ok(!q.broadcast && !q.skills.includes('广播') && !g.playEnded);
+    assert.equal(q.hand.length,n);
+    assert.deepEqual(p.skills,['恶梦','牛鬼']);
   }
 });
 
-test('最后一名无广播的其他角色死亡也会令契约消失，一体力的萨坦圣因此可以阵亡',()=>{
+test('最后一名无广播的其他角色死亡也会令两技消失，一体力仍可存活，后续致命伤害可击杀',()=>{
   const [g,p,q]=table('主');
   for (const x of g.living) if (x!==p && x!==q) x.broadcast=true;
   p.hp=1;
   run(g.die(q,null));
-  assert.ok(!p.skills.includes('契约') && !p.alive);
+  assert.ok(p.alive && p.hp===1 && !g.winner);
+  assert.deepEqual(p.skills,['恶梦','牛鬼']);
+  run(g.loseHp(p,1,'测试'));
+  assert.ok(!p.alive);
   assert.equal(g.winner,'反');
 });
 
-test('恶梦只弃手牌，可取消、可多次发动，仅移去他人的标记，牌堆无毒时不从弃牌堆取',()=>{
+test('恶梦可取消、可多次发动，移除标记和技能，牌堆优先，其次可取刚弃置并转为毒的牌',()=>{
   const [g,p,q,t]=table();
   p.broadcast=q.broadcast=t.broadcast=true;
   q.skills=['广播'];
@@ -274,35 +363,50 @@ test('恶梦只弃手牌，可取消、可多次发动，仅移去他人的标�
   });
   assert.ok(q.broadcast && p.hand.length===2);
   run(g.activate(p,'恶梦',q),()=>a);
-  assert.ok(!q.broadcast && q.skills.includes('广播'));
+  assert.ok(!q.broadcast && !q.skills.includes('广播'));
   assert.equal(q.hand[0],poison);
   assert.deepEqual(g.pile,[top]);
   assert.deepEqual(targets(),[t]);
   run(g.activate(p,'恶梦',t),()=>b);
-  assert.ok(!t.broadcast && !t.hand.length && !p.hand.length);
-  assert.deepEqual(g.discard,[discarded,a,b]);
+  assert.ok(!t.broadcast && !p.hand.length);
+  assert.equal(t.hand[0],b);
+  assert.equal(b.name,'毒');
+  assert.deepEqual(g.discard,[discarded,a]);
+  run(g.drop(t,[b]));
+  assert.equal(t.hp,3);
 });
 
-test('人机用毒支付恶梦，契约即将失效时也愿意弃酒，保留桃和闪',()=>{
-  for (const name of ['毒','酒']) {
-    const [g,p]=table('反');
-    const q=g.lord,cost=card(name),peach=card('药'),dodge=card(),poison=card('毒');
-    p.hand=[peach,cost,dodge];
-    g.pile.push(poison);
-    q.broadcast=true;
-    if (name==='酒') {
-      const last=g.living.find(t=>t!==p && t!==q);
-      for (const t of g.living) if (t!==p && t!==last) t.broadcast=true;
-    }
-    const action=bot(g,{type:'play',p});
-    assert.equal(action?.skill,'恶梦');
-    assert.equal(action.target,q);
-    run(g.activate(p,action.skill,action.target),r=>bot(g,r));
-    assert.ok(!q.broadcast && q.hand[0]===poison);
-    assert.deepEqual(p.hand,[peach,dodge]);
-    assert.deepEqual(g.discard,[cost]);
-    assert.equal(p.hp,3);
+test('没有牛鬼时恶梦仍可取弃牌堆的毒，无毒可取也移除广播标记和技能',()=>{
+  const [g,p,q,t]=table();
+  p.skills=['恶梦'];
+  const poison=card('毒');
+  g.discard=[poison];
+  p.hand=[card(),card()];
+  for (const target of [q,t]) {
+    target.broadcast=true;
+    target.skills=['广播'];
+    run(g.activate(p,'恶梦',target),r=>r.options[0]);
+    assert.ok(!target.broadcast && !target.skills.includes('广播'));
   }
+  assert.equal(q.hand[0],poison);
+  assert.equal(t.hand.length,0);
+});
+
+test('契约即将失效时人机愿意弃酒发动恶梦，保留桃和闪',()=>{
+  const [g,p]=table('反');
+  const q=g.lord,cost=card('酒'),peach=card('药'),dodge=card(),poison=card('毒');
+  p.hand=[peach,cost,dodge];
+  g.pile.push(poison);
+  const last=g.living.find(t=>t!==p && t!==q);
+  for (const t of g.living) if (t!==p && t!==last) t.broadcast=true;
+  const action=bot(g,{type:'play',p});
+  assert.equal(action?.skill,'恶梦');
+  assert.equal(action.target,q);
+  run(g.activate(p,action.skill,action.target),r=>bot(g,r));
+  assert.ok(!q.broadcast && q.hand[0]===poison);
+  assert.deepEqual(p.hand,[peach,dodge]);
+  assert.deepEqual(g.discard,[cost]);
+  assert.equal(p.hp,3);
 });
 
 test('牛鬼免疫公开弃毒与引蜂衣加重的体力流失，不豁免残生的毒标记，封锁后照常失血',()=>{
@@ -323,4 +427,170 @@ test('牛鬼免疫公开弃毒与引蜂衣加重的体力流失，不豁免残�
   p.hand.push(poison);
   run(g.drop(p,[poison]));
   assert.equal(p.hp,1);
+});
+
+test('牛鬼出牌阶段可多次重铸手牌中的毒，保留赠予选项，不触发广播或消耗生命归还',()=>{
+  const [g,p,q]=table();
+  p.skills=p.skills.concat('广播');
+  p.lifeReturn='普通';
+  const a={...card('毒'),gift:true},b=card('毒'),c=card('毒'),d=card();
+  p.hand=[a,b,d];
+  p.cargo=[c];
+  assert.ok(g.modes(p,a).includes('赠予'));
+  assert.ok(!g.modes(p,c).includes('牛鬼') && !g.modes(p,d).includes('牛鬼'));
+  g.active=q;
+  assert.ok(!g.modes(p,a).includes('牛鬼'));
+  g.active=p;
+  g.phase='弃牌';
+  assert.ok(!g.modes(p,a).includes('牛鬼'));
+  g.phase='出牌';
+  for (const poison of [a,b]) {
+    assert.ok(g.modes(p,poison).includes('牛鬼'));
+    const plan=g.plan(p,poison,'牛鬼');
+    assert.deepEqual([plan.min,plan.max],[0,0]);
+    run(g.play(p,poison,[],'牛鬼'));
+    assert.equal(p.hand.length,3);
+  }
+  assert.deepEqual([p.lifeReturn,p.broadcast,p.hp],['普通',false,3]);
+  assert.deepEqual(g.discard,[a,b]);
+  assert.deepEqual(p.cargo,[c]);
+});
+
+test('牛鬼只转换弃牌阶段外由自己弃置的牌，使用、打出、重铸、他人拆牌均不转',()=>{
+  const [g,p,q]=table();
+  const a=card(),b=card('酒'),c=card('连营'),d=card(),e=card('药'),f=card();
+  p.hand=[a,b,c,d,f];
+  q.hand=[e];
+  g.phase='弃牌';
+  run(g.drop(p,[a]));
+  g.phase='出牌';
+  run(g.play(p,b,[]));
+  run(g.play(p,c,[]));
+  run(g.drop(p,[d],{by:q}));
+  run(g.drop(q,[e],{by:p}));
+  g.active=q;
+  const slash=card('攻');
+  q.hand=[slash];
+  run(g.play(q,slash,[p]),r=>r.need==='闪'?f:null);
+  assert.deepEqual([a,b,c,d,e,f].map(x=>x.name),['闪','酒','连营','闪','毒','闪']);
+  assert.ok(g.discard.includes(f) && g.discard.includes(e) && p.hp===p.max);
+});
+
+test('牛鬼回合外弃装备仍结算失去装备效果，转成的毒可由广播从弃牌堆取得',()=>{
+  const [g,p,q,t]=table();
+  g.active=q;
+  q.skills=['广播'];
+  p.hp=2;
+  const armor=card('白银狮子');
+  p.gear=[armor];
+  run(g.drop(p,[armor]));
+  assert.equal(p.hp,p.max);
+  assert.equal(armor.name,'毒');
+  play(g,q,'连营',[t]);
+  assert.ok(t.broadcast && t.hand.includes(armor));
+  assert.ok(!g.discard.includes(armor));
+});
+
+test('洗牌、转手、契约取消死亡和失去契约都保留转毒，真正死亡才还原各区实体牌',()=>{
+  const [g,p,q]=table();
+  const a={...card('酒'),gift:true},b=card('攻'),c=card('药'),d=card('毒');
+  p.hand=[a,b,c,d];
+  run(g.drop(p,[a]));
+  g.pile=[];
+  assert.equal(g.top(),a);
+  q.hand.push(a);
+  run(g.drop(p,[b,c,d]));
+  g.pile.push(g.discard.pop(),g.discard.pop());
+  run(g.loseHp(p,3,'测试'));
+  assert.ok(p.alive && p.hp===p.max);
+  for (const t of g.living) if (t!==p) t.broadcast=true;
+  run(g.checkBroadcast());
+  assert.ok(!p.skills.includes('契约') && [a,b,c,d].every(x=>x.name==='毒'));
+  assert.deepEqual([a.suit,a.rank,a.gift],['♣','7',true]);
+  run(g.loseHp(p,3,'测试'));
+  assert.ok(!p.alive);
+  assert.deepEqual([q.hand[0].name,g.discard[0].name,g.pile[1].name,g.pile[0].name],['酒','攻','药','毒']);
+});
+
+test('不同对局中的同一张实体牌不会共享牛鬼转化',()=>{
+  const make=()=>new Game({general:saturn,role:'忠',random:()=>.42});
+  const a=make(),b=make(),p=a.players[0];
+  const c=p.hand.find(x=>x.name!=='毒'),name=c.name;
+  a.phase='出牌';
+  run(a.drop(p,[c]));
+  assert.equal(c.name,'毒');
+  assert.equal(b.players[0].hand.find(x=>x.id===c.id).name,name);
+});
+
+test('牛鬼人机保留摸到的毒并优先重铸，短牌堆重摸同一张不循环',()=>{
+  const [g,p]=table();
+  const poison=card('毒');
+  g.pile=[poison];
+  run(g.drawCards(p,1),r=>bot(g,r));
+  assert.equal(p.hand[0],poison);
+  g.discard=[card()];
+  const action=bot(g,{type:'play',p});
+  assert.ok(action.card===poison && action.mode==='牛鬼');
+  g.discard=[];
+  run(g.play(p,poison,action.targets,action.mode),r=>r.title==='摸到毒'?null:bot(g,r));
+  assert.equal(p.hand[0],poison);
+  g.discard=[card()];
+  assert.notEqual(bot(g,{type:'play',p})?.mode,'牛鬼');
+});
+
+test('持有广播的反贼人机在只缺一枚标记或手牌达到十张时优先改打未标记的敌人',()=>{
+  const [g,p]=table('主');
+  const q=g.players.find(t=>t.role==='反'),t=g.players.find(u=>u!==p && u!==q);
+  g.active=q;
+  q.skills=['广播'];
+  q.broadcast=true;
+  for (const x of g.players) if (x!==p) x.support=-4;
+  t.support=4;
+  q.hand=[card('单挑'),...Array.from({length:8},()=>card())];
+  const target=()=>bot(g,{type:'play',p:q}).targets[0];
+  assert.equal(target(),p);
+  q.hand.push(card());
+  assert.equal(target(),t);
+  q.hand.pop();
+  for (const x of g.players) if (x!==p && x!==t) x.broadcast=true;
+  assert.equal(target(),t);
+  t.support=-4;
+  assert.equal(target(),p);
+});
+
+test('木牛流马存牌达到体力上限两倍时人机不再主动存牌，真人仍可操作',()=>{
+  const [g,,p]=table();
+  g.active=p;
+  p.gear=[card('木牛流马')];
+  p.hand=[card()];
+  p.cargo=Array.from({length:2*p.max-1},()=>card());
+  assert.equal(bot(g,{type:'play',p})?.mode,'木牛流马');
+  p.cargo.push(card());
+  assert.notEqual(bot(g,{type:'play',p})?.mode,'木牛流马');
+  assert.ok(g.modes(p,p.hand[0]).includes('木牛流马'));
+});
+
+test('牛鬼弃置的木牛和存牌按当时牌面回放，阵亡还原不改记录，暗牌不暴露牌号',()=>{
+  for (const hidden of [false,true]) {
+    const [g,p,q]=table();
+    const ox=g.cardsById.find(c=>c.name==='木牛流马'),cargo=g.cardsById.find(c=>c.name==='攻');
+    p.gear=[ox];
+    p.cargo=[cargo];
+    if (hidden) {
+      g.active=q;
+      g.silence={owner:q,group:[q]};
+    }
+    run(g.drop(p,[ox]));
+    const entries=g.log.filter(e=>e.discardIds);
+    assert.equal(entries.length,2);
+    assert.deepEqual([ox.name,cargo.name],['毒','毒']);
+    assert.ok(!p.cargo.length);
+    p.skills=[];
+    run(g.die(p,q));
+    assert.deepEqual([ox.name,cargo.name],['木牛流马','攻']);
+    for (const [i,c] of [ox,cargo].entries()) {
+      assert.deepEqual(entries[i].discardIds,[hidden ? null : c.id]);
+      assert.deepEqual(entries[i].poisonedIds,hidden ? undefined : [c.id]);
+    }
+  }
 });
