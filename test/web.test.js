@@ -129,19 +129,37 @@ test('卡片预览图与当前原画同步，首页和图鉴起始形态有内�
   assert.ok(css.includes(`/* voyage ${voyage} */`));
 });
 
-test('噩梦降临的动态卡面独立更新，放大仍保留静态原画',()=>{
+test('动态卡面独立更新，每六秒循环，放大仍保留静态原画',()=>{
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
-  for (const [name,key] of [['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie']]) {
-    const file='assets/animations/'+key+'.webp';
+  for (const [name,key] of [['光月御田','oden'],['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie']]) {
+    assert.ok(loops[name]?.startsWith('assets/animations/'+key+'.webp?'),name);
+  }
+  const dir=path.join(root,'assets/animations');
+  const files=fs.readdirSync(dir).filter(f=>f.endsWith('.webp'));
+  assert.deepEqual(Object.values(loops).map(url=>path.basename(url.split('?')[0])).sort(),files.sort());
+  for (const [name,url] of Object.entries(loops)) {
+    const file=url.split('?')[0];
+    const key=path.basename(file,'.webp');
     const bytes=fs.readFileSync(path.join(root,file));
     const hash=require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,12);
     assert.equal(loops[name],file+'?v='+hash);
     assert.equal(bytes.toString('ascii',8,12),'WEBP');
-    const anim=bytes.indexOf('ANIM');
-    assert.ok(anim>0 && bytes.includes('ANMF'));
-    assert.equal(bytes.readUInt16LE(anim+12),0,'无限循环');
+    let frames=0, duration=0, repeat;
+    for (let pos=12;pos+8<=bytes.length;) {
+      const chunk=bytes.toString('ascii',pos,pos+4);
+      const size=bytes.readUInt32LE(pos+4);
+      if (chunk==='ANIM') repeat=bytes.readUInt16LE(pos+12);
+      if (chunk==='ANMF') {
+        frames++;
+        duration+=bytes.readUIntLE(pos+20,3);
+      }
+      pos+=8+size+(size%2);
+    }
+    assert.equal(repeat,0,name+' 无限循环');
+    assert.equal(frames,90,name);
+    assert.equal(duration,6000,name);
     assert.ok(fs.existsSync(path.join(root,'assets/generals',key+'.jpg')));
   }
 });
