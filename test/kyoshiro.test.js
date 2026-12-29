@@ -33,11 +33,11 @@ function awakened() {
   return seats;
 }
 
-test('狂死郎沿用预告立绘、标签和霸气，初始没有狂死',()=>{
+test('狂死郎初始有赤鞘九侠标签，没有黑炭家标签或狂死',()=>{
   const [,p]=table();
   assert.deepEqual([p.alias,p.faction,p.gender,p.hp,p.max,p.ability,p.rarity,p.pack],
     ['睡眠狂死郎','民','男',4,4,'斩','史诗','生命游行']);
-  assert.deepEqual(p.tags,['和之国','人类']);
+  assert.deepEqual(p.tags,['和之国','赤鞘九侠','人类']);
   assert.deepEqual(p.skills,['附身','卧薪','伪装']);
   assert.deepEqual(p.derived,['狂死']);
   assert.equal(p.portrait,'assets/generals/kyoshiro.jpg');
@@ -45,26 +45,31 @@ test('狂死郎沿用预告立绘、标签和霸气，初始没有狂死',()=>{
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name.includes('狂死郎'))));
 });
 
-test('卧薪降至一点立即附身，回合内不限手牌，额外出牌阶段刷新次数，不会重复觉醒',()=>{
-  const [g,p]=table('主');
+test('卧薪在出牌前强制结算，降至一点要等下个出牌阶段才附身，先觉醒就不再卧薪',()=>{
+  const [g,p]=table();
   p.hp=2;
-  run(g.activate(p,'卧薪',p));
-  assert.deepEqual([p.hp,p.max,p.hand.length,g.handLimit(p)],[1,4,2,Infinity]);
-  assert.ok(p.used.has('附身'));
-  assert.deepEqual(p.tags,['和之国','人类','黑炭家']);
   assert.deepEqual(g.skillTargets(p,'卧薪'),[]);
+  assert.throws(()=>run(g.activate(p,'卧薪',p)),/技能或目标无效/);
+  run(g.playPhase(p),s=>{
+    assert.equal(s.type,'play');
+    assert.deepEqual([p.hp,p.max,p.hand.length,g.handLimit(p)],[1,4,2,3]);
+  });
+  assert.ok(!p.used.has('附身'));
+  assert.ok(p.skills.includes('卧薪'));
   g.extraPlay=true;
   run(g.playPhase(p));
-  assert.deepEqual(g.skillTargets(p,'卧薪'),[p]);
-  assert.equal(g.handLimit(p),Infinity);
+  assert.ok(p.used.has('附身'));
+  assert.deepEqual([p.hp,p.max,p.hand.length,g.handLimit(p)],[2,3,2,4]);
+  assert.deepEqual(p.tags,['和之国','赤鞘九侠','人类','黑炭家']);
+  assert.ok(p.skills.includes('狂死') && !p.skills.includes('卧薪'));
   g.resetTurn();
-  assert.equal(g.handLimit(p),1);
-  assert.deepEqual(g.skillTargets(p,'卧薪'),[p]);
+  assert.equal(g.handLimit(p),2);
+  p.hp=1;
   run(g.playPhase(p));
-  assert.equal(p.max,4);
+  assert.deepEqual([p.hp,p.max,p.hand.length],[1,3,2]);
   assert.equal(p.skills.filter(s=>s==='狂死').length,1);
   const original=generals.find(h=>h.name===name);
-  assert.ok(!original.skills.includes('狂死') && !original.tags.includes('黑炭家'));
+  assert.ok(original.skills.includes('卧薪') && !original.skills.includes('狂死') && !original.tags.includes('黑炭家'));
 });
 
 test('回合外降到一点和跳过出牌阶段都不觉醒，真正进入出牌阶段才觉醒',()=>{
@@ -72,38 +77,51 @@ test('回合外降到一点和跳过出牌阶段都不觉醒，真正进入出�
   g.active=q;
   run(g.damage(p,q,3));
   assert.equal(p.max,4);
-  g.active=p;
-  g.skipPlay=true;
-  assert.deepEqual(g.skillTargets(p,'卧薪'),[]);
-  assert.ok(!p.used.has('附身'));
-  g.extraPlay=true;
-  run(g.playPhase(p),s=>{
+  p.delays=[card('围城')];
+  run(g.turn(p),s=>s.type==='discard' ? p.hand.slice(0,s.count) : assert.fail('出牌阶段应跳过'));
+  assert.ok(g.skipPlay && !p.used.has('附身'));
+  assert.deepEqual([p.hp,p.max,p.hand.length],[1,4,1]);
+  run(g.turn(p),s=>{
+    if (s.type==='discard') return p.hand.slice(0,s.count);
     assert.equal(s.type,'play');
     assert.ok(p.skills.includes('狂死'));
   });
-  assert.equal(p.max,3);
+  assert.deepEqual([p.hp,p.max],[2,3]);
 });
 
-test('卧薪可以在濒死救活后摸两张，阵亡则不再摸牌',()=>{
+test('锁定技失效期间不发动卧薪，封锁期间因附身失去的卧薪不会恢复',()=>{
+  const [g,p]=table();
+  run(g.sealLockedSkills([p]));
+  run(g.playPhase(p));
+  assert.deepEqual([p.hp,p.hand.length,g.handLimit(p)],[4,0,4]);
+  p.hp=1;
+  run(g.playPhase(p));
+  g.restoreTurnSkills();
+  assert.deepEqual([p.hp,p.max,p.hand.length],[2,3,0]);
+  assert.ok(p.skills.includes('狂死') && !p.skills.includes('卧薪'));
+});
+
+test('单独持有卧薪时濒死救活后摸两张并增加上限，阵亡则不再摸牌',()=>{
   for (const saved of [true,false]) {
     const [g,p]=table();
+    p.skills=['卧薪'];
     p.hp=1;
     const peach=card('药');
     if (saved) p.hand=[peach];
-    run(g.activate(p,'卧薪',p),s=>s.type==='reply' ? peach : null);
+    run(g.playPhase(p),s=>s.type==='reply' ? peach : null);
     assert.equal(p.alive,saved);
     assert.equal(g.pile.length,saved ? 18 : 20);
     assert.equal(p.hand.length,saved ? 2 : 0);
+    assert.equal(g.handLimit(p),p.hp+(saved ? 2 : 0));
   }
 });
 
-test('狂死只选范围内合法目标，先交牌再出杀，可用收到的闪，须有剩余次数但不计次',()=>{
+test('狂死先交牌再出杀，已用完次数也能发动，不计次数，仍受攻击范围和阶段次数限制',()=>{
   const [g,p,q,far]=awakened();
   const dodge=card('闪');
   p.hand=[dodge,card()];
   g.attacks=1;
-  assert.deepEqual(g.skillTargets(p,'狂死'),[]);
-  g.attacks=0;
+  assert.ok(!g.canAttackAgain(p));
   assert.ok(!g.skillTargets(p,'狂死').includes(far));
   q.gear=[card('藤甲')];
   assert.ok(g.skillTargets(p,'狂死').includes(q));
@@ -117,7 +135,7 @@ test('狂死只选范围内合法目标，先交牌再出杀，可用收到的�
     return dodge;
   });
   assert.equal(q.hp,4);
-  assert.equal(g.attacks,0);
+  assert.equal(g.attacks,1);
   assert.deepEqual(g.skillTargets(p,'狂死'),[]);
   g.extraPlay=true;
   run(g.playPhase(p));
@@ -141,7 +159,7 @@ test('狂死出杀后仍能交装备和手牌让别人视为使用闪，不能�
   run(g.strike(q,t,'攻',1,card(),true,false,2),help);
   assert.equal(t.hp,4);
   assert.deepEqual(t.hand,[armor,other]);
-  assert.equal(p.hp,2);
+  assert.equal(p.hp,3); // 觉醒后有 2 点体力，交出白银狮子再回复 1 点。
   assert.equal(p.gear.length,0);
   p.hand=[card()];
   run(g.strike(q,t,'攻',1,card(),true,true),()=>assert.fail('不可响应'));
@@ -180,12 +198,12 @@ test('狂死郎阵亡亮内奸，击杀反贼改弃三张，仍按真实身份�
   assert.equal(p.score,9);
 });
 
-test('人机可用卧薪觉醒，狂死优先交毒，保留闪',()=>{
+test('人机用完出杀次数仍可发动狂死，优先交毒，保留闪',()=>{
   const [g,p,q]=table('反');
-  p.hp=2;
+  p.hp=1;
   p.hand=[card('闪'),card('毒')];
-  assert.equal(bot(g,{type:'play',p}).skill,'卧薪');
-  run(g.activate(p,'卧薪',p));
+  run(g.playPhase(p));
+  g.attacks=1;
   q.support=6;
   const move=bot(g,{type:'play',p});
   assert.equal(move.skill,'狂死');

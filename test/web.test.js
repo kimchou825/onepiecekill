@@ -598,7 +598,8 @@ test('出牌阶段限一次的技能和酒统一按阶段计次，保留回合�
   const {skills,cards}=require('../src/js/game');
   assert.match(cards.酒.text,/^出牌阶段限一次，/);
   const {select}=require('../src/js/hero-history');
-  for (const name of ['卧薪','狂死','夺果','爆笑','瞭望','求药','猫笑','心脏','坚城']) {
+  assert.match(skills.卧薪,/^锁定技，出牌阶段开始时，.*手牌上限\+2/);
+  for (const name of ['狂死','夺果','爆笑','瞭望','求药','猫笑','心脏','坚城']) {
     assert.match(skills[name],/出牌阶段限一次，/,name);
   }
   assert.match(skills.夺果,/^出牌阶段限一次，当其他角色于回合外获得牌时，你可以/);

@@ -413,7 +413,7 @@
     const statuses = detail ? delayNames(p).map(text=>({text,kind:'status'})) : [];
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
-    const effects = [game.enduring===p && '卧薪', game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
+    const effects = [game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits,
       p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
       game.hasMirror(p) && '镜', p.broadcast && '广播', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
@@ -421,6 +421,7 @@
       game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '交易−'+p.contractPenalty].filter(Boolean);
     if (p.lifeReturn) effects.unshift('生命归还');
     if (p.lockedSeal) effects.unshift('封锁');
+    if (p.enduringBonus) effects.push('卧薪+'+p.enduringBonus);
     if (p.escapeBonus) effects.push('逃亡+'+p.escapeBonus);
     if (p.dismissBonus) effects.push('革职+'+p.dismissBonus);
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
@@ -920,7 +921,7 @@
     }
   }
   // 只为可主动发动的技能提供入口，濒死等时机的限定技由引擎询问。
-  const playSkills=new Set([...phaseSkills,'慈爱','魅惑','坚城','夺刀','爆笑','卧薪','狂死','假死',
+  const playSkills=new Set([...phaseSkills,'慈爱','魅惑','坚城','夺刀','爆笑','狂死','假死',
     '瞭望','求药','猫笑','书室','文书','时间','重现','恶梦','森森','寻医','藏孤','自陨','赎女']);
   function render(animate = false) {
     const top = game.discard.at(-1);
@@ -954,7 +955,7 @@
         name==='慈爱' ? '赠予' :
         name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' && me.skills.includes('怪物') ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') :
-        phaseSkills.includes(name) || name==='卧薪' || name==='爆笑' ? (ready ? '可用' : '每阶段') :
+        phaseSkills.includes(name) || name==='爆笑' ? (ready ? '可用' : '每阶段') :
         name==='心脏' ? '弃红桃' :
         name==='坚城' ? me.fortress.length+'/'+game.fortressLimit(me) :
         name==='书室' ? '拼点' :
@@ -1433,7 +1434,7 @@
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
     if (options.length===1 && ['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
-    if (['赎女','爆笑','卧薪','假死','求药','炸弹','森森'].includes(name)) {
+    if (['赎女','爆笑','假死','求药','炸弹','森森'].includes(name)) {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;

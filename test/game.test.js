@@ -3756,24 +3756,23 @@ function otohimeGame() {
   return g;
 }
 
-test('共处只适用于指定自己的基本牌或非延时锦囊，闪电仍只有原牌',()=>{
+test('共处只适用于指定自己的非基本牌，桃、酒、重铸、只指定他人的牌都不能追加目标',()=>{
   const g=otohimeGame(), [p,q]=g.players;
   assert.equal(p.name,'乙姬');
   assert.equal(p.max,3);
   assert.deepEqual(p.tags,['人鱼','龙宫王国','鱼人岛']);
   assert.deepEqual(p.skills,['感化','共处','遇害']);
-  assert.equal(require('../src/js/game').skills.共处,'当你使用任意基本牌或非延时锦囊牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。');
-  const lightning=card('落雷');
-  q.skills=['鼓舞'];
-  q.hp--;
-  for (const [c,targets] of [[lightning,[]],[card('诸葛连弩'),[]],[card('连营'),[]],
-    [card('药'),[q]],[card('分粮'),[]]]) {
+  assert.equal(require('../src/js/game').skills.共处,'当你使用非基本牌指定自己为目标时，你可以指定一名不同种族的角色为额外目标。');
+  p.hp--;
+  const siege=card('围城');
+  for (const [c,targets] of [[card('药'),[]],[card('酒'),[]],[card('连营'),[]],
+    [siege,[q]],[card('分粮'),[]]]) {
     p.hand=[c];
     exhaust(g.play(p,c,targets),req=>assert.notEqual(req.title,'共处'));
   }
-  assert.deepEqual(g.players.flatMap(t=>t.delays),[lightning]);
-  assert.equal(p.delays[0],lightning);
-  assert.equal(q.hp,q.max);
+  assert.deepEqual(q.delays,[siege]);
+  assert.equal(p.hp,p.max);
+  assert.deepEqual([g.attackPower(p),g.attackPower(p),g.attackPower(q)],[2,1,1]);
 });
 
 test('共处允许 MMA、鱼人和无种族标签的角色，兼有人鱼则排除',()=>{
@@ -3783,7 +3782,7 @@ test('共处允许 MMA、鱼人和无种族标签的角色，兼有人鱼则排�
   empty.tags=[];
   mixed.tags=['人类','人鱼'];
   mermaid.tags=['人鱼'];
-  const extra=exhaust(g.coexist(p,'药',[p]),req=>{
+  const extra=exhaust(g.coexist(p,'整军',[p]),req=>{
     if (req.title!=='共处') return null;
     for (const t of [mma,fish,empty]) assert.ok(req.options.includes(t));
     for (const t of [p,mixed,mermaid]) assert.ok(!req.options.includes(t));
@@ -3811,19 +3810,20 @@ test('共处排除已有目标、同族和不可指定者，铁索连环可多�
   assert.deepEqual([p,q,r,s,t,u].map(x=>x.linked),[true,true,true,false,false,false]);
 });
 
-test('满血异族可成为桃的额外目标，遇害无距离限制且可闪避，先结算杀再回血',()=>{
+test('共处先结算无距离限制的遇害，原装备留给乙姬，异族的同名虚拟装备离场后消失',()=>{
   const g=otohimeGame(), p=g.active, q=g.players[4];
-  p.hp=2;
-  const peach=card('药'), dodge=card('闪');
-  p.hand=[peach,dodge];
+  const weapon=deck.find(c=>c.name==='诸葛连弩'), old=card('贯石斧'), dodge=card('闪');
+  p.hand=[weapon,dodge];
+  q.gear=[old];
   assert.ok(g.distance(q,p)>range(q));
   let strikes=0;
-  exhaust(g.play(p,peach,[]),req=>{
+  exhaust(g.play(p,weapon,[]),req=>{
     if (req.title==='共处') return q;
     if (req.cue?.kind==='attack') {
       strikes++;
       assert.equal(req.cue.source,q.id);
-      assert.equal(p.hp,2);
+      assert.deepEqual(p.gear,[]);
+      assert.deepEqual(q.gear,[old]);
     }
     if (req.type==='reply') return reply(req);
     assert.notEqual(req.title,'感化');
@@ -3832,7 +3832,57 @@ test('满血异族可成为桃的额外目标，遇害无距离限制且可闪�
   assert.equal(p.hp,3);
   assert.equal(q.hp,4);
   assert.equal(g.attacks,0);
-  assert.ok(g.discard.includes(dodge));
+  assert.ok(g.discard.includes(dodge) && g.discard.includes(old));
+  assert.equal(p.gear[0],weapon);
+  const copy=q.gear[0];
+  assert.ok(virtualCopy(copy));
+  assert.deepEqual([copy.name,copy.suit,copy.rank,copy.id,copy.pack],[weapon.name,'','',undefined,'共处']);
+  assert.equal(limit(q),Infinity);
+  exhaust(g.take(p,q,'夺粮'),()=>copy);
+  assert.deepEqual(q.gear,[]);
+  assert.deepEqual(p.hand,[]);
+  assert.ok(!g.discard.includes(copy));
+  exhaust(g.drop(p,[weapon]));
+  assert.deepEqual(g.discard.filter(c=>c.name===weapon.name),[weapon]);
+});
+
+test('共处的虚拟闪电独立判定，不给已持有闪电的角色再放置，也不产生第二张实体牌',()=>{
+  const g=otohimeGame(), [p,q,r]=g.players;
+  const lightning=card('落雷');
+  p.hand=[lightning,card('闪')];
+  r.delays=[card('落雷')];
+  exhaust(g.play(p,lightning,[]),req=>{
+    if (req.title==='共处') {
+      assert.ok(req.options.includes(q) && !req.options.includes(r));
+      return q;
+    }
+    if (req.type==='reply') return reply(req);
+  });
+  assert.equal(p.delays[0],lightning);
+  const copy=q.delays.shift();
+  assert.ok(virtualCopy(copy));
+  assert.deepEqual([copy.name,copy.suit,copy.rank],[lightning.name,'','']);
+  g.pile.push(card('攻'));
+  exhaust(g.resolveDelay(q,copy));
+  assert.equal(q.hp,1);
+  assert.ok(!g.discard.includes(copy));
+  assert.equal(p.delays[0],lightning);
+  exhaust(g.drop(p,[lightning]));
+  assert.deepEqual(g.discard.filter(c=>c.name===lightning.name),[lightning]);
+});
+
+test('共处增加装备或闪电目标后，门门只抵消副本，不影响乙姬的原牌',()=>{
+  for (const [name,zone] of [['八卦阵','gear'],['落雷','delays']]) {
+    const g=otohimeGame(), [p,q]=g.players, c=card(name);
+    p.hand=[c,card('闪')];
+    q.skills=['门门'];
+    g.round=1;
+    exhaust(g.play(p,c,[]),req=>req.title==='共处' ? q : reply(req));
+    assert.equal(q.doorRound,g.round);
+    assert.deepEqual(q[zone],[]);
+    assert.equal(p[zone][0],c);
+    assert.ok(!g.discard.some(x=>x.name===name));
+  }
 });
 
 test('遇害未闪避时感化由伤害来源选择，先摸两张，再分别结算无中生有',()=>{
@@ -3941,23 +3991,36 @@ test('感化第四项由伤害来源选两张手牌，不能用装备抵扣',()=
   assert.equal(p.hp,1);
 });
 
-test('共处在濒死自救时共享桃或酒的回复效果',()=>{
+test('濒死自救的桃和酒都是基本牌，不触发共处',()=>{
   for (const name of ['药','酒']) {
     const g=otohimeGame(), [p,q]=g.players;
     p.hp=1;
     q.hp=2;
     p.hand=[card(name),card('闪')];
-    exhaust(g.damage(p,null),req=>req.title==='共处' ? q : req.type==='reply' ? reply(req) : null);
-    assert.deepEqual([p.alive,p.hp,q.hp,g.hasWine(q)],[true,1,3,false]);
+    exhaust(g.damage(p,null),req=>{
+      assert.notEqual(req.title,'共处');
+      if (req.type==='reply') return reply(req);
+    });
+    assert.deepEqual([p.alive,p.hp,q.hp,g.hasWine(q)],[true,1,2,false]);
   }
 });
 
-test('共处共享出牌阶段的酒，两人的加伤分别生效',()=>{
-  const g=otohimeGame(), [p,q]=g.players;
-  const wine=card('酒');
-  p.hand=[wine,card('闪')];
-  exhaust(g.play(p,wine,[]),req=>req.title==='共处' ? q : req.type==='reply' ? reply(req) : null);
-  assert.deepEqual([g.attackPower(p),g.attackPower(p),g.attackPower(q),g.attackPower(q)],[2,1,2,1]);
+test('使用装备或闪电时可放弃共处，不触发遇害且只结算原牌',()=>{
+  for (const [name,zone] of [['八卦阵','gear'],['落雷','delays']]) {
+    const g=otohimeGame(), p=g.active, c=card(name);
+    p.hand=[c];
+    let asks=0;
+    exhaust(g.play(p,c,[]),req=>{
+      if (req.title==='共处') {
+        assert.ok(req.optional);
+        asks++;
+      }
+      assert.notEqual(req.cue?.kind,'attack');
+    });
+    assert.equal(asks,1);
+    assert.equal(p[zone][0],c);
+    assert.deepEqual(g.players.flatMap(t=>t[zone]),[c]);
+  }
 });
 
 test('共处增加锦囊目标后，跳过其他人覆盖追加目标，双方仍正常摸牌',()=>{
@@ -4352,7 +4415,7 @@ test('泰格和康家按设定进入燃烧生命，鱼人与人鱼是不同种�
   assert.deepEqual(p.skills,['解放','不屈','除烙']);
   q.skills=['共处'];
   q.tags=['人鱼'];
-  assert.equal(exhaust(g.coexist(q,'药',[q]),()=>p),p);
+  assert.equal(exhaust(g.coexist(q,'整军',[q]),()=>p),p);
   const y=burningGame('霜月康家').players[0];
   assert.deepEqual([y.alias,y.pack,y.gender,y.baseHp,y.ability,y.faction,y.rarity],
     ['白舞大名','燃烧生命','男',4,'知','民','稀有']);
@@ -4491,11 +4554,12 @@ test('除烙两次跳过可分别支付手牌和装备，两个出牌阶段分�
   assert.ok(g.discard.includes(cost) && g.discard.includes(gear));
 });
 
-test('除烙让酒和出牌阶段技能重新可用，未消耗的酒与卧薪效果保留到额外阶段',()=>{
+test('除烙让酒和瞭望重新可用，酒的加伤与卧薪的手牌上限加成均可叠加',()=>{
   for (const skipPlay of [false,true]) {
     const g=burningGame('费舍尔·泰格'),[p,q]=g.players;
-    // 借用卧薪验证技能计次，分别走正常出牌后追加一次、跳过后连续追加两次。
-    p.skills=[...p.skills,'卧薪'];
+    // 分别走正常出牌后追加一次、跳过后连续追加两次。
+    p.skills=[...p.skills,'卧薪','瞭望'];
+    q.hand=[card('攻')];
     p.delays=skipPlay ? [card('围城'),card('断粮')] : [card('断粮')];
     const costs=p.delays.map(()=>card('闪'));
     const wines=[card('酒'),card('酒')], slash=card('攻');
@@ -4504,12 +4568,13 @@ test('除烙让酒和出牌阶段技能重新可用，未消耗的酒与卧薪�
     exhaust(g.turn(p),req=>{
       if (req.title==='除烙') return req.options[0]==='发动' ? '发动' : costs.shift();
       if (req.type!=='play') return;
-      if (g.skillTargets(p,'卧薪').length) {
+      if (g.skillTargets(p,'瞭望').includes(q)) {
         assert.ok(phases.length<2);
         assert.equal(g.wineBonus(p),phases.length);
-        if (phases.length) assert.equal(g.handLimit(p),Infinity);
         phases.push(g.extraPlay);
-        return {skill:'卧薪',target:p};
+        assert.equal(p.hp,p.max-phases.length);
+        assert.equal(g.handLimit(p),p.hp+2*phases.length);
+        return {skill:'瞭望',target:q};
       }
       if (!p.drank) {
         const wine=wines[phases.length-1];
