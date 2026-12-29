@@ -31,7 +31,7 @@ const ZhuLu = (() => {
     契约:'锁定技，当你死亡时，取消之，并将体力回复至上限。',
     恶梦:'出牌阶段，你可以弃置一张手牌，令一名有“广播”标记的其他角色失去“广播”标记和技能“广播”。若如此做，其从牌堆或弃牌堆中获得一张【毒】。',
     革职:'锁定技，当你成为其他角色使用牌的唯一目标时，此牌结算后，若当前为其出牌阶段，其结束此阶段。然后其获得“广播”标记和技能“广播”，摸X张牌，本回合手牌上限+X。（X为场上存活的“政”势力角色数+1）当场上除你以外的所有角色均有“广播”标记时，你失去“契约”和“革职”。',
-    牛鬼:'锁定技，你免疫【毒】的负面效果。出牌阶段，你可以重铸【毒】。你于弃牌阶段外弃置的牌均视为【毒】，直至你死亡。',
+    牛鬼:'锁定技，出牌阶段你可以重铸【毒】，你免疫【毒】的负面效果。你于弃牌阶段外因弃置而失去的牌均视为【毒】（死亡后失效）。',
     广播:'锁定技，当你使用牌指定唯一目标时，若其没有“广播”标记，其摸一张牌，并从牌堆或弃牌堆中获得一张【毒】，然后获得“广播”标记。',
     归还:'锁定技，游戏开始时，将6张【生命归还】洗入牌库。你修改你的【生命归还】，当有角色使用【生命归还】时，你摸一张牌。',
     逃亡:'锁定技，“政”势力的角色计算与你的距离+1。当你在回合外受到伤害后，你获得一张【生命归还】，然后令伤害来源摸X张牌并翻面，其本回合手牌上限+X。（X为你已损失的体力值）',
@@ -4827,12 +4827,12 @@ const ZhuLu = (() => {
       yield* this.loseHp(p,cost,'毒');
     }
 
-    turnToPoison(list,actor) {
-      if (!actor?.alive || this.phase==='弃牌' || !actor.skills.includes('牛鬼')) return;
+    turnToPoison(list,owner) {
+      if (!owner?.alive || this.phase==='弃牌' || !owner.skills.includes('牛鬼')) return;
       let visible=false;
       for (const card of list) {
         if (card.name==='毒') continue;
-        this.poisoned.set(card,{owner:actor,name:card.name,label:card.label});
+        this.poisoned.set(card,{owner,name:card.name,label:card.label});
         card.name=card.label='毒';
         // 暗牌仍会转化，但不通过动画暴露原牌是否为毒。
         if (!this.concealed.has(card)) visible=true;
@@ -4957,7 +4957,7 @@ const ZhuLu = (() => {
     // Remove the whole cost before resolving triggers. No card used to
     // pay the cost can be selected again during a dying response.
     *drop(p,list,{message,skill,by,asBook=false,actor=by || p,operator=actor,asUse=false} = {}) {
-      // An opponent may discard a card from this seat. The actor owns the discard.
+      // 穿越 checks who discarded the cards. 牛鬼 checks who lost them.
       const destination=asUse || asBook ? this.discard : this.discardPileFor(actor);
       const moved=[];
       const lostHand=list.some(c=>p.hand.includes(c));
@@ -4977,7 +4977,7 @@ const ZhuLu = (() => {
         } else moved.push(this.physical(c));
       }
       destination.push(...moved);
-      const converted=!asUse && !asBook && destination===this.discard && this.turnToPoison(moved,actor);
+      const converted=!asUse && !asBook && destination===this.discard && this.turnToPoison(moved,p);
       // Snapshot before equipment loss or poison can start a nested resolution.
       // Keep the original animation timing and avoid a second log row for the same cost.
       let notice;
@@ -4993,7 +4993,7 @@ const ZhuLu = (() => {
       } else if (list.length) {
         this.record(`${p.name} 弃置了 ${list.length} 张牌`,null,p,null,list);
       }
-      if (converted) notice.cue.venomOwner=actor.id;
+      if (converted) notice.cue.venomOwner=p.id;
       if (destination===this.removed && list.some(c=>!virtualCopy(c))) this.record(actor.name+' 发动【穿越】，将弃置的牌移出本局。');
       if (destination===this.discard) yield* this.afterDiscard(moved,operator);
       if (lostHand) yield* this.offerFreedom(p);

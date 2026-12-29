@@ -456,7 +456,7 @@ test('牛鬼出牌阶段可多次重铸手牌中的毒，保留赠予选项，�
   assert.deepEqual(p.cargo,[c]);
 });
 
-test('牛鬼只转换弃牌阶段外由自己弃置的牌，使用、打出、重铸、他人拆牌均不转',()=>{
+test('牛鬼只转换弃牌阶段外自己因弃置失去的牌，使用、打出、重铸和拆别人的牌均不转',()=>{
   const [g,p,q]=table();
   const a=card(),b=card('酒'),c=card('连营'),d=card(),e=card('药'),f=card();
   p.hand=[a,b,c,d,f];
@@ -472,8 +472,26 @@ test('牛鬼只转换弃牌阶段外由自己弃置的牌，使用、打出、�
   const slash=card('攻');
   q.hand=[slash];
   run(g.play(q,slash,[p]),r=>r.need==='闪'?f:null);
-  assert.deepEqual([a,b,c,d,e,f].map(x=>x.name),['闪','酒','连营','闪','毒','闪']);
+  assert.deepEqual([a,b,c,d,e,f].map(x=>x.name),['闪','酒','连营','毒','药','闪']);
   assert.ok(g.discard.includes(f) && g.discard.includes(e) && p.hp===p.max);
+});
+
+test('过河拆桥只让萨坦圣被拆的牌化毒，手牌、装备和判定牌均按失牌者判断',()=>{
+  for (const [zone,name] of [['hand','药'],['gear','诸葛连弩'],['delays','围城']]) {
+    for (const targetIsSaturn of [true,false]) {
+      const [g,p,q]=table();
+      const [user,target]=targetIsSaturn ? [q,p] : [p,q];
+      const trick=card('拆营'), lost=card(name);
+      g.active=user;
+      user.hand=[trick];
+      target[zone]=[lost];
+      const cues=run(g.play(user,trick,[target]),r=>r.type==='take' ? (zone==='hand' ? {handIndex:0} : lost) : null);
+      assert.ok(g.discard.includes(lost) && g.discard.includes(trick));
+      assert.equal(trick.name,'拆营');
+      assert.equal(lost.name,targetIsSaturn ? '毒' : name);
+      assert.deepEqual(cues.filter(c=>c.venomOwner!=null).map(c=>c.venomOwner),targetIsSaturn ? [p.id] : []);
+    }
+  }
 });
 
 test('牛鬼回合外弃装备仍结算失去装备效果，转成的毒可由广播从弃牌堆取得',()=>{
@@ -624,20 +642,20 @@ test('恶梦只断讯一次，保留牛鬼化毒和弃牌堆得毒的动画顺�
   assert.equal(q.hand[0],cost);
 });
 
-test('牛鬼化毒跟随弃牌操作者，公开弃毒只免疫，暗牌不提示转化',()=>{
+test('牛鬼化毒跟随失牌者，公开弃毒只免疫，暗牌不提示转化',()=>{
   const [g,p,q]=table();
   const a=card(),b=card('毒'),c=card('药');
   q.hand=[a];
   p.hand=[b,c];
   const other=run(g.drop(q,[a],{by:p}));
   assert.equal(other[0].from,q.id);
-  assert.equal(other[0].venomOwner,p.id);
+  assert.equal(other[0].venomOwner,undefined);
   const immune=run(g.drop(p,[b]));
   assert.equal(immune.length,1);
   assert.ok(immune[0].immune && immune[0].venomOwner==null);
   g.active=q;
   g.silence={owner:q,group:[q]};
-  const hidden=run(g.drop(p,[c],{message:'弃牌'}));
+  const hidden=run(g.drop(p,[c],{by:q}));
   assert.equal(c.name,'毒');
   assert.ok(hidden.every(c=>c.venomOwner==null && !c.immune));
 });
