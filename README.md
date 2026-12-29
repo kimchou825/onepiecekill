@@ -4,9 +4,15 @@
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。v3.0 网页版和离线版均收录 **12 个扩展包、52 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版现有 **12 个扩展包、53 名可选角色和 14 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
-[![一号位船长巴伦大男爵&莉莉康乃馨发动契约后手持 11 张牌，选中雷【杀】，蓝色虚线指向二号位偎取](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
+[![v3.0 实战画面中，一号位船长巴伦大男爵&莉莉康乃馨发动契约后手持 11 张牌，选中雷【杀】，蓝色虚线指向二号位偎取](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
+
+## 网页版更新
+
+[杰伊戈路西亚·萨坦圣](docs/generals/nightmare.md#saturn)现已开放选用，梯度待评。他能用【契约】取消死亡并回满体力。对付他时，可以先用完其他牌，再单独对他出【杀】，借【革职】获得【广播】。之后用牌单独指定还没有标记的角色，就能传播标记。当其他存活角色都有“广播”标记时，萨坦圣就会失去【契约】并失去 1 点体力。
+
+男爵的摸牌技能已更名为【交易】，效果不变。上图和 v3.0 离线版沿用旧名【契约】。离线版仍有 52 名可选角色和 15 名预告角色。
 
 ## v3.0 新内容
 
@@ -52,7 +58,7 @@
 
 ## 角色与扩展包
 
-[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md)（即将推出） · [破壳新生](docs/generals/new-beginnings.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md) · [电波讯号](docs/generals/radio-signals.md)（即将推出）
+[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md) · [破壳新生](docs/generals/new-beginnings.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md) · [电波讯号](docs/generals/radio-signals.md)（即将推出）
 
 在「角色图鉴」中可以按角色名、技能或标签搜索，还可按势力、能力、标签、霸气、性别、体力和形态组合筛选。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 

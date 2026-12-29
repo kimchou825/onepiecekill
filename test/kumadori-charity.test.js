@@ -116,7 +116,7 @@ test('逃亡遇无来源伤害时只得牌，自己回合、失去体力或免�
   assert.deepEqual([p.hp,q.hand.length,q.faceDown,g.handLimit(q)],[1,0,false,4]);
 });
 
-test('护甲完全抵消失血仍触发逃亡，佛陀仅防止翻面，手牌上限与契约相加',()=>{
+test('护甲完全抵消失血仍触发逃亡，佛陀仅防止翻面，手牌上限与交易相加',()=>{
   const [g,p,q]=table();
   p.hp=3;
   p.armor=1;
@@ -143,7 +143,7 @@ test('逃亡先处理濒死，被救回按救回后的体力结算，阵亡则�
 
 test('筹款先令击杀者失去全部技能，吞食无法继承，死者选人后由受益人选奖励',()=>{
   const [g,p,q,t,u,v]=table();
-  q.skills=['吞食','重现','暴食','契约','执念'];
+  q.skills=['吞食','重现','暴食','交易','执念'];
   u.resting=true;
   v.alive=false;
   const actors=[];

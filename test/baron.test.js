@@ -5,7 +5,7 @@ const {Game,bot,skills}=require('../src/js/game');
 const {haki}=require('../src/js/hero-profiles');
 
 const name='巴伦大男爵&莉莉康乃馨';
-const original=['吞食','重现','暴食','契约','执念'];
+const original=['吞食','重现','暴食','交易','执念'];
 const card=(name='闪',suit='♣')=>({name,suit,rank:'7'});
 function table() {
   const g=new Game({general:name,role:'忠',random:()=>.42});
@@ -163,6 +163,26 @@ test('暴食首轮跳过，每轮只失去一个获得的技能，执念按实�
   assert.equal(p.hand.length,2);
 });
 
+test('男爵的头目暂时失效时保留全部武器，暴食真正移除头目时仅保留首把武器',()=>{
+  const [g,p]=table();
+  g.gainSkill(p,'头目');
+  const first=card('雌雄双股剑'),armor=card('仁王盾'),second=card('麒麟弓'),third=card('诸葛连弩');
+  const gear=[first,armor,second,third];
+  for (const c of gear) run(g.equip(p,c));
+  run(g.sealLockedSkills([p]));
+  assert.ok(!p.skills.includes('头目'));
+  assert.deepEqual(p.gear,gear);
+  g.restoreTurnSkills();
+  assert.ok(p.skills.includes('头目'));
+  assert.deepEqual(p.gear,gear);
+  g.round++;
+  run(g.gluttony(p));
+  assert.deepEqual(p.skills,original);
+  assert.deepEqual(p.gear,[first,armor]);
+  assert.deepEqual(g.discard,[second,third]);
+  assert.equal(p.hand.length,1);
+});
+
 test('回合外吞食可免下轮暴食，再过一轮没有击杀才失去技能',()=>{
   const [g,p,t,q]=table();
   g.active=q;
@@ -210,7 +230,7 @@ test('一次失去多个技能时执念逐个摸牌，不为未拥有或重复�
   assert.equal(p.hand.length,2);
 });
 
-test('契约按摸牌时体力决定多摸张数和手牌上限减值，回血不改减值，回合后清除',()=>{
+test('交易按摸牌时体力决定多摸张数和手牌上限减值，回血不改减值，回合后清除',()=>{
   for (const accept of [false,true]) {
     const [g,p]=table();
     p.hp=3;
@@ -218,7 +238,7 @@ test('契约按摸牌时体力决定多摸张数和手牌上限减值，回血�
     const seen=[];
     run(g.turn(p),req=>{
       seen.push(req.title || req.type);
-      if (req.title==='契约') {
+      if (req.title==='交易') {
         assert.equal(g.phase,'摸牌');
         assert.equal(p.hand.length,0);
         assert.ok(req.optional);
@@ -237,17 +257,17 @@ test('契约按摸牌时体力决定多摸张数和手牌上限减值，回血�
       }
       return null;
     });
-    assert.deepEqual(seen,accept?['契约','play','discard']:['契约','play']);
+    assert.deepEqual(seen,accept?['交易','play','discard']:['交易','play']);
     assert.equal(p.hand.length,accept?1:2);
     assert.equal(g.handLimit(p),4);
   }
 });
 
-test('跳过摸牌阶段不询问契约，也不扣减手牌上限',()=>{
+test('跳过摸牌阶段不询问交易，也不扣减手牌上限',()=>{
   const [g,p]=table();
   p.delays.push(card('断粮'));
   g.pile.push(card('闪','♥'));
-  run(g.turn(p),req=>{assert.notEqual(req.title,'契约');});
+  run(g.turn(p),req=>{assert.notEqual(req.title,'交易');});
   assert.ok(g.skipDraw);
   assert.equal(p.hand.length,0);
   assert.equal(g.handLimit(p),p.hp);
@@ -268,13 +288,13 @@ test('人机重现优先弃掉负面装备，保留桃和闪，同一出牌阶�
   assert.notEqual(bot(g,{type:'play',p})?.skill,'重现');
 });
 
-test('人机满体力时可用契约补牌，确定跳过出牌阶段时放弃',()=>{
+test('人机满体力时可用交易补牌，确定跳过出牌阶段时放弃',()=>{
   for (const skip of [false,true]) {
     const [g,p]=table();
     if (skip) p.delays.push(card('围城'));
     let offered=false;
     run(g.turn(p),req=>{
-      if (req.title==='契约') {
+      if (req.title==='交易') {
         offered=true;
         return bot(g,req);
       }
@@ -363,7 +383,7 @@ test('假死只恢复男爵实际失去的技能，不会凭空获得八岐和�
   }
 });
 
-test('契约减值最低扣至零，同一张普通杀兼有芽时只豁免一次',()=>{
+test('交易减值最低扣至零，同一张普通杀兼有芽时只豁免一次',()=>{
   const [g,p]=table();
   for (const s of ['橡胶','光合']) g.gainSkill(p,s);
   const slash=card('攻'),leaf=card('闪'),extra=card('雷攻');

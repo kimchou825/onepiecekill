@@ -416,6 +416,44 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
   }
 });
 
+test('噩梦降临首位开放萨坦圣，图鉴和选人保留原包序',()=>{
+  const {generals}=require('../src/js/game');
+  const {packs}=require('../src/js/hero-history');
+  const {previewPacks,matchesLibraryProfile}=require('../src/js/hero-profiles');
+  const name='杰伊戈路西亚·萨坦圣';
+  const hero=generals.find(h=>h.name===name);
+  assert.equal(hero.pack,'噩梦降临');
+  assert.equal(hero.portrait,'assets/generals/saturn.jpg');
+  assert.ok(matchesLibraryProfile(hero,{tag:'深海契约',faction:'政',ability:'特',haki:'见霸',hp:'3'}));
+  assert.equal(packs[packs.indexOf('生命游行')+1],hero.pack);
+  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
+  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,9);
+});
+
+test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发男爵花环',()=>{
+  const nodes=[];
+  const box={left:0,top:0,width:100,height:132};
+  const layer={clientWidth:1000,clientHeight:640,getBoundingClientRect:()=>box,append:el=>nodes.push(el)};
+  const document={
+    getElementById:()=>layer,querySelector:()=>layer,
+    createElement:()=>({style:{},offsetWidth:80,animate:()=>({})})
+  };
+  const source=fs.readFileSync(path.join(__dirname,'../src/js/motion.js'),'utf8');
+  const reduced={matches:false,addEventListener(){}};
+  const motion=require('node:vm').runInNewContext(source+'\nTableMotion',{
+    document,matchMedia:()=>reduced,HeroProfiles:require('../src/js/hero-profiles')
+  });
+  const play=(name,cue)=>motion.play({focus:{name,id:0},cue});
+  play('巴伦大男爵&莉莉康乃馨',{kind:'status',label:'交易',amount:3});
+  assert.ok(nodes.some(el=>el.className.includes('baron-trade')));
+  assert.ok(nodes.some(el=>el.textContent==='交易 +3'));
+  for (const kind of ['status','recover']) {
+    nodes.length=0;
+    play('杰伊戈路西亚·萨坦圣',{kind,label:'契约'});
+    assert.deepEqual(nodes.map(el=>el.textContent),['契约']);
+  }
+});
+
 test('破壳新生紧接噩梦降临，乌索普【东海】仅在图鉴预告',()=>{
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
@@ -464,7 +502,7 @@ test('每个可选、预告和衍生角色都按版本登记霸气，未确认�
   for (const [name,marks] of Object.entries(haki)) assert.match(marks,/^见?武?霸?$/,name);
 });
 
-test('霸气按剧情时期区分艾斯和路飞，预告角色可有不连续的两色',()=>{
+test('霸气按剧情时期区分艾斯和路飞，萨坦圣登记见闻色与霸王色',()=>{
   const {haki}=require('../src/js/hero-profiles');
   assert.equal(haki['波特卡斯·D·艾斯'],'见武霸');
   assert.equal(haki['艾斯【少年】'],'霸');
@@ -575,7 +613,7 @@ test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有�
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
   const names=tiers.flatMap(t=>t.all).sort();
-  assert.deepEqual(names,generals.map(h=>h.name).sort());
+  assert.deepEqual(names,generals.map(h=>h.name).filter(name=>name!=='杰伊戈路西亚·萨坦圣').sort());
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);
   for (const role of Object.keys(roles)) {
@@ -589,6 +627,7 @@ test('图鉴和常规模式的角色选择页按指定身份查询梯度，未�
   const {tiers,tierFor}=require('../src/js/hero-history');
   const {roles,generals}=require('../src/js/game');
   for (const role of ['all',...Object.keys(roles)]) {
+    assert.equal(tierFor('杰伊戈路西亚·萨坦圣',role),'待评');
     for (const name of ['荒牧','宾兹']) assert.notEqual(tierFor(name,role),'待评',name+' · '+role);
     for (const tier of tiers) {
       for (const name of tier[role]) assert.equal(tierFor(name,role),tier.rank);

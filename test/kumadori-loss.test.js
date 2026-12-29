@@ -62,13 +62,13 @@ test('整批失去含吞食所得的技能，不补结算开局事件，不清�
 test('暗水和坦克只令技能失效，解除封锁不会重新获得被筹款移除的技能',()=>{
   for (const field of ['darkWaterSkills','tankSkills']) {
     const [g,p]=table();
-    run(g.replaceSkills(p,['契约']));
+    run(g.replaceSkills(p,['交易']));
     p[field]=p.skills;
     p.skills=[];
-    assert.deepEqual(g.restoreOptions(p),['契约']);
-    assert.ok(g.restoreSkill(p,'契约'));
+    assert.deepEqual(g.restoreOptions(p),['交易']);
+    assert.ok(g.restoreSkill(p,'交易'));
     assert.deepEqual(g.restoreOptions(p),[]);
-    assert.ok(p[field].includes('契约'));
+    assert.ok(p[field].includes('交易'));
     run(g.stripSkills(p));
     assert.deepEqual(p[field],[]);
     assert.ok(g.restoreOptions(p).includes('吞食'));

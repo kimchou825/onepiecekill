@@ -200,7 +200,7 @@
       const delay = step.type === 'event' && step.text.includes('阵亡') ? 2400 :
         automated ? (step.text?.length > 24 ? 2300 : 1800) :
         step.cue?.kind==='judge' ? 1650 : ['归还','吞食'].includes(step.cue?.label) ? 1550 :
-        ['重现','暴食','契约'].includes(step.cue?.label) ? 1070 : 810;
+        ['重现','暴食','交易'].includes(step.cue?.label) ? 1070 : 810;
       // A null play ends the phase, just like pressing the pass button.
       timer = setTimeout(() => advance(bot(game,step)), delay / speed);
     }
@@ -409,9 +409,9 @@
     const effects = [game.enduring===p && '卧薪', game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits,
       p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
-      game.hasMirror(p) && '镜', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
+      game.hasMirror(p) && '镜', p.broadcast && '广播', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
-      game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '契约−'+p.contractPenalty].filter(Boolean);
+      game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '交易−'+p.contractPenalty].filter(Boolean);
     if (p.lifeReturn) effects.unshift('生命归还');
     if (p.lockedSeal) effects.unshift('封锁');
     if (p.escapeBonus) effects.push('逃亡+'+p.escapeBonus);
@@ -701,6 +701,7 @@
       解放:`已选 ${count} 人 · 预计摸 ${game.liberationCount(targets)} 张牌`,
       消极:'选择一名其他角色，交给其一枚“灵”',
       镜镜:'选择一名没有“镜”标记的角色（可选自己），再弃置一张牌',
+      恶梦:'选择一名有“广播”标记的其他角色，再弃置一张手牌',
       炸弹:'判定为红色，可选攻击范围内一人受到 1 点火焰伤害',
       魅惑:'选择一名男性角色，交给他一张手牌',
       瞭望:`选择一名有手牌的其他角色，查看其 ${me.hp} 张手牌`,
@@ -766,7 +767,7 @@
     if (mode==='存金') return ['存金','将此牌当【酒】使用，本回合不能再使用或打出其他「金」。'];
     if (mode==='酒保' || mode==='饮酒') {
       const target=targets[0] || me;
-      const cost=c.name==='毒' && !game.quietPlay ? '公开移出毒，将失去体力 · ' : '';
+      const cost=game.doseCost(me,c) ? '公开移出毒，将失去体力 · ' : '';
       return [mode,cost+(target===me ? '自己' : target.name)+'本回合下一张【杀】伤害 +1'];
     }
     if (!mode && !targets.length && choice.blocked && [...choice.blocked.values()].includes('藤甲') &&
@@ -782,7 +783,8 @@
     }
     if (!mode && game.canDose(me,c)) {
       const loss = game.doseCost(me,c);
-      const cost = loss ? '自己先失去 '+loss+' 体力' : me.hand.includes(c) ? '暗用不扣体力' : '存牌不扣体力';
+      const cost = loss ? '自己先失去 '+loss+' 体力' : !me.hand.includes(c) ? '存牌不扣体力' :
+        me.skills.includes('牛鬼') ? '牛鬼 · 不失去体力' : '暗用不扣体力';
       return ['服毒',cost+' · '+(targets.length ? '桃 → '+targets[0].name : '选择【桃】的目标')];
     }
     if (!mode && me.hand.includes(c)) {
@@ -790,7 +792,7 @@
       const pigeon = game.visibleEffect(me,'信鸽',me);
       if (c.name==='毒') {
         const options = [];
-        if (c.gift) options.push(game.quietPlay ? '赠予不失去体力' : '赠予会失去体力');
+        if (c.gift) options.push(game.doseCost(me,c) ? '赠予会失去体力' : '赠予不失去体力');
         if (pigeon) options.push(game.sent ? '信鸽本阶段已用' : '信鸽暗送不失去体力');
         else if (!c.gift) options.push('无「赠」标记，可装备信鸽后暗送');
         return ['毒',options.join(' · ')];
@@ -814,7 +816,8 @@
     }
     if (!mode && selectedGear) return [cardName(selected[0].name),equipHint(me,selected[0])];
     if (mode === '赠予' && game.handPoison(me,c)) {
-      const effect = game.quietPlay ? '寂静 · 暗中赠予，不失去体力' : '公开赠予会失去体力';
+      const effect = game.quietPlay ? '寂静 · 暗中赠予，不失去体力' :
+        game.poisonCost(me) ? '公开赠予会失去体力' : '牛鬼 · 公开赠予不失去体力';
       return ['赠予',effect+' · '+(targets[0]?.name || '请选择接受者')];
     }
     if (mode === '信鸽') {
@@ -879,7 +882,7 @@
   }
   // 只为可主动发动的技能提供入口，濒死等时机的限定技由引擎询问。
   const playSkills=new Set([...phaseSkills,'慈爱','魅惑','坚城','夺刀','爆笑','卧薪','狂死','假死',
-    '瞭望','求药','猫笑','月神','书室','文书','时间','重现','森森','寻医','藏孤','自陨','赎女']);
+    '瞭望','求药','猫笑','月神','书室','文书','时间','重现','恶梦','森森','寻医','藏孤','自陨','赎女']);
   function render(animate = false) {
     const top = game.discard.at(-1);
     // Keep the preview and its touch target stable across unrelated bot actions.
@@ -923,7 +926,7 @@
         name==='求药' ? '换牌' :
         name==='猫笑' ? '弃两张' :
         name==='月神' ? '疲 '+me.fatigue+'/3' :
-        name==='重现' ? '弃一张' :
+        name==='重现' || name==='恶梦' ? '弃一张' :
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
@@ -1049,6 +1052,7 @@
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) ? '<small>本回合已发动</small>' : ''}
       ${name==='猫笑' && h.catLaugh ? '<small>效果持续至回合结束</small>' : ''}
       ${name==='重现' && h===game?.active && game.phase==='出牌' && game.phaseUsed.has(name) ? '<small>本阶段已发动</small>' : ''}
+      ${name==='革职' && h.alive && listed.includes('契约') ? `<small>其他角色持有“广播”标记 · ${game.living.filter(t=>t!==h && t.broadcast).length}/${game.living.length-1}</small>` : ''}
       ${name==='黑炭' && h.clanProtected ? '<small>已失去【八岐】【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
@@ -1067,7 +1071,7 @@
     const body=seals+life+lock+state+summary+current;
     if (compact || (!h.derived && !acquired.length)) return body;
     // 获得的技能可来自多个角色，按当前拥有的来源展示尚未获得的衍生技。
-    const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死'};
+    const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死',革职:'广播'};
     const groups=listed.filter(name=>sources[name]).map(name=>[name,[sources[name]]]);
     const moon=listed.filter(name=>(name==='护主' || name==='月狮') && !h.used?.has(name));
     if (moon.length) groups.push([moon.join('与'),['月神','月力']]);
@@ -1709,7 +1713,7 @@
             ${p.initialArmor || p.armor ? '<dt>护甲</dt><dd>'+p.armor+' 点</dd>' : ''}
             <dt>手牌</dt><dd>${p.hand.length} 张</dd>
             ${p.escapeBonus ? `<dt>逃亡</dt><dd>本回合手牌上限 +${p.escapeBonus}${p===me ? ' · '+allowance : ''}</dd>` : ''}
-            ${p===me && p.contractPenalty ? `<dt>契约</dt><dd>手牌上限 −${p.contractPenalty} · ${allowance}</dd>` : ''}
+            ${p===me && p.contractPenalty ? `<dt>交易</dt><dd>手牌上限 −${p.contractPenalty} · ${allowance}</dd>` : ''}
             ${p===me && p.skills.includes('橡胶') ? `<dt>橡胶</dt><dd>${p.hand.filter(c=>c.name==='攻').length} 张普通【杀】 · ${allowance}</dd>` : ''}
             ${p===me && p.skills.includes('光合') ? `<dt>光合</dt><dd>${p.hand.filter(c=>game.hasBud(c)).length} 张有“芽” · ${allowance}</dd>` : ''}
             ${p.cargo.length && !game.isHidden(p.gear.find(c=>c.name==='木牛流马')) ? '<dt>木牛存牌</dt><dd>'+p.cargo.length+' 张</dd>' : ''}
@@ -1888,8 +1892,9 @@
         ${topic('防具何时生效？',
           '可以指定装备防具的角色。先处理指定目标时的技能，再结算防具效果。选人时只提示可见防具，暗置防具在结算时仍会生效。',
           '【仁王盾】挡黑色的【杀】，包括黑色刺【杀】。【藤甲】挡普通【杀】、【南蛮入侵】和【万箭齐发】，挡不住刺【杀】。【黑枪】和【电气】只改变普通【杀】的伤害属性，仍会被【藤甲】挡住。【青釭剑】忽略防具。装备【朱雀羽扇】后可先点「转火杀」再选人。')}
-        ${topic('贝基的多把武器',
-          '【头目】只允许武器叠加。各武器范围减 1 后取最大值，最低为 0，空手时为 1。【坦克】再按每张【坚城】存牌增加 1 点攻击范围。')}
+        ${topic('头目与多把武器',
+          '【头目】只允许武器叠加。各武器范围减 1 后取最大值，最低为 0，空手时为 1。【坦克】再按每张【坚城】存牌增加 1 点攻击范围。',
+          '失去【头目】时，只保留装备区中的第一把武器，弃置其余武器。【头目】暂时失效时不弃置。')}
       `],
       ['技能标签', `
         ${topic('势力、身份与标签',
@@ -1925,7 +1930,8 @@
           '装备【信鸽】后，选一张手牌，点「信鸽」再选人确认。每个出牌阶段可暗送一次，无需「赠」标记。')}
         ${topic('毒与转交',
           '起手或摸到【毒】时，可点亮起的角色再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌或拼点亮出【毒】时，每张失去 1 点体力。【引蜂衣】每次额外加 1 点，同时移出两张共失去 3 点。',
-          '用【信鸽】暗送、因【趁火打劫】交出、在【寂静】下暗中赠予或弃置【毒】，均不失去体力。希鲁鲁克出牌阶段可对自己使用【毒】发动【服毒】，视为对一名角色使用【桃】。公开使用手牌中的【毒】先失去体力，使用存牌中的【毒】不扣体力。')}
+          '用【信鸽】暗送、因【趁火打劫】交出、在【寂静】下暗中赠予或弃置【毒】，均不失去体力。希鲁鲁克出牌阶段可对自己使用【毒】发动【服毒】，视为对一名角色使用【桃】。公开使用手牌中的【毒】先失去体力，使用存牌中的【毒】不扣体力。',
+          '【牛鬼】生效时，公开移出或拼点亮出【毒】均不失去体力。通过【恶梦】获得的【毒】不能立即转交。')}
         ${topic('木牛流马与存牌',
           '装备后选手牌，点「木牛流马」暗存，再决定是否将宝具连同存牌移给宝具栏为空且未休整的其他角色。存牌可使用或打出。失去宝具后重置存牌次数。若宝具未转移至其他角色的装备区，弃置所有存牌，其中的【毒】不会令你失去体力。')}
       `],
@@ -2089,8 +2095,10 @@
       : inHand && c.name === '酒' && game.wineAsPeach(me)
         ? skillInline('鼓舞 · 你使用的【酒】视为【桃】，可回复 1 点体力或救援濒死角色。')
         : dose
-          ? skillInline('【服毒】出牌阶段对自己用【毒】，公开使用先失去体力。选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
-          : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name,seals));
+          ? skillInline('【服毒】出牌阶段对自己用【毒】，'+(game.doseCost(me,c) ? '先失去体力。' : '不失去体力。')+'选择【桃】的目标，先移去一枚已有的“毒”并进行【庸医】判定，判出♦获得一枚“毒”。结算后复原其角色牌，再获得一枚“毒”。')
+          : inHand && c.name==='毒' && me.skills.includes('牛鬼')
+            ? skillInline('【牛鬼】你公开移出或拼点亮出此牌时，不失去体力。起手或摸到此牌时，可立即将其交给一名其他角色。')
+            : skillInline(cards[c.name].slot ? equipmentText(wearer || (inHand && me),c) : cardEffect(c.name,seals));
     const wineHint=inHand && game.canBartend(me,c) ? '<span>'+game.wineSkill(me)+' · 可将此牌当【酒】使用'+(me.skills.includes('酒保')?'或打出':'')+'。</span>' : '';
     const budHint = el.querySelector('.bud-seal') && inHand && me.skills.includes('光合') ? '<span>光合 · 这张“芽”牌不计入手牌上限。洗牌完成后失去“芽”。</span>' : '';
     const rubberHint = inHand && c.name==='攻' && me.skills.includes('橡胶') ? '<span>橡胶 · 这张普通【杀】不计入手牌上限。</span>' : '';

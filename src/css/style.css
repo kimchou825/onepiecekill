@@ -1495,17 +1495,17 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   background:radial-gradient(circle,#e4fff4,#ff72a6 58%,transparent);
   box-shadow:0 0 10px #ff5c93,0 0 16px #9affd7aa;
 }
-.baron-bloom,.baron-wither,.baron-contract {
+.baron-bloom,.baron-wither,.baron-trade {
   position:absolute; translate:-50% -50%; aspect-ratio:1; pointer-events:none;
 }
-.baron-bloom svg,.baron-contract svg { display:block; width:100%; height:100%; overflow:visible; }
+.baron-bloom svg,.baron-trade svg { display:block; width:100%; height:100%; overflow:visible; }
 .baron-bloom { filter:drop-shadow(0 0 10px #e63975aa); }
 .baron-wither {
   border-radius:50%; border:2px solid #9c1f3c;
   background:radial-gradient(circle,transparent 42%,#45091888 76%,transparent);
   box-shadow:0 0 14px #5e0d22;
 }
-.baron-contract { filter:drop-shadow(0 0 8px #ff548caa); }
+.baron-trade { filter:drop-shadow(0 0 8px #ff548caa); }
 .baron-petal {
   position:absolute; translate:-50% -50%; width:12px; height:8px; pointer-events:none;
   border-radius:80% 10% 80% 10%;
@@ -1548,7 +1548,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   color:#ffd6dc; background:linear-gradient(135deg,#3d0c18,#1c050a);
   border:1px solid #a8334c; box-shadow:0 3px 8px #120206cc;
 }
-.baron-tag.contract {
+.baron-tag.trade {
   color:#ffeab0; background:linear-gradient(135deg,#5e122b,#290714);
   border:1px solid #ffd46b; box-shadow:0 3px 10px #1f0410cc,0 0 8px #ff5e8a88;
 }

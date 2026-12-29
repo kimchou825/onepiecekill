@@ -6,7 +6,7 @@ const HeroHistory = (() => {
   const types = ['加强','削弱','平调','Bug 修复'];
   // 同日同类角色沿用图鉴顺序，技能顺序取自各自的详情页。
   const {generals} = typeof module !== 'undefined' ? require('./game') : ZhuLu;
-  const packs = [...new Set(['幻','燃烧生命','异世之旅','生命游行', ...generals.map(h=>h.pack)])];
+  const packs = [...new Set(['幻','燃烧生命','异世之旅','生命游行','噩梦降临', ...generals.map(h=>h.pack)])];
   const roster = packs.flatMap(pack=>generals.filter(h=>h.pack===pack));
   const heroOrder = new Map(roster.map((h,i)=>[h.name,i]));
 
@@ -31,6 +31,9 @@ const HeroHistory = (() => {
   }
 
   const changes = [
+    ['2026-12-29','巴伦大男爵&莉莉康乃馨','Bug 修复',
+      '【契约】更名为【交易】，避免与萨坦圣的锁定技重名，效果不变。',
+      '修复失去【头目】后仍可保留多把武器的问题。失去技能时保留第一把武器，弃置其余武器。技能暂时失效时不弃置。'],
     ['2026-12-28','布鲁克【灵魂之王】','加强',
       {name:'初始体力',before:'3/4',after:'4/4'},
       {name:'【魂汲】',before:'**锁定技，当你使用♥手牌时，你获得一个“魄”标记。当你造成伤害时，若你有“魄”标记，你可以消耗一个“魄”标记进行一次判定，若结果为♠或♣，你选择一项：**',after:'**锁定技，当你使用或打出红色手牌时，你获得一个“魄”标记。当你造成伤害时，若你有“魄”标记，你可以进行一次判定。若结果为黑色，你可以消耗一个“魄”标记并选择一项：**'},

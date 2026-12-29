@@ -1634,10 +1634,10 @@ const TableMotion = (() => {
     seatTag(id, 'loss', lost ? `暴食·失${lost}` : '暴食', 50, false);
   }
 
-  function contractRing(id, amount) {
+  function tradeRing(id, amount) {
     const node = seat(id);
     if (!node) return;
-    const seal = seatProp(id, 'baron-contract', 1.2);
+    const seal = seatProp(id, 'baron-trade', 1.2);
     const thorns = Array.from({length:12},(_,i)=>`
       <polygon points="48,6 50,0 52,6" transform="rotate(${i*30} 50 50)" fill="#ff5e8a"/>`).join('');
     seal.innerHTML = `<svg viewBox="0 0 100 100">
@@ -1650,7 +1650,7 @@ const TableMotion = (() => {
       {transform:'scale(1.04) rotate(10deg)',opacity:1,offset:.35,easing:'ease-out'},
       {transform:'scale(1.14) rotate(35deg)',opacity:0}
     ],760).onfinish = () => seal.remove();
-    seatTag(id, 'contract', amount ? `契约 +${amount}` : '契约', 40, true);
+    seatTag(id, 'trade', amount ? `交易 +${amount}` : '交易', 40, true);
     pulse(id,'#e03e6f',50);
   }
 
@@ -1987,8 +1987,8 @@ const TableMotion = (() => {
       bloomRecreate(focus.id,cue.gained);
     } else if (cue.kind==='status' && cue.label==='暴食' && !reduced.matches) {
       witherGluttony(focus.id,cue.lost);
-    } else if (cue.kind==='status' && cue.label==='契约' && !reduced.matches) {
-      contractRing(focus.id,cue.amount);
+    } else if (cue.kind==='status' && cue.label==='交易' && !reduced.matches) {
+      tradeRing(focus.id,cue.amount);
     } else if (cut) {
       cutIn(focus,cut,portraitSrc);
     } else if (['loss','dodge','recover','status'].includes(cue.kind)) result(focus,cue);
