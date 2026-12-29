@@ -32,6 +32,8 @@ function versionAssets(html,{updatePreviews=false}={}) {
     }
   }
   html = html.replace(/(id="portrait-loops">)[^<]*/, (_, prefix) => prefix + JSON.stringify(loops));
+  html = html.replace(/(id="table-loops">)([^<]+)/, (_,prefix,previous) =>
+    prefix + JSON.stringify(require('./table-loops').tableLoops(loops,JSON.parse(previous),updatePreviews)));
   // Of the profile data, only playable heroes’ 霸王色 affects game rules.
   const rules = createHash('sha256');
   for (const file of ['src/js/game.js','src/js/deck.js']) rules.update(fs.readFileSync(path.join(root,file)));

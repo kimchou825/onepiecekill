@@ -94,3 +94,48 @@ test('船长变身图优先，首屏立绘就绪后再补备用形态和剩余�
   await resume(visible);
   assert.deepEqual(seen,['常态','月狮','常用','备用','其余']);
 });
+
+test('八席错开加载并同时循环，重绘不重播，离开牌桌还原静态图',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {portraitPlayer}=require('../src/js/preload');
+  const sync=portraitPlayer({a:'full'},{a:'small'});
+  const seat=()=>Object.assign(new EventTarget(),{
+    src:'still',dataset:{loop:'a'},hasAttribute:name=>name==='data-small',
+    complete:true,naturalWidth:360,isConnected:true
+  });
+  const seats=Array.from({length:8},seat);
+  sync(seats);
+  t.mock.timers.tick(180);
+  assert.equal(seats.filter(img=>img.src==='small').length,1);
+  sync(seats);
+  t.mock.timers.tick(600);
+  assert.ok(seats.every(img=>img.src==='small' && img.dataset.still==='still'));
+  sync(seats);
+  assert.ok(seats.every(img=>img.src==='small'));
+  const detail=Object.assign(seat(),{hasAttribute:()=>false});
+  sync([detail]);
+  assert.ok(seats.every(img=>img.src==='still' && !img.dataset.still));
+  t.mock.timers.tick(200);
+  assert.equal(detail.src,'full');
+  detail.dispatchEvent(new Event('error'));
+  assert.equal(detail.src,'still');
+  sync(seats);
+  sync([]);
+  t.mock.timers.tick(1000);
+  assert.ok(seats.every(img=>img.src==='still'));
+});
+
+test('翻到背面的角色即使静态图刚加载完也不会启动动图',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {portraitPlayer}=require('../src/js/preload');
+  const sync=portraitPlayer({a:'full'},{});
+  const img=Object.assign(new EventTarget(),{
+    src:'still',dataset:{loop:'a'},hasAttribute:()=>false,complete:false,isConnected:true
+  });
+  sync([img]);
+  t.mock.timers.tick(300);
+  sync([]);
+  img.naturalWidth=360;
+  img.dispatchEvent(new Event('load'));
+  assert.equal(img.src,'still');
+});

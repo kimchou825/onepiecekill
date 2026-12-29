@@ -129,6 +129,29 @@ test('卡片预览图与当前原画同步，首页和图鉴起始形态有内�
   assert.ok(css.includes(`/* voyage ${voyage} */`));
 });
 
+function checkPortraitLoop(bytes,name,width,height) {
+  assert.equal(bytes.readUInt32LE(4)+8,bytes.length);
+  assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  assert.equal(bytes.toString('ascii',12,16),'VP8X');
+  assert.equal(bytes.readUIntLE(24,3)+1,width,name);
+  assert.equal(bytes.readUIntLE(27,3)+1,height,name);
+  let frames=0, duration=0, repeat;
+  for (let pos=12;pos+8<=bytes.length;) {
+    const chunk=bytes.toString('ascii',pos,pos+4);
+    const size=bytes.readUInt32LE(pos+4);
+    if (chunk==='ANIM') repeat=bytes.readUInt16LE(pos+12);
+    if (chunk==='ANMF') {
+      frames++;
+      duration+=bytes.readUIntLE(pos+20,3);
+    }
+    pos+=8+size+(size%2);
+  }
+  assert.equal(repeat,0,name+' 无限循环');
+  assert.equal(frames,90,name);
+  // 15 fps 的导出工具可能舍入毫秒或在末帧多停留一帧。
+  assert.ok(Math.abs(duration-6000)<=1000/15,name+' 时长 '+duration+' ms');
+}
+
 test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',()=>{
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -145,25 +168,7 @@ test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',
     const bytes=fs.readFileSync(path.join(root,file));
     const hash=require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,12);
     assert.equal(loops[name],file+'?v='+hash);
-    assert.equal(bytes.toString('ascii',8,12),'WEBP');
-    assert.equal(bytes.toString('ascii',12,16),'VP8X');
-    assert.equal(bytes.readUIntLE(24,3)+1,420,name);
-    assert.equal(bytes.readUIntLE(27,3)+1,560,name);
-    let frames=0, duration=0, repeat;
-    for (let pos=12;pos+8<=bytes.length;) {
-      const chunk=bytes.toString('ascii',pos,pos+4);
-      const size=bytes.readUInt32LE(pos+4);
-      if (chunk==='ANIM') repeat=bytes.readUInt16LE(pos+12);
-      if (chunk==='ANMF') {
-        frames++;
-        duration+=bytes.readUIntLE(pos+20,3);
-      }
-      pos+=8+size+(size%2);
-    }
-    assert.equal(repeat,0,name+' 无限循环');
-    assert.equal(frames,90,name);
-    // 15 fps 的导出工具可能舍入毫秒或在末帧多停留一帧。
-    assert.ok(Math.abs(duration-6000)<=1000/15,name+' 时长 '+duration+' ms');
+    checkPortraitLoop(bytes,name,420,560);
     assert.ok(fs.existsSync(path.join(root,'assets/generals',key+'.jpg')));
   }
 });
@@ -174,12 +179,17 @@ test('动图跟随月狮觉醒、图鉴翻页和蓝波形态，未上传的形�
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
+  const table=JSON.parse(html.match(/id="table-loops">([^<]+)/)[1]);
   const loop=h=>loops[portraitLoopKey(h)]?.split('?')[0];
   for (const hero of generals.filter(h=>h.portrait)) {
     for (const form of [undefined,...formsFor(hero.name)]) {
       const card={...hero,form};
       const file='assets/animations/'+path.parse(portraitFor(card)).name+'.webp';
       assert.equal(loop(card),fs.existsSync(path.join(root,file)) ? file : undefined,hero.name+' '+form);
+      if (loop(card)) {
+        const key=portraitLoopKey(card);
+        assert.equal(table[key],loops[key].replace('assets/animations/','assets/table-loops/'));
+      }
     }
   }
   const chopper=generals.find(h=>h.name==='托尼·托尼·乔巴');
@@ -188,6 +198,18 @@ test('动图跟随月狮觉醒、图鉴翻页和蓝波形态，未上传的形�
     const hero=generals.find(h=>h.name===name+'【月狮】');
     assert.equal(loop(hero),'assets/animations/'+key+'.webp');
     assert.equal(loop({...hero,skills:['月神']}),'assets/animations/'+key+'_sulong.webp');
+  }
+});
+
+test('牌桌小图保留完整六秒循环，尺寸和下载量小于详情原图',()=>{
+  const root=path.join(__dirname,'..');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const table=JSON.parse(html.match(/id="table-loops">([^<]+)/)[1]);
+  for (const url of Object.values(table)) {
+    const name=url.split('?')[0];
+    const bytes=fs.readFileSync(path.join(root,name));
+    assert.ok(bytes.length<fs.statSync(path.join(root,name.replace('table-loops','animations'))).size,name);
+    checkPortraitLoop(bytes,name,168,224);
   }
 });
 
@@ -200,6 +222,7 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.equal(/<script src=|<link rel="stylesheet"|url\("\.\.\//.test(html),false);
   assert.doesNotMatch(html,/assets\/generals\//,'图鉴与对局立绘均应内嵌');
   assert.doesNotMatch(html,/assets\/animations\//);
+  assert.doesNotMatch(html,/assets\/table-loops\//);
   assert.match(html,/id="portrait-loops">\{"[^"]+":"data:image\/webp;base64,/);
   assert.doesNotMatch(html,/assets\/icons\/|rel="manifest"/);
   assert.match(html,/<link rel="icon"[^>]+href="data:image\/png;base64,/);

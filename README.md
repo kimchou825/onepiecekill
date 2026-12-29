@@ -30,7 +30,7 @@
 两名新角色同桌时，男爵要格外小心。击杀偎取会先触发【筹款】，男爵失去全部技能，自然也无法再发动【吞食】。
 
 - **角色调整**　路飞可自动收下每名对手每回合首次对他使用的实体【杀】。布鲁克【灵魂之王】满体力开局，日奈的【黒槛】改为按横置人数摸牌，布鲁诺的【门门】防御每轮限一次。
-- **动态立绘**　在图鉴中查看[噩梦路飞和月光·莫利亚](docs/generals/nightmare.md)，在莫利亚详情页左右滑动查看僵尸。卡面循环播放，点放大查看高清静态原画。
+- **动态立绘**　在图鉴中查看[噩梦路飞和月光·莫利亚](docs/generals/nightmare.md)，在莫利亚详情页左右滑动查看僵尸。详情页卡面循环播放，点放大查看高清静态原画。牌桌八席都使用轻量动图，可在首页关闭动态立绘。
 - **[v3.0 梯度榜](https://github.com/kimchou825/onepiecekill/blob/v3.0/docs/tier-report.md)**　按 80,000 局人机对战更新 52 名角色的综合和四身份梯度。可与 [v2.6 的 50 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.6/docs/tier-report.md)对照。
 
 [查看 v3.0 完整公告](docs/releases/v3.0.md) · [下载 v3.0 离线包](https://github.com/kimchou825/onepiecekill/archive/af72177fb9ee28f9150c071d428f425d59410c76.zip) · [查看 v2.6 历史公告](docs/releases/v2.6.md)

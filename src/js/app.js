@@ -7,24 +7,38 @@
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   const portraitLoops = JSON.parse($('portrait-loops').textContent);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  function loopAttr(hero) {
-    const key = HeroProfiles.portraitLoopKey(hero);
-    return portraitLoops[key] && !reducedMotion.matches ? ' data-loop="'+key+'"' : '';
+  const playPortraits=MatchPreload.portraitPlayer(portraitLoops,JSON.parse($('table-loops').textContent));
+  const motionSwitch=$('portrait-motion');
+  const motionKey='onepiecekill.portraitMotion';
+  let motionEnabled=true;
+  try { motionEnabled=localStorage.getItem(motionKey)!=='off'; } catch { /* Private browsing. */ }
+  function loopAttr(hero,small=false) {
+    const key=HeroProfiles.portraitLoopKey(hero);
+    return portraitLoops[key] ? ' data-loop="'+key+'"'+(small?' data-small':'') : '';
   }
-  // Let the gallery load its lightweight still first, including on slow connections.
-  function loadPortraitLoop(img) {
-    if (!img.dataset?.loop) return;
-    // 图鉴叠牌只加载翻到正面的动图，避免一次下载乔巴的所有形态。
-    if (img.closest('.stack-card[data-front="false"]')) return;
-    const loop = portraitLoops[img.dataset.loop];
-    delete img.dataset.loop;
-    if (reducedMotion.matches) return;
-    if (img.closest('[data-seat]')) img.fetchPriority = 'low';
-    img.dataset.still = img.src;
-    img.addEventListener('error',()=>{ img.src = img.dataset.still; },{once:true});
-    img.src = loop;
+  function syncPortraits() {
+    if (document.hidden || !motionEnabled || reducedMotion.matches) return playPortraits([]);
+    const images=[];
+    if (!gameBoard.hidden) images.push(...gameBoard.querySelectorAll('.seat .portrait img[data-loop]'));
+    if (panel.open && !artView.open && !changesView.open) {
+      const front=panel.querySelector('.stack-card[data-front=true]') || panel;
+      images.push(...front.querySelectorAll('img[data-loop]'));
+    }
+    playPortraits(images);
   }
-  document.addEventListener('load',({target})=>loadPortraitLoop(target),true);
+  function updateMotionSwitch() {
+    motionSwitch.disabled=reducedMotion.matches;
+    motionSwitch.title=reducedMotion.matches ? '系统已开启减少动态效果' : '切换动态立绘';
+    motionSwitch.setAttribute('aria-checked',String(motionEnabled && !reducedMotion.matches));
+    syncPortraits();
+  }
+  motionSwitch.onclick=()=>{
+    motionEnabled=!motionEnabled;
+    try { localStorage.setItem(motionKey,motionEnabled?'on':'off'); } catch { /* Session only. */ }
+    updateMotionSwitch();
+  };
+  reducedMotion.addEventListener('change',updateMotionSwitch);
+  document.addEventListener('close',syncPortraits,true);
   function portraitSrc(hero,full=false) {
     const portrait = portraitFor(hero);
     if (portrait.startsWith('data:')) return portrait;
@@ -491,7 +505,7 @@
   function general(p, detail = false) {
     return `<span class="${generalClass(p)}">
       <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
-        ${p.portrait ? `<img alt="" draggable="false" src="${portraitSrc(p)}"${loopAttr(p)}>` : icon('cloud-border')}
+        ${p.portrait ? `<img alt="" draggable="false" src="${portraitSrc(p)}"${loopAttr(p,!detail)}>` : icon('cloud-border')}
       </span>
       <span class="seat-info">${generalInfo(p,detail)}</span>
     </span>`;
@@ -529,7 +543,7 @@
     else button.removeAttribute('aria-pressed');
 
     // 保留正在播放或下载中的 img。选牌、扣血和标记身份只更新牌面信息。
-    const key = HeroProfiles.portraitLoopKey(p) + ':' + reducedMotion.matches;
+    const key = HeroProfiles.portraitLoopKey(p);
     if (button.dataset.portraitKey !== key) {
       button.dataset.portraitKey = key;
       button.innerHTML = general(p)+'<span class="seat-overlays"></span>';
@@ -943,6 +957,7 @@
       '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
     game.players.forEach(renderSeat);
+    syncPortraits();
     const shared=step.type==='play' && myTurn() ? ['蒙士','收容'].filter(name=>game.sharedOwner(me,name)) : [];
     const abilities=me.skills.filter(name=>playSkills.has(name) || (name==='心脏' && me===game.lord));
     $('skills').innerHTML = me.alive ? [...new Set([...abilities,...shared])].map(name => {
@@ -1038,6 +1053,7 @@
     $('dialog-name').textContent = name;
     $('content').innerHTML = body;
     if (!panel.open) panel.showModal();
+    syncPortraits();
     $('content').scrollTop = 0;
   }
   function close() {
@@ -1135,13 +1151,13 @@
     const missing = hp<h.baseHp ? `<span class="unfilled">${jade.repeat(h.baseHp-hp)}</span>` : '';
     return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(hp)}${missing}${captain ? '+'+jade : ''}${icon('armor').repeat(h.initialArmor || 0)}</span>`;
   }
-  function portraitButton(h) {
+  function portraitButton(h,small) {
     const form=h.rumble || h.form;
     const title=h.name+(form ? ' · '+form : '');
     if (!h.portrait) return '';
     const preview = portraitSrc(h), full = portraitSrc(h,true);
     return `<button class="zoom-art" aria-label="放大${title}卡图">
-        <img class="hero-art"${loopAttr(h)} draggable="false" src="${preview}" ${full!==preview ? `data-full="${full}"` : ''} alt="${title}插画">
+        <img class="hero-art"${loopAttr(h,small)} draggable="false" src="${preview}" ${full!==preview ? `data-full="${full}"` : ''} alt="${title}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>`;
   }
   const genderSymbols = {男:'male', 女:'female', 人妖:'combined-gender', 无性别:'genderless'};
@@ -1180,7 +1196,7 @@
     const life = h.baseHp == null ? '' : heroLife(h,!library && selectedRole==='主');
     const meta = factionBadge(h)+(h.alias || '')+life;
     return `<header class="hero-title ${faction[h.faction] || 'unaffiliated'}">
-      ${portraitButton(h) || (placeholder ? `<div class="portrait-slot">${missingArt()}</div>` : '')}
+      ${portraitButton(h,!library) || (placeholder ? `<div class="portrait-slot">${missingArt()}</div>` : '')}
       <div class="hero-heading">${!library && h.name !== selectedHero ? '<small>预览 · 点击角色选用</small>' : ''}
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         ${meta ? `<div class="hero-meta">${meta}</div>` : ''}
@@ -1195,6 +1211,7 @@
     $('brief').innerHTML = h ? heroHeader(h)+(skillSheet(h) || '<p>这名角色没有个人技能。</p>') :
       '<div class="random-brief"><h3>随机角色</h3><p>开局时分配，角色不重复。</p></div>';
     $('brief').scrollTop = 0;
+    syncPortraits();
   }
   // Native lazy loading may queue several screens of the gallery at once.
   const galleryImages = typeof IntersectionObserver === 'undefined' ? null :
@@ -1222,7 +1239,7 @@
       ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
       : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
     return `<button class="${faction[h.faction] || 'unaffiliated'}${showFrame ? ' art-choice' : ''}" ${attrs}>
-      ${h.portrait ? `<img ${imageAttr}="${portraitSrc(h)}"${loopAttr(h)} alt="" draggable="false" ${role || defer ? '' : 'loading="lazy"'}>` : ''}
+      ${h.portrait ? `<img ${imageAttr}="${portraitSrc(h)}"${role ? loopAttr(h,true) : ''} alt="" draggable="false" ${role || defer ? '' : 'loading="lazy"'}>` : ''}
       ${h.preview && !h.portrait ? missingArt() : ''}
       ${factionBadge(h)}${h.preview ? '<strong>即将推出</strong>' : ''}
       <span style="--chars:${titleWidth}">${title}</span>
@@ -2327,9 +2344,6 @@
   });
   document.addEventListener('scroll',hideTip,true);
   const gameBoard = document.querySelector('.game');
-  reducedMotion.addEventListener('change',()=>{
-    if (game && !gameBoard.hidden) game.players.forEach(renderSeat);
-  });
   gameBoard.addEventListener('pointerover',e=>{
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const target = seatTipTarget(e.target);
@@ -2398,6 +2412,7 @@
       view.src = img.dataset.still || img.src;
       artView.querySelector('img').replaceWith(view);
       artView.showModal();
+      syncPortraits();
       if (img.dataset.full) {
         const full = new Image();
         full.alt = img.alt;
@@ -2578,6 +2593,7 @@
     hideTip();
     TableMotion.clear();
     gameBoard.hidden = true;
+    syncPortraits();
     $('lobby').hidden = false;
     clearShared();
     page = next;
@@ -2715,6 +2731,7 @@
     list.setAttribute('aria-label',label);
     list.innerHTML = html;
     changesView.showModal();
+    syncPortraits();
     list.scrollTop = 0;
     // Keep the filter row in place when switching to a short or empty list.
     if (filterable) changesView.style.minHeight = 'min('+changesView.offsetHeight+'px, 84dvh)';
@@ -2936,8 +2953,7 @@
         card.querySelector('.stack-text').inert=card!==front;
       }
       back.querySelector('.stack-edge').textContent=adjacent(1).getAttribute('aria-label');
-      const img=front.querySelector('img[data-loop]');
-      if (img?.complete && img.naturalWidth) loadPortraitLoop(img);
+      syncPortraits();
     }
     function slide(sign) {
       finishSlide();
@@ -3291,6 +3307,7 @@
   }
   window.addEventListener('online',()=>{ if (syncToken) syncNow(); });
   document.addEventListener('visibilitychange',()=>{
+    syncPortraits();
     if (document.visibilityState==='visible') {
       refreshCloud();
       resumePreload?.();
@@ -3462,6 +3479,7 @@
     if (btn?.hasAttribute('data-play')) playFromLobby();
   };
   renderAudio();
+  updateMotionSwitch();
   dial();
   openLobby(manageSync ? 'stats' : 'home');
 })();

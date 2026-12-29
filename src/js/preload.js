@@ -92,7 +92,54 @@ const MatchPreload = (() => {
     }
     return {openingReady:opening.length ? ready : null,resume};
   }
-  return {plan,prepare};
+
+  // Keep existing seats running across renders. Stagger new ones so eight
+  // large decodes don't compete with the first paint or the opening deal.
+  function portraitPlayer(loops,smallLoops) {
+    const active=new Map();
+    function start(img,delay) {
+      const key=img.dataset.loop;
+      const url=img.hasAttribute('data-small') && smallLoops[key] || loops[key];
+      function restore() {
+        if (!img.dataset.still) return;
+        img.src=img.dataset.still;
+        delete img.dataset.still;
+      }
+      function play() {
+        if (!img.isConnected || !img.naturalWidth) return;
+        img.dataset.still=img.src;
+        img.fetchPriority='low';
+        img.decoding='async';
+        img.addEventListener('error',restore,{once:true});
+        img.src=url;
+      }
+      const timer=setTimeout(()=>{
+        if (img.complete) play();
+        else img.addEventListener('load',play,{once:true});
+      },delay);
+      return ()=>{
+        clearTimeout(timer);
+        img.removeEventListener('load',play);
+        img.removeEventListener('error',restore);
+        restore();
+      };
+    }
+    return images=>{
+      const visible=new Set(images);
+      for (const [img,stop] of active) {
+        if (visible.has(img)) continue;
+        stop();
+        active.delete(img);
+      }
+      let delay=160;
+      for (const img of visible) {
+        if (active.has(img)) continue;
+        active.set(img,start(img,delay));
+        delay+=70;
+      }
+    };
+  }
+  return {plan,prepare,portraitPlayer};
 })();
 
 if (typeof module !== 'undefined') module.exports = MatchPreload;

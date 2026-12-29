@@ -342,6 +342,8 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   object-fit:contain;
   pointer-events:none;
 }
+/* Keep the looping picture on its own layer, separate from the seat frame and badges. */
+.seat .portrait img[data-still] { will-change:transform; }
 .portrait.illustrated::after {
   inset:0;
   border:0;
@@ -2637,6 +2639,14 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   font:600 15px/1 var(--serif); color:#f6d89c; border-radius:6px;
 }
 .home-tools #home-audio { width:40px; padding:0; }
+#portrait-motion::after {
+  content:""; width:26px; height:14px; border-radius:8px;
+  background:radial-gradient(circle at 7px 50%,#e6dac1 5px,transparent 5.5px),#716457;
+}
+#portrait-motion[aria-checked="true"]::after {
+  background:radial-gradient(circle at 19px 50%,#ffe8b2 5px,transparent 5.5px),#258980;
+}
+#portrait-motion:disabled { opacity:.7; }
 .port-menu {
   position:relative; margin-left:clamp(5vw,calc(26vw - 165px),21vw);
   width:clamp(225px,min(36vw,45dvh),390px); color:#ffe5ab; text-align:center;

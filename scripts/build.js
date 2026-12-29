@@ -31,7 +31,7 @@ function inlineScript(_, file) {
 
 const licenses = ['assets/OFL.txt','assets/OFL-ZhiMangXing.txt'].map(read).join('\n');
 const html = read('index.html')
-  .replace(/(assets\/animations\/[a-z0-9_-]+\.webp)\?v=[a-f0-9]+/g, (_,file)=>data(file,'image/webp'))
+  .replace(/(assets\/(?:animations|table-loops)\/[a-z0-9_-]+\.webp)\?v=[a-f0-9]+/g, (_,file)=>data(file,'image/webp'))
   .replace(localAsset, '$1$2"')
   .replace('  <link rel="stylesheet" href="src/css/previews.css">\n','')
   .replace('src="assets/voyage.webp"', () => 'src="'+data('assets/voyage.webp','image/webp')+'"')
