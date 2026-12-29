@@ -227,7 +227,6 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   border-radius: 6% / 4.5%;
   container-type: inline-size;
   box-shadow: 0 1px 0 #030d0c,0 4px 6px #0007,0 9px 20px #010e1090;
-  transition: filter .16s, box-shadow .16s;
 }
 .seat1,.seat2 { right: 5%; }
 .seat6,.seat7 { left: 5%; }
@@ -545,7 +544,15 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   box-shadow: 0 0 0 2px #ffdf94,0 0 0 5px #edb14b36,0 0 22px #ebae3e88,0 4px 9px #0008;
 }
 .seat.targetable { box-shadow: 0 0 0 2px #ffe189,0 0 18px #ffc750de; }
-#opponents:has(.targetable) .seat:not(.targetable,.active,.dead) { filter: brightness(.72) saturate(.7); }
+/* Dim the frame without filtering every new frame of the looping portrait. */
+#opponents:has(.targetable) .seat:not(.targetable,.active,.dead)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: #080c1047;
+}
 .seat.chosen { box-shadow: 0 0 0 3px #ffedaf,0 0 4px 6px #f9b24199,0 0 32px #f2b643; }
 .seat.chosen .portrait::before { background: #f9ac34; }
 .seat em {
@@ -666,6 +673,9 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 .face.red strong { color: #ae3526; }
 .ornament { position: absolute; width: 64%; height: 1px; background: linear-gradient(90deg,transparent,#bba270,transparent); bottom: 9%; left: 18%; }
 .ornament::after { content: ''; width: 4cqw; height: 4cqw; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(45deg); background: #b29762; }
+/* Isolate frequent selection changes from the textured table and dock.
+   Avoid allocating a layer per card in unusually large hands. */
+#status, #hand:not(.crowded) .card, #hand.crowded { will-change: transform; }
 .card.selected { transform: translateY(-9%); z-index: 2; }
 .selected .face,.glow .face { box-shadow: 0 0 0 3px #ffce65,0 0 20px #ffca5399; }
 .card.dim { filter: brightness(.55); cursor: default; }
@@ -1305,6 +1315,14 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #tip b, #panel #tip b { color: var(--gold); }
 #tip { color: var(--ivory); }
 #tip.hand-preview {
+  /* Touch previews are centered above the toolbar, independent of the lifted card. */
+  --clearance: calc(var(--foot) + var(--bar) + env(safe-area-inset-bottom) + 8px);
+  bottom: var(--clearance);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-height: calc(100dvh - var(--clearance) - 6px);
+  overflow-y: auto;
   max-width:clamp(148px,45vw,275px);
   font-size:13px;
   line-height:1.45;

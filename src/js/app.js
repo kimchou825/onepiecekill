@@ -304,7 +304,7 @@
       if (selected.length < step.count) selected.push(card);
     } else selected = [card];
     targets = [];
-    render();
+    renderSelection();
   }
   function selectSeat(p) {
     const choice=plan();
@@ -316,7 +316,7 @@
     else if (targets.includes(p)) targets = targets.filter(t => t !== p);
     else if (targets.length === choice.max) targets = [...targets.slice(1),p];
     else targets.push(p);
-    render();
+    renderSelection();
   }
 
   const seatNumber = p => (p.id - game.lord.id + game.players.length) % game.players.length + 1;
@@ -537,7 +537,9 @@
     else node.setAttribute(name,value);
   }
 
-  function renderSeat(p,choice = plan()) {
+  // 每次牌局推进或身份标记改变时刷新。选牌期间只重算距离、防具和目标。
+  const seatDetails = new WeakMap();
+  function renderSeat(p,choice = plan(),selectionOnly = false) {
     const active = !game.winner && game.active === p && p.alive;
     const measuring = ['寂静','供金','炸弹'].includes(seatRequest?.title) && p.alive && p!==me;
     const distance = measuring ? game.distance(me,p) : null;
@@ -549,11 +551,6 @@
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
-    const indicators=seatMarks(p), delays=delayNames(p);
-    const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
-      p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
-      p.faceDown && '背面朝上',p.linked && '连环',prediction(p),blocked && blocked+'可抵挡此【杀】，仍可指定',measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':''),
-      ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
     const parent = p===me ? $('mine') : $('opponents');
     let button = parent.querySelector(`[data-seat="${p.id}"]`);
     if (!button) {
@@ -561,11 +558,22 @@
       button.dataset.seat = p.id;
       parent.append(button);
     }
+    let info=selectionOnly && seatDetails.get(button);
+    if (!info) {
+      info=renderSeatInfo(button,p);
+      seatDetails.set(button,info);
+    }
+    const label = [info.label,blocked && blocked+'可抵挡此【杀】，仍可指定',
+      measuring && (fixed?'大话固定':'')+'距离 '+distance+(outside?'，超出攻击范围':'')].filter(Boolean).join('，');
     updateAttribute(button,'class',classes);
-    updateAttribute(button,'aria-label',tableText(label));
-    updateAttribute(button,'aria-keyshortcuts',revealed(p) ? null : 'M');
+    updateAttribute(button,'aria-label',label);
     updateAttribute(button,'aria-pressed',targetable ? String(targets.includes(p)) : null);
-
+    updateBlock(info.overlays,info.marks+`
+      ${blocked ? `<span class="reach">${blocked}挡</span>` : ''}
+      ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
+      ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}`);
+  }
+  function renderSeatInfo(button,p) {
     // 保留正在播放或下载中的 img。选牌、扣血和标记身份只更新牌面信息。
     const key = HeroProfiles.portraitLoopKey(p);
     if (button.dataset.portraitKey !== key) {
@@ -578,12 +586,13 @@
       if (frame.className !== frameClass) frame.className = frameClass;
     }
     updateBlock(button.querySelector('.seat-info'),generalInfo(p,false));
-    updateBlock(button.querySelector('.seat-overlays'),`
-      ${markRail(indicators)}
-      ${delayStrip(delays)}
-      ${blocked ? `<span class="reach">${blocked}挡</span>` : ''}
-      ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
-      ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}`);
+    updateAttribute(button,'aria-keyshortcuts',revealed(p) ? null : 'M');
+    const indicators=seatMarks(p), delays=delayNames(p);
+    const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
+      p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
+      p.faceDown && '背面朝上',p.linked && '连环',prediction(p),
+      ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
+    return {label:tableText(label),marks:markRail(indicators)+delayStrip(delays),overlays:button.querySelector('.seat-overlays')};
   }
   // Built-in card illustrations from noname; user-selected illustrations override them.
   const defaultArt = {
@@ -1016,10 +1025,6 @@
       updateBlock(discard,card+'<span>弃牌堆 <b></b></span>');
     }
     updateText(discard.lastElementChild.querySelector('b'),game.discard.length);
-    const choice = plan();
-    gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!choice?.victims);
-    game.players.forEach(p=>renderSeat(p,choice));
-    syncPortraits();
     const shared=step.type==='play' && myTurn() ? ['蒙士','收容'].filter(name=>game.sharedOwner(me,name)) : [];
     const abilities=me.skills.filter(name=>playSkills.has(name) || (name==='心脏' && me===game.lord));
     updateBlock($('skills'),me.alive ? [...new Set([...abilities,...shared])].map(name => {
@@ -1048,14 +1053,41 @@
         <small>${tag}</small></button>`;
     }).join('') : '');
     renderHand();
+    updateBlock($('auto'),icon('bot') + (auto ? '取消托管' : '托管'));
+    $('auto').setAttribute('aria-pressed',auto);
+    updateBlock($('speed'),icon('fast') + speed + '×');
+    renderChoice(false);
+    syncPortraits();
+    if (hoverTarget && !$('tip').hidden) showSeatTip();
+    // 飞牌先读取亮牌区的原位置，最后一张被取走时也能立即收起窗口。
+    try { if (animate) TableMotion.play(step,face,portraitSrc,auto); }
+    finally { renderHarvest(); }
+  }
+
+  // 只改变选择时，手牌顺序、牌面、技能和立绘都没有变化。
+  function renderSelection() {
+    TableMotion.clear();
+    const ids=new Set(selected.map(c=>String(c.id)));
+    for (const button of $('hand').querySelectorAll('[data-card]')) {
+      const chosen=ids.has(button.dataset.card);
+      button.classList.toggle('selected',chosen);
+      updateAttribute(button,'aria-pressed',String(chosen));
+    }
+    renderChoice(true);
+  }
+
+  function renderChoice(selectionOnly) {
+    const choice = plan();
+    gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!choice?.victims);
+    game.players.forEach(p=>renderSeat(p,choice,selectionOnly));
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     const canSkipCounters = myTurn() && step.canSkipCounters;
     updateBlock($('modes'),canSkipCounters ? '<button class="secondary" data-skip-counters>跳过其他人</button>' :
       mode ? '<button class="secondary" data-mode="">取消</button>' :
       modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m==='存金'?'存金·酒':m==='牛鬼'?'重铸':m}</button>`).join(''));
-    $('accept').hidden = !!(modes.length && !mode && choice?.reason);
-    $('accept').disabled = !ready(choice) && !game.winner;
-    $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
+    $('accept').toggleAttribute('hidden',!!(modes.length && !mode && choice?.reason));
+    $('accept').toggleAttribute('disabled',!ready(choice) && !game.winner);
+    $('pass').toggleAttribute('disabled',(!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner);
     const replyAction=step.type==='reply' && replyIsUse(step.need,step) ? '使用' : '打出';
     let acceptText = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
       step.type === 'reply' ? replyAction : mode ? '确认' : selected.length && game.playName(me,selected[0])==='连营' && !choice?.min && !targets.length ? '重铸' : '出牌';
@@ -1078,7 +1110,7 @@
       acceptText = '装备';
     }
     // Keep the confirmation and cancellation controls distinct from ending the turn.
-    $('pass').hidden = minimized || !!mode || (modes.length>=3 && !$('accept').hidden);
+    $('pass').toggleAttribute('hidden',minimized || !!mode || (modes.length>=3 && !$('accept').hidden));
     if (pickingHarvest()) {
       $('pass').hidden = true;
       $('accept').hidden = pendingCard===null && matchMedia('(hover:hover)').matches;
@@ -1093,15 +1125,8 @@
     }
     updateText($('accept'),acceptText);
     updateText($('pass'),passText);
-    updateBlock($('auto'),icon('bot') + (auto ? '取消托管' : '托管'));
-    $('auto').setAttribute('aria-pressed',auto);
-    updateBlock($('speed'),icon('fast') + speed + '×');
     renderPrompt(choice);
     previewAttack();
-    if (hoverTarget && !$('tip').hidden) showSeatTip();
-    // 飞牌先读取亮牌区的原位置，最后一张被取走时也能立即收起窗口。
-    try { if (animate) TableMotion.play(step,face,portraitSrc,auto); }
-    finally { renderHarvest(); }
   }
 
   function modal(name, body, lock = false) {
@@ -2278,14 +2303,19 @@
   }
   function placeTip(el,html,skill = false) {
     const tip = $('tip');
-    const rect = el.getBoundingClientRect();
     const handPreview = touchInput && el.closest('#hand');
     tip.classList.toggle('hand-preview',!!handPreview);
     tip.classList.toggle('skill-tip',skill);
     tip.classList.toggle('pile-preview',!!el.dataset.pile);
-    tip.innerHTML = html;
+    updateBlock(tip,html);
     if (panel.open) panel.append(tip);
     tip.hidden = false;
+    if (handPreview) {
+      // 手牌说明由 CSS 定位，避免在选牌改变布局后立即同步测量。
+      tip.style.left = tip.style.top = '';
+      return;
+    }
+    const rect = el.getBoundingClientRect();
     const w = tip.offsetWidth, h = tip.offsetHeight;
     if (skill && el.closest('.dock')) {
       const bottom = $('status').getBoundingClientRect().top - 8;
@@ -2301,7 +2331,7 @@
       tip.style.top = Math.max(6,Math.min(innerHeight-h-6,rect.top+(rect.height-h)/2))+'px';
       return;
     }
-    const center = handPreview ? innerWidth/2 : rect.left + rect.width/2;
+    const center = rect.left + rect.width/2;
     tip.style.left = Math.max(8,Math.min(innerWidth-w-8,center-w/2))+'px';
     if (el.closest('.choice-grid,.share-cards')) {
       const box = (el.closest('#harvest') || panel).getBoundingClientRect();
@@ -2545,7 +2575,7 @@
     tone('select');
     mode = button.dataset.mode || null;
     targets = [];
-    render();
+    renderSelection();
   };
   $('accept').onclick = () => game.winner ? showResult() : accept();
   $('pass').onclick = () => game.winner ? showNew() : pass();

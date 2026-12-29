@@ -15,8 +15,10 @@ const TableMotion = (() => {
     for (const a of layer.getAnimations({subtree:true})) a.updatePlaybackRate(speed);
   }
   function clear() {
-    for (const a of layer.getAnimations({subtree:true})) a.cancel();
-    layer.replaceChildren();
+    if (layer.hasChildNodes()) {
+      for (const a of layer.getAnimations({subtree:true})) a.cancel();
+      layer.replaceChildren();
+    }
     for (const a of turning) a.cancel();
     turning.clear();
     for (const card of document.querySelectorAll('#hand .dealing')) card.classList.remove('dealing');
