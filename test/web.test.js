@@ -501,7 +501,7 @@ test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发�
   }
 });
 
-test('破壳新生紧接噩梦降临，乌索普【东海】仅在图鉴预告',()=>{
+test('破壳新生紧接噩梦降临，乌索普【东海】与千年龙仅在图鉴预告',()=>{
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
   const order=libraryPackNames(packs);
@@ -511,12 +511,15 @@ test('破壳新生紧接噩梦降临，乌索普【东海】仅在图鉴预告',
   assert.equal(order.length,new Set(order).size);
   const pack=previewPacks.find(p=>p.name==='破壳新生');
   assert.equal(pack.type,undefined);
-  const hero=pack.heroes[0];
-  assert.equal(hero.name,'乌索普【东海】');
-  assert.ok(matchesLibraryProfile(hero,{faction:'贼'}));
-  assert.equal(haki[hero.name],'');
-  assert.ok(!require('../src/js/game').generals.some(h=>h.name===hero.name));
-  assert.ok(!require('../src/data/generals.json').active.includes(hero.name));
+  const {generals}=require('../src/js/game');
+  const {active}=require('../src/data/generals.json');
+  assert.deepEqual(pack.heroes.map(h=>h.name),['乌索普【东海】','千年龙']);
+  for (const [hero,faction] of [[pack.heroes[0],'贼'],[pack.heroes[1],'民']]) {
+    assert.ok(matchesLibraryProfile(hero,{faction}),hero.name);
+    assert.equal(haki[hero.name],'');
+    assert.ok(!generals.some(h=>h.name===hero.name));
+    assert.ok(!active.includes(hero.name));
+  }
 });
 
 test('幻与电波讯号的预告角色资料独立于对局和战绩名单',()=>{
