@@ -529,8 +529,8 @@ test('幻与电波讯号的预告角色资料独立于对局和战绩名单',()=
   assert.equal(signal.after,'永恒青绿');
   assert.deepEqual(signal.heroes.map(h=>h.name),signalNames);
   const morgans=signal.heroes[0];
-  assert.deepEqual([morgans.alias,morgans.faction,morgans.baseHp,morgans.gender],['大新闻','民',3,'男']);
-  assert.deepEqual(morgans.tags,['世界经济新闻社','人类','能力者']);
+  assert.deepEqual([morgans.alias,morgans.faction,morgans.baseHp,morgans.gender,morgans.ability],['大新闻','民',3,'男','知']);
+  assert.deepEqual(morgans.tags,['世界经济新闻社','记者','人类','能力者']);
   for (const [pack,names] of [[phantom,['利莫西弗·麒麟戈姆圣']],[signal,signalNames]]) {
     for (const name of names) {
       const hero=pack.heroes.find(h=>h.name===name);
