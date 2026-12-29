@@ -237,27 +237,28 @@
     if (seatRequest) return seatSelection(seatRequest,targets);
     return myTurn() && step.type === 'play' && selected.length ? game.plan(me,selected[0],mode) : null;
   }
-  function isTarget(p,choice = plan()) {
+  function isTarget(p,choice) {
     if (choice?.victims && targets.length) {
       return p === targets[0] || choice.victims.get(targets[0]).includes(p);
     }
     return choice?.targets.includes(p);
   }
-  function ready() {
+  function ready(choice=plan()) {
     if (minimized) return true;
     if (!myTurn()) return false;
     if (pickingHarvest()) return pendingCard !== null;
-    if (seatRequest) return !!plan().answer;
+    if (seatRequest) return !!choice.answer;
     if (step.type === 'discard') return selected.length === step.count;
     if (step.type === 'reply') return !!selected.length;
-    return validTargets(plan(),targets);
+    return validTargets(choice,targets);
   }
   function playSoundAndAdvance(answer) {
     tone('play');
     advance(answer);
   }
   function accept() {
-    if (!ready()) return;
+    const choice=plan();
+    if (!ready(choice)) return;
     if (minimized) {
       minimized = false;
       render();
@@ -265,7 +266,7 @@
     }
     if (pickingHarvest()) return playSoundAndAdvance(step.options[pendingCard]);
     if (seatRequest) {
-      const answer = plan().answer;
+      const answer = choice.answer;
       return playSoundAndAdvance(seatRequest.skill ? {skill:seatRequest.skill,target:answer} : answer);
     }
     if (step.type === 'discard') playSoundAndAdvance(selected);
@@ -302,13 +303,14 @@
     render();
   }
   function selectSeat(p) {
-    if (!isTarget(p)) return showPlayer(p);
+    const choice=plan();
+    if (!isTarget(p,choice)) return showPlayer(p);
     hideTip();
     tone('select');
-    if (plan().victims && p === targets[0]) targets = [];
-    else if (plan().victims && targets.length) targets = p === targets[1] ? [targets[0]] : [targets[0],p];
+    if (choice.victims && p === targets[0]) targets = [];
+    else if (choice.victims && targets.length) targets = p === targets[1] ? [targets[0]] : [targets[0],p];
     else if (targets.includes(p)) targets = targets.filter(t => t !== p);
-    else if (targets.length === plan().max) targets = [...targets.slice(1),p];
+    else if (targets.length === choice.max) targets = [...targets.slice(1),p];
     else targets.push(p);
     render();
   }
@@ -525,6 +527,12 @@
     </span>`;
   }
 
+  function updateAttribute(node,name,value) {
+    if (node.getAttribute(name)===value) return;
+    if (value===null) node.removeAttribute(name);
+    else node.setAttribute(name,value);
+  }
+
   function renderSeat(p,choice = plan()) {
     const active = !game.winner && game.active === p && p.alive;
     const measuring = ['寂静','供金','炸弹'].includes(seatRequest?.title) && p.alive && p!==me;
@@ -549,12 +557,10 @@
       button.dataset.seat = p.id;
       parent.append(button);
     }
-    if (button.className !== classes) button.className = classes;
-    button.setAttribute('aria-label',tableText(label));
-    if (revealed(p)) button.removeAttribute('aria-keyshortcuts');
-    else button.setAttribute('aria-keyshortcuts','M');
-    if (targetable) button.setAttribute('aria-pressed',String(targets.includes(p)));
-    else button.removeAttribute('aria-pressed');
+    updateAttribute(button,'class',classes);
+    updateAttribute(button,'aria-label',tableText(label));
+    updateAttribute(button,'aria-keyshortcuts',revealed(p) ? null : 'M');
+    updateAttribute(button,'aria-pressed',targetable ? String(targets.includes(p)) : null);
 
     // 保留正在播放或下载中的 img。选牌、扣血和标记身份只更新牌面信息。
     const key = HeroProfiles.portraitLoopKey(p);
@@ -731,7 +737,7 @@
     return step.type==='reply' && step.p===me && step.options.includes(c) &&
       (game.goldWineReply(me,c,step.need,step.other) ? '存金' : game.bartendReply(me,c,step.need,step.other) ? game.wineSkill(me) : '');
   }
-  function handCard(c) {
+  function updateHandCard(button,c) {
     const chosen = selected.includes(c);
     const fort=me.fortress.includes(c);
     const gold=me.gold.includes(c);
@@ -753,12 +759,42 @@
     const dim = myTurn() && (pickingHarvest() || (step.type === 'reply' && !step.options.includes(c)) ||
       (step.type === 'discard' && stored));
     const glow = myTurn() && (step.promptCard === c || (step.type === 'reply' && !dim));
-    return `<button class="card${convertedClass}${gold ? ' stored gold-card' : fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}"
-      data-card="${c.id}" aria-label="${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}${bud ? ' 芽' : ''}" aria-pressed="${chosen}">${face(c,hint || conversion,bud,bud && !stored ? budFrame(c) : '',me)}</button>`;
+    updateAttribute(button,'class',`card${convertedClass}${gold ? ' stored gold-card' : fort ? ' stored fortress' : stored ? ' stored' : ''}${chosen ? ' selected' : ''}${dim ? ' dim' : ''}${glow ? ' glow' : ''}`);
+    updateAttribute(button,'aria-label',`${gold ? '存金 ' : fort ? '坚城 ' : stored ? '木牛存牌 ' : ''}${cardName(c.name)}${conversion}${hint} ${c.suit}${c.rank} ${c.pack}${c.gift && !stored ? ' 可赠予' : ''}${bud ? ' 芽' : ''}`);
+    updateAttribute(button,'aria-pressed',String(chosen));
+    updateBlock(button,face(c,hint || conversion,bud,bud && !stored ? budFrame(c) : '',me));
   }
-  function seatPrompt() {
+
+  function renderHand() {
+    const hand=$('hand'), cards=me.alive ? playable(me) : [];
+    hand.style.setProperty('--count',Math.max(1,cards.length));
+    hand.classList.toggle('crowded',cards.length>7);
+    if (!cards.length) {
+      const text=me.alive ? '暂无手牌' : '你已阵亡 · 正在观战';
+      if (hand.textContent!==text) hand.innerHTML='<div class="spectate">'+text+'</div>';
+      return;
+    }
+    // 以实体牌编号复用按钮。丢牌、补牌或存牌位置改变时仍按 playable 的顺序展示。
+    const previous=new Map(Array.from(hand.children,node=>[node.dataset.card,node]));
+    const buttons=cards.map(card=>{
+      const id=String(card.id);
+      let button=previous.get(id);
+      if (button) previous.delete(id);
+      else {
+        button=document.createElement('button');
+        button.dataset.card=id;
+      }
+      updateHandCard(button,card);
+      return button;
+    });
+    for (const node of previous.values()) node.remove();
+    buttons.forEach((button,i)=>{
+      if (hand.children[i]!==button) hand.insertBefore(button,hand.children[i] || null);
+    });
+  }
+  function seatPrompt(choice) {
     const {title,reason,promptCard} = seatRequest;
-    const {max,answer} = plan();
+    const {max,answer} = choice;
     const count = targets.length;
     const half = Math.floor(me.hand.length/2);
     const hints = {
@@ -796,10 +832,10 @@
     }
     return [title,hints[title] || reason];
   }
-  function prompt() {
+  function prompt(choice) {
     if (game.winner) return ['对局结束','查看结算'];
     if (minimized) return [step.title || cardName(step.name) || '展示手牌','选择已保留，点「继续」返回'];
-    if (seatRequest) return seatPrompt();
+    if (seatRequest) return seatPrompt(choice);
     if (step.type === 'event') return [game.phase+'阶段',step.text];
     if (auto) return ['自动托管','电脑正在代你行动'];
     if (step.type === 'reply') {
@@ -830,7 +866,6 @@
       const pigeon = me.hand.length && game.visibleEffect(me,'信鸽',me) && !game.sent;
       return [label,pigeon ? '选手牌后点「信鸽」可暗送一张' : '请选择要使用的手牌'];
     }
-    const choice = plan();
     const c = selected[0];
     if (mode==='牛鬼') return ['牛鬼 · 重铸','将这张【毒】置入弃牌堆，摸 1 张牌，不失去体力'];
     if (mode==='存金') return ['存金','将此牌当【酒】使用，本回合不能再使用或打出其他「金」。'];
@@ -935,11 +970,12 @@
     const name = game.playName(me,selected[0],mode);
     if (cards[name].attack) TableMotion.aim(me.id,targets.map(p => p.id),name);
   }
-  function renderPrompt() {
-    const [phase,hint] = prompt().map(tableText);
-    $('status').innerHTML = `<strong>${phase}</strong><span></span>`;
-    const message = $('status').lastElementChild;
-    message.textContent = hint;
+  function renderPrompt(choice=plan()) {
+    const [phase,hint] = prompt(choice).map(tableText);
+    const status=$('status'), message=status.lastElementChild;
+    updateText(status.firstElementChild,phase);
+    updateText(message,hint);
+    message.removeAttribute('title');
     if (step.cue?.kind==='judge') $('status').dataset.judging = step.cue.label+' · 判定中';
     // Keep the action visible when several long names compete for space.
     const named = game.players.filter(p => [...p.name].length > 4 && hint.includes(tableText(p.name)));
@@ -1006,58 +1042,56 @@
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
     }).join('') : '');
-    const available = playable(me);
-    $('hand').style.setProperty('--count',Math.max(1,available.length));
-    $('hand').classList.toggle('crowded',available.length > 7);
-    updateBlock($('hand'),me.alive ? available.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
-      : '<div class="spectate">你已阵亡 · 正在观战</div>');
-    renderPrompt();
+    renderHand();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
     const canSkipCounters = myTurn() && step.canSkipCounters;
     updateBlock($('modes'),canSkipCounters ? '<button class="secondary" data-skip-counters>跳过其他人</button>' :
       mode ? '<button class="secondary" data-mode="">取消</button>' :
       modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m==='存金'?'存金·酒':m==='牛鬼'?'重铸':m}</button>`).join(''));
     $('accept').hidden = !!(modes.length && !mode && choice?.reason);
-    $('accept').disabled = !ready() && !game.winner;
+    $('accept').disabled = !ready(choice) && !game.winner;
     $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
     const replyAction=step.type==='reply' && replyIsUse(step.need,step) ? '使用' : '打出';
-    $('accept').textContent = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
+    let acceptText = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
       step.type === 'reply' ? replyAction : mode ? '确认' : selected.length && game.playName(me,selected[0])==='连营' && !choice?.min && !targets.length ? '重铸' : '出牌';
-    $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
+    let passText = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
-    if (canSkipCounters) $('pass').textContent = '本次放弃';
+    if (canSkipCounters) passText = '本次放弃';
     if (myTurn() && selected.length && !mode && game.slashOrDodge(me,selected[0])) {
-      if (step.type==='play') $('accept').textContent = '当杀使用';
-      if (step.type==='reply') $('accept').textContent = '当'+cardName(step.need)+replyAction;
+      if (step.type==='play') acceptText = '当杀使用';
+      if (step.type==='reply') acceptText = '当'+cardName(step.need)+replyAction;
     }
     if (!mode && myTurn() && step.type==='play' && selected.length && game.canDose(me,selected[0])) {
-      $('accept').textContent = '服毒';
+      acceptText = '服毒';
     }
-    if (mode==='酒保' || mode==='饮酒' || mode==='存金' || (selected.length && wineReply(selected[0]))) $('accept').textContent = step.need==='酒' ? '当酒打出' : '当酒使用';
-    else if (mode==='信鸽') $('accept').textContent = '确认暗送';
-    else if (mode==='朱雀羽扇') $('accept').textContent = '使用火杀';
-    else if (mode==='赠予') $('accept').textContent = '确认赠予';
-    else if (mode==='牛鬼') $('accept').textContent = '确认重铸';
+    if (mode==='酒保' || mode==='饮酒' || mode==='存金' || (selected.length && wineReply(selected[0]))) acceptText = step.need==='酒' ? '当酒打出' : '当酒使用';
+    else if (mode==='信鸽') acceptText = '确认暗送';
+    else if (mode==='朱雀羽扇') acceptText = '使用火杀';
+    else if (mode==='赠予') acceptText = '确认赠予';
+    else if (mode==='牛鬼') acceptText = '确认重铸';
     else if (!mode && myTurn() && step.type==='play' && selected.length && cards[game.playName(me,selected[0])].slot) {
-      $('accept').textContent = '装备';
+      acceptText = '装备';
     }
     // Keep the confirmation and cancellation controls distinct from ending the turn.
     $('pass').hidden = minimized || !!mode || (modes.length>=3 && !$('accept').hidden);
     if (pickingHarvest()) {
       $('pass').hidden = true;
       $('accept').hidden = pendingCard===null && matchMedia('(hover:hover)').matches;
-      $('accept').textContent = '确认选牌';
+      acceptText = '确认选牌';
     }
-    if (minimized) $('accept').textContent = '继续';
+    if (minimized) acceptText = '继续';
     if (seatRequest) {
       const poison = !!seatRequest.promptCard;
-      $('accept').textContent = poison ? '转交' : seatRequest.skill ? '确认发动' : '确认';
-      $('pass').textContent = poison ? '保留' : seatRequest.skill ? '取消' : seatRequest.optional ? '放弃' : '重选';
+      acceptText = poison ? '转交' : seatRequest.skill ? '确认发动' : '确认';
+      passText = poison ? '保留' : seatRequest.skill ? '取消' : seatRequest.optional ? '放弃' : '重选';
       $('pass').disabled = !seatRequest.optional && !seatRequest.skill && !targets.length;
     }
+    updateText($('accept'),acceptText);
+    updateText($('pass'),passText);
     updateBlock($('auto'),icon('bot') + (auto ? '取消托管' : '托管'));
     $('auto').setAttribute('aria-pressed',auto);
     updateBlock($('speed'),icon('fast') + speed + '×');
+    renderPrompt(choice);
     previewAttack();
     if (hoverTarget && !$('tip').hidden) showSeatTip();
     // 飞牌先读取亮牌区的原位置，最后一张被取走时也能立即收起窗口。
@@ -2396,7 +2430,7 @@
     const card = playable(me).find(c => c.id === Number(el.dataset.card));
     const wasSelected = selected.includes(card);
     selectCard(card);
-    // Selecting rebuilds the hand. Anchor the preview to the new button.
+    // 点选后用最新的牌面定位预览。
     if (isTap(e) && !wasSelected) {
       previewCard = card;
       showTip($('hand').querySelector(`[data-inspect="${card.id}"]`));
