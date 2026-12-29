@@ -19,6 +19,11 @@ const MatchPreload = (() => {
           add(firstTurn,formURL('月狮'));
         } else add(forms,formURL('月狮'));
       }
+      if (p.skills.includes('激素')) {
+        for (const form of profiles.formsFor(p.name)) {
+          if (form!==p.gender) add(p===lord ? firstTurn : forms,formURL(form));
+        }
+      }
       if (p.skills.includes('变形')) {
         for (const form of profiles.formsFor(p.name)) {
           if (!profiles.portraitForms[p.name]?.[form]) continue;

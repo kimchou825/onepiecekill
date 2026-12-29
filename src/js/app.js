@@ -421,6 +421,7 @@
       `<b title="${name}">${delaySymbols[name]}</b>`).join('')}</span>`;
   }
   const pileMarks = {gold:'金',fortress:'城',souls:'魂',medicine:'求药',books:'书',cooking:'烹'};
+  const initialGenders = new Map(generals.map(h=>[h.name,h.gender]));
   function pileCards(p,key) {
     // Keep the same visibility and order in both the hover preview and the profile.
     const visible=p[key].map(c=>game.isHidden(c) ? null : c);
@@ -444,6 +445,8 @@
     if (p.enduringBonus) effects.push('卧薪+'+p.enduringBonus);
     if (p.escapeBonus) effects.push('逃亡+'+p.escapeBonus);
     if (p.dismissBonus) effects.push('革职+'+p.dismissBonus);
+    if (p.trialMarks || (detail && p.trialPassed)) effects.push('炼'+p.trialMarks);
+    if (p.trialPassed) effects.push(detail ? '试炼生效 · 免疫性别转化' : '试炼');
     if (game.tributePartners.size && p.alive && game.living.some(t=>game.tributeBetween(p,t))) effects.push('供金');
     if (seatRequest?.title==='解放' && !detail && seatRequest.options.includes(p)) {
       const count = game.liberationCount([p]);
@@ -456,6 +459,8 @@
       if (claim.doubters.has(p)) effects.push('疑');
     }
     if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
+    const original=initialGenders.get(p.name);
+    if (p.gender && (original==='人妖' || original!==p.gender)) effects.unshift(p.gender);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
     const items=effects.map(text=>({text,kind:'skill'}));
     for (const [pile,label] of Object.entries(pileMarks)) {
@@ -1194,6 +1199,8 @@
       ${name==='猫笑' && h.catLaugh ? '<small>效果持续至回合结束</small>' : ''}
       ${name==='重现' && h===game?.active && game.phase==='出牌' && game.phaseUsed.has(name) ? '<small>本阶段已发动</small>' : ''}
       ${name==='革职' && h.alive ? `<small>X = ${game.dismissalAmount} · 其他角色持有“广播”标记 · ${game.living.filter(t=>t!==h && t.broadcast).length}/${game.living.length-1}</small>` : ''}
+      ${name==='激素' && h.hormoneUsed ? '<small>本回合已发动伤害判定</small>' : ''}
+      ${name==='试炼' && h.alive ? `<small>场上女性角色 · ${game.living.filter(t=>t.gender==='女').length} 名</small>` : ''}
       ${name==='黑炭' && h.clanProtected ? '<small>已失去【八岐】【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
@@ -1212,7 +1219,7 @@
     const body=seals+life+lock+state+summary+current;
     if (compact || (!h.derived && !acquired.length)) return body;
     // 获得的技能可来自多个角色，按当前拥有的来源展示尚未获得的衍生技。
-    const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死',革职:'广播'};
+    const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死',革职:'广播',试炼:'月步'};
     const groups=listed.filter(name=>sources[name]).map(name=>[name,[sources[name]]]);
     const moon=listed.filter(name=>(name==='护主' || name==='月狮') && !h.used?.has(name));
     if (moon.length) groups.push([moon.join('与'),['月神','月力']]);
@@ -1237,7 +1244,7 @@
     return `<span class="hero-life" role="img" aria-label="${label}" title="${label}">${jade.repeat(hp)}${missing}${captain ? '+'+jade : ''}${icon('armor').repeat(h.initialArmor || 0)}</span>`;
   }
   function portraitButton(h,small) {
-    const form=h.rumble || h.form;
+    const form=HeroProfiles.portraitForm(h);
     const title=h.name+(form ? ' · '+form : '');
     if (!h.portrait) return '';
     const preview = portraitSrc(h), full = portraitSrc(h,true);
@@ -1262,8 +1269,8 @@
     武: {name:'武装色',symbol:'haki-armor'},
     霸: {name:'霸王色',symbol:'haki-king'}
   };
-  function hakiBadges(name) {
-    const marks=haki[name];
+  function hakiBadges(h) {
+    const marks=HeroProfiles.hakiFor(h);
     if (!marks) return '';
     return `<span class="haki-badges">${[...marks].map(mark=>{
       const type=hakiTypes[mark];
@@ -1277,7 +1284,7 @@
     return h.faction ? `<i>${h.faction}</i>` : '';
   }
   function heroHeader(h,library=false,{derived=false,placeholder=false,formNav=''}={}) {
-    const badges=hakiBadges(h.name);
+    const badges=hakiBadges(h);
     const life = h.baseHp == null ? '' : heroLife(h,!library && selectedRole==='主');
     const meta = factionBadge(h)+(h.alias || '')+life;
     return `<header class="hero-title ${faction[h.faction] || 'unaffiliated'}">
@@ -1829,7 +1836,7 @@
   quickMark.onclose=()=>schedule();
 
   function showPlayer(p) {
-    const badges=hakiBadges(p.name);
+    const badges=hakiBadges(p);
     const protectors=[...new Set(game.guards.filter(g=>g.target===p && g.owner.alive).map(g=>g.owner))];
     const visits=game.treatments.reduce((sum,t)=>sum+(t.target===p ? t.pending.length : 0),0);
     const keep=p===me ? game.handLimit(p) : 0;
@@ -2050,6 +2057,11 @@
         ${topic('无性别',
           '图鉴中用斜线圆环表示无性别。无性别角色不参与性别判定，不视为男性或女性，与任何角色都不构成同性或异性。',
           '例如，无性别角色使用【杀】或成为【杀】的目标时，均不触发【雌雄双股剑】。')}
+        ${topic('人妖',
+          '性别为“人妖”的角色不计入男性或女性人数。伊万科夫的【激素】【桃色】【试炼】照常结算。“人妖”免疫其他与性别有关的效果，也无法触发这些效果。')}
+        ${topic('试炼与“炼”标记',
+          '【试炼】生效期间，男性角色的“炼”标记数等于场上存活的女性角色数时，该角色获得【月步】和“见闻色”“武装色”标签，并免疫性别转化。场上没有女性时，拥有 0 枚“炼”的男性也满足条件。',
+          '条件不再满足时，撤回【试炼】提供的技能、标签和免疫效果。角色原有的技能和标签保留。再次满足条件时，重新获得这些效果。')}
         ${topic('技能何时发动',
           '<b>领袖技、船长技</b>　只有本局船长能发动。出牌阶段可点发光的技能，再按提示选择目标。',
           '<b>限定技</b>　每个限定技通常每局只能发动一次。偎取的【筹款】可以恢复一个已用限定技的一次使用机会。',
@@ -3210,6 +3222,9 @@
     const forms=formsFor(h.name);
     if (derivedCards[h.name]) {
       showDerivedCard(h,derivedCards[h.name],footer);
+    } else if (h.name==='安普里奥·伊万科夫') {
+      const cards=forms.map((form,i)=>formCard({...h,form,gender:form},'',i,forms.length,'激素'));
+      showCardStack(h.name+' · 形态',cards,skillSheet(h)+footer);
     } else if (forms.length>1) {
       const sulong=!!sulongBase[h.name];
       const protection=sulong && h.skills.includes('护主');

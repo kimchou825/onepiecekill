@@ -28,6 +28,11 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
   };
   const skills = {
+    人妖:'锁定技，你的初始性别视为“人妖”。“人妖”免疫所有与性别有关的效果，也无法触发这些效果。',
+    激素:'出牌阶段开始时，你从“人妖”“男”“女”中选择一个作为自己的性别。每回合限一次，当你受到其他角色造成的伤害或对其他角色造成伤害时，你可以进行一次判定。若对方为男性，判定为红色则将其性别改为“女”，为黑色则再判定一次。若第二次判定为红色，将牌堆、弃牌堆或场上的一张【女装】置入其装备区。若为黑色，其获得一枚“炼”标记。若对方为女性且判定为黑色，则将其性别改为“男”。',
+    桃色:'锁定技，当其他角色的性别由“男”变为“女”时，其弃置一张牌。由“女”变为“男”时，你摸一张牌。若此时你的性别为“人妖”，则效果翻倍。',
+    试炼:'锁定技，当一名男性角色的“炼”标记数等于场上女性角色数时，其获得技能“月步”和“见闻色”“武装色”标签，并免疫性别转化效果。若不再满足条件，则上述效果消失。',
+    月步:'锁定技，你计算与其他角色的距离-1，其他角色计算与你的距离+1。',
     契约:'锁定技，当你死亡时，取消之，并将体力回复至上限。',
     恶梦:'出牌阶段，你可以弃置一张手牌，令一名有“广播”标记的其他角色失去“广播”标记和技能“广播”。若如此做，其从牌堆或弃牌堆中获得一张【毒】。',
     革职:'锁定技，当你成为其他角色使用牌的唯一目标时，此牌结算后，若当前为其出牌阶段，其结束此阶段。然后其获得“广播”标记和技能“广播”，摸X张牌，本回合手牌上限+X。（X为场上存活的“政”势力角色数+1）当场上除你以外的所有角色均有“广播”标记时，你失去“契约”和“革职”。',
@@ -487,6 +492,12 @@ const ZhuLu = (() => {
     tags:['五老星','天龙人','深海契约','人类','能力者'],
     skills:['契约','恶梦','革职','牛鬼'], derived:['广播']
   });
+  generals.push({
+    name:'安普里奥·伊万科夫', alias:'人妖王', portrait:'assets/generals/ivankov.jpg',
+    pack:'噩梦降临', faction:'革', baseHp:4, gender:'人妖', ability:'特',
+    tags:['革命军','卡玛巴卡王国','人类','原天龙人奴隶','能力者'],
+    skills:['人妖','激素','桃色','试炼'], derived:['月步']
+  });
   const skillPool = [...new Set(generals.flatMap(g=>g.skills.concat(g.derived || [])))];
   // A silenced skill is still owned. Temporary changes of form replace skills.
   const isLocked = name => /^((领袖技|限定技)，)?锁定技/.test(skills[name]);
@@ -497,7 +508,7 @@ const ZhuLu = (() => {
   const courtMember = p => p.tags.some(tag=>tag==='大蛇' || tag==='御庭番众');
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
-  const hasGender = p => !!p?.gender && p.gender!=='无性别';
+  const hasGender = p => p?.gender==='男' || p?.gender==='女';
   const oppositeGender = (p,q) => hasGender(p) && hasGender(q) && p.gender!==q.gender;
   const lustBonus = (owner,other) => other?.gender==='女' && hasGender(owner) && owner.skills.includes('好色');
   const roundLiberator = p => p.skills.includes('解放');
@@ -644,7 +655,7 @@ const ZhuLu = (() => {
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), toughCount:0, slaughterMarks:0, broadcast:false, spirits:0, soulMarks:0, fatigue:0, astral:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
         get acquiredSkills() { return ownedSkills(this).filter(s=>!names[id].skills.includes(s)); },
         hp: (names[id].initialHp ?? names[id].baseHp) + Number(role === '主'),
-        armor: names[id].initialArmor ?? 0,
+        armor: names[id].initialArmor ?? 0, trialMarks:0, trialPassed:false,
         max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], cooking: [], books: [], souls: [], medicine: [], fortress: [], gold: [], writtenNames: new Set(), linked: false, faceDown:false, resting:false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
@@ -703,6 +714,8 @@ const ZhuLu = (() => {
     *afterSkillLoss(p,lost) {
       // Remember actual losses even without 执念. Temporary seals never call this hook.
       for (const name of lost) (p.lostSkills ??= new Set()).add(name);
+      if (lost.includes('月步') && p.trialGrant) p.trialGrant.skill=false;
+      if (lost.includes('试炼')) yield* this.checkTrial();
       if (lost.includes('头目') && p.alive) {
         const extra=p.gear.filter(c=>cards[c.name].slot==='武器').slice(1);
         if (extra.length) yield* this.drop(p,extra,{message:p.name+' 失去【头目】，弃置多余的武器'});
@@ -801,6 +814,104 @@ const ZhuLu = (() => {
       yield* this.afterHandGain(t,[card]);
     }
 
+    *checkTrial() {
+      if (this.winner) return;
+      const active=this.players.some(p=>p.alive && p.skills.includes('试炼'));
+      if (!active && !this.players.some(p=>p.alive && p.trialPassed)) return;
+      const women=this.living.filter(p=>p.gender==='女').length;
+      for (const t of this.living) {
+        const eligible=active && t.gender==='男' && t.trialMarks===women;
+        if (eligible===t.trialPassed || !t.alive || this.winner) continue;
+        t.trialPassed=eligible;
+        if (eligible) {
+          // Only revoke what this grant actually added. 月步 can also come from 重现.
+          const tags=['见闻色','武装色'].filter(tag=>!t.tags.includes(tag));
+          t.trialGrant={skill:this.gainSkill(t,'月步'),tags};
+          t.tags.push(...tags);
+          yield this.event(t.name+' 通过【试炼】，获得【月步】和“见闻色”“武装色”标签，免疫性别转化',t,null,{kind:'status',label:'试炼'});
+        } else {
+          const grant=t.trialGrant;
+          delete t.trialGrant;
+          t.tags=t.tags.filter(tag=>!grant.tags.includes(tag));
+          if (grant.skill) yield* this.replaceSkills(t,['月步']);
+          yield this.event(t.name+' 的【试炼】效果消失',t,null,{kind:'status',label:'试炼失效'});
+        }
+      }
+    }
+
+    *changeGender(p,gender) {
+      const before=p.gender;
+      if (!p.alive || this.winner || before===gender) return;
+      if (p.trialPassed) {
+        yield this.event(p.name+' 因【试炼】免疫性别转化',p,null,{kind:'status',label:'试炼'});
+        return;
+      }
+      p.gender=gender;
+      yield this.event(p.name+' 因【激素】从“'+before+'”变为“'+gender+'”',p,null,{kind:'status',label:'激素'});
+      if ((before==='男' && gender==='女') || (before==='女' && gender==='男')) {
+        for (const owner of this.living) {
+          if (owner===p || !owner.alive || !owner.skills.includes('桃色') || this.winner) continue;
+          const n=owner.gender==='人妖' ? 2 : 1;
+          if (gender==='女') yield* this.discardForSkill(p,'桃色',n);
+          else yield* this.drawCards(owner,n,'桃色');
+        }
+      }
+      yield* this.checkTrial();
+    }
+
+    *moveDress(owner,t) {
+      if (has(t,'女装')) return;
+      const found=this.takeNamedCard('女装');
+      let dress=found?.card, from;
+      if (dress) {
+        this.concealed.delete(dress);
+      } else {
+        from=this.living.find(p=>has(p,'女装'));
+        if (!from) {
+          this.record('【激素】未找到可置入装备区的【女装】');
+          return;
+        }
+        dress=from.gear.find(c=>gearName(from,c)==='女装');
+        remove(from.gear,dress);
+        yield* this.lostGear(from,dress,owner);
+      }
+      const zone=from ? from.name : found.fromDiscard ? '弃牌堆' : '牌堆';
+      yield this.event(owner.name+' 发动【激素】，将'+zone+'的【女装】置入'+t.name+'的装备区',t,dress,
+        {...moveCue(from,t),fromDiscard:!!found?.fromDiscard});
+      yield* this.equip(t,dress,owner);
+    }
+
+    *offerHormones(p,t) {
+      if (!p?.alive || !t?.alive || p===t || p.hormoneUsed || !p.skills.includes('激素') ||
+          !hasGender(t) || this.winner) return;
+      const male=t.gender==='男';
+      const recommend=male ? threat(this,p,t)>0 : p.skills.includes('桃色');
+      const reason='对方为'+t.name+'（'+t.gender+'），是否进行判定？受到和造成伤害共用本回合一次机会。';
+      if (!(yield* this.confirm(p,'激素',reason,recommend))) return;
+      // Reserve the use before judgment. 乐师 can inflict damage during the same judgment.
+      p.hormoneUsed=true;
+      const first=yield* this.judge(p,'激素');
+      if (!first || this.winner || !t.alive) return;
+      const firstBlack=black(this.suit(p,first));
+      if (!male) {
+        if (firstBlack) yield* this.changeGender(t,'男');
+        return;
+      }
+      if (!firstBlack) {
+        yield* this.changeGender(t,'女');
+        return;
+      }
+      const next=yield* this.judge(p,'激素');
+      if (!next || this.winner || !t.alive) return;
+      if (!black(this.suit(p,next))) {
+        yield* this.moveDress(p,t);
+        return;
+      }
+      t.trialMarks++;
+      yield this.event(t.name+' 因【激素】获得一枚“炼”标记',t,null,{kind:'status',label:'炼 +1',skill:'激素'});
+      yield* this.checkTrial();
+    }
+
     *checkBroadcast() {
       for (const t of this.players) {
         if (this.winner || !t.alive || !t.skills.includes('革职')) continue;
@@ -868,6 +979,7 @@ const ZhuLu = (() => {
       if (p===this.lord) yield* this.afterSkillLoss(p,this.refreshKurozumi());
       yield this.event(p.name+' 因【重现】获得【'+name+'】',p,null,{kind:'status',label:'重现',gained:name});
       if (name==='契约' || name==='革职') yield* this.checkBroadcast();
+      if (name==='试炼') yield* this.checkTrial();
     }
 
     *devour(p,dead) {
@@ -905,6 +1017,7 @@ const ZhuLu = (() => {
           if (p[key]) p[key]=p[key].filter(s=>!isLocked(s));
         }
         yield this.event(p.name+' 因【生命归还】锁定技失效，直到本回合结束',p,null,{kind:'status',label:'锁定技失效'});
+        if (p.sealedSkills.includes('试炼')) yield* this.checkTrial();
       }
     }
     restoreTurnSkills() {
@@ -942,6 +1055,7 @@ const ZhuLu = (() => {
         p.hammerUsed = false;
         p.goldUsed = false;
         p.reformUsed = false;
+        p.hormoneUsed = false;
         p.appealUsed = false;
         p.shipDoctorUsed = false;
         p.canineSlashUsed = false;
@@ -996,6 +1110,7 @@ const ZhuLu = (() => {
         + (shuttle ? 0 : shipCount(q,'防御船'))
         - (q.skills.includes('穿梭') ? 0 : shipCount(p,'进攻船'))
         - Number(shuttle)
+        - Number(sourceSkills.includes('月步')) + Number(q.skills.includes('月步'))
         - Number(sourceSkills.includes('人兽') || sourceSkills.includes('兽类'))
         + (q.skills.includes('出窍') ? q.astral : 0)
         + Number(p.faction==='政' && q.skills.includes('逃亡'))
@@ -1377,7 +1492,7 @@ const ZhuLu = (() => {
       }
       if (!p.skills.includes(skill)) return [];
       if (skill==='魅惑') {
-        if (!p.hand.length) return [];
+        if (!p.hand.length || !hasGender(p)) return [];
         return this.skillRecipients(p).filter(t=>t!==p && t.gender==='男');
       }
       if (skill==='慈爱') {
@@ -4000,6 +4115,7 @@ const ZhuLu = (() => {
         if (!this.restoreSkill(t,name)) return;
         yield this.event(t.name+' 因【筹款】恢复【'+name+'】',t,null,{kind:'status',...benefit});
         if (t===this.lord) yield* this.afterSkillLoss(t,this.refreshKurozumi());
+        if (name==='试炼') yield* this.checkTrial();
       } else if (reward===grow) {
         t.max++;
         yield* this.heal(t,p,t.name+' 因【筹款】增加 1 点体力上限并回复 1 点体力',null,{kind:'recover',...benefit});
@@ -4052,6 +4168,7 @@ const ZhuLu = (() => {
       // Resolve the victim's skill before checking what the killer still owns.
       if (p.skills.includes('筹款')) yield* this.charity(p,source);
       if (source?.alive && source!==p && source.skills.includes('吞食')) yield* this.devour(source,p);
+      yield* this.checkTrial();
       yield* this.afterDiscard(fallen);
       if (p.gender==='女') {
         for (const t of this.living) {
@@ -4496,6 +4613,7 @@ const ZhuLu = (() => {
           p.skills=remaining;
           p.tankMuted=true;
           yield this.event(source.name+' 发动【坦克】，'+p.name+'的锁定技在本次伤害结算中失效',p,null,{kind:'status',label:'坦克'});
+          if (prior.includes('试炼')) yield* this.checkTrial();
         }
         dealt=yield* this.resolveDamage(p,source,n,element,options,chain);
       } finally {
@@ -4506,6 +4624,7 @@ const ZhuLu = (() => {
         }
       }
       if (muted && p.skills.includes('革职')) yield* this.checkBroadcast();
+      if (muted && p.skills.includes('试炼')) yield* this.checkTrial();
       if (chain.amount) {
         for (const q of this.order(this.active)) {
           if (q.linked && this.canTakeDamage(q)) yield* this.damage(q,source,chain.amount,element,{spreading:true,trick:options.trick,slash:options.slash});
@@ -4725,6 +4844,13 @@ const ZhuLu = (() => {
         if (pick) yield* this.drop(p,[pick],{by:source});
       }
       if (!this.canTakeDamage(p)) return false;
+      // Only the final pair can trigger 激素. Armor absorbs HP loss, not the damage event.
+      if (n>0 && source?.alive && source!==p) {
+        if (source.skills.includes('激素')) yield* this.offerHormones(source,p);
+        if (!this.canTakeDamage(p)) return false;
+        if (p.skills.includes('激素')) yield* this.offerHormones(p,source);
+        if (!this.canTakeDamage(p)) return false;
+      }
       // Save distances at the hit. Death would otherwise remove the victim from the seat ring.
       const nearby=options.slash==='攻' && n>1 && source?.alive && source!==p &&
         source.skills.includes('震震') && this.living.filter(t=>t!==source && t!==p && this.distance(p,t)===1);
@@ -5356,6 +5482,7 @@ const ZhuLu = (() => {
           t.darkWaterSkills=t.tankSkills || t.skills;
           t.skills=[];
           yield this.event(p.name+' 发动【暗水】，'+t.name+'的所有技能失效直到本回合结束',t,null,{kind:'status',label:'暗水',ownerName:p.name});
+          if (t.darkWaterSkills.includes('试炼')) yield* this.checkTrial();
         }
       }
       const dismissal=yield* this.designateCard(p,targets,use.material);
@@ -5958,6 +6085,7 @@ const ZhuLu = (() => {
       }
       p.faction=source?.faction ?? '';
       p.tags=source ? source.tags.slice() : [];
+      if (p.trialGrant) p.trialGrant.tags=[];
       yield* this.afterSkillLoss(this.lord,this.refreshKurozumi());
       const change=source ? '变为'+p.faction+'势力，特征为'+p.tags.join('、') : '失去势力和所有特征';
       yield this.event(p.name+' 因【假投】'+change,p);
@@ -6042,6 +6170,7 @@ const ZhuLu = (() => {
       }
       // A suppressed 革职 can become active again with all other seats marked.
       if (!this.winner) yield* this.checkBroadcast();
+      yield* this.checkTrial();
     }
     turnContinues(p) {
       return p.alive && !this.winner;
@@ -6187,6 +6316,10 @@ const ZhuLu = (() => {
       // 只重置主动饮酒次数，已积累的加伤由本回合下一张【杀】消耗。
       p.drank=false;
       yield* this.offerSilence(p);
+      if (this.playContinues(p) && p.skills.includes('激素') && !p.trialPassed) {
+        const gender=yield* this.choose(p,'激素','选择你的性别，可以保持不变。',['人妖','男','女'],hormoneForm(this,p));
+        yield* this.changeGender(p,gender);
+      }
       yield* this.awakenKyoshiro(p);
       if (this.playContinues(p) && p.skills.includes('月神')) yield* this.moonVolley(p);
       if (!this.playContinues(p)) return;
@@ -6288,6 +6421,7 @@ const ZhuLu = (() => {
 
     *playMatch() {
       this.phase='开局';
+      yield* this.checkTrial();
       const kumadori=this.living.find(t=>t.skills.includes('归还'));
       if (kumadori) {
         this.pile=shuffle(this.pile.concat(this.cardsById.slice(deck.length)),this.random);
@@ -6377,6 +6511,25 @@ const ZhuLu = (() => {
       }
     };
     return friend ? score(next)>score(current) : score(next)<score(current);
+  }
+
+  function hormoneForm(g,p) {
+    // Prefer doubled 桃色 unless changing the count denies more opponents 月步
+    // than it helps, or the owner can qualify without helping those opponents.
+    const living=g.living;
+    if (!living.some(t=>t.skills.includes('试炼'))) return '人妖';
+    const others=living.filter(t=>t!==p);
+    const women=others.filter(t=>t.gender==='女').length;
+    let advantage=0;
+    for (const t of others) {
+      if (t.gender!=='男') continue;
+      const opponent=threat(g,p,t)>0 ? 1 : -1;
+      if (t.trialMarks===women) advantage+=opponent;
+      if (t.trialMarks===women+1) advantage-=opponent;
+    }
+    if (advantage>0) return '女';
+    if (p.trialMarks===women && !has(p,'女装')) return '男';
+    return '人妖';
   }
 
   function threat(g,p,q) {

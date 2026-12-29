@@ -50,8 +50,6 @@ const HeroProfiles = (() => {
       {name:'利莫西弗·麒麟戈姆圣', tags:[], keywords:['幻·利莫西弗·麒麟戈姆圣']}
     ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
-      {name:'安普里奥·伊万科夫', portrait:'assets/generals/ivankov.jpg', alias:'人妖王', faction:'革', baseHp:4, gender:'人妖', ability:'特',
-        tags:['革命军','卡玛巴卡王国','人类','原天龙人奴隶','能力者']},
       {name:'哗哗【MMA】', portrait:'assets/generals/zaza.jpg', alias:'雨之神', faction:'政', baseHp:3, gender:'女', ability:'特', tags:['MMA']},
       {name:'噩梦路飞', portrait:'assets/generals/nightmare_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
         tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
@@ -161,20 +159,33 @@ const HeroProfiles = (() => {
     return true;
   }
 
-  function portraitFor({name,portrait,form,rumble,skills,darkWaterSkills,tankSkills}) {
+  // 对局获得的霸气只补充当前角色的显示，不改动图鉴资料。
+  function hakiFor({name,tags}) {
+    const base=haki[name] || '';
+    return [['见','见闻色'],['武','武装色'],['霸','霸王色']]
+      .filter(([mark,tag])=>base.includes(mark) || tags?.includes(tag)).map(([mark])=>mark).join('');
+  }
+
+  function portraitForm({name,form,rumble,gender}) {
+    // 图鉴与预载可指定形态，牌桌上的伊万科夫随当前性别换图。
+    return name==='安普里奥·伊万科夫' ? form || gender : rumble || form;
+  }
+
+  function portraitFor(hero) {
+    const {name,portrait,form,skills,darkWaterSkills,tankSkills}=hero;
     if (sulongBase[name]) {
       // 图鉴指定形态。对局里临时封技不改变外形，失去月神后恢复常态。
       const awakened = form ? form==='月狮' : (darkWaterSkills || tankSkills || skills)?.includes('月神');
       return awakened ? portrait : sulongBase[name];
     }
     // 蓝波期间保留了基础形态，临时形态没有专属立绘时仍使用原图。
-    return portraitForms[name]?.[rumble || form] || portrait;
+    return portraitForms[name]?.[portraitForm(hero)] || portrait;
   }
 
   // 离线包将立绘路径替换为 data URL，按形态区分动图，不依赖文件名。
   function portraitLoopKey(hero) {
     if (portraitFor(hero)===hero.portrait) return hero.name;
-    const form = sulongBase[hero.name] ? '常态' : hero.rumble || hero.form;
+    const form = sulongBase[hero.name] ? '常态' : portraitForm(hero);
     return hero.name+'·'+form;
   }
 
@@ -209,7 +220,7 @@ const HeroProfiles = (() => {
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
   return {haki,previewPacks,libraryPackNames,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
-    portraitLoopKey,formsFor,initialHpFor,matchesLibraryProfile};
+    hakiFor,portraitForm,portraitLoopKey,formsFor,initialHpFor,matchesLibraryProfile};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;

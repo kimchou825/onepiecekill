@@ -373,10 +373,15 @@ test('技能特效跟随结算焦点，取消、未封技和普通减伤不触�
   assert.deepEqual(effects(pot.resolveCooking(oden,card)),[[oden.id,'pyre','烹刑']]);
 });
 
-test('伊万科夫的预告图鉴默认显示人妖，按人妖、男、女顺序翻牌',()=>{
-  const {previewPacks,portraitForms,portraitFor,transformationFor}=require('../src/js/hero-profiles');
-  const pack=previewPacks.find(p=>p.name==='噩梦降临');
-  const hero=pack.heroes.find(h=>h.name==='安普里奥·伊万科夫');
+test('伊万科夫按人妖、男、女顺序翻牌，对局立绘随当前性别更新',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks,portraitForms,portraitFor,portraitLoopKey,transformationFor,matchesLibraryProfile}=require('../src/js/hero-profiles');
+  const hero=generals.find(h=>h.name==='安普里奥·伊万科夫');
+  assert.equal(hero.pack,'噩梦降临');
+  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===hero.name)));
+  assert.ok(matchesLibraryProfile(hero,{faction:'革',gender:'人妖',hp:'4',tag:'革命军',ability:'特',form:'multi'}));
+  assert.deepEqual(hero.skills,['人妖','激素','桃色','试炼']);
+  assert.deepEqual(hero.derived,['月步']);
   const forms=portraitForms[hero.name];
   assert.deepEqual(Object.keys(forms || {}),['人妖','男','女']);
   assert.equal(forms.人妖,null);
@@ -385,11 +390,24 @@ test('伊万科夫的预告图鉴默认显示人妖，按人妖、男、女顺�
   for (const [form,file] of [['人妖',base],['男',male],['女',female]]) {
     const card={...hero,form};
     assert.equal(portraitFor(card),file);
+    const player={...hero,gender:form};
+    assert.equal(portraitFor(player),file);
+    assert.equal(portraitLoopKey(player),form==='人妖' ? hero.name : hero.name+'·'+form);
+    assert.equal(portraitLoopKey(player),portraitLoopKey(card));
     assert.ok(fs.existsSync(path.join(__dirname,'..',file)),file);
     assert.equal(transformationFor(card,form),undefined,'图鉴形态不应触发乔巴的变身特效');
   }
   assert.equal(hero.gender,'人妖');
   assert.equal(hero.portrait,base);
+});
+
+test('试炼获得的霸气与已有霸气合并显示，不叠加也不改变图鉴',()=>{
+  const {hakiFor,haki}=require('../src/js/hero-profiles');
+  for (const [name,base,after] of [['安普里奥·伊万科夫','','见武'],['乙姬','见','见武'],['杰伊戈路西亚·萨坦圣','见霸','见武霸']]) {
+    assert.equal(hakiFor({name,tags:['见闻色','武装色']}),after);
+    assert.equal(hakiFor({name,tags:[]}),base);
+    assert.equal(haki[name],base);
+  }
 });
 
 test('哗哗【MMA】的预告图鉴只展示雨之神立绘',()=>{
@@ -507,7 +525,7 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
   }
 });
 
-test('噩梦降临首位开放萨坦圣，图鉴和选人保留原包序',()=>{
+test('噩梦降临开放萨坦圣和伊万科夫，图鉴和选人保留原包序',()=>{
   const {generals}=require('../src/js/game');
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,matchesLibraryProfile}=require('../src/js/hero-profiles');
@@ -518,7 +536,8 @@ test('噩梦降临首位开放萨坦圣，图鉴和选人保留原包序',()=>{
   assert.ok(matchesLibraryProfile(hero,{tag:'深海契约',faction:'政',ability:'特',haki:'见霸',hp:'3'}));
   assert.equal(packs[packs.indexOf('生命游行')+1],hero.pack);
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
-  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,9);
+  assert.deepEqual(generals.filter(h=>h.pack===hero.pack).map(h=>h.name),[name,'安普里奥·伊万科夫']);
+  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,8);
 });
 
 function motionScene(left=0) {
@@ -731,12 +750,14 @@ test('图鉴问答与扩展包文档一致，按角色及其技能或衍生技�
   }
 });
 
+const pendingTiers=new Set(['安普里奥·伊万科夫']);
+
 test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有立绘且只出现一次',()=>{
   const {tiers} = require('../src/js/hero-history');
   const {generals,roles} = require('../src/js/game');
   assert.deepEqual(tiers.map(t=>t.rank),['T0','T0.5','T1','T1.5','T2']);
   const names=tiers.flatMap(t=>t.all).sort();
-  assert.deepEqual(names,generals.map(h=>h.name).sort());
+  assert.deepEqual(names,generals.map(h=>h.name).filter(name=>!pendingTiers.has(name)).sort());
   assert.equal(new Set(names).size,names.length);
   for (const name of names) assert.ok(generals.find(h=>h.name===name)?.portrait,name);
   for (const role of Object.keys(roles)) {
@@ -754,7 +775,7 @@ test('图鉴和常规模式的角色选择页按指定身份查询梯度，未�
       for (const name of tier[role]) assert.equal(tierFor(name,role),tier.rank);
     }
     for (const {name} of generals) {
-      assert.notEqual(tierFor(name,role),'待评',name+' · '+role);
+      assert.equal(tierFor(name,role)==='待评',pendingTiers.has(name),name+' · '+role);
     }
     assert.equal(tierFor('未上榜角色',role),'待评');
   }

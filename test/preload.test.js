@@ -21,6 +21,18 @@ test('只为本局角色准备变身插画，优先船长月狮，护主的贝�
   assert.deepEqual(portraits('贝波【月狮】').firstTurn,[]);
 });
 
+test('伊万科夫仅在场时预载男女两张备用立绘，船长优先且不阻塞开局',()=>{
+  const hero='安普里奥·伊万科夫';
+  const alternates=['assets/generals/ivankov_male.jpg?v=1','assets/generals/ivankov_female.jpg?v=1'];
+  const captain=portraits(hero,'荒牧'), other=portraits('荒牧',hero);
+  assert.deepEqual(captain.opening,[]);
+  assert.deepEqual(captain.firstTurn,alternates);
+  assert.deepEqual(captain.forms,[]);
+  assert.deepEqual(other.opening,[]);
+  assert.deepEqual(other.firstTurn,[]);
+  assert.deepEqual(other.forms,alternates);
+});
+
 test('乔巴优先准备开局变形，蓝波、怪物和备用形态稍后载入',()=>{
   const chopper='托尼·托尼·乔巴';
   const human=portraits(chopper);
