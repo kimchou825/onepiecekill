@@ -1597,6 +1597,21 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 .baron-tag.signal { color:#eaffff; background:#073b45; border:1px solid #85ffef; }
 .seat-art { z-index:2; }
+/* 激素的针尖沿两座连线伸出，手套保持原比例。 */
+.hormone-shot {
+  position:absolute; transform-origin:left center; z-index:3; pointer-events:none;
+}
+.hormone-shot svg {
+  position:absolute; top:50%; display:block; overflow:visible; stroke:none;
+}
+.hormone-trail { left:0; width:100%; height:100%; transform-origin:left center; translate:0 -50%; }
+.hormone-claw { right:0; height:auto; transform-origin:right center; translate:0 -50%; }
+.hormone-flip {
+  z-index:2; filter:none; background:radial-gradient(closest-side,#210e3bf0 25%,#5c1247a8 66%,transparent);
+}
+.hormone-flip svg { position:absolute; inset:0; }
+.hormone-flip .orbit { transform-origin:center; }
+.hormone-flip .impact { z-index:1; }
 .oath-return { z-index:2; }
 .baron-tag.oath { margin-top:-1.1em; background:linear-gradient(#3f2572,#0e123a); color:#f2faff; border:1px solid #93dfff; }
 .oath-rear,.oath-return { filter:drop-shadow(0 0 4px #633bff); pointer-events:none; }

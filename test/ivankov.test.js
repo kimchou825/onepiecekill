@@ -21,17 +21,53 @@ function table() {
   g.pile=Array.from({length:24},()=>card());
   return [g,...g.players];
 }
-function run(stream,answer=()=>null) {
+function run(stream,answer=()=>null,events) {
   const prompts=[];
   let step=stream.next();
   while (!step.done) {
     const r=step.value;
     if (r.type!=='event') prompts.push(r);
+    else if (r.cue) events?.push(r);
     step=stream.next(r.type==='event' ? undefined : answer(r));
   }
   return prompts;
 }
 const activate=r=>r.title==='激素' ? '发动' : null;
+
+function transformations(stream,answer=activate) {
+  const events=[];
+  run(stream,answer,events);
+  return events.filter(({cue})=>cue.kind==='status' && cue.label==='激素')
+    .map(({focus,cue})=>[focus.id,cue]);
+}
+
+test('激素变性动画区分施术者和变性者，携带变化前后的性别',()=>{
+  const [g,p,m,f,other]=table();
+  const cue=(injector,before,gender)=>({kind:'status',label:'激素',skill:'激素',injector,before,gender});
+  assert.deepEqual(transformations(g.playPhase(p),r=>r.title==='激素'?'女':null),
+    [[p.id,cue(p.id,'人妖','女')]]);
+  other.skills=['激素'];
+  g.pile.push(card('攻','♥'));
+  assert.deepEqual(transformations(g.damage(m,other)),[[m.id,cue(other.id,'男','女')]]);
+  g.resetTurn();
+  assert.deepEqual(transformations(g.damage(other,f)),[[f.id,cue(other.id,'女','男')]]);
+});
+
+test('激素保持原性别、放弃、免疫、移动女装和获得炼均不播放变性动画',()=>{
+  const [g,p,m]=table();
+  assert.deepEqual(transformations(g.changeGender(p,p.gender)),[]);
+  assert.deepEqual(transformations(g.offerHormones(p,m),()=>null),[]);
+  g.pile.push(card('女装'),card('攻','♥'),card());
+  assert.deepEqual(transformations(g.offerHormones(p,m)),[]);
+  assert.equal(m.gear[0].name,'女装');
+  g.resetTurn();
+  assert.deepEqual(transformations(g.offerHormones(p,m)),[]);
+  assert.ok(m.trialPassed && m.trialMarks===1);
+  g.resetTurn();
+  g.pile.push(card('攻','♥'));
+  assert.deepEqual(transformations(g.offerHormones(p,m)),[]);
+  assert.equal(m.gender,'男');
+});
 
 test('伊万科夫以人妖身份入场，月步是衍生技，可以单独重现',()=>{
   const [g,p]=table();

@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=4110118ba732">
+  <link rel="stylesheet" href="src/css/style.css?v=ea497017d1b8">
   <link rel="stylesheet" href="src/css/previews.css?v=f00a41ab3325">
 </head>
 <body>
@@ -70,6 +70,30 @@
         <stop stop-color="#ffdcff"/><stop offset=".32" stop-color="#dc6bff"/>
         <stop offset=".71" stop-color="#8225bf"/><stop offset="1" stop-color="#30104f"/>
       </radialGradient>
+      <!-- 激素。腕口朝向施术者，中指针尖为落点。 -->
+      <linearGradient id="hormone-satin" x2=".12" y2="1">
+        <stop stop-color="#870c3f"/><stop offset=".2" stop-color="#ff5069"/>
+        <stop offset=".39" stop-color="#e5184b"/><stop offset=".68" stop-color="#980c44"/>
+        <stop offset=".91" stop-color="#490b38"/><stop offset="1" stop-color="#e82561"/>
+      </linearGradient>
+      <g id="hormone-glove" stroke-linecap="round" stroke-linejoin="round">
+        <g fill="url(#hormone-satin)" stroke="#370e34" stroke-width="3">
+          <path d="M8 49L76 58Q94 54 108 43L149 22Q169 18 186 35L218 55L208 100L172 126Q155 142 117 130Q82 115 61 123L9 135Q26 100 8 49Z"/>
+          <path d="M131 31L173 12Q185 7 197 15L239 46Q249 55 236 61L190 40L156 56"/>
+          <path d="M154 50L196 31Q212 26 225 37L265 65Q277 76 262 82L208 60L166 79"/>
+          <path d="M155 78L203 60Q217 57 228 68L249 95Q256 109 242 110L207 86L171 101"/>
+          <path d="M161 102L191 91Q208 86 217 100L232 124Q235 135 222 134L198 114L171 130"/>
+          <path d="M102 101Q125 133 151 120L175 112Q186 107 193 117L203 142Q205 154 192 152L177 137L149 152Q131 157 104 142L73 121"/>
+        </g>
+        <path d="M45 70Q76 77 103 57L143 34Q114 76 45 70M56 99L102 87L83 99L100 113Z M129 131L170 119L144 134Z" fill="#ff637a"/>
+        <path d="M121 44L147 32M170 26L182 20L203 30M187 46L211 37L233 51M189 73L213 66L227 77M183 101L200 97" fill="none" stroke="#ffbbb1" stroke-width="4"/>
+        <path d="M7 38L59 52Q73 87 57 131L6 146Q22 93 7 38Z" fill="url(#hormone-satin)" stroke="url(#fx-gold)" stroke-width="6"/>
+        <path d="M40 112Q3 78 29 75L40 82Q47 64 57 77Q64 88 40 112Z" fill="url(#abyss-ruby)" stroke="#ffd174" stroke-width="3"/>
+        <path d="M224 53Q228 40 240 46L287 71Z M252 78Q254 63 265 66L319 87Z M235 103Q239 94 249 96L306 111Z M215 127Q221 116 231 123L278 132Z M190 149L201 139L229 160Z"
+          fill="url(#fx-pearl)" stroke="#f9d9ff" stroke-width="2.5"/>
+        <path d="M240 50L286 71M264 70L319 87M248 100L306 111M231 126L278 132" stroke="#fff" stroke-width="3"/>
+        <circle cx="307" cy="84" r="7" fill="url(#abyss-venom)" stroke="#ffe5ff" stroke-width="2"/>
+      </g>
       <clipPath id="oath-west"><path d="M0 0H108L87 74 113 87 86 127 100 136 88 200H0Z"/></clipPath>
       <clipPath id="oath-east"><path d="M200 0H108L87 74 113 87 86 127 100 136 88 200H200Z"/></clipPath>
       <radialGradient id="oath-ink">
@@ -422,8 +446,8 @@
   <div id="tip" role="tooltip" hidden></div>
   <script src="src/js/deck.js?v=db77b5a0a827"></script>
   <script src="src/js/hero-profiles.js?v=f1f394af51c5"></script>
-  <script src="src/js/game.js?v=6e5904c14ae0"></script>
-  <script src="src/js/motion.js?v=3fcad9a3e941"></script>
+  <script src="src/js/game.js?v=7518d721b209"></script>
+  <script src="src/js/motion.js?v=096edc25fcda"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>

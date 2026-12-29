@@ -2006,6 +2006,115 @@ const TableMotion = (() => {
     return el;
   }
 
+  // 中指的针尖对准目标牌心。手套保持原比例，尾迹随两席间距变化。
+  function injectHormone(start,end,color) {
+    const x=end.x-start.x, y=end.y-start.y, distance=Math.hypot(x,y);
+    const width=Math.min(distance*.95,260,end.w*2.25);
+    const shot=place('hormone-shot',{x:start.x,y:start.y-width*.12});
+    shot.style.width=distance+'px';
+    shot.style.height=width*.24+'px';
+    shot.style.rotate=Math.atan2(y,x)+'rad';
+    shot.innerHTML=`<svg class="hormone-trail" viewBox="0 0 500 80" preserveAspectRatio="none">
+      <path d="M0 30L364 20L475 40L319 65Z" fill="#9f166f" opacity=".67"/>
+      <path d="M0 11L405 27L161 25Z M18 70L129 55L417 44Z" fill="#ffb5e3"/>
+      <path d="M0 40L354 30L494 40L360 50Z" fill="${color}"/>
+      <path d="M80 40L380 36L500 40L380 44Z" fill="#fffcec"/>
+    </svg><svg class="hormone-claw" style="width:${width}px" viewBox="0 0 320 174">
+      <g transform="translate(0 87) scale(1 ${x<0?-1:1}) translate(0 -87)">
+        <use href="#hormone-glove"/>
+        <g class="dose">
+          <path d="M-64 1Q-24-7-4-5L0 5Z" fill="${color}"/>
+          <circle r="10" fill="${color}" stroke="#fff7cd" stroke-width="3"/>
+        </g>
+        <use class="glint" x="313" y="86" href="#fx-gleam"/>
+      </g>
+    </svg>`;
+    const pose=(reach,angle,size)=>`translateX(${(reach-1)*distance}px) rotate(${angle}deg) scale(${size})`;
+    animate(shot.querySelector('.hormone-claw'),[
+      {opacity:0,transform:pose(.09,21,.26),easing:'ease-out'},
+      {opacity:1,transform:pose(.23,9,.68),offset:.2,easing:'ease-in'},
+      {opacity:1,transform:pose(1,0,1),offset:.54},
+      {opacity:1,transform:pose(.984,0,.97),offset:.69,easing:'ease-in'},
+      {opacity:0,transform:pose(.47,-14,.44)}
+    ],510);
+    animate(shot.querySelector('.dose'),[
+      {opacity:0,transform:'translate(58px,91px) rotate(-20deg)'},
+      {opacity:1,transform:'translate(209px,44px) rotate(20deg)',offset:.56},
+      {opacity:1,transform:'translate(317px,87px) rotate(20deg)',offset:.9},
+      {opacity:0,transform:'translate(317px,87px) scale(.3)'}
+    ],184,154);
+    animate(shot.querySelector('.glint'),[{opacity:0},{opacity:1},{opacity:0}],228,177);
+    animate(shot.firstElementChild,[{opacity:0,transform:'scaleX(.05)',easing:'ease-in'},
+      {opacity:1,transform:'scaleX(.93)',offset:.56},{opacity:0,transform:'scaleX(1)'}],350,73);
+    animate(shot,[{opacity:1,offset:.94},{opacity:0}],515).onfinish=()=>shot.remove();
+  }
+
+  const hormoneColors={男:'#59dfff',女:'#ff619e',人妖:'#cb8eff'};
+  function hormoneFace(gender,portrait) {
+    const color=hormoneColors[gender];
+    const symbol=gender==='男'?'male':gender==='女'?'female':'combined-gender';
+    return `<svg class="hormone-face" viewBox="0 0 200 200">
+      ${portrait?`<rect x="34" y="14" width="132" height="172" rx="10" fill="#270e30" stroke="url(#fx-gold)" stroke-width="5"/>
+        <image x="40" y="20" width="120" height="160" preserveAspectRatio="xMidYMid slice"/>
+        <path d="M35 45V15H65M135 15H165V45M35 155V185H65M135 185H165V155" fill="none" stroke="${color}" stroke-width="4"/>`:''}
+      <g transform="${portrait?'translate(150 150) scale(.62)':'translate(100 100)'}">
+        <circle r="57" fill="#1e0b31" stroke="url(#fx-gold)" stroke-width="6"/>
+        <circle r="51" fill="${gender==='人妖'?'#fff2d8':color}" fill-opacity="${gender==='人妖'?1:.25}" stroke="${color}" stroke-width="3"/>
+        <use href="#${symbol}" x="-45" y="-45" width="90" height="90" stroke="#fffbea" stroke-width="2.8"/>
+        <use href="#${symbol}" x="-45" y="-45" width="90" height="90" stroke="${color}" stroke-width="1.6"/>
+        <path d="M-30-75L-11-63L0-83L11-63L30-75L21-48H-21Z" fill="url(#fx-gold)" stroke="#ffe2a0" stroke-width="2"/>
+        <path d="M0-53C-24-70-3-72 0-64C3-72 24-70 0-53Z" fill="#b41548"/>
+      </g>
+    </svg>`;
+  }
+
+  // 有专属形态的角色翻出前后立绘，其他角色只翻转徽章，保留原动图。
+  function hormoneChange(focus,{injector,before,gender},portraitSrc) {
+    const id=focus.id, self=injector===id, color=hormoneColors[gender];
+    const portrait=focus.portrait && HeroProfiles.portraitFor({...focus,gender:before})!==HeroProfiles.portraitFor(focus);
+    const female=gender==='女', direction=female?-1:1;
+    if (!self) {
+      injectHormone(point(seat(injector)),point(seat(id)),color);
+      pulse(injector,'#ff77c3',0);
+    }
+    const stage=seatProp(id,'hormone-flip',portrait?1.64:1.32);
+    const streams=Array.from({length:6},(_,i)=>`<g transform="rotate(${i*60} 100 100)">
+      ${female?`<path d="M100 35C65 11 95 1 100 15C105 1 135 11 100 35Z" fill="url(#abyss-ruby)" stroke="#fff7d1" stroke-width="2"/>`
+        :`<path d="M88 37L100 1L112 37L100 28Z" fill="${color}" stroke="#fffbe6" stroke-width="2"/>`}
+      <path d="M119 14Q155 21 174 57Q158 35 119 28Z" fill="${color}"/></g>`).join('');
+    stage.innerHTML=`<svg viewBox="0 0 200 200"><g class="orbit">${streams}</g></svg>
+      ${hormoneFace(before,portrait)}${hormoneFace(gender,portrait)}
+      <svg class="impact" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="65" stroke="#ffecaf" stroke-width="3"/>
+        <path d="M100 0L112 82L165 35L120 88L200 100L119 111L165 165L112 119L100 200L89 119L35 165L81 111L0 100L81 88L35 35L89 82Z" fill="#fffde2"/>
+      </svg>`;
+    const [oldForm,newForm]=stage.querySelectorAll('.hormone-face');
+    if (portrait) {
+      oldForm.querySelector('image').setAttribute('href',portraitSrc({...focus,gender:before}));
+      newForm.querySelector('image').setAttribute('href',portraitSrc(focus));
+    }
+    const hit=self?277:330;
+    const flip=(deg,s)=>`perspective(510px) rotateY(${direction*deg}deg) scale(${s})`;
+    animate(oldForm,[{transform:flip(0,.88),opacity:self?1:0},
+      {transform:flip(-13,1.03),opacity:1,offset:self ? .53 : .75,easing:'ease-in'},
+      {transform:flip(90,1),opacity:0}],hit);
+    animate(newForm,[{transform:flip(-90,1),opacity:0,easing:'ease-out'},
+      {transform:flip(0,1.06),opacity:1,offset:.38},{transform:flip(0,1),opacity:1}],255,hit);
+    animate(stage.querySelector('.orbit'),female?[
+      {opacity:0,transform:'rotate(-100deg) scale(.25)'},{opacity:1,transform:'rotate(-25deg) scale(1)',offset:.46},
+      {opacity:0,transform:'rotate(16deg) scale(1.27)'}
+    ]:[
+      {opacity:0,transform:'scale(.37)'},{opacity:1,transform:'scale(1.12)',offset:.38},
+      {opacity:0,transform:'scale(1.04)'}
+    ],443,hit-42);
+    animate(stage.querySelector('.impact'),[{opacity:0,transform:'scale(.14)'},
+      {opacity:1,transform:'scale(.68)',offset:.31},{opacity:0,transform:'scale(1.23)'}],210,hit-58);
+    glints(stage,[[51,33,1.1],[160,134,.96],[61,159,.8]],hit+61);
+    pulse(id,color,hit);
+    animate(stage,[{opacity:1,transform:'none',offset:.8},{opacity:0,transform:'scale(.9)'}],790).onfinish=()=>stage.remove();
+    if (!portrait) seatTag(id,'fox',before+' → '+gender,hit,true,785-hit);
+  }
+
   // 两个半阵共用投影与旋转。远半阵和光柱在座位后，近半阵在牌脚前。
   function oathReturn(id) {
     const card=seat(id), at=point(card);
@@ -2533,6 +2642,7 @@ const TableMotion = (() => {
       }
       if (cue.kind==='recover' && cue.skill==='契约') return oathReturn(focus.id);
       if (cue.kind==='status') {
+        if (cue.label==='激素' && cue.gender && cue.injector!=null) return hormoneChange(focus,cue,portraitSrc);
         if (cue.label==='开国') return openingGate(focus.id,cue.recipient);
         if (cue.skill==='愚君') return bearHit(focus.id,cue);
         if (cue.label==='卧薪') return endure(focus.id);

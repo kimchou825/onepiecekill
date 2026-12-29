@@ -841,7 +841,7 @@ const ZhuLu = (() => {
       }
     }
 
-    *changeGender(p,gender) {
+    *changeGender(p,gender,source=p) {
       const before=p.gender;
       if (!p.alive || this.winner || before===gender) return;
       if (p.trialPassed) {
@@ -849,7 +849,8 @@ const ZhuLu = (() => {
         return;
       }
       p.gender=gender;
-      yield this.event(p.name+' 因【激素】从“'+before+'”变为“'+gender+'”',p,null,{kind:'status',label:'激素'});
+      yield this.event(p.name+' 因【激素】从“'+before+'”变为“'+gender+'”',p,null,
+        {kind:'status',label:'激素',skill:'激素',injector:source.id,before,gender});
       if ((before==='男' && gender==='女') || (before==='女' && gender==='男')) {
         for (const owner of this.living) {
           if (owner===p || !owner.alive || !owner.skills.includes('桃色') || this.winner) continue;
@@ -896,11 +897,11 @@ const ZhuLu = (() => {
       if (!first || this.winner || !t.alive) return;
       const firstBlack=black(this.suit(p,first));
       if (!male) {
-        if (firstBlack) yield* this.changeGender(t,'男');
+        if (firstBlack) yield* this.changeGender(t,'男',p);
         return;
       }
       if (!firstBlack) {
-        yield* this.changeGender(t,'女');
+        yield* this.changeGender(t,'女',p);
         return;
       }
       const next=yield* this.judge(p,'激素');

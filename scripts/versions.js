@@ -56,6 +56,7 @@ function versionAssets(html,{updatePreviews=false}={}) {
     '82d56551e205':'dc27b670ba4e', // 萨坦圣技能动画事件
     'a70103927195':'3d40861d25fa', // 御田、狂死郎和乙姬技能动画事件
     '57aa7a2db0cc':'bf7b4fcfbc13', // 牛鬼公开化毒的飞牌数量
+    '0c6c61ca6bfd':'40a936a2b5de', // 激素变身动画事件
     '5b5b29592a31':'ccd12f765283'  // 统一出牌阶段每回合限一次的措辞
   })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
