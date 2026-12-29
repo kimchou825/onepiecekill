@@ -502,22 +502,36 @@
   }
 
   const generalClass = p => 'general '+(faction[p.faction] || 'unaffiliated')+(p.portrait ? ' has-portrait' : '');
+  // 仅用于牌桌中由渲染器独占的区域。比较模板输出，避免反复解析 SVG，
+  // 也不把发牌动画临时加上的 class 当成牌面变化。换形后新节点自然失效。
+  const boardMarkup = new WeakMap();
+  function updateBlock(node,html) {
+    if (boardMarkup.get(node) === html) return;
+    node.innerHTML = html;
+    boardMarkup.set(node,html);
+  }
+
+  function updateText(node,value) {
+    const text = String(value);
+    if (node.textContent !== text) node.textContent = text;
+  }
+
   function general(p, detail = false) {
     return `<span class="${generalClass(p)}">
       <span class="portrait${p.portrait ? ' illustrated' : ''}${p.highPortrait ? ' high-portrait' : ''}" aria-hidden="true">
         ${p.portrait ? `<img alt="" draggable="false" src="${portraitSrc(p)}"${loopAttr(p,!detail)}>` : icon('cloud-border')}
       </span>
-      <span class="seat-info">${generalInfo(p,detail)}</span>
+      <span class="seat-info">${detail ? generalInfo(p,true) : ''}</span>
     </span>`;
   }
 
-  function renderSeat(p) {
+  function renderSeat(p,choice = plan()) {
     const active = !game.winner && game.active === p && p.alive;
     const measuring = ['寂静','供金','炸弹'].includes(seatRequest?.title) && p.alive && p!==me;
     const distance = measuring ? game.distance(me,p) : null;
     const fixed = measuring && game.claimFixesDistance(me,p);
     const outside = measuring && !game.inAttackRange(me,p);
-    const choice = plan(), targetable = isTarget(p,choice);
+    const targetable = isTarget(p,choice);
     const blocked = choice?.blocked?.get(p);
     const order = ['赎女','慈爱'].includes(seatRequest?.title) || choice?.victims ? targets.indexOf(p)+1 : 0;
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
@@ -535,7 +549,7 @@
       button.dataset.seat = p.id;
       parent.append(button);
     }
-    button.className = classes;
+    if (button.className !== classes) button.className = classes;
     button.setAttribute('aria-label',tableText(label));
     if (revealed(p)) button.removeAttribute('aria-keyshortcuts');
     else button.setAttribute('aria-keyshortcuts','M');
@@ -549,15 +563,17 @@
       button.innerHTML = general(p)+'<span class="seat-overlays"></span>';
     } else {
       // 【假投】改变势力和牌框颜色，立绘继续播放。
-      button.querySelector('.general').className = generalClass(p);
-      button.querySelector('.seat-info').innerHTML = generalInfo(p,false);
+      const frame = button.querySelector('.general');
+      const frameClass = generalClass(p);
+      if (frame.className !== frameClass) frame.className = frameClass;
     }
-    button.querySelector('.seat-overlays').innerHTML = `
+    updateBlock(button.querySelector('.seat-info'),generalInfo(p,false));
+    updateBlock(button.querySelector('.seat-overlays'),`
       ${markRail(indicators)}
       ${delayStrip(delays)}
       ${blocked ? `<span class="reach">${blocked}挡</span>` : ''}
       ${measuring && !targets.includes(p) ? `<span class="reach${outside?' outside':''}">${fixed?'大话<br>':''}距离 ${distance}${outside?' ×':''}</span>` : ''}
-      ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}`;
+      ${targets.includes(p) ? '<em>'+(order || icon('check'))+'</em>' : ''}`);
   }
   // Built-in card illustrations from noname; user-selected illustrations override them.
   const defaultArt = {
@@ -945,22 +961,27 @@
     const inspectingHarvest = game.harvest?.has(previewCard) && !game.isHidden(previewCard);
     if (!inspectingTop && !inspectingHarvest && !hoverTarget && !cardPress?.pileTarget && !playable(me).includes(previewCard)) hideTip();
     TableMotion.clear();
-    $('roles').innerHTML = Object.keys(roles).map(r => counts(
+    updateBlock($('roles'),Object.keys(roles).map(r => counts(
       Math.max(0,identities.filter(role => role === r).length - game.players.filter(p => !p.alive && shownRole(p) === r).length), r
-    )).join('');
-    $('round').textContent = '第 ' + game.round + ' 轮';
-    $('draw-count').textContent = game.pile.length;
+    )).join(''));
+    updateText($('round'),'第 ' + game.round + ' 轮');
+    updateText($('draw-count'),game.pile.length);
     $('peach-rule').hidden = !game.peachesChanged;
     $('draw').setAttribute('aria-label',game.peachesChanged ? '查看牌堆构成，桃已改为杀或闪' : '查看牌堆构成');
-    if (inspectingTop) $('discard').querySelector(':scope > span:last-child b').textContent = game.discard.length;
-    else $('discard').innerHTML = (top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top) : '<div class="empty">'+icon('pile')+'</div>') +
-      '<span>弃牌堆 <b>'+game.discard.length+'</b></span>';
-    gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!plan()?.victims);
-    game.players.forEach(renderSeat);
+    const discard = $('discard');
+    if (!inspectingTop) {
+      const card = top ? game.isHidden(top) ? '<div class="back" aria-label="暗牌">'+icon('crest')+'</div>' : face(top)
+        : '<div class="empty">'+icon('pile')+'</div>';
+      updateBlock(discard,card+'<span>弃牌堆 <b></b></span>');
+    }
+    updateText(discard.lastElementChild.querySelector('b'),game.discard.length);
+    const choice = plan();
+    gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!choice?.victims);
+    game.players.forEach(p=>renderSeat(p,choice));
     syncPortraits();
     const shared=step.type==='play' && myTurn() ? ['蒙士','收容'].filter(name=>game.sharedOwner(me,name)) : [];
     const abilities=me.skills.filter(name=>playSkills.has(name) || (name==='心脏' && me===game.lord));
-    $('skills').innerHTML = me.alive ? [...new Set([...abilities,...shared])].map(name => {
+    updateBlock($('skills'),me.alive ? [...new Set([...abilities,...shared])].map(name => {
       const reply = step.type==='reply' && step.options.some(c=>name==='文书' ? c.writing : name==='时间' && c.timeCost);
       const ready = myTurn() && !seatRequest && (reply || (step.type==='play' && game.skillTargets(me,name).length));
       const used = game.active===me && game.phase==='出牌' && game.phaseUsed.has(name);
@@ -984,24 +1005,24 @@
         me.used.has(name) ? '已用' : ready ? '可用' : '限定';
       return `<button data-ability="${name}" ${ready ? 'class="available"' : 'disabled'}>${name}
         <small>${tag}</small></button>`;
-    }).join('') : '';
+    }).join('') : '');
     const available = playable(me);
     $('hand').style.setProperty('--count',Math.max(1,available.length));
     $('hand').classList.toggle('crowded',available.length > 7);
-    $('hand').innerHTML = me.alive ? available.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
-      : '<div class="spectate">你已阵亡 · 正在观战</div>';
+    updateBlock($('hand'),me.alive ? available.map(handCard).join('') || '<div class="spectate">暂无手牌</div>'
+      : '<div class="spectate">你已阵亡 · 正在观战</div>');
     renderPrompt();
     const modes = myTurn() && step.type === 'play' && selected.length ? game.modes(me,selected[0]) : [];
-    $('modes').innerHTML = mode ? '<button class="secondary" data-mode="">取消</button>' :
-      modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m==='存金'?'存金·酒':m==='牛鬼'?'重铸':m}</button>`).join('');
     const canSkipCounters = myTurn() && step.canSkipCounters;
-    if (canSkipCounters) $('modes').innerHTML = '<button class="secondary" data-skip-counters>跳过其他人</button>';
-    $('accept').hidden = !!(modes.length && !mode && plan()?.reason);
+    updateBlock($('modes'),canSkipCounters ? '<button class="secondary" data-skip-counters>跳过其他人</button>' :
+      mode ? '<button class="secondary" data-mode="">取消</button>' :
+      modes.map(m=>`<button class="secondary" data-mode="${m}">${m==='朱雀羽扇'?'转火杀':m==='存金'?'存金·酒':m==='牛鬼'?'重铸':m}</button>`).join(''));
+    $('accept').hidden = !!(modes.length && !mode && choice?.reason);
     $('accept').disabled = !ready() && !game.winner;
     $('pass').disabled = (!myTurn() || (step.type === 'discard' && !selected.length)) && !game.winner;
     const replyAction=step.type==='reply' && replyIsUse(step.need,step) ? '使用' : '打出';
     $('accept').textContent = game.winner ? '查看结算' : step.type === 'discard' ? '确认弃牌' :
-      step.type === 'reply' ? replyAction : mode ? '确认' : selected.length && game.playName(me,selected[0])==='连营' && !plan()?.min && !targets.length ? '重铸' : '出牌';
+      step.type === 'reply' ? replyAction : mode ? '确认' : selected.length && game.playName(me,selected[0])==='连营' && !choice?.min && !targets.length ? '重铸' : '出牌';
     $('pass').textContent = game.winner ? '再来一局' : step.type === 'discard' ? '重新选择' :
       step.type === 'reply' ? '放弃' : step.remaining ? '结束阶段' : '结束回合';
     if (canSkipCounters) $('pass').textContent = '本次放弃';
@@ -1034,9 +1055,9 @@
       $('pass').textContent = poison ? '保留' : seatRequest.skill ? '取消' : seatRequest.optional ? '放弃' : '重选';
       $('pass').disabled = !seatRequest.optional && !seatRequest.skill && !targets.length;
     }
-    $('auto').innerHTML = icon('bot') + (auto ? '取消托管' : '托管');
+    updateBlock($('auto'),icon('bot') + (auto ? '取消托管' : '托管'));
     $('auto').setAttribute('aria-pressed',auto);
-    $('speed').innerHTML = icon('fast') + speed + '×';
+    updateBlock($('speed'),icon('fast') + speed + '×');
     previewAttack();
     if (hoverTarget && !$('tip').hidden) showSeatTip();
     // 飞牌先读取亮牌区的原位置，最后一张被取走时也能立即收起窗口。
@@ -2499,7 +2520,7 @@
   };
   $('speed').onclick = () => {
     speed = speeds[(speeds.indexOf(speed)+1) % speeds.length];
-    $('speed').innerHTML = icon('fast') + speed + '×';
+    updateBlock($('speed'),icon('fast') + speed + '×');
     TableMotion.setSpeed(speed);
     schedule();
   };
