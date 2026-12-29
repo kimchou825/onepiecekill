@@ -12,7 +12,9 @@
 
 对局中的八张角色牌和[角色图鉴](docs/generals/README.md)都支持动态立绘。打开「幻」的[光月御田](docs/generals/phantom.md#oden)，可以看到他在沸油中托起木板。卡面每 6 秒循环一次，点放大可看高清静态原画。
 
-[杰伊戈路西亚·萨坦圣](docs/generals/nightmare.md#saturn)现已开放选用，梯度待评。他能用【契约】取消死亡并回满体力。对付他时，可以先用完其他牌，再单独对他出【杀】。这张牌结算后，【革职】会结束你的出牌阶段，你获得“广播”标记和【广播】技能，摸牌并临时提高手牌上限。弃牌阶段照常进行。
+[新版梯度榜](docs/tier-report.md)根据 80,000 局人机对战更新了 53 名角色的综合和四身份梯度，可与 [v3.0 的 52 人榜](https://github.com/kimchou825/onepiecekill/blob/v3.0/docs/tier-report.md)对照。
+
+[杰伊戈路西亚·萨坦圣](docs/generals/nightmare.md#saturn)现已开放选用，首次上榜。他能用【契约】取消死亡并回满体力。对付他时，可以先用完其他牌，再单独对他出【杀】。这张牌结算后，【革职】会结束你的出牌阶段，你获得“广播”标记和【广播】技能，摸牌并临时提高手牌上限。弃牌阶段照常进行。
 
 有了【广播】，用牌单独指定还没有标记的角色，就能让其摸牌、获得【毒】和标记。其他存活角色都有标记时，萨坦圣就会同时失去【契约】和【革职】。
 
@@ -29,7 +31,7 @@
 
 - **角色调整**　路飞可自动收下每名对手每回合首次对他使用的实体【杀】。布鲁克【灵魂之王】满体力开局，日奈的【黒槛】改为按横置人数摸牌，布鲁诺的【门门】防御每轮限一次。
 - **动态立绘**　在图鉴中查看[噩梦路飞和月光·莫利亚](docs/generals/nightmare.md)，在莫利亚详情页左右滑动查看僵尸。卡面循环播放，点放大查看高清静态原画。
-- **[梯度榜](docs/tier-report.md)**　按 80,000 局人机对战更新 52 名角色的综合和四身份梯度。可与 [v2.6 的 50 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.6/docs/tier-report.md)对照。
+- **[v3.0 梯度榜](https://github.com/kimchou825/onepiecekill/blob/v3.0/docs/tier-report.md)**　按 80,000 局人机对战更新 52 名角色的综合和四身份梯度。可与 [v2.6 的 50 人榜](https://github.com/kimchou825/onepiecekill/blob/v2.6/docs/tier-report.md)对照。
 
 [查看 v3.0 完整公告](docs/releases/v3.0.md) · [下载 v3.0 离线包](https://github.com/kimchou825/onepiecekill/archive/af72177fb9ee28f9150c071d428f425d59410c76.zip) · [查看 v2.6 历史公告](docs/releases/v2.6.md)
 
