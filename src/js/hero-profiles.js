@@ -94,7 +94,7 @@ const HeroProfiles = (() => {
       {name:'僵尸', portrait:'assets/generals/zombie.jpg', faction:'贼', baseHp:4, ability:'特', tags:['僵尸']}
     ],
     '卡文迪许': [
-      {...cavendish, name:'白马', alias:'隆美尔的镰鼬', baseHp:4, isForm:true}
+      {...cavendish, name:'白马', portrait:'assets/generals/hakuba.jpg', alias:'隆美尔的镰鼬', baseHp:4, isForm:true}
     ]
   };
 

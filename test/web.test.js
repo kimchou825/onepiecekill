@@ -385,6 +385,8 @@ test('噩梦降临预告卡文迪许，白马仅在其详情中作为衍生角�
   assert.ok(!generals.some(h=>['卡文迪许','白马'].includes(h.name)));
   assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name==='白马')));
   assert.equal(hakuba.name,'白马');
+  assert.equal(owner.portrait,'assets/generals/cavendish.jpg');
+  assert.equal(hakuba.portrait,'assets/generals/hakuba.jpg');
   assert.deepEqual([owner.alias,owner.baseHp],['海贼贵公子',3]);
   assert.deepEqual([hakuba.alias,hakuba.baseHp],['隆美尔的镰鼬',4]);
   for (const h of [owner,hakuba]) {
