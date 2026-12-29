@@ -77,7 +77,7 @@ test('人妖不触发雌雄双股剑、女装、好色、硬汉和魅惑，改�
   assert.equal(p.max-p.hp,3);
 });
 
-test('人机比较试炼人数，平时选人妖，无女性时可切为女解除对方月步，或切为男令自己受益',()=>{
+test('人机切为女解除对手的月步，若改回人妖时无人能通过试炼，就恢复双倍桃色',()=>{
   const [g,p,m,f]=table();
   const decide=()=>run(g.playPhase(p),r=>r.title==='激素' ? bot(g,r) : null);
   decide();
@@ -89,10 +89,50 @@ test('人机比较试炼人数，平时选人妖，无女性时可切为女解�
   assert.ok(!m.trialPassed);
   for (const t of g.living) if (t!==p) t.trialMarks=1;
   run(g.checkTrial());
+  assert.ok(m.trialPassed);
   decide();
-  assert.equal(p.gender,'男');
-  assert.ok(p.trialPassed && !m.trialPassed);
-  assert.ok(!decide().some(r=>r.title==='激素'));
+  assert.equal(p.gender,'人妖');
+  assert.ok(!p.trialPassed && !m.trialPassed);
+  m.hand=[card(),card()];
+  run(g.changeGender(m,'女'));
+  assert.equal(m.hand.length,0);
+  const before=p.hand.length;
+  run(g.changeGender(m,'男'));
+  assert.equal(p.hand.length-before,2);
+});
+
+test('人机在没有男性符合试炼条件时保留人妖，即便切为女可以让友方获得月步',()=>{
+  const [g,p,m]=table();
+  m.support=3;
+  m.trialMarks=2;
+  for (const gender of ['女','男','人妖']) {
+    run(g.changeGender(p,gender));
+    assert.equal(m.trialPassed,gender==='女');
+    run(g.playPhase(p),r=>r.title==='激素' ? bot(g,r) : null);
+    assert.equal(p.gender,'人妖');
+    assert.ok(!m.trialPassed);
+  }
+});
+
+test('试炼只给其他男性，伊万选男后仍可再次选择形态，选女计入女性人数',()=>{
+  for (const women of [0,1]) {
+    const [g,p,m,f]=table();
+    if (!women) f.gender='男';
+    const before=p.tags.slice();
+    p.trialMarks=m.trialMarks=women;
+    const choose=gender=>run(g.playPhase(p),r=>r.title==='激素' ? gender : null);
+    choose('男');
+    assert.equal(p.gender,'男');
+    assert.ok(m.trialPassed && m.skills.includes('月步'));
+    assert.ok(!p.trialPassed && !p.skills.includes('月步'));
+    assert.deepEqual(p.tags,before);
+    assert.ok(choose('女').some(r=>r.title==='激素'));
+    assert.equal(p.gender,'女');
+    assert.ok(!m.trialPassed);
+    choose('人妖');
+    assert.equal(p.gender,'人妖');
+    assert.ok(m.trialPassed);
+  }
 });
 
 test('托付转移后激素只处理最终目标，原目标不变性也不弃牌',()=>{
@@ -309,6 +349,7 @@ test('最后一名持有者失去试炼时撤回奖励并结算执念，重现�
   run(g.replaceSkills(p,['试炼']));
   assert.deepEqual([m.trialPassed,m.skills,m.tags,m.hand.length],[false,['执念'],tags,1]);
   t.skills=['重现'];
+  t.trialMarks=1;
   t.hand=[card()];
   g.active=t;
   const pool=g.reproductionPool();
@@ -316,6 +357,7 @@ test('最后一名持有者失去试炼时撤回奖励并结算执念，重现�
   g.random=()=>(pool.indexOf('试炼')+.5)/pool.length;
   run(g.recreate(t),r=>r.options[0]);
   assert.ok(t.skills.includes('试炼') && m.trialPassed && m.skills.includes('月步'));
+  assert.ok(!t.trialPassed && !t.skills.includes('月步'),'重现获得试炼的角色也不能通过自己的试炼');
   run(g.stripSkills(t));
   assert.deepEqual([m.trialPassed,m.skills,m.tags,m.hand.length],[false,['执念'],tags,2]);
 });

@@ -31,7 +31,7 @@ const ZhuLu = (() => {
     人妖:'锁定技，你的初始性别视为“人妖”。“人妖”免疫所有与性别有关的效果，也无法触发这些效果。',
     激素:'出牌阶段开始时，你从“人妖”“男”“女”中选择一个作为自己的性别。每回合限一次，当你受到其他角色造成的伤害或对其他角色造成伤害时，你可以进行一次判定。若对方为男性，判定为红色则将其性别改为“女”，为黑色则再判定一次。若第二次判定为红色，将牌堆、弃牌堆或场上的一张【女装】置入其装备区。若为黑色，其获得一枚“炼”标记。若对方为女性且判定为黑色，则将其性别改为“男”。',
     桃色:'锁定技，当其他角色的性别由“男”变为“女”时，其弃置一张牌。由“女”变为“男”时，你摸一张牌。若此时你的性别为“人妖”，则效果翻倍。',
-    试炼:'锁定技，当一名男性角色的“炼”标记数等于场上女性角色数时，其获得技能“月步”和“见闻色”“武装色”标签，并免疫性别转化效果。若不再满足条件，则上述效果消失。',
+    试炼:'锁定技，当一名其他男性角色的“炼”标记数等于场上女性角色数时，其获得技能“月步”和“见闻色”“武装色”标签，并免疫性别转化效果。若不再满足条件，则上述效果消失。',
     月步:'锁定技，你计算与其他角色的距离-1，其他角色计算与你的距离+1。',
     契约:'锁定技，当你死亡时，取消之，并将体力回复至上限。',
     恶梦:'出牌阶段，你可以弃置一张手牌，令一名有“广播”标记的其他角色失去“广播”标记和技能“广播”。若如此做，其从牌堆或弃牌堆中获得一张【毒】。',
@@ -509,6 +509,7 @@ const ZhuLu = (() => {
   const sameAllegiance = (p,q) => p.faction===q.faction && p.tags.length===q.tags.length &&
     p.tags.every(tag=>q.tags.includes(tag));
   const hasGender = p => p?.gender==='男' || p?.gender==='女';
+  const trialCandidate = (t,owners) => t.gender==='男' && owners.some(owner=>owner!==t);
   const oppositeGender = (p,q) => hasGender(p) && hasGender(q) && p.gender!==q.gender;
   const lustBonus = (owner,other) => other?.gender==='女' && hasGender(owner) && owner.skills.includes('好色');
   const roundLiberator = p => p.skills.includes('解放');
@@ -816,11 +817,12 @@ const ZhuLu = (() => {
 
     *checkTrial() {
       if (this.winner) return;
-      const active=this.players.some(p=>p.alive && p.skills.includes('试炼'));
-      if (!active && !this.players.some(p=>p.alive && p.trialPassed)) return;
-      const women=this.living.filter(p=>p.gender==='女').length;
-      for (const t of this.living) {
-        const eligible=active && t.gender==='男' && t.trialMarks===women;
+      const living=this.living;
+      const owners=living.filter(p=>p.skills.includes('试炼'));
+      if (!owners.length && !living.some(p=>p.trialPassed)) return;
+      const women=living.filter(p=>p.gender==='女').length;
+      for (const t of living) {
+        const eligible=t.trialMarks===women && trialCandidate(t,owners);
         if (eligible===t.trialPassed || !t.alive || this.winner) continue;
         t.trialPassed=eligible;
         if (eligible) {
@@ -6514,22 +6516,21 @@ const ZhuLu = (() => {
   }
 
   function hormoneForm(g,p) {
-    // Prefer doubled 桃色 unless changing the count denies more opponents 月步
-    // than it helps, or the owner can qualify without helping those opponents.
+    // 先按人妖形态计算。只有切为女性能阻止对手通过试炼且总体有利时，才放弃双倍桃色。
     const living=g.living;
-    if (!living.some(t=>t.skills.includes('试炼'))) return '人妖';
-    const others=living.filter(t=>t!==p);
-    const women=others.filter(t=>t.gender==='女').length;
-    let advantage=0;
-    for (const t of others) {
-      if (t.gender!=='男') continue;
+    const owners=living.filter(t=>t.skills.includes('试炼'));
+    const women=living.filter(t=>t!==p && t.gender==='女').length;
+    let advantage=0, deniesOpponent=false;
+    for (const t of living) {
+      if (t===p || !trialCandidate(t,owners)) continue;
       const opponent=threat(g,p,t)>0 ? 1 : -1;
-      if (t.trialMarks===women) advantage+=opponent;
+      if (t.trialMarks===women) {
+        advantage+=opponent;
+        if (opponent>0) deniesOpponent=true;
+      }
       if (t.trialMarks===women+1) advantage-=opponent;
     }
-    if (advantage>0) return '女';
-    if (p.trialMarks===women && !has(p,'女装')) return '男';
-    return '人妖';
+    return deniesOpponent && advantage>0 ? '女' : '人妖';
   }
 
   function threat(g,p,q) {
