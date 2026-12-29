@@ -7268,19 +7268,24 @@ const ZhuLu = (() => {
     return p.hand.slice().sort((a,b)=>keep(a)-keep(b)).slice(0,count);
   }
 
-  // Only pass on a defensive response when the visible hit leaves at least three HP.
-  function orochiTakeHit(p,other,need,{forced,escort,slashPower,slash,element,ignore}) {
-    if (p.hp<4 || !other || forced || escort || (need!=='闪' && need!=='攻')) return false;
-    if (slashPower && !element) return false;
-    if (p.linked && (element==='火' || element==='雷' || blackGun(other,slash))) return false;
-    let damage=(slashPower || 1)+(other.inspired || 0);
-    if (lustBonus(p,other)) damage++;
+  function sourceDamageBonus(p,other,slash) {
+    let damage=other.inspired || 0;
     if (other.skills.includes('残生')) damage+=other.poisonMarks;
     if (other.skills.includes('硬汉')) damage+=other.toughCount;
     if (other.skills.includes('腕力') || other.rumble==='怪物') damage++;
     if (other.skills.includes('奋起')) damage++;
     if (other.skills.includes('假投') && sameAllegiance(other,p)) damage++;
     if (slash==='攻' && other.skills.includes('铁拳')) damage++;
+    return damage;
+  }
+
+  // Only pass on a defensive response when the visible hit leaves at least three HP.
+  function orochiTakeHit(p,other,need,{forced,escort,slashPower,slash,element,ignore}) {
+    if (p.hp<4 || !other || forced || escort || (need!=='闪' && need!=='攻')) return false;
+    if (slashPower && !element) return false;
+    if (p.linked && (element==='火' || element==='雷' || blackGun(other,slash))) return false;
+    let damage=(slashPower || 1)+sourceDamageBonus(p,other,slash);
+    if (lustBonus(p,other)) damage++;
     if (!ignore && element==='火' && has(p,'藤甲')) damage++;
     if (!slashPower && has(p,'引蜂衣')) damage++;
     if (!ignore && has(p,'白银狮子')) damage=1;
@@ -7334,7 +7339,8 @@ const ZhuLu = (() => {
   // or boosted, a suspected ally could still choose to pay and push it through.
   function canShareReform(g,p,t,power) {
     return p.hp>1 && p.skills.includes('感化') && !p.reformUsed && t.alive && !t.resting &&
-      threat(g,p,t)<0 && power===1 && !t.skills.includes('铁拳') &&
+      threat(g,p,t)<0 && power===1 && !sourceDamageBonus(p,t,'攻') && !lustBonus(t,p) &&
+      !g.roomTarget(t,p) && !(t.skills.includes('火拳') && has(p,'藤甲')) &&
       !(t.skills.includes('坦克') && g.distance(t,p)>baseRange(t)) &&
       !(t.skills.includes('暗水') && p.tags.includes('能力者')) &&
       !(g.visibleEffect(t,'古锭刀',p) && !p.hand.length);
@@ -7344,6 +7350,8 @@ const ZhuLu = (() => {
     if (name==='火计') return null;
     const score=t=>{
       if (threat(g,p,t)>=0 || (name==='连营' && !t.linked)) return -Infinity;
+      // 奋起 costs the ally HP before 感化 can prevent any damage.
+      if (t.skills.includes('奋起') || g.roomTarget(t,p)) return -Infinity;
       const canReform=canShareReform(g,p,t,1+g.wineBonus(t)) &&
         !g.slashBlocker(t,p,t.skills.includes('火拳') ? '炎攻' : '攻',null,true);
       const healing=['药','休整','解毒'].includes(name);

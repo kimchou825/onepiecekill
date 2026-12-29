@@ -45,6 +45,10 @@ test('共处优先让能安全触发感化的队友受益，残血或仅有敌�
   other.hp=1;
   g.addWine(other);
   assert.equal(pick(),q);
+  q.skills=['奋起'];
+  other.support=-3;
+  assert.equal(pick(),null);
+  q.skills=[];
   p.hp=1;
   assert.equal(pick(),null);
   p.hp=p.max;
@@ -53,11 +57,13 @@ test('共处优先让能安全触发感化的队友受益，残血或仅有敌�
 });
 
 test('乙姬感化已用、体力不足、遇到加伤或敌方时仍出闪，普通来杀也正常防御',()=>{
-  for (const reason of ['已感化','残血','加伤','铁拳','敌方','普通来杀']) {
+  for (const reason of ['已感化','残血','加伤','铁拳','好色','鼓舞','残生','腕力','敌方','普通来杀']) {
     const {g,p,q,run}=table();
     if (reason==='已感化') p.reformUsed=true;
     if (reason==='残血') p.hp=1;
-    if (reason==='铁拳') q.skills=['铁拳'];
+    if (['铁拳','好色','残生','腕力'].includes(reason)) q.skills=[reason];
+    if (reason==='鼓舞') q.inspired=1;
+    if (reason==='残生') q.poisonMarks=1;
     if (reason==='敌方') q.support=-3;
     const slash=card('攻');
     if (reason==='普通来杀') q.support=5; // 主动攻击船长扣 3 分后仍被视为友方
