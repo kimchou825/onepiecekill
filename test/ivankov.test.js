@@ -79,19 +79,57 @@ test('伊万科夫以人妖身份入场，月步是衍生技，可以单独重�
   assert.ok(pool.includes('月步') && p.skills.every(s=>!pool.includes(s)));
 });
 
-test('激素在每个出牌阶段开始时必选性别，自己的变化不发动桃色，不重置伤害分支',()=>{
+test('每个出牌阶段可选性别，实际切换时人妖摸一张，不触发自己的桃色或重置激素伤害分支',()=>{
   const [g,p]=table();
   p.hand=[card()];
   p.hormoneUsed=true;
-  for (const gender of ['男','女','男','人妖']) {
-    const [ask,play]=run(g.playPhase(p),r=>r.title==='激素' ? gender : null);
+  for (const gender of ['人妖','男','女','女','男','人妖','人妖','女','人妖']) {
+    const changed=p.gender!==gender;
+    const expected=changed ? p.hand.concat(g.pile.at(-1)) : p.hand.slice();
+    const events=[];
+    const [ask,play]=run(g.playPhase(p),r=>r.title==='激素' ? gender : null,events);
     assert.equal(ask.title,'激素');
     assert.deepEqual(ask.options,['人妖','男','女']);
     assert.ok(!ask.optional);
     assert.equal(play.type,'play');
-    assert.deepEqual([p.gender,p.hand.length,p.hormoneUsed],[gender,1,true]);
+    assert.deepEqual([p.gender,p.hand,p.hormoneUsed],[gender,expected,true]);
+    const draws=events.filter(e=>e.cue.kind==='draw');
+    assert.equal(draws.length,Number(changed));
+    if (changed) assert.match(draws[0].text,/【人妖】/);
     g.extraPlay=true;
   }
+});
+
+test('激素改变他人性别时仅变性者的【人妖】摸牌，试炼免疫时不摸',()=>{
+  const [g,p,m]=table();
+  m.skills=['人妖'];
+  m.trialMarks=1;
+  run(g.checkTrial());
+  assert.ok(m.trialPassed);
+  run(g.changeGender(m,'女',p));
+  assert.deepEqual([m.gender,m.hand.length,p.hand.length],['男',0,0]);
+  m.trialMarks=0;
+  run(g.checkTrial());
+  assert.ok(!m.trialPassed);
+  g.pile.push(card('攻','♥'));
+  const events=[];
+  run(g.offerHormones(p,m),activate,events);
+  const draws=events.filter(e=>e.cue.kind==='draw');
+  assert.deepEqual(draws.map(e=>[e.focus.id,e.cue.count]),[[m.id,1]]);
+  assert.equal(m.gender,'女');
+  assert.equal(p.hand.length,0);
+});
+
+test('人妖被封锁时仍能用激素改性别但不摸牌，解封后再次改变才摸牌',()=>{
+  const [g,p]=table();
+  run(g.sealLockedSkills([p]));
+  run(g.playPhase(p),r=>r.title==='激素' ? '男' : null);
+  assert.deepEqual([p.gender,p.hand.length],['男',0]);
+  g.restoreTurnSkills();
+  run(g.changeGender(p,'男'));
+  assert.equal(p.hand.length,0);
+  run(g.changeGender(p,'人妖'));
+  assert.equal(p.hand.length,1);
 });
 
 test('人妖不触发雌雄双股剑、女装、好色、硬汉和魅惑，改为女性后正常参与性别结算',()=>{
@@ -190,6 +228,7 @@ test('激素可先放弃，造成和受到伤害共用本回合一次，人妖�
   assert.ok(!p.hormoneUsed && g.pile.at(-1)===red);
   run(g.damage(m,p),activate);
   assert.deepEqual([m.gender,m.hand.length,m.gear.length,p.hormoneUsed],['女',0,0,true]);
+  assert.equal(p.hand.length,0,'改变他人的性别不会触发自己的【人妖】');
   assert.ok([hand,gear,red].every(c=>g.discard.includes(c)));
   assert.deepEqual(run(g.damage(p,m),activate),[]);
   assert.equal(m.gender,'女');

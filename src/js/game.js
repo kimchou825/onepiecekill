@@ -28,7 +28,7 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
   };
   const skills = {
-    人妖:'锁定技，你的初始性别视为“人妖”。“人妖”免疫所有与性别有关的效果，也无法触发这些效果。',
+    人妖:'锁定技，你的初始性别视为“人妖”。“人妖”免疫所有与性别有关的效果，也无法触发这些效果。当你改变性别时，你摸一张牌。',
     激素:'出牌阶段开始时，你从“人妖”“男”“女”中选择一个作为自己的性别。每回合限一次，当你受到其他角色造成的伤害或对其他角色造成伤害时，你可以进行一次判定。若对方为男性，判定为红色则将其性别改为“女”，为黑色则再判定一次。若第二次判定为红色，将牌堆、弃牌堆或场上的一张【女装】置入其装备区。若为黑色，其获得一枚“炼”标记。若对方为女性且判定为黑色，则将其性别改为“男”。',
     桃色:'锁定技，当其他角色的性别由“男”变为“女”时，其弃置一张牌。由“女”变为“男”时，你摸一张牌。若此时你的性别为“人妖”，则效果翻倍。',
     试炼:'锁定技，当一名其他男性角色的“炼”标记数等于场上女性角色数时，其获得技能“月步”和“见闻色”“武装色”标签，并免疫性别转化效果。若不再满足条件，则上述效果消失。',
@@ -860,6 +860,7 @@ const ZhuLu = (() => {
         }
       }
       yield* this.checkTrial();
+      if (p.alive && !this.winner && p.skills.includes('人妖')) yield* this.drawCards(p,1,'人妖');
     }
 
     *moveDress(owner,t) {
@@ -6320,7 +6321,8 @@ const ZhuLu = (() => {
       p.drank=false;
       yield* this.offerSilence(p);
       if (this.playContinues(p) && p.skills.includes('激素') && !p.trialPassed) {
-        const gender=yield* this.choose(p,'激素','选择你的性别，可以保持不变。',['人妖','男','女'],hormoneForm(this,p));
+        const reason=p.skills.includes('人妖') ? '当前为“'+p.gender+'”。改变性别时因【人妖】摸一张牌，保持不变则不摸牌。' : '选择你的性别，可以保持不变。';
+        const gender=yield* this.choose(p,'激素',reason,['人妖','男','女'],hormoneForm(this,p));
         yield* this.changeGender(p,gender);
       }
       yield* this.awakenKyoshiro(p);
