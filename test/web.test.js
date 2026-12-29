@@ -232,6 +232,27 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 
+test('离线目录包将图鉴和牌桌动图原样复制到 HTML 旁，路径不依赖工作目录', t => {
+  const cwd = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'offline-loops-'));
+  t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
+  const root = path.join(__dirname,'..');
+  const out = path.join(cwd,'dist','game.html');
+  require('node:child_process').execFileSync(process.execPath,
+    [path.join(root,'scripts/build.js'),'--external-loops',out],{cwd});
+  const html = fs.readFileSync(out,'utf8');
+  const index = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.doesNotMatch(html,/assets\/generals\/|<script src=|<link rel="stylesheet"/);
+  for (const id of ['portrait-loops','table-loops']) {
+    const read = text=>JSON.parse(text.split('id="'+id+'">')[1].split('</script>')[0]);
+    const source = read(index), local = read(html);
+    assert.deepEqual(Object.keys(local),Object.keys(source));
+    for (const [key,file] of Object.entries(local)) {
+      assert.equal(file,source[key].split('?')[0]);
+      assert.ok(fs.readFileSync(path.join(root,file)).equals(fs.readFileSync(path.join(path.dirname(out),file))),file);
+    }
+  }
+});
+
 test('变身特效只在乔巴切换形态或月狮成功觉醒时出现，贝波通过护主触发',()=>{
   const {Game,generals}=require('../src/js/game');
   const {transformationFor}=require('../src/js/hero-profiles');
