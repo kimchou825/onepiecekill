@@ -1538,12 +1538,20 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   box-shadow:0 2px 7px #170923ad;
 }
 .baron-tag.signal { color:#eaffff; background:#073b45; border:1px solid #85ffef; }
-.abyss-art { z-index:2; }
-.abyss-art svg > g { transform-origin:100px 100px; }
-.abyss-art .flare { filter:drop-shadow(0 0 5px currentColor); }
-.abyss-art .wave { transform-origin:100px 79px; }
-.abyss-art .stamp,.abyss-art .shock { transform-origin:116px 115px; }
-.abyss-art .venom { transform-origin:100px 101px; }
+.seat-art { z-index:2; }
+.baron-tag.wano { background:linear-gradient(#802f23,#341013); border:1px solid #ffc579; color:#fff8cf; }
+.baron-tag.fox { background:linear-gradient(#492163,#181025); border:1px solid #f4afde; color:#fff4cf; }
+.baron-tag.tide { background:linear-gradient(#095a71,#112340); border:1px solid #92fff0; color:#fff9dd; }
+.skill-flight { position:absolute; inset:0; pointer-events:none; }
+.skill-flight svg { position:absolute; width:100%; height:100%; fill:none; }
+.skill-flight .projectile { position:absolute; width:clamp(36px,11vmin,78px); height:auto; overflow:visible; filter:drop-shadow(0 0 3px currentColor); }
+.seat-art .ember { transform-origin:100px 132px; }
+.seat-art .sun { transform-origin:100px 94px; }
+.seat-art svg > g { transform-origin:100px 100px; }
+.seat-art .flare { filter:drop-shadow(0 0 5px currentColor); }
+.seat-art .wave { transform-origin:100px 79px; }
+.seat-art .stamp,.seat-art .shock { transform-origin:116px 115px; }
+.seat-art .venom { transform-origin:100px 101px; }
 .venom-card .face { transform:none; box-shadow:0 0 12px #cc61ff,0 3px 8px #290621; }
 .iron-cage .iron-rib { transform-origin:0 165px; }
 .iron-cage .clasp,.soul-king .wisp { transform-origin:100px 100px; }

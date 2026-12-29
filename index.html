@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=189d6e5f4454">
+  <link rel="stylesheet" href="src/css/style.css?v=3c7e7c0b9dc7">
   <link rel="stylesheet" href="src/css/previews.css?v=f00a41ab3325">
 </head>
 <body>
@@ -37,6 +37,29 @@
         <stop offset=".9" stop-color="#062c40"/><stop offset="1" stop-color="#031626"/>
       </radialGradient>
       <path id="fx-gleam" d="M0 -16Q1 -1 11 0Q1 1 0 16Q-1 1 -11 0Q-1 -1 0 -16Z" fill="#fffedf"/>
+      <!-- 和之国的刀光、樱花与龙宫的珠光。 -->
+      <linearGradient id="fx-steel" x2="0" y2="1">
+        <stop stop-color="#fff"/><stop offset=".38" stop-color="#83d9ff"/>
+        <stop offset=".52" stop-color="#344c76"/><stop offset="1" stop-color="#fcfaff"/>
+      </linearGradient>
+      <radialGradient id="fx-pearl" cx=".32" cy=".26" r=".77">
+        <stop stop-color="#fff"/><stop offset=".4" stop-color="#bffaff"/>
+        <stop offset=".77" stop-color="#d198ec"/><stop offset="1" stop-color="#4e498d"/>
+      </radialGradient>
+      <g id="fx-katana" stroke-linejoin="round">
+        <path d="M56 96Q135 96 193 74Q184 100 56 108Z" fill="url(#fx-steel)" stroke="#29315c" stroke-width="2"/>
+        <path d="M59 105Q149 98 190 78" fill="none" stroke="#fff" stroke-width="3"/>
+        <rect x="7" y="95" width="48" height="14" rx="4" fill="#2f162f" stroke="#ffbb75" stroke-width="2"/>
+        <path d="M11 102H51" stroke="#ff9b71" stroke-width="8" stroke-dasharray="5 5"/>
+        <ellipse cx="57" cy="102" rx="6" ry="16" fill="url(#fx-brass)" stroke="#64362a" stroke-width="2"/>
+      </g>
+      <path id="fx-sakura" d="M0 0Q-30-25-7-46L0-38 7-46Q29-25 0 0Z" fill="#ffb1bc" stroke="#fff4cd" stroke-width="2"/>
+      <g id="fx-koi">
+        <path d="M-24-5Q-54-22-62-11Q-45-3-58 16Q-41 18-24 3M-8 2Q-20 26 4 22L14 6" fill="currentColor" stroke="#ffffdc" stroke-width="2"/>
+        <path d="M-33 0C-5-7 0-33 33-14Q52 1 33 10Q5 24-33 0Z" fill="currentColor" stroke="#fffcd9" stroke-width="3"/>
+        <path d="M15-17Q3-7 14 14Q4 17-10 10Q2-4-10-11Z" fill="#ffffde"/>
+        <circle cx="28" cy="-6" r="4.5" fill="#201734" stroke="white" stroke-width="1.5"/>
+      </g>
       <!-- 深海契约。碎裂和复原使用同一枚星印，两半沿雷纹分离。 -->
       <radialGradient id="abyss-ruby" cx=".42" cy=".32" r=".7">
         <stop stop-color="#ff967a"/><stop offset=".38" stop-color="#ec234f"/>
@@ -381,8 +404,8 @@
   <div id="tip" role="tooltip" hidden></div>
   <script src="src/js/deck.js?v=db77b5a0a827"></script>
   <script src="src/js/hero-profiles.js?v=aabbf67667e1"></script>
-  <script src="src/js/game.js?v=ef40bb53f285"></script>
-  <script src="src/js/motion.js?v=faf34e65489a"></script>
+  <script src="src/js/game.js?v=b95ddb1b79e3"></script>
+  <script src="src/js/motion.js?v=039b89337939"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>

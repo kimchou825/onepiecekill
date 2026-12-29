@@ -2347,7 +2347,7 @@ const ZhuLu = (() => {
       if (!p.tags.includes('黑炭家')) p.tags.push('黑炭家');
       yield* this.replaceSkills(p,['卧薪'],['狂死']);
       yield* this.afterSkillLoss(this.lord,this.refreshKurozumi());
-      yield this.event(p.name+' 发动【附身】，体力上限 −1，获得【狂死】和“黑炭家”标签，失去【卧薪】',p,null,{kind:'status',label:'觉醒'});
+      yield this.event(p.name+' 发动【附身】，体力上限 −1，获得【狂死】和“黑炭家”标签，失去【卧薪】',p,null,{kind:'status',label:'觉醒',skill:'附身'});
     }
 
     *frenzy(p,t) {
@@ -2357,7 +2357,7 @@ const ZhuLu = (() => {
       this.phaseUsed.add('狂死');
       yield* this.giveCard(p,t,gift,'狂死');
       if (!p.alive || this.winner || !this.canTarget(p,t,'攻')) return;
-      yield this.event(p.name+' 因【狂死】对'+t.name+'使用「杀」',t,null,attackCue(p,[t],'攻'));
+      yield this.event(p.name+' 因【狂死】对'+t.name+'使用「杀」',t,null,{...attackCue(p,[t],'攻'),skill:'狂死'});
       yield* this.attackTargets(p,[t],'攻',this.attackPower(p),{name:'攻'});
     }
 
@@ -3186,7 +3186,7 @@ const ZhuLu = (() => {
           if (!target.alive || this.winner) return false;
           this.signal(guard,target,true);
           this.takeLifeReturn(target);
-          yield this.event(target.name+' 因【狂死】视为使用「闪」',target,null,{kind:'dodge'});
+          yield this.event(target.name+' 因【狂死】视为使用「闪」',target,null,{kind:'dodge',skill:'狂死',guard:guard.id});
           return !(yield* this.yamataFails(target));
         }
         if (!guard.skills.includes('护航')) continue;
@@ -3529,10 +3529,10 @@ const ZhuLu = (() => {
       const reason = `为${cardRef(name)}增加一名不含“人鱼”或“鱼人”标签的目标。${p.skills.includes('遇害')?'触发【遇害】，该角色会先对你使用普通【杀】。':''}`;
       const extra = yield* this.choose(p,'共处',reason,options,p.hp>1 ? best || null : null,true,null,{coexistCard:name});
       if (!extra) return null;
-      yield this.event(`${p.name} 发动共处，增加目标${extra.name}`,extra,null,{kind:'status',label:'共处'});
+      yield this.event(`${p.name} 发动共处，增加目标${extra.name}`,extra,null,{kind:'status',label:'共处',sender:p.id});
       if (p.skills.includes('遇害') && this.canTarget(extra,p)) {
         // Resolve the virtual attack before the original card takes effect.
-        yield this.event(`遇害 · ${extra.name} 对${p.name}使用「杀」`,p,null,attackCue(extra,[p],'攻'));
+        yield this.event(`遇害 · ${extra.name} 对${p.name}使用「杀」`,p,null,{...attackCue(extra,[p],'攻'),skill:'遇害'});
         yield* this.attackTargets(extra,[p],'攻',this.attackPower(extra),{name:'攻',coexistTarget:p});
       }
       return extra;
@@ -3553,7 +3553,7 @@ const ZhuLu = (() => {
       const pick = yield* this.choose(source,'感化',
         `${p.name}发动【感化】。前两项由你回复体力或摸牌。选择其他项后，仍对其造成 ${amount} 点伤害。`,options,best);
       if (pick===heal || pick===draw) {
-        yield this.event(`${source.name} 选择「${pick}」`,p,null,{kind:'status',label:'感化'});
+        yield this.event(`${source.name} 选择「${pick}」`,p,null,{kind:'status',label:'感化',beneficiary:source.id,choice:pick===heal?'heal':'draw'});
         if (pick===heal) yield* this.heal(source,source,source.name+' 因感化回复 1 点体力');
         else yield* this.drawCards(source,2);
         return true;
@@ -3561,7 +3561,7 @@ const ZhuLu = (() => {
       if (pick===lose) yield* this.loseHp(source,1,'感化');
       else {
         const chosen = yield* this.chooseMany(source,'感化','弃置两张手牌，然后继续结算伤害。',source.hand.slice(),2,costs);
-        yield* this.drop(source,chosen,{message:source.name+' 因感化弃置两张手牌'});
+        yield* this.drop(source,chosen,{message:source.name+' 因感化弃置两张手牌',skill:'感化'});
       }
       return false;
     }
@@ -4047,7 +4047,8 @@ const ZhuLu = (() => {
       const fallen=discarded.map(c=>this.physical(c));
       this.discard.push(...fallen);
       const cleanup = discarded.length ? `，弃置 ${discarded.length} 张牌` : '';
-      yield this.event(`${p.name} 阵亡，身份为${roles[p.deathRole || p.role].name}${cleanup}`,p,null,null,discarded);
+      yield this.event(`${p.name} 阵亡，身份为${roles[p.deathRole || p.role].name}${cleanup}`,p,null,
+        p.deathRole ? {kind:'status',label:'伪装'} : null,discarded);
       // Resolve the victim's skill before checking what the killer still owns.
       if (p.skills.includes('筹款')) yield* this.charity(p,source);
       if (source?.alive && source!==p && source.skills.includes('吞食')) yield* this.devour(source,p);
@@ -4135,8 +4136,8 @@ const ZhuLu = (() => {
       this.signal(p,t,true);
       for (const q of bonus ? [t,p] : [t]) {
         if (!q.alive || this.winner) continue;
-        if (pick==='回复体力') yield* this.heal(q,p,q.name+' 因【烹刑】回复 1 点体力');
-        else yield* this.drawCards(q,1,'烹刑');
+        if (pick==='回复体力') yield* this.heal(q,p,q.name+' 因【烹刑】回复 1 点体力',null,{kind:'recover',skill:'烹刑',healer:p.id});
+        else yield* this.drawCards(q,1,'烹刑',{skill:'烹刑'});
       }
     }
 
@@ -4343,12 +4344,12 @@ const ZhuLu = (() => {
 
     *giveOpening(p,t) {
       const who=t.name;
-      yield this.event(p.name+' 对'+who+'发动【开国】',p,null,{kind:'status',label:'开国'});
+      yield this.event(p.name+' 对'+who+'发动【开国】',p,null,{kind:'status',label:'开国',recipient:t.id});
       const mark=this.top();
       if (!mark) return;
       p.cooking.push(mark);
-      yield this.event(p.name+' 将牌堆顶的「'+cardLabel(mark)+'」置为“烹”（共 '+p.cooking.length+' 张）',p,mark,moveCue(null,p));
-      yield* this.drawCards(p,p.cooking.length+1);
+      yield this.event(p.name+' 将牌堆顶的「'+cardLabel(mark)+'」置为“烹”（共 '+p.cooking.length+' 张）',p,mark,{...moveCue(null,p),skill:'开国',marks:p.cooking.length});
+      yield* this.drawCards(p,p.cooking.length+1,undefined,{skill:'开国'});
       if (!p.alive || !t.alive || this.winner || !p.hand.length) return;
       const cost=c=>openingCost(this,p,t,c);
       const best=p.hand.slice().sort((a,b)=>cost(a)-cost(b))[0];
@@ -4384,13 +4385,13 @@ const ZhuLu = (() => {
       for (const c of chosen) remove(p.hand.includes(c) ? p.hand : p.gear,c);
       // top() pops from the end. The first card selected must be drawn first.
       this.pile.unshift(...chosen.slice().reverse());
-      yield this.event(p.name+' 发动【愚君】，将 '+chosen.length+' 张牌置底，转移'+target.name+'受到的伤害',p,null,{kind:'status',label:'转移'});
+      yield this.event(p.name+' 发动【愚君】，将 '+chosen.length+' 张牌置底，转移'+target.name+'受到的伤害',p,null,{kind:'status',label:'转移',skill:'愚君',protectedSeat:target.id});
       for (const c of gear) yield* this.lostGear(p,c);
       if (!p.alive || this.winner) return false;
       this.signal(p,target,true);
       if (target.hand.length>p.hand.length &&
           (yield* this.confirm(p,'愚君',target.name+'手牌多于你，是否令此伤害无效？'))) {
-        yield this.event(p.name+' 令转移的伤害无效',p,null,{kind:'status',label:'无效'});
+        yield this.event(p.name+' 令转移的伤害无效',p,null,{kind:'status',label:'无效',skill:'愚君'});
         return false;
       }
       return yield* this.damage(p,source,n,element,{...options,transferred:true,soleCard:null});
@@ -4408,7 +4409,7 @@ const ZhuLu = (() => {
       if (!p.alive || !t.alive || this.winner || pool.length<2) return;
       const chosen=yield* this.chooseMany(p,'愚君','弃置两张手牌或装备牌。',pool,2,pool.slice().sort(byCost(this,p)).slice(0,2));
       yield* this.drop(p,chosen,{message:p.name+' 因【愚君】弃置两张牌'});
-      if (!this.winner && t.alive) yield* this.heal(t,p,t.name+' 因【愚君】回复 1 点体力');
+      if (!this.winner && t.alive) yield* this.heal(t,p,t.name+' 因【愚君】回复 1 点体力',null,{kind:'recover',skill:'愚君',healer:p.id});
     }
 
     *belief(p,n) {
@@ -4805,7 +4806,8 @@ const ZhuLu = (() => {
         }
       }
       p.hp -= amount;
-      yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,{kind:'loss',amount});
+      yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,
+        {kind:'loss',amount,...(reason==='感化' ? {skill:reason} : {})});
       if (p.hp <= 0) yield* this.dying(p,null);
       if (p.fortress.length) yield* this.trimFortress(p);
       if (!this.winner) {
