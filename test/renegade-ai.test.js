@@ -136,3 +136,43 @@ test('田中内奸单挑有可用攻击时不以供金封住自己，缺进攻�
   p.hand=[card('闪')];
   assert.equal(offer(),lord);
 });
+
+test('内奸船医在船长已囤牌时不再承担卧薪代价，仍救致命失血且允许真人自主发动',()=>{
+  const {g,p,lord}=table(4);
+  p.skills=['船医'];
+  p.hand=[card('攻')];
+  p.support=4;
+  g.active=lord;
+  lord.hand=Array.from({length:lord.max*2},()=>card('闪'));
+  const offer=(reason='卧薪')=>g.loseHp(lord,1,reason).next().value;
+  const decision=reason=>bot(g,offer(reason));
+  assert.deepEqual(offer().options,['发动']);
+  assert.equal(decision(),null);
+  assert.equal(decision('毒'),'发动');
+  lord.hp=1;
+  assert.equal(decision(),'发动');
+  lord.hp=2;
+  p.support=0;
+  assert.equal(decision(),'发动');
+  lord.hand=Array.from({length:lord.max*6},()=>card('闪'));
+  assert.equal(decision(),null);
+  p.role='忠';
+  assert.equal(decision(),'发动');
+});
+
+test('内奸援兄在残局为单挑留牌，船长危急时仍能支援，开局和忠臣不受影响',()=>{
+  for (const seats of [3,4,5]) {
+    const {g,p,lord}=table(seats);
+    p.skills=['援兄'];
+    p.hand=[card('攻'),card('闪')];
+    p.support=4;
+    lord.hand=Array.from({length:lord.max*2},()=>card('闪'));
+    const give=()=>bot(g,g.brotherAid(p).next().value);
+    assert.equal(give(),seats<=4 ? null : lord);
+    lord.hp=1;
+    assert.equal(give(),lord);
+    lord.hp=3;
+    p.role='忠';
+    assert.equal(give(),lord);
+  }
+});

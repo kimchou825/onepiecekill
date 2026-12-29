@@ -3739,7 +3739,8 @@ const ZhuLu = (() => {
       const benefit=t=>Number(t.hp===lowest && t.hp<t.max)*5+Number(t===this.lord)*2-t.hp-t.hand.length/2;
       const ally=options.filter(t=>threat(this,p,t)<0).sort((a,b)=>benefit(b)-benefit(a))[0];
       const reason='本回合未受到伤害，可选择一名其他角色，交给其 '+count+' 张手牌。';
-      const t=yield* this.chooseSkillTarget(p,'援兄',reason,options,ally || null,true);
+      const saveHand=ally===this.lord && ally.hp+ally.armor>=2 && limitCaptainSupport(this,p);
+      const t=yield* this.chooseSkillTarget(p,'援兄',reason,options,saveHand ? null : ally || null,true);
       if (!t) return;
       const pool=p.hand.slice();
       const suggested=pool.slice().sort(byTransfer(this,p,t)).slice(0,count);
@@ -4801,7 +4802,9 @@ const ZhuLu = (() => {
         const remaining=amount-1;
         const prompt=`${who}将因【${reason}】失去 ${amount} 点体力。你可以弃一张手牌或装备牌，将本次体力流失减至 ${remaining} 点。`;
         const saveForRansom=this.ransomDue && amount<p.hp && threat(this,doctor,this.active)<0;
-        const recommend=(reason!=='假死' || amount>=p.hp) && !saveForRansom && threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp ? 10 : 7);
+        const saveForDuel=reason==='卧薪' && p===this.lord && amount<p.hp && limitCaptainSupport(this,doctor);
+        const recommend=(reason!=='假死' || amount>=p.hp) && !saveForRansom && !saveForDuel &&
+          threat(this,doctor,p)<0 && value(this,doctor,suggested)<(amount>=p.hp ? 10 : 7);
         if (yield* this.confirm(doctor,'船医',prompt,recommend)) {
           const cost=yield* this.choose(doctor,'船医','弃置一张手牌或装备牌。',pool,suggested);
           // Spend the turn's use before a discarded poison can cause another loss.
@@ -6480,6 +6483,14 @@ const ZhuLu = (() => {
     // A public track record of helping the captain buys room to stop helping.
     return spyEndgame(g,p) && g.living.length>2 && lord.hp+lord.armor>=3 &&
       lord.hand.length>=2 && p.support>=4;
+  }
+
+  // Preserve some early aid as cover. In the endgame avoid paying for
+  // repeated draws and unlimited storage once the captain has a large hand.
+  function limitCaptainSupport(g,p) {
+    if (!spyEndgame(g,p) || g.living.length<=2) return false;
+    const {hand,max}=g.lord;
+    return hand.length>=6*max || (p.support>=4 && hand.length>=2*max);
   }
 
   function vineTargets(g,p,options,count) {
