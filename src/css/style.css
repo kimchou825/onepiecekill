@@ -1829,6 +1829,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #art-view { width:fit-content; max-width:94vw; max-height:94dvh; cursor:zoom-out; overflow:hidden; }
 #art-view::backdrop { background:#010807e3; }
 #art-view img { width:min(92vw,68.25dvh,864px); aspect-ratio:3/4; max-width:92vw; max-height:91dvh; display:block; object-fit:contain; }
+/* 白马的静态预览和高清图均为 9:16，居中裁到与循环立绘相同的 3:4。 */
+#art-view img[src*="/hakuba."] { object-fit:cover; }
 #art-view button {
   position:absolute; right:8px; top:8px; display:grid; place-items:center;
   background:#1c1712cf; color:white; width:36px; height:36px; border-radius:50%;
