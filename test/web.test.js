@@ -519,7 +519,7 @@ test('破壳新生紧接噩梦降临，乌索普【东海】仅在图鉴预告',
   assert.ok(!require('../src/data/generals.json').active.includes(hero.name));
 });
 
-test('仅公开姓名的预告归入对应扩展包，不进入对局或战绩名单',()=>{
+test('幻与电波讯号的预告角色资料独立于对局和战绩名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
   const {active}=require('../src/data/generals.json');
@@ -528,14 +528,20 @@ test('仅公开姓名的预告归入对应扩展包，不进入对局或战绩�
   const signalNames=['摩根斯','斯潘达姆','山治【阿拉巴斯坦】'];
   assert.equal(signal.after,'永恒青绿');
   assert.deepEqual(signal.heroes.map(h=>h.name),signalNames);
+  const morgans=signal.heroes[0];
+  assert.deepEqual([morgans.alias,morgans.faction,morgans.baseHp,morgans.gender],['大新闻','民',3,'男']);
+  assert.deepEqual(morgans.tags,['世界经济新闻社','人类','能力者']);
   for (const [pack,names] of [[phantom,['利莫西弗·麒麟戈姆圣']],[signal,signalNames]]) {
     for (const name of names) {
       const hero=pack.heroes.find(h=>h.name===name);
       assert.ok(hero,name);
       if (pack===phantom) assert.ok(hero.keywords.includes('幻·'+name));
-      assert.deepEqual(hero.tags,[]);
+      if (hero!==morgans) {
+        assert.deepEqual(hero.tags,[]);
+        for (const key of ['alias','gender','faction','baseHp','ability']) assert.equal(hero[key],undefined);
+      }
       assert.equal(haki[name],'');
-      for (const key of ['portrait','alias','gender','faction','baseHp','ability','rarity','skills']) assert.equal(hero[key],undefined);
+      for (const key of ['portrait','rarity','skills']) assert.equal(hero[key],undefined);
       assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
     }
   }

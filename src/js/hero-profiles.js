@@ -71,7 +71,8 @@ const HeroProfiles = (() => {
       {name:'乌索普【东海】', faction:'贼', tags:[]}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
-      {name:'摩根斯', tags:[]},
+      {name:'摩根斯', alias:'大新闻', faction:'民', baseHp:3, gender:'男',
+        tags:['世界经济新闻社','人类','能力者']},
       {name:'斯潘达姆', tags:[]},
       {name:'山治【阿拉巴斯坦】', tags:[]}
     ]}
