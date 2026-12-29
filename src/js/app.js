@@ -7,7 +7,9 @@
   const portraitVersions = JSON.parse($('portrait-versions').textContent);
   const portraitLoops = JSON.parse($('portrait-loops').textContent);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const playPortraits=MatchPreload.portraitPlayer(portraitLoops,JSON.parse($('table-loops').textContent));
+  // Offline packages already carry either embedded data or local file paths.
+  const loopCache=/^https?:$/.test(location.protocol) ? MatchPreload.portraitCache() : null;
+  const playPortraits=MatchPreload.portraitPlayer(portraitLoops,JSON.parse($('table-loops').textContent),loopCache);
   const motionSwitch=$('portrait-motion');
   const motionKey='onepiecekill.portraitMotion';
   let motionEnabled=true;
@@ -31,6 +33,7 @@
     motionSwitch.title=reducedMotion.matches ? '系统已开启减少动态效果' : '切换动态立绘';
     motionSwitch.setAttribute('aria-checked',String(motionEnabled && !reducedMotion.matches));
     syncPortraits();
+    if (!motionEnabled || reducedMotion.matches) loopCache?.clear();
   }
   motionSwitch.onclick=()=>{
     motionEnabled=!motionEnabled;
@@ -134,6 +137,7 @@
     matchSaved = false;
     $('mine').replaceChildren();
     $('opponents').replaceChildren();
+    if (game) loopCache?.clear();
     game = match;
     if (game.players.some(p=>p.skills.includes('大话'))) game.forecastHistory=journal.read().forecasts;
     me = game.players[0];
@@ -3361,6 +3365,11 @@
     if (syncToken && !syncing && Date.now()-lastSync>15000) syncNow();
   }
   window.addEventListener('online',()=>{ if (syncToken) syncNow(); });
+  window.addEventListener('pagehide',()=>{
+    playPortraits([]);
+    loopCache?.clear();
+  });
+  window.addEventListener('pageshow',syncPortraits);
   document.addEventListener('visibilitychange',()=>{
     syncPortraits();
     if (document.visibilityState==='visible') {

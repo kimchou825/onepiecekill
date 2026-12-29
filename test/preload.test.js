@@ -139,3 +139,49 @@ test('翻到背面的角色即使静态图刚加载完也不会启动动图',t=>
   img.dispatchEvent(new Event('load'));
   assert.equal(img.src,'still');
 });
+
+test('动图仅在页面内复用，按最近使用淘汰，版本更新或清空后重新请求',async()=>{
+  const calls=[];
+  const cache=require('../src/js/preload').portraitCache(54,async(url,options)=>{
+    calls.push(url);
+    assert.equal(options.cache,'no-store');
+    return new Response(new Uint8Array([1,2,3]));
+  });
+  const a=cache.load('a');
+  assert.equal(cache.load('a'),a);
+  assert.equal(await a,'data:image/webp;base64,AQID');
+  for (const key of ['b','a','c','a','b','b?v=2']) await cache.load(key);
+  assert.deepEqual(calls,['a','b','c','b','b?v=2']);
+  cache.clear();
+  await cache.load('b?v=2');
+  assert.equal(calls.length,6);
+});
+
+test('翻牌会取消过期请求，晚到的结果不会覆盖重新打开的动图',async()=>{
+  const requests=[];
+  const cache=require('../src/js/preload').portraitCache(1024,(url,{signal})=>
+    new Promise(resolve=>requests.push({signal,resolve})));
+  const slow=cache.load('a');
+  cache.retain(new Set(['a']));
+  assert.equal(requests[0].signal.aborted,false);
+  cache.retain(new Set());
+  assert.equal(requests[0].signal.aborted,true);
+  const current=cache.load('a');
+  requests[0].resolve(new Response('old'));
+  assert.equal(await slow,undefined);
+  assert.equal(cache.load('a'),current);
+  requests[1].resolve(new Response('new'));
+  assert.equal(await current,'data:image/webp;base64,bmV3');
+  assert.equal(await cache.load('a'),await current);
+});
+
+test('失败和超出缓存上限的动图不留存，大文件分块编码后可还原',async()=>{
+  const bytes=Buffer.alloc(30001,146);
+  let count=0;
+  const cache=require('../src/js/preload').portraitCache(64,async()=>
+    ++count===1 ? new Response(null,{status:404}) : new Response(bytes));
+  await assert.rejects(cache.load('a'));
+  assert.equal(await cache.load('a'),'data:image/webp;base64,'+bytes.toString('base64'));
+  await cache.load('a');
+  assert.equal(count,3);
+});

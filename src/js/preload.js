@@ -93,44 +93,126 @@ const MatchPreload = (() => {
     return {openingReady:opening.length ? ready : null,resume};
   }
 
+  // Keep compressed images as data URLs in this page only. Do not use the
+  // browser's HTTP cache, blob storage, IndexedDB or Cache Storage for them.
+  function portraitCache(limit=16*1024*1024, request=fetch) {
+    const saved=new Map(), pending=new Map();
+    let size=0;
+    function encode(bytes) {
+      if (bytes.toBase64) return bytes.toBase64();
+      // Older WebViews: use multiples of 3 so only the last chunk has padding.
+      const pieces=[], chunk=3*4096;
+      for (let i=0;i<bytes.length;i+=chunk) {
+        pieces.push(btoa(String.fromCharCode(...bytes.subarray(i,i+chunk))));
+      }
+      return pieces.join('');
+    }
+    async function download(url,signal) {
+      const response=await request(url,{signal,cache:'no-store',priority:'low'});
+      if (!response.ok) throw new Error('立绘加载失败');
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      if (signal.aborted || !bytes.length) return;
+      const src='data:image/webp;base64,'+encode(bytes);
+      if (src.length<=limit) {
+        while (size+src.length>limit) discard(saved.keys().next().value);
+        saved.set(url,src);
+        size+=src.length;
+      }
+      return src;
+    }
+    function discard(url) {
+      if (saved.has(url)) {
+        size-=saved.get(url).length;
+        saved.delete(url);
+      }
+    }
+    function load(url) {
+      if (saved.has(url)) {
+        const src=saved.get(url);
+        saved.delete(url);
+        saved.set(url,src);
+        return Promise.resolve(src);
+      }
+      if (!pending.has(url)) {
+        const controller=new AbortController();
+        const promise=download(url,controller.signal).finally(()=>{
+          if (pending.get(url)?.controller===controller) pending.delete(url);
+        });
+        pending.set(url,{controller,promise});
+      }
+      return pending.get(url).promise;
+    }
+    function retain(urls) {
+      for (const [url,{controller}] of pending) {
+        if (urls.has(url)) continue;
+        pending.delete(url);
+        controller.abort();
+      }
+    }
+    function clear() {
+      retain(new Set());
+      saved.clear();
+      size=0;
+    }
+    return {load,retain,discard,clear};
+  }
+
   // Keep existing seats running across renders. Stagger new ones so eight
   // large decodes don't compete with the first paint or the opening deal.
-  function portraitPlayer(loops,smallLoops) {
+  function portraitPlayer(loops,smallLoops,cache) {
     const active=new Map();
-    function start(img,delay) {
+    function source(img) {
       const key=img.dataset.loop;
-      const url=img.hasAttribute('data-small') && smallLoops[key] || loops[key];
+      return img.hasAttribute('data-small') && smallLoops[key] || loops[key];
+    }
+    function start(img,delay) {
+      const url=source(img);
+      let stopped=false;
       function restore() {
         if (!img.dataset.still) return;
         img.src=img.dataset.still;
         delete img.dataset.still;
       }
-      function play() {
+      function failed() {
+        cache?.discard(url);
+        restore();
+      }
+      async function play() {
         if (!img.isConnected || !img.naturalWidth) return;
+        let src=url;
+        if (cache && !url.startsWith('data:')) {
+          try { src=await cache.load(url); }
+          catch { return; } // Keep the still on cancellation or network failure.
+          if (!src || stopped || !img.isConnected) return;
+        }
         img.dataset.still=img.src;
         img.fetchPriority='low';
         img.decoding='async';
-        img.addEventListener('error',restore,{once:true});
-        img.src=url;
+        img.addEventListener('error',failed,{once:true});
+        img.src=src;
       }
       const timer=setTimeout(()=>{
         if (img.complete) play();
         else img.addEventListener('load',play,{once:true});
       },delay);
       return ()=>{
+        stopped=true;
         clearTimeout(timer);
         img.removeEventListener('load',play);
-        img.removeEventListener('error',restore);
+        img.removeEventListener('error',failed);
         restore();
       };
     }
     return images=>{
       const visible=new Set(images);
+      let removed=false;
       for (const [img,stop] of active) {
         if (visible.has(img)) continue;
         stop();
         active.delete(img);
+        removed=true;
       }
+      if (removed && cache) cache.retain(new Set(Array.from(visible,source)));
       let delay=160;
       for (const img of visible) {
         if (active.has(img)) continue;
@@ -139,7 +221,7 @@ const MatchPreload = (() => {
       }
     };
   }
-  return {plan,prepare,portraitPlayer};
+  return {plan,prepare,portraitPlayer,portraitCache};
 })();
 
 if (typeof module !== 'undefined') module.exports = MatchPreload;
