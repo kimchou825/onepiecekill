@@ -1065,7 +1065,7 @@
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) ? '<small>本回合已发动</small>' : ''}
       ${name==='猫笑' && h.catLaugh ? '<small>效果持续至回合结束</small>' : ''}
       ${name==='重现' && h===game?.active && game.phase==='出牌' && game.phaseUsed.has(name) ? '<small>本阶段已发动</small>' : ''}
-      ${name==='革职' && h.alive ? `<small>X = ${game.living.filter(t=>t.faction==='政').length} · 其他角色持有“广播”标记 · ${game.living.filter(t=>t!==h && t.broadcast).length}/${game.living.length-1}</small>` : ''}
+      ${name==='革职' && h.alive ? `<small>X = ${game.dismissalAmount} · 其他角色持有“广播”标记 · ${game.living.filter(t=>t!==h && t.broadcast).length}/${game.living.length-1}</small>` : ''}
       ${name==='黑炭' && h.clanProtected ? '<small>已失去【八岐】【大蛇】</small>' : ''}
       ${name==='悔意' && h.misledDamage && h.skills.includes('蒙士') ? '<small>已通过【蒙士】造成伤害</small>' : ''}
       ${name==='硬汉' && h.toughCount ? `<small>体力上限 +${h.toughCount} · 造成和受到的伤害各 +${h.toughCount}</small>` : ''}
@@ -1855,7 +1855,7 @@
           '通常等于当前体力。【震慑】固定为 3，【脚力】令本回合上限 +3。【怪物】先失去 1 点体力，若濒死先求救，存活后按上限 0 弃牌。')}
         ${topic('革职与广播',
           '若其他角色用牌只指定拥有【革职】的角色为目标，牌照常结算，然后结束使用者当前的出牌阶段，仍正常进行弃牌阶段。回合外使用牌不会结束其他角色的出牌阶段。',
-          '使用者获得“广播”标记和技能【广播】，摸 X 张牌，本回合手牌上限 +X。X 为场上存活的“政”势力角色数。其他存活角色都有“广播”标记时，【革职】的拥有者失去【契约】和【革职】。',
+          '使用者获得“广播”标记和技能【广播】，摸 X 张牌，本回合手牌上限 +X。X 为场上存活的“政”势力角色数 + 1。其他存活角色都有“广播”标记时，【革职】的拥有者失去【契约】和【革职】。',
           '拥有【广播】的角色用牌指定唯一目标时，若目标没有“广播”标记，其摸 1 张牌，再从牌堆或弃牌堆获得 1 张【毒】，然后获得“广播”标记。仅有标记不会获得技能【广播】。')}
       `],
       ['出牌响应', `

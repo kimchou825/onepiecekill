@@ -30,7 +30,7 @@ const ZhuLu = (() => {
   const skills = {
     契约:'锁定技，当你死亡时，取消之，并将体力回复至上限。',
     恶梦:'出牌阶段，你可以弃置一张手牌，令一名有“广播”标记的其他角色失去“广播”标记和技能“广播”。若如此做，其从牌堆或弃牌堆中获得一张【毒】。',
-    革职:'锁定技，当你成为其他角色使用牌的唯一目标时，此牌结算后，若当前为其出牌阶段，其结束此阶段。然后其获得“广播”标记和技能“广播”，摸X张牌，本回合手牌上限+X。（X为场上存活的“政”势力角色数）当场上除你以外的所有角色均有“广播”标记时，你失去“契约”和“革职”。',
+    革职:'锁定技，当你成为其他角色使用牌的唯一目标时，此牌结算后，若当前为其出牌阶段，其结束此阶段。然后其获得“广播”标记和技能“广播”，摸X张牌，本回合手牌上限+X。（X为场上存活的“政”势力角色数+1）当场上除你以外的所有角色均有“广播”标记时，你失去“契约”和“革职”。',
     牛鬼:'锁定技，你免疫【毒】的负面效果。出牌阶段，你可以重铸【毒】。你于弃牌阶段外弃置的牌均视为【毒】，直至你死亡。',
     广播:'锁定技，当你使用牌指定唯一目标时，若其没有“广播”标记，其摸一张牌，并从牌堆或弃牌堆中获得一张【毒】，然后获得“广播”标记。',
     归还:'锁定技，游戏开始时，将6张【生命归还】洗入牌堆。你使用【生命归还】后，下一张牌指定的所有目标的锁定技失效，直到使用该牌的回合结束。当有角色使用【生命归还】时，你摸一张牌。',
@@ -829,6 +829,10 @@ const ZhuLu = (() => {
       }
     }
 
+    get dismissalAmount() {
+      return this.living.filter(t=>t.faction==='政').length+1;
+    }
+
     *dismiss(p,owner) {
       if (!owner || !p.alive || this.winner) return;
       const end=this.active===p && this.phase==='出牌' && (!this.skipPlay || this.extraPlay);
@@ -838,12 +842,11 @@ const ZhuLu = (() => {
       if (!p.broadcast) effects.push('获得“广播”标记');
       p.broadcast=true;
       if (this.gainSkill(p,'广播')) effects.push('获得技能【广播】');
-      const x=this.living.filter(t=>t.faction==='政').length;
+      const x=this.dismissalAmount;
       p.dismissBonus+=x;
-      if (x) effects.push('本回合手牌上限 +'+x);
-      const detail=effects.length ? '，'+p.name+effects.join('，') : '';
-      yield this.event(owner.name+' 发动【革职】'+detail,p,null,{kind:'status',label:'革职'});
-      if (x) yield* this.drawCards(p,x,'革职');
+      effects.push('本回合手牌上限 +'+x);
+      yield this.event(owner.name+' 发动【革职】，'+p.name+effects.join('，'),p,null,{kind:'status',label:'革职'});
+      yield* this.drawCards(p,x,'革职');
       yield* this.checkBroadcast();
     }
 

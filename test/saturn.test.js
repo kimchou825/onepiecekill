@@ -97,7 +97,7 @@ test('男爵可单独重现契约，取消死亡后仍会因暴食失去它',()=
   assert.ok(!trade.some(c=>c.label==='契约'));
 });
 
-test('革职等杀结算后才授予标记和技能，按存活政角色数摸牌和加上限，仍弃牌并结算结束技',()=>{
+test('革职在杀结算后授予广播，两名政角色存活时摸三张且手牌上限加三，仍弃牌并结算结束技',()=>{
   const [g,p,q]=table();
   const dead=g.players.find(t=>t!==p && t!==q && t!==g.lord);
   dead.alive=false;
@@ -112,7 +112,7 @@ test('革职等杀结算后才授予标记和技能，按存活政角色数摸�
     if (r.type==='play' && steps.length===1) return {card:slash,targets:[p]};
     if (r.type==='discard') {
       assert.ok(q.broadcast && q.skills.includes('广播'));
-      assert.deepEqual([q.hand.length,g.handLimit(q),r.count],[8,6,2]);
+      assert.deepEqual([q.hand.length,g.handLimit(q),r.count],[9,7,2]);
       return q.hand.slice(0,r.count);
     }
     assert.equal(r.need,'闪');
@@ -122,7 +122,7 @@ test('革职等杀结算后才授予标记和技能，按存活政角色数摸�
   });
   assert.deepEqual(steps,['play','reply','discard']);
   assert.ok(g.discard.includes(slash) && g.discard.includes(dodge));
-  assert.deepEqual([p.hp,p.hand.length,q.hp,q.hand.length,g.handLimit(q)],[3,0,3,8,3]);
+  assert.deepEqual([p.hp,p.hand.length,q.hp,q.hand.length,g.handLimit(q)],[3,0,3,9,3]);
   assert.ok(!p.broadcast);
 });
 
@@ -143,12 +143,12 @@ test('革职只结束当前出牌阶段，笑颜仍结算，额外出牌阶段�
       return {card:g.extraPlay?b:a,targets:[p]};
     }
     if (r.type==='discard') {
-      assert.deepEqual([q.hp,q.hand.length,g.handLimit(q),r.count],[2,6,4,2]);
+      assert.deepEqual([q.hp,q.hand.length,g.handLimit(q),r.count],[2,8,6,2]);
       return q.hand.slice(0,r.count);
     }
   });
-  assert.deepEqual(phases,[[false,4,4],[true,4,5]]);
-  assert.deepEqual([q.hp,q.hand.length,g.handLimit(q)],[2,4,2]);
+  assert.deepEqual(phases,[[false,4,4],[true,4,6]]);
+  assert.deepEqual([q.hp,q.hand.length,g.handLimit(q)],[2,6,2]);
 });
 
 test('革职不取消锦囊和延时锦囊，已有广播的角色再次指定萨坦圣仍受革职且不重复获技',()=>{
@@ -158,23 +158,23 @@ test('革职不取消锦囊和延时锦囊，已有广播的角色再次指定�
   assert.equal(p.hp,2);
   assert.ok(g.discard.includes(duel));
   assert.ok(q.broadcast && !p.broadcast);
-  assert.equal(q.hand.length,1);
+  assert.deepEqual([q.hand.length,g.handLimit(q)],[2,6]);
   g.resetTurn();
   g.players[2].faction='政';
   q.escapeBonus=2;
   const delay=play(g,q,'围城',[p]);
   assert.deepEqual(p.delays,[delay]);
   assert.ok(p.broadcast && !p.skills.includes('广播'));
-  assert.deepEqual([p.hand.length,q.hand.length,q.skills,g.handLimit(q)],[1,3,['广播'],8]);
+  assert.deepEqual([p.hand.length,q.hand.length,q.skills,g.handLimit(q)],[1,5,['广播'],9]);
 });
 
-test('场上没有政势力时革职仍结束出牌阶段并授予广播，不摸牌也不加上限',()=>{
+test('场上没有政势力时革职仍结束出牌阶段并授予广播，摸一张牌且手牌上限加一',()=>{
   const [g,p,q]=table();
   g.active=q;
   p.faction='贼';
   play(g,q,'连营',[p]);
   assert.ok(p.linked && q.broadcast && q.skills.includes('广播') && g.playEnded);
-  assert.deepEqual([q.hand.length,g.handLimit(q)],[0,4]);
+  assert.deepEqual([q.hand.length,g.handLimit(q)],[1,5]);
 });
 
 test('青龙偃月刀追杀补齐最后一枚广播后，前一张杀已经触发的革职仍结算',()=>{
@@ -188,7 +188,7 @@ test('青龙偃月刀追杀补齐最后一枚广播后，前一张杀已经触�
   run(g.play(q,first,[p]),r=>r.need==='闪'?dodge:r.need==='攻'?second:null);
   assert.ok(q.broadcast && !p.broadcast);
   assert.deepEqual(p.skills,['恶梦','牛鬼']);
-  assert.deepEqual([p.hp,q.hand.length,g.handLimit(q),q.skills],[2,2,6,['广播']]);
+  assert.deepEqual([p.hp,q.hand.length,g.handLimit(q),q.skills],[2,4,8,['广播']]);
 });
 
 test('借刀令回合外角色对萨坦圣使用杀，仅该角色遭革职，借刀者可继续出牌',()=>{
@@ -201,12 +201,12 @@ test('借刀令回合外角色对萨坦圣使用杀，仅该角色遭革职，�
   run(g.turn(t),r=>{
     if (r.type==='play' && ++plays===1) return {card:trick,targets:[q,p]};
     if (r.type==='reply' && r.p===q) return slash;
-    if (r.type==='play') assert.deepEqual([g.handLimit(q),g.handLimit(t)],[5,4]);
+    if (r.type==='play') assert.deepEqual([g.handLimit(q),g.handLimit(t)],[6,4]);
   });
   assert.equal(plays,2);
   assert.equal(p.hp,2);
   assert.ok(q.broadcast && !t.broadcast && !t.skills.includes('广播'));
-  assert.deepEqual([q.hand.length,q.gear,t.hand.length,g.handLimit(q)],[1,[weapon],2,4]);
+  assert.deepEqual([q.hand.length,q.gear,t.hand.length,g.handLimit(q)],[2,[weapon],2,4]);
 });
 
 test('判定阶段用桃救回萨坦圣也触发革职，不会结束阶段或回合，自救不触发',()=>{
@@ -222,7 +222,7 @@ test('判定阶段用桃救回萨坦圣也触发革职，不会结束阶段或�
     assert.ok(g.discard.includes(peach));
     assert.equal(p.hp,1);
     assert.equal(rescuer.skills.includes('广播'),!self);
-    assert.equal(rescuer.hand.length,self?0:1);
+    assert.deepEqual([rescuer.hand.length,g.handLimit(rescuer)],self?[0,1]:[2,6]);
     assert.ok(!g.playEnded && g.turnContinues(rescuer));
   }
 });
@@ -317,7 +317,7 @@ test('最后一人因革职或广播获得标记时，同时失去契约和革�
     assert.ok(last.broadcast && !p.broadcast && q.skills.includes('广播'));
     assert.deepEqual(p.skills,['恶梦','牛鬼']);
     assert.equal(p.hp,3);
-    if (via==='革职') assert.equal(q.hand.length,1);
+    if (via==='革职') assert.deepEqual([q.hand.length,g.handLimit(q)],[2,6]);
     g.resetTurn();
     g.active=p;
     p.hand=[card()];
