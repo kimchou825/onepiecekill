@@ -8,18 +8,22 @@
   const portraitLoops = JSON.parse($('portrait-loops').textContent);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function loopAttr(hero) {
-    return portraitLoops[hero.name] && !reducedMotion.matches ? ' data-loop="'+hero.name+'"' : '';
+    const key = HeroProfiles.portraitLoopKey(hero);
+    return portraitLoops[key] && !reducedMotion.matches ? ' data-loop="'+key+'"' : '';
   }
   // Let the gallery load its lightweight still first, including on slow connections.
-  document.addEventListener('load',({target:img})=>{
+  function loadPortraitLoop(img) {
     if (!img.dataset?.loop) return;
+    // 图鉴叠牌只加载翻到正面的动图，避免一次下载乔巴的所有形态。
+    if (img.closest('.stack-card[data-front="false"]')) return;
     const loop = portraitLoops[img.dataset.loop];
     delete img.dataset.loop;
     if (reducedMotion.matches) return;
     img.dataset.still = img.src;
     img.addEventListener('error',()=>{ img.src = img.dataset.still; },{once:true});
     img.src = loop;
-  },true);
+  }
+  document.addEventListener('load',({target})=>loadPortraitLoop(target),true);
   function portraitSrc(hero,full=false) {
     const portrait = portraitFor(hero);
     if (portrait.startsWith('data:')) return portrait;
@@ -2873,6 +2877,8 @@
         card.querySelector('.stack-text').inert=card!==front;
       }
       back.querySelector('.stack-edge').textContent=adjacent(1).getAttribute('aria-label');
+      const img=front.querySelector('img[data-loop]');
+      if (img?.complete && img.naturalWidth) loadPortraitLoop(img);
     }
     function slide(sign) {
       finishSlide();

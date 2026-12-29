@@ -129,7 +129,7 @@ test('卡片预览图与当前原画同步，首页和图鉴起始形态有内�
   assert.ok(css.includes(`/* voyage ${voyage} */`));
 });
 
-test('动态卡面独立更新，每六秒循环，放大仍保留静态原画',()=>{
+test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',()=>{
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
@@ -146,6 +146,9 @@ test('动态卡面独立更新，每六秒循环，放大仍保留静态原画',
     const hash=require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,12);
     assert.equal(loops[name],file+'?v='+hash);
     assert.equal(bytes.toString('ascii',8,12),'WEBP');
+    assert.equal(bytes.toString('ascii',12,16),'VP8X');
+    assert.equal(bytes.readUIntLE(24,3)+1,420,name);
+    assert.equal(bytes.readUIntLE(27,3)+1,560,name);
     let frames=0, duration=0, repeat;
     for (let pos=12;pos+8<=bytes.length;) {
       const chunk=bytes.toString('ascii',pos,pos+4);
@@ -159,8 +162,32 @@ test('动态卡面独立更新，每六秒循环，放大仍保留静态原画',
     }
     assert.equal(repeat,0,name+' 无限循环');
     assert.equal(frames,90,name);
-    assert.equal(duration,6000,name);
+    // 15 fps 的导出工具可能舍入毫秒或在末帧多停留一帧。
+    assert.ok(Math.abs(duration-6000)<=1000/15,name+' 时长 '+duration+' ms');
     assert.ok(fs.existsSync(path.join(root,'assets/generals',key+'.jpg')));
+  }
+});
+
+test('动图跟随月狮觉醒、图鉴翻页和蓝波形态，未上传的形态保留对应静态图',()=>{
+  const {generals}=require('../src/js/game');
+  const {portraitLoopKey,portraitFor,formsFor}=require('../src/js/hero-profiles');
+  const root=path.join(__dirname,'..');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
+  const loop=h=>loops[portraitLoopKey(h)]?.split('?')[0];
+  for (const hero of generals.filter(h=>h.portrait)) {
+    for (const form of [undefined,...formsFor(hero.name)]) {
+      const card={...hero,form};
+      const file='assets/animations/'+path.parse(portraitFor(card)).name+'.webp';
+      assert.equal(loop(card),fs.existsSync(path.join(root,file)) ? file : undefined,hero.name+' '+form);
+    }
+  }
+  const chopper=generals.find(h=>h.name==='托尼·托尼·乔巴');
+  assert.equal(loop({...chopper,form:'兽类',rumble:'腕力'}),'assets/animations/chopper_arm.webp');
+  for (const [name,key] of [['贝波','bepo'],['加洛特','carrot']]) {
+    const hero=generals.find(h=>h.name===name+'【月狮】');
+    assert.equal(loop(hero),'assets/animations/'+key+'.webp');
+    assert.equal(loop({...hero,skills:['月神']}),'assets/animations/'+key+'_sulong.webp');
   }
 });
 

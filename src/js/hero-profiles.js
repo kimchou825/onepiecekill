@@ -169,6 +169,13 @@ const HeroProfiles = (() => {
     return portraitForms[name]?.[rumble || form] || portrait;
   }
 
+  // 离线包将立绘路径替换为 data URL，按形态区分动图，不依赖文件名。
+  function portraitLoopKey(hero) {
+    if (portraitFor(hero)===hero.portrait) return hero.name;
+    const form = sulongBase[hero.name] ? '常态' : hero.rumble || hero.form;
+    return hero.name+'·'+form;
+  }
+
   // 只响应获得形态的公开事件。普通技能同名或判定未成功时不播放。
   function transformationFor(p,label) {
     if (p.name==='托尼·托尼·乔巴' && label && label===(p.rumble || p.form)) {
@@ -200,7 +207,7 @@ const HeroProfiles = (() => {
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
   return {haki,previewPacks,libraryPackNames,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
-    formsFor,initialHpFor,matchesLibraryProfile};
+    portraitLoopKey,formsFor,initialHpFor,matchesLibraryProfile};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;

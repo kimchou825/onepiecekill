@@ -18,14 +18,18 @@ function versionAssets(html,{updatePreviews=false}={}) {
   if (updatePreviews) require('./previews').updatePreviews(portraits,fileVersion('assets/voyage.webp'));
   html = html.replace(/(id="portrait-versions">)[^<]*/, (_, prefix) => prefix + JSON.stringify(portraits));
   // Optional looping card art has its own cache lifetime, independent of the still.
-  const {previewPacks,derivedHeroes} = require('../src/js/hero-profiles');
+  const {previewPacks,derivedHeroes,formsFor,portraitFor,portraitLoopKey} = require('../src/js/hero-profiles');
   const heroes = require('../src/js/game').generals.concat(
     previewPacks.flatMap(pack=>pack.heroes), Object.values(derivedHeroes).flat());
   const loops = {};
   for (const hero of heroes) {
     if (!hero.portrait) continue;
-    const file = 'assets/animations/'+path.parse(hero.portrait).name+'.webp';
-    if (fs.existsSync(path.join(root,file))) loops[hero.name] = file+'?v='+fileVersion(file);
+    const forms = formsFor(hero.name);
+    for (const form of forms.length ? forms : [undefined]) {
+      const card = {...hero,form};
+      const file = 'assets/animations/'+path.parse(portraitFor(card)).name+'.webp';
+      if (fs.existsSync(path.join(root,file))) loops[portraitLoopKey(card)] = file+'?v='+fileVersion(file);
+    }
   }
   html = html.replace(/(id="portrait-loops">)[^<]*/, (_, prefix) => prefix + JSON.stringify(loops));
   // Of the profile data, only playable heroes’ 霸王色 affects game rules.
