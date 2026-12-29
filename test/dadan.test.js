@@ -206,7 +206,7 @@ test('慈爱被反射的牌留在手中，即使全部被挡也固定范围为3'
   }
 });
 
-test('人机不拿毒喂敌方达旦，阵营不明、背面朝上或已有充足手牌时也不交牌',()=>{
+test('人机不给敌方达旦送毒，阵营不明时保留唯一的杀，不给翻面或手牌充足的达旦补牌',()=>{
   const [g,p,q]=table();
   g.active=q;
   q.role='忠';
@@ -228,6 +228,25 @@ test('人机不拿毒喂敌方达旦，阵营不明、背面朝上或已有充�
   run(g.activate(q,'收容',p),r=>bot(g,r));
   assert.deepEqual(p.hand,[card('攻')]);
   assert.equal(q.hand.length,4);
+});
+
+test('收容对身份不明的达旦只给一张低价值牌，按公开行动判断敌友',()=>{
+  const [g,p,q]=table();
+  g.active=q;
+  q.role='忠';
+  g.attacks=1;
+  q.hand=[card('攻'),card('攻'),card('闪'),card('药'),card('毒')];
+  const help=()=>bot(g,{type:'play',p:q})?.skill;
+  p.support=-1;
+  assert.notEqual(help(),'收容');
+  p.support=0;
+  p.role='反';
+  assert.equal(help(),'收容');
+  p.role='忠';
+  assert.equal(help(),'收容');
+  run(g.activate(q,'收容',p),r=>bot(g,r));
+  assert.deepEqual(p.hand,[card('攻')]);
+  assert.equal(q.hand.length,5);
 });
 
 test('队友可循环溢出牌，达旦已有三张时只给余牌，最多补到五张',()=>{

@@ -7081,6 +7081,22 @@ const ZhuLu = (() => {
 
   function takeInCards(g,p,owner) {
     // Infer allies only from public actions. A lone renegade has no permanent allies.
+    // A neutral non-captain may receive one low-cost card after normal plays.
+    // Use the recipient's public record, equipment and hand count only.
+    if (owner!==g.lord && Math.abs(owner.support)<2 && g.living.length>3 &&
+        !owner.faceDown && owner.hand.length<4 && p.role!=='内') {
+      const evidence=(p.role==='反' ? -1 : 1)*owner.support;
+      if (evidence<0) return [];
+      const spare=p.hand.length>g.handLimit(p);
+      const low=c=>{
+        if (g.handPoison(p,c) || ['毒','药','酒','闪','驳令','生命归还','整军','解毒'].includes(c.name)) return false;
+        if (g.asDodge(p,c) || g.slashOrDodge(p,c)) return false;
+        if (cards[c.name].slot) return value(g,p,c)<=1.5 && equipGain(g,p,owner,c)<=1;
+        if (attack(c)) return c.name==='攻' && spare && p.hand.filter(attack).length>=2;
+        return value(g,p,c)<=2 && (spare || ['落雷','连营','借势','火计'].includes(c.name));
+      };
+      return p.hand.filter(low).sort(byCost(g,p)).slice(0,1);
+    }
     if (p.role==='内' || threat(g,p,owner)>=0 || (owner!==g.lord && Math.abs(owner.support)<2)) return [];
     // Up to three for 慈爱 plus two for 铁拳. Only send real surplus beyond three.
     const held=owner.hand.length;
