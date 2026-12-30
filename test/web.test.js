@@ -821,7 +821,7 @@ test('图鉴问答与扩展包文档一致，按角色及其技能或衍生技�
   }
 });
 
-const pendingTiers=new Set(['安普里奥·伊万科夫']);
+const pendingTiers=new Set();
 
 test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有立绘且只出现一次',()=>{
   const {tiers} = require('../src/js/hero-history');

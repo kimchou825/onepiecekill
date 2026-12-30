@@ -10,7 +10,9 @@
 
 ## 网页版新增伊万科夫
 
-[安普里奥·伊万科夫](docs/generals/nightmare.md#ivankov)已在「噩梦降临」开放选用，梯度待评。每次改变自己的性别时，伊万科夫摸一张牌。处于「人妖」形态时，【桃色】的摸牌或弃牌效果翻倍。若场上没有女性，除伊万科夫外，没有“炼”标记的男性都能通过【试炼】。伊万科夫一旦变为女性，这些角色就会失去【试炼】提供的加成。[查看形态与判定规则](docs/play.md#伊万科夫的三种形态)
+[安普里奥·伊万科夫](docs/generals/nightmare.md#ivankov)已在「噩梦降临」开放选用。每次改变自己的性别时，伊万科夫摸一张牌。处于「人妖」形态时，【桃色】的摸牌或弃牌效果翻倍。若场上没有女性，除伊万科夫外，没有“炼”标记的男性都能通过【试炼】。伊万科夫一旦变为女性，这些角色就会失去【试炼】提供的加成。[查看形态与判定规则](docs/play.md#伊万科夫的三种形态)
+
+网页版的[最新梯度榜](docs/tier-report.md)已收录全部 54 名可选角色。伊万科夫首次参评，综合 **T1**。本期 80,000 局人机模拟已计入佩罗娜和五档路飞等六名角色的调整。
 
 ## v3.1 新内容
 
@@ -20,7 +22,7 @@
 
 - **角色调整**　[御田](docs/generals/phantom.md#oden)先放“烹”再摸牌，[乙姬](docs/generals/burning-life.md#otohime)可用【共处】分享【闪电】，[狂死郎](docs/generals/life-parade.md#kyoshiro)和五名月狮角色改在出牌阶段开始时结算相关技能。男爵的摸牌技能更名为【交易】。
 - **动态立绘**　牌桌八席错开加载轻量动图，图鉴打开详情后播放动态卡面。想节省流量，可在首页右上角关闭「动态立绘」。
-- **[梯度榜](docs/tier-report.md)**　按 80,000 局人机对战更新 53 名角色的综合和四身份梯度。萨坦圣首次参评，综合 T1.5、船长 T0.5。可与 [v3.0 的 52 人榜](https://github.com/kimchou825/onepiecekill/blob/v3.0/docs/tier-report.md)对照。
+- **[v3.1 梯度榜](https://github.com/kimchou825/onepiecekill/blob/v3.1/docs/tier-report.md)**　按 80,000 局人机对战更新 53 名角色的综合和四身份梯度。萨坦圣首次参评，综合 T1.5、船长 T0.5。可与 [v3.0 的 52 人榜](https://github.com/kimchou825/onepiecekill/blob/v3.0/docs/tier-report.md)对照。
 
 [查看 v3.1 完整公告](docs/releases/v3.1.md) · [下载 v3.1 离线包](https://github.com/kimchou825/onepiecekill/archive/74ff864e417d686b77cef9a9cf0a91bbfbe53d40.zip) · [查看 v3.0 历史公告](docs/releases/v3.0.md)
 
