@@ -510,6 +510,7 @@ test('托特姆吉卡的图鉴封面为第一阶段，翻页依次展示三个�
   const keys=stages.map(form=>portraitLoopKey({...hero,form}));
   assert.equal(new Set(keys).size,3);
   assert.equal(loops[keys[0]]?.split('?')[0],'assets/animations/tot_musica.webp');
+  assert.equal(loops[keys[1]]?.split('?')[0],'assets/animations/tot_musica_2.webp');
   const paths=stages.map(form=>portraitFor({...hero,form}));
   assert.equal(portraitFor(hero),paths[0]);
   assert.deepEqual(paths,['assets/generals/tot_musica.png','assets/generals/tot_musica_2.png','assets/generals/tot_musica_3.png']);

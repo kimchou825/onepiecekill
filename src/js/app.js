@@ -2535,6 +2535,7 @@
     if (btn.classList.contains('zoom-art')) {
       const img = btn.querySelector('img');
       const view = new Image();
+      artView.dataset.portrait=img.dataset.loop || '';
       artView.classList.toggle('match-loop-frame',btn.classList.contains('match-loop-frame'));
       view.alt = img.alt;
       view.src = img.dataset.still || img.src;
