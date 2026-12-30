@@ -3034,11 +3034,15 @@
     showHeroInfo(h.name,'胜率',rates);
   }
 
+  function previewNote(text='暂未开放对局选用。') {
+    return `<p class="preview-note">${icon('crest')}${text}</p>`;
+  }
+
   function showHeroStack(owner,derived) {
     showCardStack(owner.name+'与'+derived.name,[owner,derived].map(h=>({
       label:h.name, style:'preview-detail '+faction[h.faction],
       body:heroHeader(h,true,{derived:h===derived,placeholder:true})+
-        `<p>${h===owner ? '暂未开放对局选用。' : owner.name+'的衍生角色。'}</p>`
+        previewNote(h===derived ? owner.name+'的衍生角色。' : undefined)
     })));
   }
 
@@ -3221,13 +3225,13 @@
     const forms=formsFor(h.name);
     if (forms.length>1) {
       const cards=forms.map(form=>
-        formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},'<p>暂未开放对局选用。</p>'));
+        formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},previewNote()));
       return showCardStack(h.name+' · 形态',cards);
     }
     modal(h.pack+' · 即将推出',`
       <section class="preview-detail">
-        ${heroHeader(h,true)}
-        <p>${h.portrait ? '' : '立绘暂无，'}暂未开放对局选用。</p>
+        ${heroHeader(h,true,{placeholder:true})}
+        ${previewNote()}
       </section>`);
   }
 

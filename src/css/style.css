@@ -1909,7 +1909,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   border:1px solid #dec08d; border-radius:50%; padding:4px;
 }
 .hero-title { gap:14px; }
-/* 翻牌时弹窗会为后排卡片留出空间，立绘尺寸只随屏幕变化。 */
+/* 单卡、叠卡与缺图占位共用立绘尺寸，不随详情框宽度缩放。 */
 .zoom-art,.portrait-slot {
   flex:none; width:min(27vw,30dvh,140px); aspect-ratio:3/4; display:block;
   border-radius:5px; border:2px solid #57391d; outline:1px solid #f3da95;
@@ -2872,9 +2872,27 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   .pack-preview .art-choice strong::after { content:'预告'; font-size:10px; }
   .pack-preview .missing-art { inset:3px; font-size:0; gap:0; }
 }
-#panel:has(.preview-detail) { width:min(92vw,480px); }
+/* 图鉴前卡按同一尺寸排版，给后牌的上角和移动端翻页栏预留空间。 */
+#panel:has(#content > :is(.hero-title,.preview-detail,.hero-stack)) {
+  width:min(480px,100vw - 68px);
+  height:min(712px,100dvh - var(--pager-space,0px) - var(--detail-clearance,72px));
+  max-height:none;
+}
+#content:has(> :is(.hero-title,.preview-detail,.hero-stack)) { flex:1; min-height:0; }
 .modal-head:has(+ #content .preview-detail) h2 { font-size:clamp(16px,5vw,21px); letter-spacing:.03em; }
-#content .preview-detail p { border-top:1px solid var(--rule); padding-top:12px; margin:0; font-size:14px; }
+#content > .preview-detail, .preview-detail > .stack-text {
+  display:flex; flex-direction:column; min-height:100%;
+}
+.preview-detail .hero-title + .hero-tiers { margin-top:12px; }
+#content .preview-note {
+  flex:1; display:grid; place-content:center; justify-items:center; gap:12px;
+  border-top:1px solid var(--rule); margin:0; padding:12px 0;
+  font-size:14px; color:var(--faded); text-align:center;
+}
+.preview-note svg { width:54px; height:54px; stroke:none; color:#a48856; }
+@media (max-height:600px) {
+  .preview-note svg { display:none; }
+}
 .hero-pager {
   position:fixed; z-index:4; top:50%; left:50%; transform:translate(-50%,-50%);
   width:min(96vw,700px); display:flex; justify-content:space-between; pointer-events:none;
@@ -2892,9 +2910,8 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 @media (max-width:695px) {
   #panel:has(.hero-pager) {
     --pager-space:calc(70px + env(safe-area-inset-bottom));
-    bottom:var(--pager-space); max-height:calc(100dvh - var(--pager-space) - 32px);
+    bottom:var(--pager-space);
   }
-  #panel:has(.hero-pager) .stack-card { max-height:calc(100dvh - var(--pager-space) - 56px); }
   .hero-pager {
     top:auto; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%);
     width:min(88vw,360px);
@@ -2905,18 +2922,18 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 }
 /* Keep the native dialog for focus, Escape and backdrop dismissal. Only the cards are visible. */
 #panel:has(.hero-stack) {
-  left:-36px; width:min(480px,100vw - 72px); max-height:none; overflow:visible;
+  left:-36px; overflow:visible;
   border:0; border-radius:0; box-shadow:none; background:none;
 }
 #panel:has(.hero-stack) .modal-head { display:none; }
 #content:has(.hero-stack) { padding:0; overflow:visible; }
 .hero-stack {
-  display:grid; isolation:isolate; outline:none;
+  display:grid; grid-template:100% / 100%; height:100%; isolation:isolate; outline:none;
   cursor:grab; user-select:none; -webkit-user-select:none;
 }
 .hero-stack:active { cursor:grabbing; }
 .stack-card {
-  position:relative; grid-area:1/1; z-index:2; min-width:0; max-height:calc(100dvh - 56px);
+  position:relative; grid-area:1/1; z-index:2; min-width:0; min-height:0;
   touch-action:pan-y pinch-zoom;
 }
 .stack-card[data-front=false] {
@@ -2930,7 +2947,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
 .stack-card[data-front=true] .stack-edge { pointer-events:none; }
 .stack-card[data-front=true] .stack-edge, .hero-stack.swiping .stack-edge,
 .hero-stack:not(.swiping) .stack-card[data-front=false] .stack-text { opacity:0; }
-.form-card:not(.preview-detail) { height:min(712px,100dvh - 56px); }
 .form-card .hero-title { gap:5%; align-items:center; }
 #content .form-card .hero-name b { font-size:clamp(16px,4.2vw,22px); }
 .form-card .hero-heading { padding-top:14px; }
@@ -2959,12 +2975,10 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   .derived-card .print { font-size:12px; }
 }
 @media (max-width:695px), (max-height:560px) {
-  .stack-card[data-front=false] { transform:translate(32px,-2%) rotate(2.5deg); }
+  #panel { --detail-clearance:56px; }
+  .stack-card[data-front=false] { transform:translate(32px,-2%) rotate(2deg); }
 }
 @media (max-width:695px) and (orientation:portrait) {
-  /* 为后牌倾斜的上角和底部翻页按钮留白，正文仍按原字号滚动。 */
-  #panel:has(.hero-stack) { left:-32px; width:min(440px,100vw - 84px); }
-  .form-card:not(.preview-detail) { height:min(74dvh,640px); }
   .stack-card .traits { margin-block:9px; }
 }
 @media (max-width:450px), (max-height:560px) {
