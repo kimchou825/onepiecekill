@@ -109,6 +109,7 @@
 | --- | --- |
 | [金](generals/answers.md#young-ace) | 艾斯【少年】起手四张照常保留。此后在自己的摸牌阶段外获得的手牌正面放入【存金】。按原牌使用、打出或当【酒】使用，每回合合计限一张。 |
 | [城](generals/otherworld-journey.md#bege) | 贝基能使用或打出【坚城】存牌，每张存牌还为【坦克】提供 1 点攻击范围。 |
+| [灵](generals/otherworld-journey.md#perona) | 佩罗娜可用【炸弹】转移自己的一枚“灵”。其他有“灵”的角色每次进入出牌阶段时移去一枚并判定。判黑则本阶段不能使用或打出手牌，判红则结算佩罗娜造成的 1 点火焰伤害。 |
 | [魂 · 异世之旅](generals/otherworld-journey.md#brook) | 【灵魂】放在角色牌上的实体牌，死亡判定时要比较花色。 |
 | [魄 · 灵魂之王](generals/life-parade.md#soul-king) | 使用或打出红色手牌积累的标记，没有对应的存牌。【魂汲】判黑后可消耗一枚选择效果。 |
 | [书](generals/otherworld-journey.md#mont-dor) | 蒙多尔【书室】先让对方摸一张牌，再用牌堆顶的牌拼点，没赢时把翻开的牌正面放上去，【文书】则背面存牌。移去两张“书”可按【文书】使用或打出牌。 |

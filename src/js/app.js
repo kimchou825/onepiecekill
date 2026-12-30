@@ -436,7 +436,7 @@
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
       p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits,
-      p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', game.ghostSuppressed===p && '幽灵失效',
+      p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', p.ghostIndex!=null && '暂失幽灵',
       game.hasMirror(p) && '镜', p.broadcast && '广播', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '交易−'+p.contractPenalty].filter(Boolean);
@@ -553,7 +553,7 @@
   const seatDetails = new WeakMap();
   function renderSeat(p,choice = plan(),selectionOnly = false) {
     const active = !game.winner && game.active === p && p.alive;
-    const measuring = ['寂静','供金','炸弹'].includes(seatRequest?.title) && p.alive && p!==me;
+    const measuring = ['寂静','供金'].includes(seatRequest?.title) && p.alive && p!==me;
     const distance = measuring ? game.distance(me,p) : null;
     const fixed = measuring && game.claimFixesDistance(me,p);
     const outside = measuring && !game.inAttackRange(me,p);
@@ -839,10 +839,9 @@
       手术:'选择「Room」的新持有者，放弃则保留原标记',
       心脏:'选择一名受伤的其他心脏海贼团角色，再弃置一张红桃牌',
       解放:`已选 ${count} 人 · 预计摸 ${game.liberationCount(targets)} 张牌`,
-      消极:'选择一名其他角色，交给其一枚“灵”',
       镜镜:'选择一名没有“镜”标记的角色（可选自己），再弃置一张牌',
       恶梦:'选择一名有“广播”标记的其他角色，再弃置一张手牌',
-      炸弹:'判定为红色，可选攻击范围内一人受到 1 点火焰伤害',
+      炸弹:'将自己的一枚“灵”转移给一名其他角色，本回合失去【幽灵】',
       魅惑:'选择一名男性角色，交给他一张手牌',
       瞭望:`选择一名有手牌的其他角色，查看其 ${me.hp} 张手牌`,
       狂死:'选择攻击范围内的一名其他角色，交给其一张手牌并对其出杀',
@@ -1058,7 +1057,7 @@
         used ? '已用' :
         shared.includes(name) || name==='魅惑' || name==='狂死' ? '交牌' :
         name==='慈爱' ? '赠予' :
-        name==='消极' || name==='炸弹' ? '灵 '+me.spirits :
+        name==='炸弹' ? '灵 '+me.spirits :
         name==='蓝波' && me.skills.includes('怪物') ? (me.rumbleCount===2 ? '怪物' : me.rumbleCount+'/3') :
         phaseSkills.includes(name) || name==='爆笑' ? (ready ? '可用' : '每阶段') :
         name==='心脏' ? '弃红桃' :
@@ -1567,7 +1566,7 @@
     const options = myTurn() && step.type === 'play' ? game.skillTargets(me,name) : [];
     if (!options.length) return;
     if (options.length===1 && ['蒙士','收容','慈爱'].includes(name)) return playSoundAndAdvance({skill:name,target:options[0]});
-    if (['赎女','爆笑','假死','求药','炸弹','森森'].includes(name)) {
+    if (['赎女','爆笑','假死','求药','森森'].includes(name)) {
       modal('是否发动「'+name+'」？',skillText(name)+
         `<div class="decision"><button data-cancel-skill>取消</button><button data-skill="${name}" data-recipient="${me.id}">发动</button></div>`);
       return;
@@ -1918,7 +1917,7 @@
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 所有【桃】和【酒】均视为【闪】，包括木牛流马存牌。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
       ${game.negative===p ? '<p>消极 · 此出牌阶段不能使用或打出手牌。</p>' : ''}
-      ${game.ghostSuppressed===p ? '<p>炸弹 · 本回合【幽灵】失效。</p>' : ''}
+      ${p.ghostIndex!=null ? '<p>炸弹 · 本回合暂时失去【幽灵】。</p>' : ''}
       ${partners.length ? '<p>供金 · 本回合不能与'+partners.join('、')+'互相用牌、赠予或通过【信鸽】送牌。</p>' : ''}
       ${protectors.length ? '<p>藏孤 · 只有该角色本人'+(protectors.length===1 ? '和'+protectors[0].name : '')+'使用的牌能以该角色为目标。</p>' : ''}
       ${visits ? '<p>寻医 · 还剩 '+visits+' 次。</p>' : ''}

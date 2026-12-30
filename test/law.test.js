@@ -117,12 +117,12 @@ for (const skill of ['感化','藏子','幽灵']) {
     run(g,g.moveRoom(p),()=>p);
     run(g,g.settleSurgery(p),noPrompt);
     assert.deepEqual([q.hp,q.slaughterMarks,q.timeMarks,q.spirits],[3,0,0,0]);
-    assert.equal(g.pile.length,size-1); // 只有屠宰摸牌，幽灵未判定
+    assert.equal(g.pile.length,size-1); // 只有屠宰摸牌，没有实际伤害
     assert.equal(p.hand.length,1);
     // 同一目标失去 Room 后恢复常规伤害流程。
     const prompts=[];
     run(g,g.damage(q,p,1,'普通',{soleCard:'攻'}),req=>{ prompts.push(req.title); return null; });
-    if (skill==='幽灵') assert.equal(q.spirits,1);
+    if (skill==='幽灵') assert.deepEqual([p.spirits,q.spirits],[1,0]);
     else assert.deepEqual(prompts,[skill]);
   });
 }

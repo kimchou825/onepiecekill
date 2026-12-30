@@ -22,7 +22,7 @@ const ZhuLu = (() => {
   const rumbleByRank = new Map(Object.entries(rumbleRanks).flatMap(([name,ranks])=>
     ranks.split('/').map(rank=>[rank,name])));
   const rumbleSkill = card => rumbleByRank.get(String(card.rank)==='1' ? 'A' : String(card.rank));
-  const phaseSkills = ['镜镜','蓝波','重量','鹿角','消极','炸弹'];
+  const phaseSkills = ['镜镜','蓝波','重量','鹿角','炸弹'];
   const autumnBlade = {
     range:3,
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
@@ -124,9 +124,9 @@ const ZhuLu = (() => {
     乐师:'锁定技，每当你进行一次判定后，根据判定牌的花色获得以下效果：\n♥，回复一点体力；\n♦，摸一张牌；\n♣，视为使用一张不计入使用次数的普通【杀】；\n♠，视为使用一张【酒】。',
     门门:'出牌阶段开始时，你可以进行一次判定，若结果为：\n① 黑色，本回合你使用手牌无距离限制。\n② 红色，你可以弃置一张手牌，若如此做，本回合你使用手牌无距离限制。\n每轮限一次，当你成为其他角色使用牌的目标时，你可以进行一次判定，若结果为：\n① 黑色，令此牌对你无效。\n② 红色，你可以弃置一张手牌，令此牌对你无效。',
     酒保:'你可以将一张黑色手牌视为【酒】使用或打出。',
-    幽灵:'锁定技，当你受到伤害或造成伤害时，进行判定。若判定结果为黑色，则此伤害无效。若为红色，你获得一枚“灵”标记。',
-    消极:'出牌阶段限一次，你可以将一枚“灵”标记交给一名其他角色，其出牌阶段开始时，失去“灵”标记并进行判定，若判定结果为黑色，则其在出牌阶段不能使用或打出手牌。',
-    炸弹:'出牌阶段限一次，你可以弃置一枚“灵”标记，令本回合“幽灵”失效，然后进行一次判定，若结果为红色，则你可以对一名攻击范围内的角色造成一点火焰伤害。',
+    幽灵:'锁定技，当你造成伤害时，你进行一次判定。若结果为黑色，则此伤害无效。然后，无论判定结果如何，你获得一枚“灵”标记。当你受到伤害后，伤害来源获得一枚“灵”标记。',
+    消极:'其他拥有“灵”标记的角色出牌阶段开始时，其失去一枚“灵”标记并进行一次判定。若结果为黑色，其本阶段不能使用或打出手牌。若结果为红色，其受到你造成的一点火焰伤害。',
+    炸弹:'出牌阶段限一次，你可以将自己的一枚“灵”标记转移给一名其他角色，然后你失去技能“幽灵”直到本回合结束。',
     供金:'你的出牌阶段开始时，你可以选择任意一名你攻击范围内的角色，被选择的角色可以选择是否交给你一张牌。若选择为是，直到本回合结束，你与其不会成为互相使用牌的目标。',
     穿梭:'锁定技，你计算与其他角色的距离-1，且无视其他角色装备区的坐骑特效。',
     羽槛:'锁定技，当你在场时，其他角色手中的【铁索连环】视为普通【杀】或【闪】，你手中的所有♣花色的锦囊牌视为【铁索连环】。',
@@ -294,7 +294,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'佩罗娜', alias:'幽灵公主', portrait:'assets/generals/perona.jpg',
-    pack:'异世之旅', faction:'贼', baseHp:3, gender:'女',
+    pack:'异世之旅', faction:'贼', baseHp:4, gender:'女',
     tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','人类','能力者'], ability:'特', rarity:'史诗', skills:['幽灵','消极','炸弹']
   });
   generals.push({
@@ -706,7 +706,11 @@ const ZhuLu = (() => {
       const key=p.darkWaterSkills ? 'darkWaterSkills' : p.tankSkills ? 'tankSkills' : 'skills';
       if (ownedSkills(p).includes(name)) return false;
       if (p.lockedSeal && isLocked(name)) p.sealedSkills.push(name);
-      else p[key]=p[key].concat(name);
+      else if (name==='幽灵' && p.ghostIndex!=null) {
+        p[key]=p[key].slice();
+        p[key].splice(p.ghostIndex,0,name);
+      } else p[key]=p[key].concat(name);
+      if (name==='幽灵') delete p.ghostIndex;
       if (p.normalSkills && !p.normalSkills.includes(name)) p.normalSkills=p.normalSkills.concat(name);
       if (name==='蓝波') p.rumbleCount ??= 0;
       return true;
@@ -761,6 +765,7 @@ const ZhuLu = (() => {
       delete p.normalSkills;
       delete p.serpentSkills;
       delete p.feigning;
+      delete p.ghostIndex;
       delete p.clanProtected;
       if (p.rumble || p.form) {
         delete p.rumble;
@@ -1038,6 +1043,7 @@ const ZhuLu = (() => {
           delete p.sealOrder;
           delete p.sealedSkills;
         }
+        if (p.ghostIndex!=null) this.gainSkill(p,'幽灵');
       }
     }
     resetTurn() {
@@ -1074,7 +1080,6 @@ const ZhuLu = (() => {
       this.recastCards = new Set();
       this.yamataSpent = new Set();
       this.tributePartners = new Set();
-      this.ghostSuppressed=null;
       this.negative=null;
       this.sent = false;
       this.stored = false;
@@ -1246,7 +1251,7 @@ const ZhuLu = (() => {
         if (name==='魅惑' && !hasGender(x)) return false;
         if (cards[name] && !this.canTarget(actor,x,name,true)) return false;
         if (needsHand && (!x.hand.length || (x===owner && x.hand.length===1 && !x.gear.length))) return false;
-        if (['借势','服药','缚身','求援','仁义','夺刀','心脏','狂死','书室','烹刑','筹款','恶梦'].includes(name) && !legal?.includes(x)) return false;
+        if (['借势','服药','缚身','求援','仁义','夺刀','心脏','狂死','书室','烹刑','筹款','恶梦','炸弹'].includes(name) && !legal?.includes(x)) return false;
         if (['围城','断粮','落雷'].includes(name) && x.delays.some(c=>c.name===name)) return false;
         return x!==actor || !['书室','夺刀','隐居','瞭望','互市','夺粮','索贡','魅惑','鹿角','供金','蒙士'].includes(name);
       });
@@ -1509,10 +1514,7 @@ const ZhuLu = (() => {
         return this.skillRecipients(p).filter(t=>t!==p && t.hp<t.max && t.tags.includes('心脏海贼团'));
       }
       if (skill==='坚城') return p.hand.some(canFortify) && p.fortress.length<this.fortressLimit(p) ? [p] : [];
-      if (skill==='消极' || skill==='炸弹') {
-        if (!p.spirits) return [];
-        return skill==='炸弹' ? [p] : this.skillRecipients(p).filter(t=>t!==p);
-      }
+      if (skill==='炸弹') return p.spirits ? this.skillRecipients(p).filter(t=>t!==p) : [];
       if (skill === '时间') return this.timeCards(p).length ? [p] : [];
       if (skill === '文书') return this.bookLimit(p) || this.canWrite(p) ? [p] : [];
       if (skill === '书室') {
@@ -1560,7 +1562,7 @@ const ZhuLu = (() => {
         yield this.event(target.name+' 获得“镜”标记',target,null,{kind:'status',label:skill});
         return;
       }
-      if (['魅惑','心脏','消极','瞭望','狂死','夺刀','书室','自陨','寻医','藏孤'].includes(skill)) {
+      if (['魅惑','心脏','炸弹','瞭望','狂死','夺刀','书室','自陨','寻医','藏孤'].includes(skill)) {
         target=yield* this.retarget(p,skill,target,this.skillTargets(p,skill));
         if (this.winner || !p.alive || !target.alive) return;
         if (skill==='夺刀' && (!p.hand.length || !target.hand.length)) return;
@@ -1571,7 +1573,18 @@ const ZhuLu = (() => {
       if (skill==='蒙士') return yield* this.incite(p,target);
       if (skill==='心脏') return yield* this.heart(p,target);
       if (skill==='坚城') return yield* this.fortify(p);
-      if (skill==='消极' || skill==='炸弹') return yield* this.spendSpirit(p,skill,target);
+      if (skill==='炸弹') {
+        this.phaseUsed.add(skill);
+        p.spirits--;
+        target.spirits++;
+        yield this.event(p.name+' 发动【炸弹】，将一枚“灵”转移给'+target.name,target,null,{kind:'status',label:'灵 +1'});
+        const index=ownedSkills(p).indexOf('幽灵');
+        if (index>=0) {
+          p.ghostIndex=index;
+          yield* this.replaceSkills(p,['幽灵'],[],skill);
+        }
+        return;
+      }
       if (phaseSkills.includes(skill)) return yield* this.useFormSkill(p,skill);
       if (skill==='瞭望') return yield* this.observeHand(p,target);
       if (skill==='重现') return yield* this.recreate(p);
@@ -1645,27 +1658,6 @@ const ZhuLu = (() => {
       if (!card) return false;
       yield* this.drop(p,[card],{message:p.name+' 发动【门门】，此牌对其无效',skill:'门门'});
       return true;
-    }
-
-    bombTargets(p) {
-      return this.skillRecipients(p).filter(t=>t!==p && this.inAttackRange(p,t));
-    }
-
-    *spendSpirit(p,skill,target) {
-      this.phaseUsed.add(skill);
-      p.spirits--;
-      if (skill==='消极') {
-        target.spirits++;
-        yield this.event(p.name+' 将一枚“灵”交给'+target.name,target,null,{kind:'status',label:'灵 +1'});
-        return;
-      }
-      this.ghostSuppressed=p;
-      yield this.event(p.name+' 弃置一枚“灵”发动【炸弹】，本回合【幽灵】失效',p,null,{kind:'status',label:'炸弹'});
-      if (!(yield* this.judge(p,'炸弹',red)) || !p.alive || this.winner) return;
-      const options=this.bombTargets(p);
-      const victim=yield* this.chooseSkillTarget(p,skill,'判定为红色，可对攻击范围内一名角色造成 1 点火焰伤害。',
-        options,bombChoice(this,p,options) || null,true);
-      if (victim) yield* this.damage(victim,p,1,'火');
     }
 
     *compare(p,t,skill,revealed=null) {
@@ -4578,16 +4570,14 @@ const ZhuLu = (() => {
       return n;
     }
 
-    *ghost(owner,victim=owner) {
+    *ghost(owner,victim) {
       const c=yield* this.judge(owner,'幽灵',null,null,victim);
       if (!c) return false;
-      if (!['♥','♦'].includes(this.suit(owner,c))) {
-        yield this.event(owner.name+' 的【幽灵】令本次伤害无效',owner,null,{kind:'status',label:'无效'});
-        return true;
-      }
+      const canceled=black(this.suit(owner,c));
+      if (canceled) yield this.event(owner.name+' 的【幽灵】令本次伤害无效',owner,null,{kind:'status',label:'无效'});
       owner.spirits++;
       yield this.event(owner.name+' 因【幽灵】获得一枚“灵”',owner,null,{kind:'status',label:'灵 +1'});
-      return false;
+      return canceled;
     }
 
     *iceSword(p,q,n) {
@@ -4719,7 +4709,7 @@ const ZhuLu = (() => {
       n += bonus + poison + power + outgoing + Number(!!allegiance);
       if (allegiance) this.record(source.name+' 因【假投】对'+p.name+'造成的伤害 +1');
       // 造成伤害时❷ precedes the recipient's modifiers, including 藤甲 and 白银狮子.
-      if (n>0 && source?.alive && source.skills.includes('幽灵') && this.ghostSuppressed!==source &&
+      if (n>0 && source?.alive && source.skills.includes('幽灵') &&
           (yield* this.ghost(source,p))) return false;
       if (options.ice && original && (yield* this.iceSword(source,p,n))) return false;
       const commitSourceBonus=()=>{
@@ -4843,8 +4833,6 @@ const ZhuLu = (() => {
         }
       }
       // 受到伤害时❸: general skills precede equipment at the same timing.
-      if (n>0 && p!==source && p.skills.includes('幽灵') && this.ghostSuppressed!==p &&
-          (yield* this.ghost(p))) return false;
       if (protectedBy('白银狮子')) n = Math.min(n,1);
       if (n>1 && p.skills.includes('信念')) {
         n=yield* this.belief(p,n);
@@ -4907,6 +4895,10 @@ const ZhuLu = (() => {
       if (options.poisonBonus && !this.quietFor()) Object.assign(cue,{poisoner:source.id,poisonBonus:options.poisonBonus});
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
       if (p.hp <= 0) yield* this.dying(p,source);
+      if (n>0 && source?.alive && p.alive && !this.winner && p.skills.includes('幽灵')) {
+        source.spirits++;
+        yield this.event(source.name+' 因'+p.name+'的【幽灵】获得一枚“灵”',source,null,{kind:'status',label:'灵 +1'});
+      }
       if (n>0 && p.alive && p.hp>0 && !this.winner && !this.ownTurn(p) &&
           p.skills.includes('逃亡')) yield* this.escape(p,source);
       // Only pre-existing armor absorbs this hit. Resolve dying before granting the new armor.
@@ -6194,7 +6186,6 @@ const ZhuLu = (() => {
         this.wineTargets.clear();
         this.tributePartners.clear();
         this.openDoor=null;
-        this.ghostSuppressed=null;
         this.smileHp=null;
         for (const t of this.players) {
           t.inspired=0;
@@ -6374,13 +6365,17 @@ const ZhuLu = (() => {
         if (p.hand.length<p.max) yield* this.drawCards(p,p.max-p.hand.length,'笑颜');
       }
       if (!this.turnContinues(p)) return;
-      if (p.spirits && !p.skills.includes('幽灵')) {
+      const perona=p.spirits && this.living.find(q=>q!==p && q.skills.includes('消极'));
+      if (perona) {
         p.spirits--;
         const c=yield* this.judge(p,'消极');
         if (c && black(this.suit(p,c))) {
           this.negative=p;
           yield this.event(p.name+' 因【消极】本阶段不能使用或打出手牌',p,null,{kind:'status',label:'消极'});
-        } else yield this.event(p.name+' 移去一枚“灵”，【消极】未生效',p);
+        } else if (c && perona.alive && p.alive && !this.winner) {
+          yield* this.damage(p,perona,1,'火');
+        }
+        if (!this.turnContinues(p)) return;
       }
       yield* this.offerBuddha(p);
       if (this.playContinues(p) && p.skills.includes('人兽') && p.hand.length) {
@@ -6530,7 +6525,7 @@ const ZhuLu = (() => {
   // Only the current seat's own role and knowledge available at the table
   // enter these scores. Neutral unknown seats may be probed early on.
   function preferJudgment(g,ninja,p,reason,current,next,victim) {
-    // 幽灵 can be judged by either party. Black protects the damage recipient.
+    // For 幽灵, black protects the damage recipient.
     const friend=threat(g,ninja,victim || p)<0;
     const score=c=>{
       const suit=g.suit(p,c);
@@ -6543,7 +6538,7 @@ const ZhuLu = (() => {
         case '门门': case '月狮': case '魂汲': case '幽灵': return Number(!red);
         case '灵魂': return p.souls.some(s=>s.suit===c.suit) ? 0 : 1;
         case '庸医': return ({'♥':3,'♦':2,'♣':1,'♠':0})[suit];
-        case '炸弹': case '消极': case '女装': case '八卦阵': return Number(red);
+        case '消极': case '女装': case '八卦阵': return Number(red);
         default: return 0;
       }
     };
@@ -7222,30 +7217,15 @@ const ZhuLu = (() => {
     return null;
   }
 
-  function bombChoice(g,p,options) {
-    const enemies=t=>threat(g,p,t)>0;
-    const friendlyChain=g.living.some(t=>t.linked && !enemies(t));
-    let target,high=0;
-    for (const t of options) {
-      if (!enemies(t) || (t.linked && friendlyChain) || t.skills.includes('毛皮') || t.rumble==='怪物') continue;
-      const fire=g.visibleEffect(t,'藤甲',p) ? 2 : 1;
-      const finish=t.hp<=fire;
-      const score=threat(g,p,t)+fire+(finish?8:0);
-      if (score>high) { target=t; high=score; }
-    }
-    return target;
-  }
-
   function spiritMove(g,p) {
-    if (g.skillTargets(p,'炸弹').length && bombChoice(g,p,g.bombTargets(p))) return {skill:'炸弹',target:p};
-    const enemies=t=>threat(g,p,t)>0;
     let target,high=0;
-    for (const t of g.skillTargets(p,'消极')) {
-      if (!enemies(t) || t.skills.includes('失感')) continue;
-      const score=threat(g,p,t)+t.hand.length*.5-t.spirits*2;
+    for (const t of g.skillTargets(p,'炸弹')) {
+      const hostility=threat(g,p,t);
+      if (!(hostility>0)) continue;
+      const score=hostility+t.hand.length*.5-Number(t.spirits>0)*10-Number(t.faceDown)*2;
       if (score>high) { target=t; high=score; }
     }
-    return target ? {skill:'消极',target} : null;
+    return target ? {skill:'炸弹',target} : null;
   }
 
   function roomChoice(g,p,pool) {
@@ -7720,7 +7700,7 @@ const ZhuLu = (() => {
       const budget=target?.hp===1 || threat(g,p,owner)<0 ? 4 : 2;
       if (target && threat(g,p,target)>0 && transferCost(g,p,owner,give)<=budget) return {skill:'蒙士',target:owner};
     }
-    if (p.spirits && p.skills.includes('幽灵')) {
+    if (p.spirits && p.skills.includes('炸弹')) {
       const move=spiritMove(g,p);
       if (move) return move;
     }
@@ -7771,7 +7751,7 @@ const ZhuLu = (() => {
         if (g.skillTargets(p,skill).length && fortressChoice(g,p)) return {skill,target:p};
         continue;
       }
-      if (skill==='消极' || skill==='炸弹' || skill==='镜镜') continue;
+      if (skill==='炸弹' || skill==='镜镜') continue;
       if (phaseSkills.includes(skill)) {
         if (!g.skillTargets(p,skill).length) continue;
         if (skill==='蓝波') {
