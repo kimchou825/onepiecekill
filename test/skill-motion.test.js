@@ -388,3 +388,118 @@ test('魅惑给牌与回赠方向相反，花魁只展示首次摸牌和实际�
   assert.equal(cost.focus,t);
   assert.equal(cost.cue.count,2);
 });
+
+const gear5='蒙奇·D·路飞【五档】';
+
+test('自由摸牌后仅在确实使用锦囊时标出施放者和目标',()=>{
+  for (const use of [false,true]) {
+    const [g,p,t]=table(gear5);
+    p.hand=[card()];
+    const list=events(g.drop(p,p.hand.slice()),r=>{
+      if (r.options[0]?.freedom) return use ? r.options.find(c=>c.name==='单挑') : null;
+      return r.type==='multi' ? [t] : first(r);
+    });
+    const marked=list.filter(e=>e.cue?.skill==='自由');
+    assert.deepEqual(marked.map(e=>e.cue.kind),use?['status','use']:['status']);
+    if (use) assert.deepEqual(marked[1].cue,{kind:'use',skill:'自由',source:p.id,targets:[t.id]});
+  }
+});
+
+test('笑颜区分补血、补牌、免疫和体力流失，不标记常规摸牌',()=>{
+  const [g,p,t]=table(gear5);
+  p.hp=1;
+  const list=events(g.turn(p),r=>r.type==='discard' ? p.hand.slice(0,r.count) : null);
+  const smile=list.filter(e=>e.cue?.skill==='笑颜');
+  assert.deepEqual(smile.map(({cue})=>[cue.kind,cue.amount ?? cue.count]),[
+    ['recover',p.max-1],['draw',p.max-2],['loss',p.max-1]
+  ]);
+  const [immune]=events(g.damage(p,t,2));
+  assert.deepEqual(immune.cue,{kind:'status',skill:'笑颜',label:'免疫'});
+});
+
+test('信念空手和弃装备分别标出减伤值',()=>{
+  const [g,p,t]=table(gear5);
+  g.active=t;
+  p.gear=[card('青釭剑'),card('八卦阵')];
+  const block=events(g.damage(p,t,3),r=>r.type==='multi' ? r.options.slice() : first(r));
+  assert.deepEqual(block.map(({cue})=>[cue.skill,cue.kind,cue.amount ?? cue.count]),[
+    ['信念','status',1],['信念','move',2]
+  ]);
+});
+
+test('护伴仅在支付后指向被保护者',()=>{
+  const [g,p,t,ally]=table(gear5);
+  g.active=t;
+  ally.tags=['草帽一伙'];
+  p.hand=[card(),card()];
+  assert.deepEqual(events(g.protectCrew(ally,'翻面'),()=>null),[]);
+  const [save]=events(g.mass(t,'连营',[ally]));
+  assert.deepEqual(save.cue,{kind:'move',skill:'护伴',from:p.id,to:undefined,count:1,protectedSeat:ally.id});
+});
+
+test('幽灵造成伤害时红黑均得灵，判黑标出被保护者，受伤后只给伤害来源加灵',()=>{
+  const [g,p,t]=table('佩罗娜');
+  const [,guard,black]=events(g.damage(t,p));
+  assert.deepEqual(guard.cue,{kind:'status',skill:'幽灵',label:'无效',protectedSeat:t.id});
+  g.pile.push({...card(),suit:'♥'});
+  const [,red]=events(g.damage(t,p));
+  for (const gain of [black,red]) {
+    assert.equal(gain.focus,p);
+    assert.deepEqual(gain.cue,{kind:'status',skill:'幽灵',label:'灵 +1'});
+  }
+  const [hit,gift]=events(g.damage(p,t));
+  assert.equal(hit.cue.kind,'loss');
+  assert.equal(gift.focus,t);
+  assert.deepEqual(gift.cue,{kind:'status',skill:'幽灵',label:'灵 +1',sender:p.id});
+});
+
+test('炸弹转移灵时无判定、无伤害，仅在实际失去幽灵时标出失技',()=>{
+  for (const ghost of [true,false]) {
+    const [g,p,,,t]=table('佩罗娜');
+    p.spirits=1;
+    if (!ghost) p.skills=['炸弹'];
+    const list=events(g.activate(p,'炸弹',t));
+    assert.equal(list.length,ghost ? 2 : 1);
+    assert.equal(list[0].focus,t);
+    assert.deepEqual(list[0].cue,{kind:'status',skill:'炸弹',label:'灵 +1',sender:p.id});
+    if (ghost) {
+      assert.equal(list[1].focus,p);
+      assert.deepEqual(list[1].cue,{kind:'status',label:'炸弹',lostSkills:['幽灵']});
+    }
+  }
+});
+
+test('消极按有效花色封手或触发火伤，幽灵抵消不命中，护甲、转移和传导只标记实际目标一次',()=>{
+  for (const mode of ['封手','抵消','失感','吸收','转移']) {
+    const [g,p,t,u,owner]=table('佩罗娜');
+    g.active=t;
+    t.spirits=1;
+    t.linked=u.linked=true;
+    t.armor=Number(mode==='吸收');
+    if (mode==='转移') g.entrustment={owner,ward:t,proxy:u};
+    if (mode==='失感') t.skills=['失感'];
+    const red=()=>({...card(),suit:'♦'});
+    g.pile.push(red(),red(),mode==='抵消' ? card() : red(),['封手','失感'].includes(mode) ? card() : red());
+    const list=events(g.playPhase(t),()=>null);
+    assert.deepEqual(list[0].cue,{kind:'judge',label:'消极',passed:mode!=='封手'});
+    if (mode==='封手') assert.deepEqual(list[1].cue,{kind:'status',skill:'消极',label:'消极'});
+    const hits=list.filter(e=>e.cue?.negativeSource!==undefined);
+    const victim=mode==='转移' ? u : t;
+    const expected=['封手','抵消'].includes(mode) ? [] : [[victim.id,p.id,mode==='吸收'?'status':'loss']];
+    assert.deepEqual(hits.map(({focus,cue})=>[focus.id,cue.negativeSource,cue.kind]),expected);
+  }
+});
+
+test('寂静范围外不通过消极特效公开判定结果与火伤来源',()=>{
+  const [g,viewer,p,t]=table('佩罗娜');
+  viewer.skills=[];
+  g.active=t;
+  g.silence={owner:p,group:[p,t]};
+  p.skills=['消极'];
+  t.spirits=1;
+  g.pile.push({...card(),suit:'♥'});
+  const [judge,hit]=events(g.playPhase(t),()=>null);
+  assert.equal(judge.card,null);
+  assert.deepEqual(judge.cue,{kind:'judge',label:'暗牌'});
+  assert.deepEqual(hit.cue,{kind:'loss',amount:1});
+});

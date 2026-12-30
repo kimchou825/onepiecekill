@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=db3fadccd56a">
+  <link rel="stylesheet" href="src/css/style.css?v=9e5f7030a979">
   <link rel="stylesheet" href="src/css/previews.css?v=337195eea7b6">
 </head>
 <body>
@@ -136,6 +136,41 @@
       <g id="abyss-drop">
         <path d="M0-38C-4-19-25-5-25 10A25 25 0 0 0 25 10C25-5 4-19 0-38Z" fill="url(#abyss-venom)" stroke="#ffd8ff" stroke-width="3"/>
         <path d="M-18 12Q-18 2-7-9Q-11 0-11 10T-18 12M0 27Q13 25 18 11Q16 28 0 27" fill="#fff2ff"/>
+      </g>
+      <!-- 五档的云纹和闪电。云梢朝外，两翼可各自卷起。 -->
+      <linearGradient id="dawn-vapor" x2=".25" y2="1">
+        <stop stop-color="#fffdf5"/><stop offset=".43" stop-color="#fff2ef"/>
+        <stop offset=".73" stop-color="#dfd3ff"/><stop offset="1" stop-color="#957bc4"/>
+      </linearGradient>
+      <radialGradient id="dawn-gold" cx=".4" cy=".32" r=".72">
+        <stop stop-color="#fffed7"/><stop offset=".48" stop-color="#ffe162"/>
+        <stop offset=".84" stop-color="#ff9437"/><stop offset="1" stop-color="#dc3a32"/>
+      </radialGradient>
+      <g id="dawn-curl">
+        <path d="M90 130C41 148 13 132 31 111C17 114 5 98 12 83Q14 100 28 94C39 90 25 75 39 60C53 45 79 56 74 73C70 90 50 82 54 72Q41 88 61 92C85 98 69 119 90 130Z"
+          fill="url(#dawn-vapor)" stroke="#fff6eb" stroke-width="3"/>
+        <path d="M31 111Q42 101 54 110C41 94 25 110 17 96Q30 101 37 91Q35 105 51 102Q76 104 62 123Q65 107 50 112Q38 121 56 126Q23 129 31 111M47 84Q41 58 65 64Q48 52 42 70Z" fill="#ab8dcc"/>
+        <path d="M25 130Q3 130 7 115Q17 116 25 130M36 58Q27 50 38 41Q43 48 36 58" fill="#fffafc"/>
+      </g>
+      <g id="dawn-spark">
+        <path d="M83 107L25 88L48 73L8 29L67 72L51 83Z M53 84L47 56L33 55L23 32L36 49L54 49Z" fill="#210e28" stroke="#fc4754" stroke-width="3"/>
+        <path d="M79 105L33 88L54 74L18 40L61 73L43 85Z" fill="#ffc267"/>
+      </g>
+      <!-- 佩罗娜。身体和双臂分层，眼睛和唇线不随半透明外缘一起淡化。 -->
+      <radialGradient id="hollow-mist" cx=".4" cy=".27" r=".77">
+        <stop stop-color="#fffdfc"/><stop offset=".46" stop-color="#fef0fb"/>
+        <stop offset=".74" stop-color="#cfd8ff"/><stop offset="1" stop-color="#92a5e5"/>
+      </radialGradient>
+      <path id="hollow-arm" d="M88 103C64 100 49 79 25 77C6 76 1 99 22 101Q52 101 81 120Z"
+        fill="url(#hollow-mist)" stroke="#fdffff" stroke-width="3"/>
+      <g id="hollow-face">
+        <circle cx="100" cy="81" r="37" fill="url(#hollow-mist)" fill-opacity=".91" stroke="#fff" stroke-width="2.5"/>
+        <path d="M71 72Q78 50 100 50Q82 56 71 72" fill="#fff"/>
+        <g fill="#231c33"><circle cx="84" cy="76" r="7.5"/><circle cx="116" cy="76" r="7.5"/></g>
+        <g stroke="#622342" stroke-width="1.8">
+          <path d="M80 98C74 93 79 85 85 89Q100 100 115 89C121 85 126 93 120 98Q100 116 80 98Z" fill="#ef98b1"/>
+          <path d="M83 94Q100 108 117 94" fill="none"/>
+        </g>
       </g>
       <!-- 乱打。拳头以手腕为原点，与伸缩的前臂共用落点。 -->
       <linearGradient id="fist-skin" x2=".23" y2="1">
@@ -457,8 +492,8 @@
   <div id="tip" role="tooltip" hidden></div>
   <script src="src/js/deck.js?v=db77b5a0a827"></script>
   <script src="src/js/hero-profiles.js?v=137e994d7875"></script>
-  <script src="src/js/game.js?v=a4741692bb31"></script>
-  <script src="src/js/motion.js?v=2de86862cff5"></script>
+  <script src="src/js/game.js?v=2ea187f53ccc"></script>
+  <script src="src/js/motion.js?v=3253f3fd641c"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>

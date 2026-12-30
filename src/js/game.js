@@ -749,7 +749,7 @@ const ZhuLu = (() => {
       if (reason && lost.length) {
         const cue={kind:'status',label:reason};
         if (reason==='暴食') cue.lost=lost[0];
-        if (reason==='革职' || reason==='恶梦') cue.lostSkills=lost;
+        if (reason==='革职' || reason==='恶梦' || reason==='炸弹') cue.lostSkills=lost;
         yield this.event(p.name+' 因【'+reason+'】失去【'+lost.join('】【')+'】',p,null,cue);
       }
       yield* this.afterSkillLoss(p,lost);
@@ -1577,7 +1577,8 @@ const ZhuLu = (() => {
         this.phaseUsed.add(skill);
         p.spirits--;
         target.spirits++;
-        yield this.event(p.name+' 发动【炸弹】，将一枚“灵”转移给'+target.name,target,null,{kind:'status',label:'灵 +1'});
+        yield this.event(p.name+' 发动【炸弹】，将一枚“灵”转移给'+target.name,target,null,
+          {kind:'status',skill,label:'灵 +1',sender:p.id});
         const index=ownedSkills(p).indexOf('幽灵');
         if (index>=0) {
           p.ghostIndex=index;
@@ -1964,7 +1965,8 @@ const ZhuLu = (() => {
         ? '成为'+(this.quietFor(viewer) ? '暗置延时锦囊' : cardRef(effect))+'的目标' : effect;
       if (!(yield* this.confirm(leader,'护伴',target.name+'即将'+describe(leader)+'。是否弃置一张手牌或装备牌，取消此效果？',help))) return false;
       const pick=yield* this.choose(leader,'护伴','弃置一张手牌或装备牌。',pool,cost);
-      yield* this.drop(leader,[pick],{message:leader.name+' 发动【护伴】，取消'+target.name+describe()});
+      yield* this.drop(leader,[pick],{message:leader.name+' 发动【护伴】，取消'+target.name+describe(),
+        skill:'护伴',extraCue:{protectedSeat:target.id}});
       return true;
     }
 
@@ -2754,7 +2756,7 @@ const ZhuLu = (() => {
       const label = hidden || this.isHidden(delay) ? '暗牌' : cardName(this.equipmentName(p,reason));
       const outcome = success && !hidden ? (ok ? '，通过' : '，未通过') : '';
       yield this.event(`${p.name} 的${label}判定为 ${result}${outcome}。`,p,hidden ? null : c,
-        {kind:'judge',label});
+        {kind:'judge',label,...(!hidden && reason==='消极' ? {passed:!black(suit)} : {})});
       if (refund) {
         yield this.event(p.name+' 因【八岐】令此牌无效',p,null,{kind:'status',label:'无效'});
         this.concealed.delete(c);
@@ -2840,7 +2842,7 @@ const ZhuLu = (() => {
       const reason='你失去了最后一张手牌。是否摸一张牌？'+(own?'摸牌后可再视为使用一张普通锦囊。':'');
       if (!(yield* this.confirm(p,'自由',reason))) return;
       p.freedomUsed=true;
-      yield this.event(p.name+' 发动【自由】',p,null,{kind:'status',label:'自由'});
+      yield this.event(p.name+' 发动【自由】',p,null,{kind:'status',skill:'自由',label:'自由'});
       yield* this.drawCards(p,1);
       if (own && p.alive && !this.winner) yield* this.freedomTrick(p);
     }
@@ -2916,7 +2918,7 @@ const ZhuLu = (() => {
       const from=p.skills.includes('穿越') ? '从牌堆底' : '';
       const cue={kind:'draw',count,...extraCue};
       // 摸牌来源和牌上的芽可以同时存在。
-      if (['执念','花魁','书室'].includes(skill)) cue.skill=skill;
+      if (['执念','花魁','书室','笑颜'].includes(skill)) cue.skill=skill;
       if (count && this.marksDraw(p)) {
         if (cue.skill) cue.bud=true;
         else cue.skill='光合';
@@ -4555,7 +4557,8 @@ const ZhuLu = (() => {
     *belief(p,n) {
       if (!p.hand.length) {
         n--;
-        yield this.event(p.name+' 因【信念】没有手牌，伤害减至 '+n+' 点',p);
+        yield this.event(p.name+' 因【信念】没有手牌，伤害减至 '+n+' 点',p,null,
+          {kind:'status',skill:'信念',label:'减伤 1',amount:1});
       }
       const pool=[...p.hand,...p.gear];
       const max=Math.min(n,pool.length);
@@ -4566,7 +4569,7 @@ const ZhuLu = (() => {
       const costs=yield* this.chooseMany(p,'信念',reason,pool,max,safe.slice(0,max),true,1);
       if (!costs.length) return n;
       n-=costs.length;
-      yield* this.drop(p,costs,{message:`${p.name} 发动【信念】，弃置 ${costs.length} 张牌，伤害减至 ${n} 点`});
+      yield* this.drop(p,costs,{message:`${p.name} 发动【信念】，弃置 ${costs.length} 张牌，伤害减至 ${n} 点`,skill:'信念'});
       return n;
     }
 
@@ -4574,9 +4577,10 @@ const ZhuLu = (() => {
       const c=yield* this.judge(owner,'幽灵',null,null,victim);
       if (!c) return false;
       const canceled=black(this.suit(owner,c));
-      if (canceled) yield this.event(owner.name+' 的【幽灵】令本次伤害无效',owner,null,{kind:'status',label:'无效'});
+      if (canceled) yield this.event(owner.name+' 的【幽灵】令本次伤害无效',owner,null,
+        {kind:'status',skill:'幽灵',label:'无效',...(!this.quietFor() ? {protectedSeat:victim.id} : {})});
       owner.spirits++;
-      yield this.event(owner.name+' 因【幽灵】获得一枚“灵”',owner,null,{kind:'status',label:'灵 +1'});
+      yield this.event(owner.name+' 因【幽灵】获得一枚“灵”',owner,null,{kind:'status',skill:'幽灵',label:'灵 +1'});
       return canceled;
     }
 
@@ -4777,7 +4781,7 @@ const ZhuLu = (() => {
         return false;
       }
       if (p.skills.includes('笑颜') && this.ownTurn(p)) {
-        yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',label:'免疫'});
+        yield this.event(p.name+' 因【笑颜】免受伤害',p,null,{kind:'status',skill:'笑颜',label:'免疫'});
         return false;
       }
       if (n>0 && p.skills.includes('橡胶') && normalSlashFrom(source,options.slash,'斩')) {
@@ -4892,12 +4896,14 @@ const ZhuLu = (() => {
       const cue=absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed};
       if (element==='属性' && blackGun(source,options.slash) && !options.spreading && !this.quietFor()) cue.gunner=source.id;
       if (growth && n>absorbed) cue.growth=growth;
+      if (options.negative && !this.quietFor()) cue.negativeSource=source.id;
       if (options.poisonBonus && !this.quietFor()) Object.assign(cue,{poisoner:source.id,poisonBonus:options.poisonBonus});
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
       if (p.hp <= 0) yield* this.dying(p,source);
       if (n>0 && source?.alive && p.alive && !this.winner && p.skills.includes('幽灵')) {
         source.spirits++;
-        yield this.event(source.name+' 因'+p.name+'的【幽灵】获得一枚“灵”',source,null,{kind:'status',label:'灵 +1'});
+        yield this.event(source.name+' 因'+p.name+'的【幽灵】获得一枚“灵”',source,null,
+          {kind:'status',skill:'幽灵',label:'灵 +1',sender:p.id});
       }
       if (n>0 && p.alive && p.hp>0 && !this.winner && !this.ownTurn(p) &&
           p.skills.includes('逃亡')) yield* this.escape(p,source);
@@ -4960,7 +4966,7 @@ const ZhuLu = (() => {
       }
       p.hp -= amount;
       yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,
-        {kind:'loss',amount,...(['感化','庸医','残生','魅惑'].includes(reason) ? {skill:reason} : {})});
+        {kind:'loss',amount,...(['感化','庸医','残生','魅惑','笑颜'].includes(reason) ? {skill:reason} : {})});
       if (p.hp <= 0) yield* this.dying(p,null);
       if (p.fortress.length) yield* this.trimFortress(p);
       if (!this.winner) {
@@ -5109,7 +5115,7 @@ const ZhuLu = (() => {
 
     // Remove the whole cost before resolving triggers. No card used to
     // pay the cost can be selected again during a dying response.
-    *drop(p,list,{message,skill,by,asBook=false,actor=by || p,operator=actor,asUse=false} = {}) {
+    *drop(p,list,{message,skill,extraCue,by,asBook=false,actor=by || p,operator=actor,asUse=false} = {}) {
       // 穿越 checks who discarded the cards. 牛鬼 checks who lost them.
       const destination=asUse || asBook ? this.discard : this.discardPileFor(actor);
       const moved=[];
@@ -5140,7 +5146,7 @@ const ZhuLu = (() => {
         const card = list[0];
         notice = this.event(`${by.name} 弃置了${p.name}的「${cardLabel(card)}」`,p,card,moveCue(p,null));
       } else if (message || converted) {
-        const cue=moveCue(p,null,list.length);
+        const cue={...moveCue(p,null,list.length),...extraCue};
         if (skill) cue.skill=skill;
         notice = this.event(message || `${p.name} 弃置了 ${list.length} 张牌`,p,null,cue,list);
       } else if (list.length) {
@@ -5919,6 +5925,7 @@ const ZhuLu = (() => {
       const cue=def.attack ? attackCue(p,targets,name) : useCue(p,recipients);
       if (moon && def.attack) cue.moon=true;
       if (mode==='牛鬼') cue.skill='牛鬼';
+      if (card.freedom) cue.skill='自由';
       if (cage && card.name!==name) cue.cage=name;
       if (bartend && this.wineSkill(p)==='酒保') cue.skill='酒保';
       yield this.event((moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || virtualCopy(card) ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,cue);
@@ -6361,7 +6368,9 @@ const ZhuLu = (() => {
         if (!this.playContinues(p)) return;
       }
       if (p.skills.includes('笑颜')) {
-        if (p.hp<p.max) yield* this.heal(p,p,p.name+' 发动【笑颜】，回复至体力上限',null,{kind:'recover'},p.max-p.hp);
+        const amount=p.max-p.hp;
+        if (amount>0) yield* this.heal(p,p,p.name+' 发动【笑颜】，回复至体力上限',null,
+          {kind:'recover',skill:'笑颜',label:'+'+amount,amount},amount);
         if (p.hand.length<p.max) yield* this.drawCards(p,p.max-p.hand.length,'笑颜');
       }
       if (!this.turnContinues(p)) return;
@@ -6371,9 +6380,9 @@ const ZhuLu = (() => {
         const c=yield* this.judge(p,'消极');
         if (c && black(this.suit(p,c))) {
           this.negative=p;
-          yield this.event(p.name+' 因【消极】本阶段不能使用或打出手牌',p,null,{kind:'status',label:'消极'});
+          yield this.event(p.name+' 因【消极】本阶段不能使用或打出手牌',p,null,{kind:'status',skill:'消极',label:'消极'});
         } else if (c && perona.alive && p.alive && !this.winner) {
-          yield* this.damage(p,perona,1,'火');
+          yield* this.damage(p,perona,1,'火',{negative:true});
         }
         if (!this.turnContinues(p)) return;
       }

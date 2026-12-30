@@ -836,6 +836,8 @@ const TableMotion = (() => {
         {opacity:0,transform:'translateY(-.36em)'}],550,guard?155:190).onfinish=()=>badge.remove();
       return;
     }
+    const blast=cue.negativeSource!=null;
+    if (blast) badge.style.zIndex=3;
     if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
     if (cue.kind==='status' && badge.textContent.length>=3 && cue.label!=='疲 +1') {
       badge.style.width='max-content';
@@ -862,7 +864,7 @@ const TableMotion = (() => {
       {opacity:1,transform:'scale(1)',offset:.3},
       {opacity:1,transform:'none',offset:.7},
       {opacity:0,transform:'translateY(-.55em)'}
-    ],700).onfinish = () => badge.remove();
+    ],blast?466:700,blast?300:0).onfinish = () => badge.remove();
   }
 
   // 以整张角色牌的中心为落点。边缘座位只缩小画布，不移动图案。
@@ -1998,11 +2000,11 @@ const TableMotion = (() => {
 
 
   // 座位特效共用的画布和标题。所有部件跟随牌桌倍速，最迟在下一条常规事件前收起。
-  function seatArt(id,kind,body,tag,scale=1.25,ink='abyss') {
+  function seatArt(id,kind,body,tag,scale=1.25,ink='abyss',delay=0) {
     const el=seatProp(id,'seat-art '+kind,scale);
     el.innerHTML=`<svg viewBox="0 0 200 200" fill="none" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
-    animate(el,[{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.77},{opacity:0}],770).onfinish=()=>el.remove();
-    if (tag) seatTag(id,ink,tag,95,true,670);
+    animate(el,[{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.77},{opacity:0}],770,delay).onfinish=()=>el.remove();
+    if (tag) seatTag(id,ink,tag,95+delay,true,670);
     return el;
   }
 
@@ -2363,6 +2365,7 @@ const TableMotion = (() => {
     animate(tip,[{offsetDistance:'0%',opacity:0},{opacity:1,offset:.14},{opacity:1,offset:.84},
       {offsetDistance:'100%',opacity:0}],335).onfinish=()=>tip.remove();
     animate(trail,[{opacity:1},{opacity:1,offset:.78},{opacity:0}],485).onfinish=()=>trail.remove();
+    return tip;
   }
 
   // 磁鼓王国。判定时只打开药箱，翻牌和判定结果仍由原来的公开事件决定。
@@ -2970,6 +2973,354 @@ const TableMotion = (() => {
     tideBubbles(el);
   }
 
+  // 五档。云从牌心向两边卷开，闪电只在发力的一刻出现。
+  const cloudWings=`<g class="wisps"><use href="#dawn-curl"/><use href="#dawn-curl" transform="translate(200 0) scale(-1 1)"/></g>`;
+  const hakiFlash=`<g class="haki"><use href="#dawn-spark"/><use href="#dawn-spark" transform="rotate(180 100 100)"/></g>`;
+  function uncoil(el,delay=0) {
+    animate(el.querySelector('.wisps'),[
+      {transform:'translateY(33px) scale(.25,.18)',opacity:0},
+      {transform:'translateY(15px) scale(1,.65)',opacity:1,offset:.32,easing:'ease-out'},
+      {transform:'rotate(9deg)',opacity:1,offset:.7},
+      {transform:'translateY(-22px) rotate(18deg) scale(.97,1.2)',opacity:0}
+    ],610,delay);
+    const bolt=el.querySelector('.haki');
+    if (bolt) animate(bolt,[{opacity:0,transform:'scale(.35)'},{opacity:1,transform:'scale(1)',offset:.23},
+      {opacity:1,transform:'rotate(12deg) scale(.95)',offset:.46},{opacity:0,transform:'rotate(18deg)'}],305,delay+140);
+  }
+
+  // 只让牌背挣断锁链。选定锦囊后再从云中打出公开的牌面。
+  function breakChains(id) {
+    const chains=[0,1].map(i=>`<g class="chain"><g transform="${i?'translate(200 0) scale(-1 1)':''}">
+      <g stroke="#342343" stroke-width="12">
+        <path d="M94 106H78A10 10 0 0 1 78 86H94M68 96H45M54 96Q54 106 44 106H27A10 10 0 0 1 27 86H44Q54 86 54 96Z M36 96H13"/>
+        <path d="M94 106H78A10 10 0 0 1 78 86H94M54 96Q54 106 44 106H27A10 10 0 0 1 27 86H44Q54 86 54 96Z" stroke="url(#fx-steel)" stroke-width="7"/>
+        <path d="M68 96H45M36 96H13" stroke="#e8ebff" stroke-width="6"/>
+      </g></g></g>`).join('');
+    const el=seatArt(id,'free-card',`
+      <g class="leap">
+        <rect x="63" y="43" width="74" height="103" rx="8" fill="#3d2055" stroke="url(#fx-gold)" stroke-width="5"/>
+        <rect x="70" y="50" width="60" height="89" rx="4" stroke="#ffdc83" stroke-width="2"/>
+        <circle cx="100" cy="94" r="24" stroke="#fff5af" stroke-width="8" stroke-dasharray="3.14 6.28"/>
+        <circle cx="100" cy="94" r="17" fill="url(#dawn-gold)" stroke="#fff0a2" stroke-width="2"/>
+      </g>${cloudWings}${chains}
+      <g class="snap"><use href="#fx-gleam" transform="translate(100 96) scale(3.6)"/></g>`,
+      '自由',1.34,'dawn');
+    animate(el.querySelector('.leap'),[{transform:'scale(.85,1.1)'},{transform:'translateY(17px) scale(1.1,.64)',offset:.22},
+      {transform:'translateY(-19px) rotate(13deg) scale(.9,1.12)',offset:.49,easing:'ease-out'},
+      {transform:'rotate(-8deg)',offset:.8},{transform:'translateY(-12px) rotate(-4deg)'}],676);
+    for (const [i,chain] of el.querySelectorAll('.chain').entries()) {
+      const sign=i?1:-1;
+      animate(chain,[{transform:'scale(.85,1)'},{transform:'scale(1.04,1)',offset:.25},
+        {transform:'none',offset:.44,opacity:1},{transform:`translate(${sign*53}px,34px) rotate(${sign*25}deg)`,opacity:0}],402);
+    }
+    animate(el.querySelector('.snap'),[{opacity:0,transform:'scale(.1)'},{opacity:1,transform:'none',offset:.29},
+      {opacity:0,transform:'rotate(35deg) scale(.3)'}],234,140);
+    uncoil(el,125);
+    glints(el,[[66,54,1.2],[138,88,.86],[55,121,.7]],310);
+  }
+
+  // 免疫只在本席消解冲击。橡胶两端固定，凹陷最深时散开电光。
+  function rubberRebound(id) {
+    const el=seatArt(id,'sun-bounce',`
+      ${cloudWings}${hakiFlash}
+      <g class="rubber">
+        <path d="M19 78Q100 206 181 78Q100 242 19 78Z" fill="url(#dawn-vapor)" stroke="#fff3de" stroke-width="5"/>
+        <path d="M41 113Q100 191 159 113" stroke="#bf9edc" stroke-width="5"/>
+        <path d="M54 142Q100 185 146 142" stroke="#ffe69e" stroke-width="3"/>
+      </g>
+      <g class="impact">
+        <path d="M63 51L69 75M100 21V49M137 51L131 75" stroke="#ffeda1" stroke-width="5"/>
+        <path d="M100 142L87 119L55 127L65 98L45 82L80 83L92 56L109 81L144 65L135 94L155 118L119 117Z" fill="#ae1731" stroke="#421536" stroke-width="4"/>
+        <path d="M100 137L91 110L68 117L76 98L60 88L86 91L93 69L106 90L136 77L125 98L141 113L114 111Z" fill="url(#dawn-gold)"/>
+        <path d="M98 82L104 99L124 95L107 105L101 123L96 107L80 101L96 99Z" fill="#fff"/>
+      </g>`,'笑颜 · 免疫',1.37,'dawn');
+    const band=el.querySelector('.rubber');
+    band.style.transformOrigin='100px 78px';
+    animate(band,[{transform:'scale(.4,.09)'},{transform:'scaleY(.16)',offset:.26},
+      {transform:'none',offset:.48,easing:'ease-out'},{transform:'scaleY(-.26)',offset:.7},
+      {transform:'scaleY(.26)',offset:.84,opacity:1},{transform:'scaleY(.1)',opacity:0}],660);
+    animate(el.querySelector('.impact'),[{transform:'translateY(-78px) scale(.47)',opacity:0},
+      {transform:'translateY(-45px) scale(.78)',opacity:1,offset:.29},
+      {transform:'scale(1.04,1)',offset:.48},{transform:'translateY(-31px) scale(1.16,.73)',offset:.62,opacity:1},
+      {transform:'translateY(-87px) rotate(-15deg) scale(.46)',opacity:0}],660);
+    uncoil(el,48);
+    glints(el,[[38,67,1.22],[155,61,1.3],[104,36,.95]],359);
+  }
+
+  // 收势时鼓声向内收束，体力流失沿用实际结算值。
+  function liberationDrum(id,cue) {
+    const spent=cue.kind==='loss';
+    const label=spent?'流失 '+cue.amount:'回复 '+cue.amount;
+    const el=seatArt(id,'sun-drum',`
+      <g class="echo" stroke="${spent?'#ded4ff':'#ffcf62'}" stroke-width="4">
+        <circle cx="100" cy="96" r="90"/><circle cx="100" cy="96" r="79" stroke-width="7" stroke-dasharray="5 11"/>
+      </g>
+      ${cloudWings}
+      <g class="drum">
+        <path d="M45 81V112C45 164 155 164 155 112V81" fill="${spent?'#462552':'#b22132'}" stroke="#431832" stroke-width="6"/>
+        <path d="M47 98L56 134L70 113L85 146L100 116L116 146L131 113L145 132L154 98M48 122C64 158 136 158 152 122" stroke="url(#fx-gold)" stroke-width="5"/>
+        <ellipse cx="100" cy="83" rx="58" ry="46" fill="#512136" stroke="url(#fx-gold)" stroke-width="5"/>
+        <ellipse cx="100" cy="83" rx="52" ry="40" stroke="#ffeac0" stroke-dasharray="1 10" stroke-width="4"/>
+        <ellipse cx="100" cy="83" rx="47" ry="35" fill="${spent?'url(#dawn-vapor)':'url(#dawn-gold)'}"/>
+        <path d="M74 77Q79 66 88 74M112 74Q121 66 126 77" stroke="#52162e" stroke-width="4"/>
+        <path d="M68 84Q100 97 132 84C122 118 78 118 68 84Z" fill="#fffaf0" stroke="#6f2032" stroke-width="3"/>
+        <path d="M84 90L87 104M100 91V107M116 90L113 104" stroke="#c28073" stroke-width="2"/>
+      </g>`, '笑颜 · '+label,1.35,spent?'spent':'dawn');
+    uncoil(el,spent?110:0);
+    const echo=el.querySelector('.echo'),drum=el.querySelector('.drum');
+    if (spent) {
+      animate(drum,[{transform:'scale(1.08)'},{transform:'translateY(-8px) scale(.88,1.06)',offset:.42,opacity:1},
+        {transform:'translateY(32px) scale(1.04,.39)',offset:.76},{transform:'translateY(52px) scale(.4,.1)',opacity:0}],646);
+      animate(echo,[{transform:'scale(1)',opacity:1},{transform:'scale(.35)',opacity:0}],520);
+    } else {
+      animate(drum,[{transform:'scale(.4)'},{transform:'scale(1)',offset:.19},
+        {transform:'translateY(14px) scale(1.18,.56)',offset:.33},
+        {transform:'translateY(-9px) scale(.92,1.2)',offset:.45,easing:'ease-out'},
+        {transform:'scale(1.09,.87)',offset:.62},{transform:'scale(.97,1.07)',offset:.75},{transform:'none'}],650);
+      animate(echo,[{transform:'scale(.4)',opacity:1},{transform:'rotate(25deg)',opacity:.84,offset:.68},
+        {transform:'rotate(35deg) scale(1.05)',opacity:0}],245,176).effect.updateTiming({iterations:2});
+      glints(el,[[39,69,1],[153,100,1.3],[119,41,.9]],286);
+    }
+  }
+
+  function conviction(id,cue) {
+    const el=seatArt(id,'iron-fist',`
+      ${cloudWings}${hakiFlash}
+      <g class="knuckles">
+        <path d="M64 131L48 95Q41 77 54 72L57 62Q61 51 75 55Q82 37 98 45Q110 34 122 49Q137 45 142 62L152 91Q156 99 144 111L128 132V142L74 151Z"
+          fill="#221527" stroke="#ff5446" stroke-width="5"/>
+        <path d="M56 77L63 60Q68 53 77 62L84 79Q76 87 67 85L63 80ZM80 57Q88 42 99 53L104 74Q93 85 86 75ZM102 50Q111 40 120 53L126 71Q117 81 108 74ZM125 56Q136 49 140 70L141 82L130 72Z" fill="url(#hormone-satin)"/>
+        <path d="M52 90Q51 78 63 80L81 88Q108 73 119 85Q125 96 101 108L111 123Q93 113 84 130Q75 138 66 128Z" fill="#35132c" stroke="#d92a42" stroke-width="3"/>
+        <path d="M58 87L79 94L100 85L86 100L67 102ZM130 89L145 85L125 118L114 111ZM88 138L120 130L125 138L80 146Z" fill="#bb2439"/>
+        <path d="M63 68L68 60L74 65M86 56L92 50L97 54M109 51L115 48L120 54M93 87L108 83" stroke="#ffc2a1" stroke-width="4"/>
+      </g>`, '信念 · 减伤 '+(cue.count??cue.amount),1.32,'dawn');
+    const empty=cue.kind==='status';
+    animate(el.querySelector('.knuckles'),[
+      {transform:empty?'translateY(55px) rotate(-24deg) scale(.52)':'translate(42px,-42px) rotate(38deg) scale(.45)'},
+      {transform:'translateY(-6px) rotate(-6deg) scale(1.17)',offset:.34,easing:'ease-out'},
+      {transform:'scale(.96)',offset:.54},{transform:'translateY(-5px) rotate(-3deg) scale(1.04)'}
+    ],630);
+    uncoil(el,42);
+    glints(el,[[87,43,.96],[138,72,1.12]],193);
+  }
+
+  function protectCrew({from,protectedSeat}) {
+    if (protectedSeat==null || protectedSeat===from) return;
+    const hat=`<g class="hat" stroke="#853c26" stroke-width="3">
+        <ellipse cx="100" cy="108" rx="81" ry="23" fill="url(#fx-gold)" stroke="#fff4bf" stroke-width="5"/>
+        <ellipse cx="100" cy="108" rx="73" ry="18" stroke-dasharray="2 6"/>
+        <path d="M52 100C51 24 149 24 148 100Q100 123 52 100Z" fill="url(#dawn-gold)"/>
+        <path d="M63 76Q104 87 138 74M72 63Q98 69 128 61" stroke-dasharray="4 5" stroke="#d4872c"/>
+        <path d="M73 59Q57 88 87 96Q58 96 57 87Q58 72 73 59M116 50Q148 65 141 93L121 95Q136 76 116 50Z" fill="#df792a" stroke="none"/>
+        <path d="M70 73L79 61M78 75L84 64M118 76L123 68M125 78L130 71" stroke="#fff2bb" stroke-width="2"/>
+        <path d="M53 82Q100 97 147 82L149 102Q100 118 51 102Z" fill="url(#hormone-satin)"/>
+      </g>`;
+    const tip=skillFlight(from,protectedSeat,'#ffc04b',`<g transform="translate(-61 -54) scale(.61)">${hat}</g>`);
+    tip.style.offsetRotate='0deg';
+    animate(tip,[{transform:'rotate(-21deg)'},{transform:'rotate(19deg)'},{transform:'rotate(-12deg)'}],326);
+    const el=seatArt(protectedSeat,'crew-hat',`
+      <g class="cover">
+        <path d="M30 123A70 70 0 0 1 170 123Q166 161 100 173Q34 161 30 123Z" fill="#ffcc572f" stroke="#ffec92" stroke-width="3"/>
+        <path d="M44 134Q57 154 100 161Q143 154 156 134" stroke="#fff5d7" stroke-width="4"/>
+      </g>
+      ${cloudWings}
+      ${hat}`,null,1.31);
+    animate(el.querySelector('.hat'),[{opacity:0,transform:'translateY(-68px) rotate(-32deg) scale(.45)'},
+      {opacity:1,transform:'translateY(8px) rotate(5deg) scale(1.08,.87)',offset:.51},
+      {transform:'translateY(-5px) rotate(-6deg)'},{transform:'none'}],392,174);
+    animate(el.querySelector('.cover'),[{transform:'scale(.24,.1)',opacity:0},{transform:'none',opacity:1,offset:.44},
+      {transform:'scale(1.1)',opacity:0}],395,338);
+    uncoil(el,156);
+    glints(el,[[43,94,.95],[128,54,1],[151,118,1.24]],356);
+    seatTag(protectedSeat,'dawn','护伴 · 取消',260,true,510);
+  }
+
+  // 体尾藏在脸后，双臂各绕自己的肩向上或向下摆，吐舌只用于飞行和炸弹。
+  function hollow(tongue=false) {
+    return `<g class="hollow">
+      <g class="tail" opacity=".77">
+        <path d="M66 94C72 168 149 116 119 173C178 136 113 135 135 91Z" fill="url(#hollow-mist)" stroke="#eeffff" stroke-width="3"/>
+        <path d="M80 119C98 140 134 122 136 148C141 122 99 135 80 119" fill="#fff"/>
+      </g>
+      <g opacity=".82">
+        <g class="wing"><use href="#hollow-arm"/></g>
+        <g class="wing"><use href="#hollow-arm" transform="translate(200 0) scale(-1 1)"/></g>
+      </g>
+      <use href="#hollow-face"/>
+      ${tongue?`<path class="tongue" d="M94 100Q101 110 98 121C96 139 117 135 114 119Q112 107 106 100Q100 102 94 100Z" fill="#f881a8" stroke="#7a244d" stroke-width="2"/>
+        <path d="M101 103Q106 110 106 121" stroke="#bd4274" stroke-width="1.8"/>`:''}
+    </g>`;
+  }
+
+  function flutter(el,delay=0) {
+    for (const [i,arm] of el.querySelectorAll('.wing').entries()) {
+      arm.style.transformOrigin=(i?117:83)+'px 109px';
+      animate(arm,[28,-14,12,-11,21].map(deg=>({transform:`rotate(${i?deg:-deg}deg)`})),637,delay);
+    }
+    animate(el.querySelector('.tail'),[{transform:'rotate(-16deg)'},{transform:'rotate(27deg) scale(.81,1.12)'},
+      {transform:'rotate(-10deg)'}],650,delay);
+  }
+
+  function sendHollow(from,to,lit=false) {
+    if (from===to) return;
+    const tip=skillFlight(from,to,lit?'#ff623e':'#ed9cfb',`
+      <g transform="translate(-50 -46) scale(.5)" stroke-linejoin="round">
+        ${lit?'<circle cx="100" cy="88" r="72" fill="url(#dawn-gold)"/>':''}
+        ${hollow(true)}
+      </g>`);
+    // 幽灵不沿轨迹倒转，向左飞时同样正脸朝向玩家。
+    tip.style.offsetRotate='0deg';
+    flutter(tip);
+  }
+
+  function ghostVerdict(owner,{protectedSeat,label}) {
+    const id=protectedSeat??owner, block=label==='无效', flying=id!==owner;
+    if (flying) sendHollow(owner,id);
+    const effect=block?`<g class="sever" stroke="#b3ecff" stroke-width="2">
+        <path d="M23 163L85 96L92 109Z" fill="#191337"/>
+        <path d="M177 20L115 94L108 81Z" fill="#191337"/>
+      </g>`:`<g class="gem">
+        <circle cx="100" cy="99" r="22" fill="url(#abyss-ruby)" stroke="#ffede3" stroke-width="3"/>
+        <path d="M100 112Q77 94 91 91Q97 90 100 96Q103 90 109 91Q123 94 100 112Z" fill="#fff6d6"/>
+      </g>`;
+    const el=seatArt(id,'ghost-verdict',`
+      <g class="orbit" stroke="${block?'#9eeaff':'#ffb1d8'}">
+        <circle cx="100" cy="95" r="62" fill="${block?'#2a146eb5':'#c7247970'}" stroke-width="4"/>
+        <circle cx="100" cy="95" r="73" stroke-dasharray="2 10" stroke-width="5"/>
+      </g>
+      ${block ? effect+hollow() : hollow()+effect}`,null,1.35);
+    const start=flying?228:0;
+    seatTag(id,'haunt',block?'幽灵 · 无效':'幽灵 · 灵 +1',start+77,true,667-start);
+    flutter(el,start);
+    animate(el.querySelector('.orbit'),[{transform:'scale(.4)',opacity:0},{transform:'rotate(29deg)',opacity:1,offset:.37},
+      {transform:'rotate(105deg) scale(1.21)',opacity:0}],676-start,start);
+    const spirit=el.querySelector('.hollow');
+    if (block) {
+      animate(spirit,[{transform:'rotate(-23deg) scale(.38)',opacity:0},
+        {transform:'rotate(10deg) scale(1.06)',opacity:1,offset:.39},
+        {transform:'rotate(-6deg) scale(1,.87)',offset:.6},{transform:'translateY(-23px) rotate(9deg)'}],702-start,start);
+      for (const [i,half] of el.querySelectorAll('.sever path').entries()) {
+        const d=i?1:-1;
+        animate(half,[{transform:`translate(${d*35}px,${-d*36}px)`,opacity:0},
+          {transform:'none',opacity:1,offset:.28},{transform:'none',opacity:1,offset:.32},
+          {transform:`translate(${d*36}px,${d*15}px)`,opacity:0}],332,start+72);
+      }
+    } else {
+      animate(spirit,[{transform:'translateY(44px) rotate(-26deg) scale(.36)'},
+        {transform:'translateY(-9px) rotate(9deg) scale(1.08)',offset:.39},
+        {transform:'rotate(-9deg)',offset:.68,opacity:1},{transform:'rotate(27deg) scale(.13)',opacity:0}],624);
+      animate(el.querySelector('.gem'),[{transform:'scale(.1)',opacity:0},{transform:'scale(1.39)',opacity:1,offset:.54},
+        {transform:'scale(.84)'}],326,400);
+    }
+    glints(el,[[47,62,1.1],[141,126,.7],[157,66,1.3]],start+195);
+  }
+
+  // 受伤后灵附在伤害来源上。与主动转移不同，不出现引线，也不失去技能。
+  function hauntAttacker(id,sender) {
+    sendHollow(sender,id);
+    const el=seatArt(id,'spirit-gift',hollow(true),null,1.33);
+    seatTag(id,'haunt','幽灵 · 灵 +1',265,true,505);
+    flutter(el,210);
+    animate(el.querySelector('.hollow'),[{opacity:0,transform:'scale(.34)'},
+      {opacity:1,transform:'rotate(-13deg) scale(1.04)',offset:.37},
+      {transform:'rotate(11deg)',offset:.68},{transform:'translateY(21px) scale(.56,.26)',opacity:0}],504,225);
+    pulse(id,'#e2aaff',307);
+  }
+
+  function loseGhost(id) {
+    const el=seatArt(id,'ghost-departure',`
+      <g class="seal" stroke="#ee98ff">
+        <ellipse cx="100" cy="136" rx="68" ry="21" fill="#240a42ac" stroke-width="3"/>
+        <ellipse cx="100" cy="136" rx="56" ry="14" stroke-dasharray="5 7" stroke-width="4"/>
+      </g>${hollow()}`,'幽灵 · 暂失',1.25,'haunt');
+    flutter(el);
+    animate(el.querySelector('.hollow'),[{transform:'translateY(24px) scale(.53)'},{transform:'rotate(14deg)',offset:.36},
+      {transform:'translate(-21px,-20px) rotate(-15deg) scale(.87)',offset:.65,opacity:1},
+      {transform:'translate(16px,-73px) rotate(17deg) scale(.23)',opacity:0}],632);
+    animate(el.querySelector('.seal'),[{transform:'scale(.35)'},{transform:'none',offset:.42,opacity:1},
+      {transform:'translateY(25px) scale(1.1,.35)',opacity:0}],668);
+    glints(el,[[53,85,1],[137,64,1.1],[90,33,.85]],314);
+  }
+
+  function negativeSpirit(id) {
+    const el=seatArt(id,'negative-spirit',`
+      <g class="gloom" stroke="#c29dff" stroke-width="5">
+        <path d="M41 31V77M64 13V53M143 22V66M164 37V100M26 54V95M181 53V76" stroke-dasharray="13 8"/>
+      </g>
+      <g class="fallen">
+        ${[-22,0,22].map(deg=>`<g transform="rotate(${deg} 100 153)"><rect x="78" y="96" width="44" height="62" rx="6" fill="#2e1c4b" stroke="#debeff" stroke-width="3"/>
+          <path d="M100 107L113 127L100 147L87 127Z" stroke="#bf91fa" stroke-width="3"/></g>`).join('')}
+        <path d="M54 121H146" stroke="#461446" stroke-width="17"/>
+        <path d="M54 121H146" stroke="#ff6c90" stroke-width="9"/>
+      </g>${hollow()}`,'消极 · 封手',1.33,'haunt');
+    flutter(el);
+    const spirit=el.querySelector('.hollow');
+    animate(spirit,[{transform:'translateY(-58px) scale(.48)'},{transform:'translateY(-26px) rotate(-8deg) scale(.82)',offset:.41},
+      {transform:'translateY(26px) rotate(8deg) scale(1.03,.68)',offset:.78,opacity:1},{transform:'translateY(47px) scale(.78,.25)',opacity:0}],676);
+    animate(el.querySelector('.gloom'),[{transform:'translateY(-25px)',opacity:0},{opacity:1,offset:.35},
+      {transform:'translateY(41px)',opacity:.48}],626);
+    animate(el.querySelector('.fallen'),[{transform:'translateY(-22px)'},{transform:'translateY(-8px)',offset:.4},
+      {transform:'translateY(13px) scale(1.15,.75)',offset:.69},{transform:'translateY(6px) scale(.94)'}],615);
+  }
+
+  // 炸弹只把一枚灵送到目标。消极红判翻正才点火，幽灵仍可抵消接下来的伤害。
+  function ghostFuse(id,sender) {
+    const ignite=sender==null;
+    const delay=ignite?694:0;
+    if (!ignite) sendHollow(sender,id);
+    const el=seatArt(id,'ghost-fuse',`
+      <g class="shell">
+        <path d="M100 49C103 4 145 52 151 20" stroke="#572041" stroke-width="10"/>
+        <path d="M100 49C103 4 145 52 151 20" stroke="url(#fx-gold)" stroke-dasharray="3 4" stroke-width="7"/>
+        <rect x="83" y="40" width="34" height="24" rx="6" fill="#321434" stroke="url(#fx-gold)" stroke-width="4"/>
+        <circle cx="100" cy="102" r="53" fill="${ignite?'url(#vine-flame)':'url(#abyss-venom)'}" stroke="#ffe4d1" stroke-width="4"/>
+        <circle cx="100" cy="102" r="46" stroke="#ffb6ce" stroke-width="4" stroke-dasharray="1 9"/>
+        <use href="#hollow-face" y="21"/>
+        <g transform="translate(151 20)"><g class="wick">
+          <path d="M-24 -6L-9 -12L-4 -26L6 -11L21 -14L14 1L21 17L6 13L-3 25L-9 9L-25 13L-12 2Z" fill="#ff7533" stroke="#ffcd66" stroke-width="3"/>
+          <use href="#fx-gleam"/>
+        </g></g>
+      </g>`,null,1.26,'haunt',delay);
+    const wick=el.querySelector('.wick'),shell=el.querySelector('.shell');
+    if (ignite) {
+      seatTag(id,'dawn','消极 · 引燃',delay+85,true,673);
+      animate(wick,[{transform:'scale(.32)'},{transform:'rotate(40deg) scale(1.04)'},{transform:'rotate(90deg) scale(.6)'}],225,delay).effect.updateTiming({iterations:3});
+      animate(shell,[{transform:'scale(.81)'},{transform:'scale(1.07) rotate(7deg)',offset:.3},
+        {transform:'rotate(-9deg) scale(.94)',offset:.55},{transform:'scale(1.04)'},{transform:'rotate(5deg) scale(.94)'}],669,delay);
+    } else {
+      seatTag(id,'haunt','炸弹 · 灵 +1',261,true,506);
+      wick.remove();
+      animate(shell,[{transform:'rotate(-24deg) scale(.28)',opacity:0},
+        {transform:'translateY(7px) rotate(9deg) scale(1.08,.9)',offset:.37,opacity:1},
+        {transform:'translateY(-6px) rotate(-5deg)',offset:.64},{transform:'none'}],459,222);
+      glints(el,[[56,72,.97],[131,125,.75]],375);
+    }
+  }
+
+  function ghostBlast(id,from) {
+    sendHollow(from,id,true);
+    const clouds=[-4,53,116,166,228,288].map((angle,i)=>`<g transform="rotate(${angle} 100 100) translate(0 ${i%2?8:0})">
+      <g class="puff">
+        <path d="M84 62Q63 51 75 37Q70 51 86 49C75 30 104 32 91 13Q109 20 104 36Q117 25 114 18C141 45 121 62 104 63L103 77Z"
+          fill="url(#vine-flame)" stroke="#ff5740" stroke-width="2"/>
+        <path d="M80 54Q98 59 96 37Q105 43 103 53Q119 48 119 30Q131 47 113 58L108 67L101 62L96 73Z" fill="#ffc545"/>
+        <path d="M87 60L100 54L106 58L119 50L105 73L100 63L97 78Z M76 23L69 12L81 18Z" fill="#fffac4"/>
+      </g></g>`).join('');
+    const el=seatArt(id,'ghost-blast',`
+      <g class="fire"><path d="M98 4L117 55L171 21L149 81L198 98L143 117L182 171L117 149L94 191L76 140L17 165L53 114L3 92L54 74L26 16L79 55Z" fill="#ff8135" stroke="#ffdf7d" stroke-width="4"/>
+        <path d="M103 34L117 73L150 48L136 90L177 102L126 111L149 146L108 128L92 158L82 125L44 144L68 106L29 91L71 83L54 44L89 74Z" fill="#fffab9"/>
+      </g><g class="plume">${clouds}</g>`,null,1.45);
+    animate(el.querySelector('.plume'),[{transform:'scale(.1)',opacity:0},
+      {transform:'rotate(8deg)',opacity:1,offset:.28},{transform:'rotate(20deg) scale(1.09)',opacity:.9}],453,272);
+    for (const [i,puff] of el.querySelectorAll('.puff').entries()) {
+      animate(puff,[{transform:'none'},{transform:'translateY(-12px) scale(.44)',opacity:0}],205,453+(i*31)%83);
+    }
+    animate(el.querySelector('.fire'),[{transform:'scale(.1)',opacity:0},
+      {transform:'scale(1)',opacity:1,offset:.3},{transform:'scale(.73) rotate(18deg)',opacity:0}],316,271);
+    glints(el,[[37,48,1],[171,64,1.2],[49,139,.96],[159,141,.76]],395);
+    seatTag(id,'haunt','消极 · 火伤',294,true,477);
+  }
+
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
@@ -2992,6 +3343,28 @@ const TableMotion = (() => {
       if (cue.skill==='书室') seatTag(focus.id,'tome','书室 · 摸牌',118,true,642);
     }
     if (!reduced.matches) {
+      if (cue.skill==='自由' && cue.kind==='status') return breakChains(focus.id);
+      if ((cue.skill==='自由' && cue.kind==='use') || (cue.skill==='笑颜' && cue.kind==='draw' && cue.count)) {
+        const trick=cue.kind==='use';
+        const clouds=seatArt(cue.source??focus.id,'cloud-flight',cloudWings,trick?'自由 · 锦囊':'笑颜 · 摸'+cue.count,1.3,'dawn');
+        uncoil(clouds,trick?0:96);
+      }
+      if (cue.skill==='笑颜' && cue.kind==='status') return rubberRebound(focus.id);
+      if (cue.skill==='笑颜' && (cue.kind==='recover' || cue.kind==='loss')) return liberationDrum(focus.id,cue);
+      if (cue.skill==='信念') {
+        conviction(focus.id,cue);
+        if (cue.kind==='status') return;
+      }
+      if (cue.skill==='护伴') protectCrew(cue);
+      if (cue.skill==='幽灵') {
+        if (cue.sender!=null) return hauntAttacker(focus.id,cue.sender);
+        return ghostVerdict(focus.id,cue);
+      }
+      if (cue.skill==='消极') return negativeSpirit(focus.id);
+      if (cue.skill==='炸弹' && cue.sender!=null) return ghostFuse(focus.id,cue.sender);
+      if (cue.label==='炸弹' && cue.lostSkills) return loseGhost(focus.id);
+      if (cue.kind==='judge' && cue.label==='消极' && cue.passed) ghostFuse(focus.id);
+      if (cue.negativeSource!=null) ghostBlast(focus.id,cue.negativeSource);
       if (cue.skill==='书室' && (cue.kind==='reveal' || cue.kind==='compare')) return readBook(cue,card,face,auto);
       if ((cue.skill==='书室' || cue.skill==='文书') && bookMagic(focus,cue)) return;
       if (cue.kind==='judge' && cue.label==='庸医') doctorsCase(focus.id);

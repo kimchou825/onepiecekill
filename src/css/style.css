@@ -1629,6 +1629,12 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 
 .baron-tag.clinic { background:linear-gradient(#144759,#092438); border:1px solid #9ce3e1; color:#fff2e5; }
+.baron-tag.dawn { background:linear-gradient(#9a352e,#49182f); border:1px solid #ffda73; color:#fffad4; }
+.baron-tag.spent { background:linear-gradient(#49335f,#23132f); border:1px solid #d8caff; color:#fff2ff; }
+.baron-tag.haunt { background:linear-gradient(#773864,#271735); border:1px solid #ffb6d9; color:#fff7ff; }
+.seat-art.cloud-flight { z-index:0; }
+.hollow .tail { transform-origin:100px 96px; }
+.ghost-blast .puff { transform-origin:100px 43px; }
 .baron-tag.oiran { background:linear-gradient(#762140,#311837); border:1px solid #ffbf8b; color:#fff0d5; }
 .seat-art.oiran-fan .rib { transform-origin:100px 145px; }
 .seat-art.flower-comb .tassel { transform-origin:155px 73px; }
