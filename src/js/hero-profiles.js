@@ -67,15 +67,15 @@ const HeroProfiles = (() => {
         tags:['东海','黑猫海贼团','西罗布村','人类']}
     ]},
     {name:'破壳新生',after:'噩梦降临',heroes:[
-      {name:'乌索普【东海】', faction:'贼', tags:[]},
-      {name:'千年龙', faction:'民', tags:[]},
-      {name:'娜美【新世界】', faction:'贼', tags:[]}
+      {name:'乌索普【东海】', faction:'贼', gender:'男', tags:[]},
+      {name:'千年龙', faction:'民', gender:'无性别', tags:[]},
+      {name:'娜美【新世界】', faction:'贼', gender:'女', tags:[]}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
       {name:'摩根斯', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
         tags:['世界经济新闻社','记者','人类','能力者']},
       {name:'斯潘达姆', alias:'CP9司令长官', faction:'政', baseHp:4, gender:'男', ability:'斩', tags:['CP','人类']},
-      {name:'山治【阿拉巴斯坦】', tags:[]}
+      {name:'山治【阿拉巴斯坦】', gender:'男', tags:[]}
     ]}
   ];
 

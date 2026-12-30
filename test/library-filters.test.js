@@ -15,7 +15,7 @@ test('图鉴筛选项省略或留空时保留所有可选和预告角色',()=>{
 });
 
 test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别分开',()=>{
-  const examples={男:'托尼·托尼·乔巴',女:'乌塔',人妖:'安普里奥·伊万科夫',无性别:'托特姆吉卡',unknown:'山治【阿拉巴斯坦】'};
+  const examples={男:'托尼·托尼·乔巴',女:'乌塔',人妖:'安普里奥·伊万科夫',无性别:'托特姆吉卡',unknown:'利莫西弗·麒麟戈姆圣'};
   for (const gender of Object.keys(examples)) {
     const selected=names({gender});
     for (const [expected,name] of Object.entries(examples)) assert.equal(selected.includes(name),gender===expected,name);
@@ -66,7 +66,7 @@ test('性别、体力和形态可与原筛选项组合，须同时满足全部�
   assert.deepEqual(names(filters),['犬岚【月狮】','猫蝮蛇【月狮】']);
   assert.deepEqual(names({...filters,haki:'霸'}),[]);
   assert.ok(names({gender:'男',hp:'4',form:'single'}).includes('巴伦大男爵&莉莉康乃馨'));
-  assert.deepEqual(names({gender:'无性别',hp:'unknown'}),[]);
+  assert.deepEqual(names({gender:'无性别',hp:'unknown'}),['千年龙']);
 });
 
 test('偎取的衍生牌对应牌库中的六张生命归还，不作为独立角色或形态',()=>{
