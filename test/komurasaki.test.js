@@ -157,17 +157,35 @@ test('花魁只看手牌，梅花顺手牵羊和兵粮寸断无距离限制，�
   assert.ok(!g.plan(p,delay).targets.includes(t));
 });
 
-test('重铸和单纯打出梅花手牌不触发花魁，回合外使用无懈可击会触发',()=>{
-  const [g,p,t]=table();
-  const chain=card('连营','♣'),slash=card('攻','♣'),counter=card('驳令','♣');
-  p.hand=[chain,slash,counter];
-  run(g.play(p,chain,[]));
-  g.active=t;
-  run(g.reply(p,'攻','',t),()=>slash);
-  assert.ok(!p.oiranUsed);
-  run(g.reply(p,'驳令','',t),s=>s.type==='reply' ? counter : [s.options[0]]);
-  assert.ok(p.oiranUsed);
-  assert.equal(g.pile.length,18);
+test('花魁不因重铸触发，回合外首次打出或使用梅花手牌共用一次摸牌',()=>{
+  for (const replyFirst of [true,false]) {
+    const [g,p,t]=table();
+    const chain=card('连营','♣'),slash=card('攻','♣'),counter=card('驳令','♣');
+    p.hand=[chain,slash,counter];
+    run(g.play(p,chain,[]));
+    assert.ok(!p.oiranUsed);
+    assert.equal(g.pile.length,19);
+    g.active=t;
+    g.resetTurn();
+    const drawn=g.pile.at(-1);
+    const [first,second]=replyFirst ? [slash,counter] : [counter,slash];
+    let prompts=0;
+    const respond=c=>run(g.reply(p,c.name,'',t),s=>{
+      if (s.type==='reply') return c;
+      assert.equal(s.title,'花魁');
+      assert.ok(s.optional && s.options.includes(drawn));
+      prompts++;
+      return null;
+    });
+    respond(first);
+    assert.ok(p.oiranUsed);
+    assert.equal(prompts,1);
+    assert.ok(p.hand.includes(drawn));
+    respond(second);
+    assert.equal(prompts,1);
+    assert.equal(g.pile.length,18);
+    assert.ok(g.discard.includes(first) && g.discard.includes(second));
+  }
 });
 
 test('伪装只改变亮明身份与击杀奖惩，反贼阵亡无摸牌奖励，船长击杀忠臣仅弃三张',()=>{

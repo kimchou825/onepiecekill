@@ -72,7 +72,7 @@ const ZhuLu = (() => {
     卧薪:'锁定技，出牌阶段开始时，你失去一点体力并摸两张牌，然后本回合你的手牌上限+2。',
     狂死:'出牌阶段限一次，你可以将一张手牌交给攻击范围内的一名其他角色，视为对其使用一张普通【杀】，此【杀】无次数限制且不计入使用次数。当其他角色需要使用【闪】时，你可以交给他一张牌视为其使用一张【闪】。',
     花童:'锁定技，你使用♣花色的手牌无距离限制且不计入使用次数。',
-    花魁:'锁定技，你使用♣花色的手牌无距离限制且不计入使用次数。你每回合第一次使用♣花色的手牌时摸一张牌，然后你可以弃置一张牌。',
+    花魁:'锁定技，你使用♣花色的手牌无距离限制且不计入使用次数。你每回合第一次使用或打出♣花色的手牌时摸一张牌，然后你可以弃置一张牌。',
     伪装:'锁定技，当你死亡时，你展示的身份为内奸，并令击杀你的角色弃置三张牌。',
     收容:'其他角色的出牌阶段限一次，其可以交给你至多三张手牌，然后其可以摸等量的牌。你的手牌视为任意点数（拼点时除外）。',
     慈爱:'出牌阶段限一次，你可以将三张手牌分别赠予三名其他角色各一张。若如此做，本回合你的攻击范围变为3。',
@@ -3338,8 +3338,8 @@ const ZhuLu = (() => {
       yield* this.drop(p,chosen,{message:p.name+' 因【'+skill+'】弃置 '+chosen.length+' 张牌'});
     }
 
-    *cardTraits(p,card,fromHand,use) {
-      if (use && fromHand && !p.oiranUsed && p.skills.includes('花魁') && this.suit(p,card)==='♣') {
+    *cardTraits(p,card,fromHand) {
+      if (fromHand && !p.oiranUsed && p.skills.includes('花魁') && this.suit(p,card)==='♣') {
         p.oiranUsed=true;
         yield* this.drawCards(p,1,'花魁');
         yield* this.discardForSkill(p,'花魁',1,true);
@@ -3461,7 +3461,7 @@ const ZhuLu = (() => {
             if (!choice.writing) yield* this.moveToDiscard([this.physical(choice)],p);
             return false;
           }
-          yield* this.cardTraits(p,choice,fromHand,use);
+          yield* this.cardTraits(p,choice,fromHand);
           if (!context.rescue && !context.resolveSlash && !pending && !choice.writing) yield* this.moveToDiscard([this.physical(choice)],p);
           if (use && !choice.writing) yield* this.triggerCooking(p,choice);
           if ((bartend || choice.timeCost) && (choice.timeCost || choice).name==='毒' && !this.concealed.has(choice)) yield* this.poison(p,1);
@@ -3494,7 +3494,7 @@ const ZhuLu = (() => {
               context.unanswerable=true;
             }
             if (context.forced && !context.resolveSlash && (yield* this.yamataFails(p))) return false;
-            yield* this.cardTraits(p,virtual,false,false);
+            yield* this.cardTraits(p,virtual,false);
           }
           return p.alive && !this.winner ? virtual : false;
         }
@@ -5904,7 +5904,7 @@ const ZhuLu = (() => {
           if (owner.alive && !this.winner && owner.skills.includes('归还')) yield* this.drawCards(owner,1,'归还');
         }
       }
-      if (!recast) yield* this.cardTraits(p,card,fromHand,true);
+      if (!recast) yield* this.cardTraits(p,card,fromHand);
       if (!virtual && !recast) yield* this.triggerCooking(p,card);
       if ((fire || bartend || card.timeCost || (card.delayCost && fromHand)) && (card.timeCost || material).name==='毒' && !this.concealed.has(card)) yield* this.poison(p,1);
       if (fromHand && !p.hand.length) yield* this.offerFreedom(p);
