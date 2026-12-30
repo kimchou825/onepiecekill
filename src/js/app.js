@@ -18,7 +18,7 @@
     const key=HeroProfiles.portraitLoopKey(hero);
     return portraitLoops[key] ? ' data-loop="'+key+'"'+(small?' data-small':'') : '';
   }
-  function syncPortraits() {
+  function syncPortraits(event) {
     if (document.hidden || !motionEnabled || reducedMotion.matches) return playPortraits([]);
     const images=[];
     if (!gameBoard.hidden) images.push(...gameBoard.querySelectorAll('.seat .portrait img[data-loop]'));
@@ -26,7 +26,7 @@
       const front=panel.querySelector('.stack-card[data-front=true]') || panel;
       images.push(...front.querySelectorAll('img[data-loop]'));
     }
-    playPortraits(images);
+    playPortraits(images,event?.type==='online');
   }
   function updateMotionSwitch() {
     motionSwitch.disabled=reducedMotion.matches;
@@ -3439,6 +3439,7 @@
     loopCache?.clear();
   });
   window.addEventListener('pageshow',syncPortraits);
+  window.addEventListener('online',syncPortraits);
   document.addEventListener('visibilitychange',()=>{
     syncPortraits();
     if (document.visibilityState==='visible') {

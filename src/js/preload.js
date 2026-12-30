@@ -116,7 +116,8 @@ const MatchPreload = (() => {
       const response=await request(url,{signal,cache:'no-store',priority:'low'});
       if (!response.ok) throw new Error('立绘加载失败');
       const bytes=new Uint8Array(await response.arrayBuffer());
-      if (signal.aborted || !bytes.length) return;
+      if (signal.aborted) return;
+      if (!bytes.length) throw new Error('动图内容为空');
       const src='data:image/webp;base64,'+encode(bytes);
       if (src.length<=limit) {
         while (size+src.length>limit) discard(saved.keys().next().value);
@@ -140,7 +141,10 @@ const MatchPreload = (() => {
       }
       if (!pending.has(url)) {
         const controller=new AbortController();
+        // 不让长时间无响应的下载一直占住这一张立绘。
+        const timeout=setTimeout(()=>controller.abort(),30000);
         const promise=download(url,controller.signal).finally(()=>{
+          clearTimeout(timeout);
           if (pending.get(url)?.controller===controller) pending.delete(url);
         });
         pending.set(url,{controller,promise});
@@ -172,48 +176,80 @@ const MatchPreload = (() => {
     }
     function start(img,delay) {
       const url=source(img);
-      let stopped=false;
+      const entry={stop,failed:false};
+      let stopped=false, retried=false;
       function restore() {
         if (!img.dataset.still) return;
         img.src=img.dataset.still;
         delete img.dataset.still;
       }
-      function failed() {
-        cache?.discard(url);
+      function giveUp() {
+        entry.failed=true;
         restore();
       }
+      function direct() {
+        if (stopped || !img.isConnected) return;
+        img.addEventListener('error',giveUp,{once:true});
+        img.src=url;
+      }
+      function decodeFailed() {
+        // Some browsers allow the WebP URL but block large data URLs.
+        cache.discard(url);
+        direct();
+      }
       async function play() {
-        if (!img.isConnected || !img.naturalWidth) return;
-        let src=url;
+        if (stopped || !img.isConnected) return;
+        let src;
         if (cache && !url.startsWith('data:')) {
-          try { src=await cache.load(url); }
-          catch { return; } // Keep the still on cancellation or network failure.
-          if (!src || stopped || !img.isConnected) return;
+          try {
+            src=await cache.load(url);
+          } catch {
+            if (stopped || !img.isConnected) return;
+            if (!retried) {
+              retried=true;
+              timer=setTimeout(play,600);
+              return;
+            }
+            // A blocked fetch may still work as a regular image request.
+          }
+          if (stopped || !img.isConnected) return;
         }
         img.dataset.still=img.src;
         img.fetchPriority='low';
         img.decoding='async';
-        img.addEventListener('error',failed,{once:true});
+        if (!src) return direct();
+        img.addEventListener('error',decodeFailed,{once:true});
         img.src=src;
       }
-      const timer=setTimeout(()=>{
+      function ready() {
+        img.removeEventListener('load',ready);
+        img.removeEventListener('error',ready);
+        play();
+      }
+      let timer=setTimeout(()=>{
         if (img.complete) play();
-        else img.addEventListener('load',play,{once:true});
+        else {
+          img.addEventListener('load',ready);
+          img.addEventListener('error',ready);
+        }
       },delay);
-      return ()=>{
+      function stop() {
         stopped=true;
         clearTimeout(timer);
-        img.removeEventListener('load',play);
-        img.removeEventListener('error',failed);
+        img.removeEventListener('load',ready);
+        img.removeEventListener('error',ready);
+        img.removeEventListener('error',decodeFailed);
+        img.removeEventListener('error',giveUp);
         restore();
-      };
+      }
+      return entry;
     }
-    return images=>{
+    return (images,retryFailed=false)=>{
       const visible=new Set(images);
       let removed=false;
-      for (const [img,stop] of active) {
-        if (visible.has(img)) continue;
-        stop();
+      for (const [img,entry] of active) {
+        if (visible.has(img) && !(retryFailed && entry.failed)) continue;
+        entry.stop();
         active.delete(img);
         removed=true;
       }

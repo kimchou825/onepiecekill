@@ -200,3 +200,103 @@ test('失败和超出缓存上限的动图不留存，大文件分块编码后�
   await cache.load('a');
   assert.equal(count,3);
 });
+
+function portraitFixture(t,request) {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {portraitCache,portraitPlayer}=require('../src/js/preload');
+  const cache=portraitCache(1024,request);
+  const sync=portraitPlayer({a:'full?v=1'},{a:'small?v=1'},cache);
+  const image=small=>Object.assign(new EventTarget(),{
+    src:'still',dataset:{loop:'a'},hasAttribute:key=>small && key==='data-small',
+    complete:true,naturalWidth:360,isConnected:true
+  });
+  const tick=async ms=>{
+    t.mock.timers.tick(ms);
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  return {sync,seat:image(true),detail:image(false),tick};
+}
+
+test('动图下载短暂失败时保留静态图，重试成功仍使用内存缓存',async t=>{
+  let calls=0;
+  const {sync,detail,tick}=portraitFixture(t,async()=>++calls===1 ? new Response('') : new Response('ok'));
+  sync([detail]);
+  await tick(200);
+  assert.equal(detail.src,'still');
+  await tick(600);
+  assert.equal(detail.src,'data:image/webp;base64,b2s=');
+  sync([]);
+  sync([detail]);
+  await tick(200);
+  assert.equal(calls,2);
+  assert.equal(detail.src,'data:image/webp;base64,b2s=');
+});
+
+test('下载持续被拦时仅重试一次再直连，联网后仅补载失败立绘',async t=>{
+  const calls=[];
+  let blocked=true;
+  const {sync,seat,detail,tick}=portraitFixture(t,async url=>{
+    calls.push(url);
+    if (blocked) throw new TypeError('blocked');
+    return new Response('ok');
+  });
+  sync([seat,detail]);
+  await tick(300);
+  await tick(600);
+  assert.deepEqual([seat.src,detail.src],['small?v=1','full?v=1']);
+  detail.dispatchEvent(new Event('error'));
+  assert.equal(detail.src,'still');
+  sync([seat,detail]);
+  await tick(5000);
+  assert.deepEqual(calls,['small?v=1','full?v=1','small?v=1','full?v=1']);
+  blocked=false;
+  sync([seat,detail],true);
+  await tick(250);
+  assert.equal(calls.length,5);
+  assert.equal(calls[4],'full?v=1');
+  assert.equal(seat.src,'small?v=1');
+  assert.equal(detail.src,'data:image/webp;base64,b2s=');
+  sync([]);
+  assert.deepEqual([seat.src,detail.src],['still','still']);
+});
+
+test('内存动图解码失败时直接用原链接，原链接失败后恢复静态图',async t=>{
+  let calls=0;
+  const {sync,seat,tick}=portraitFixture(t,async()=>{calls++;return new Response('bad');});
+  sync([seat]);
+  await tick(200);
+  seat.dispatchEvent(new Event('error'));
+  assert.equal(seat.src,'small?v=1');
+  assert.equal(seat.dataset.still,'still');
+  seat.dispatchEvent(new Event('error'));
+  assert.equal(seat.src,'still');
+  sync([seat],true);
+  await tick(200);
+  assert.equal(calls,2);
+});
+
+test('离开牌桌后取消等待中的重试和下载，迟到的失败不触发直连',async t=>{
+  let calls=0;
+  const {sync,seat,detail,tick}=portraitFixture(t,(url,{signal})=>{
+    calls++;
+    if (url.startsWith('small')) throw new Error('offline');
+    return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)));
+  });
+  sync([seat,detail]);
+  await tick(300);
+  sync([]);
+  await tick(1000);
+  assert.equal(calls,2);
+  assert.deepEqual([seat.src,detail.src],['still','still']);
+});
+
+test('动图请求长时间无响应会超时，第二次超时后走直连',async t=>{
+  const {sync,seat,tick}=portraitFixture(t,(_, {signal})=>
+    new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason))));
+  sync([seat]);
+  await tick(200);
+  await tick(30000);
+  await tick(600);
+  await tick(30000);
+  assert.equal(seat.src,'small?v=1');
+});
