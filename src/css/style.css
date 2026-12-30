@@ -1930,7 +1930,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 /* 9:16 原画上下裁成动图的 3:4，避免卡框边线改变取景。 */
 button.match-loop-frame > img,
 .art-choice[data-preview="托特姆吉卡"] > img,
-.zoom-art > img:is([data-loop="托特姆吉卡"],[data-loop="托特姆吉卡·第二阶段"]) {
+.zoom-art > img:is([data-loop="托特姆吉卡"],[data-loop^="托特姆吉卡·"]) {
   position:absolute; top:0; left:50%; translate:-50% 0; width:auto; height:100%; aspect-ratio:3/4;
 }
 /* 第二阶段的帽顶较高，和视频一样裁掉上方 120、下方 200 像素。 */
