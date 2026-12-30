@@ -1927,10 +1927,13 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #art-view { width:fit-content; max-width:94vw; max-height:94dvh; cursor:zoom-out; overflow:hidden; }
 #art-view::backdrop { background:#010807e3; }
 #art-view img { width:min(92vw,68.25dvh,864px); aspect-ratio:3/4; max-width:92vw; max-height:91dvh; display:block; object-fit:cover; }
-/* 卡文迪许和白马的 9:16 原画按动图首帧居中取景。卡框内保持 3:4，避免边框改变裁切比例。 */
-button.match-loop-frame > img {
+/* 9:16 原画上下居中裁成动图的 3:4，避免卡框边线改变取景。 */
+button.match-loop-frame > img,
+.art-choice[data-preview="托特姆吉卡"] > img,
+.zoom-art > img[data-loop="托特姆吉卡"] {
   position:absolute; top:0; left:50%; translate:-50% 0; width:auto; height:100%; aspect-ratio:3/4;
 }
+/* 卡文迪许和白马的动图比原画近 2.2%。 */
 .match-loop-frame > img:not([data-still]) { scale:1.022; }
 #art-view button {
   position:absolute; right:8px; top:8px; display:grid; place-items:center;

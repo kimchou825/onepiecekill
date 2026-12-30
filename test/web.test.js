@@ -159,6 +159,16 @@ test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',
   for (const [name,key] of [['光月御田','oden'],['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie']]) {
     assert.ok(loops[name]?.startsWith('assets/animations/'+key+'.webp?'),name);
   }
+  const {previewPacks,derivedHeroes,formsFor,portraitFor,portraitLoopKey}=require('../src/js/hero-profiles');
+  const heroes=require('../src/js/game').generals.concat(
+    previewPacks.flatMap(pack=>pack.heroes),Object.values(derivedHeroes).flat());
+  const originals=new Map();
+  for (const hero of heroes.filter(h=>h.portrait)) {
+    for (const form of [undefined,...formsFor(hero.name)]) {
+      const card={...hero,form};
+      originals.set(portraitLoopKey(card),portraitFor(card));
+    }
+  }
   const dir=path.join(root,'assets/animations');
   const files=fs.readdirSync(dir).filter(f=>f.endsWith('.webp'));
   assert.deepEqual(Object.values(loops).map(url=>path.basename(url.split('?')[0])).sort(),files.sort());
@@ -169,7 +179,9 @@ test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',
     const hash=require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,12);
     assert.equal(loops[name],file+'?v='+hash);
     checkPortraitLoop(bytes,name,420,560);
-    assert.ok(fs.existsSync(path.join(root,'assets/generals',key+'.jpg')));
+    const original=originals.get(name);
+    assert.ok(original && fs.existsSync(path.join(root,original)),name);
+    assert.equal(path.parse(original).name,key,name);
   }
 });
 
@@ -489,10 +501,15 @@ test('偎取开放选用并计入战绩，沿用幻包的立绘、称号、检�
 });
 
 test('托特姆吉卡的图鉴封面为第一阶段，翻页依次展示三个阶段的立绘',()=>{
-  const {previewPacks,formsFor,portraitFor}=require('../src/js/hero-profiles');
+  const {previewPacks,formsFor,portraitFor,portraitLoopKey}=require('../src/js/hero-profiles');
   const hero=previewPacks.find(p=>p.name==='噩梦降临').heroes.find(h=>h.name==='托特姆吉卡');
   const stages=formsFor(hero.name);
   assert.deepEqual(stages,['第一阶段','第二阶段','第三阶段']);
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
+  const keys=stages.map(form=>portraitLoopKey({...hero,form}));
+  assert.equal(new Set(keys).size,3);
+  assert.equal(loops[keys[0]]?.split('?')[0],'assets/animations/tot_musica.webp');
   const paths=stages.map(form=>portraitFor({...hero,form}));
   assert.equal(portraitFor(hero),paths[0]);
   assert.deepEqual(paths,['assets/generals/tot_musica.png','assets/generals/tot_musica_2.png','assets/generals/tot_musica_3.png']);
