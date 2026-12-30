@@ -7,7 +7,7 @@
 | 角色 | 势力 | 基础体力 | 能力 |
 | --- | --- | ---: | --- |
 | [摩根斯](#morgans) | 民 | 3 | 知 |
-| [斯潘达姆](#spandam) |  |  |  |
+| [斯潘达姆](#spandam) | 政 | 4 | 斩 |
 | [山治【阿拉巴斯坦】](#sanji-alabasta) |  |  |  |
 
 <a id="morgans"></a>
@@ -22,7 +22,9 @@
 
 ## 斯潘达姆
 
-立绘暂无
+CP9司令长官 · 男 · CP / 人类 · 立绘暂无
+
+称号取自斯潘达姆在司法岛时期的职务。[《生命卡》0392 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/11-（201906水之都CP9%2B德岛竞技场）.txt#L154-L183)的霸气栏留空。
 
 <a id="sanji-alabasta"></a>
 

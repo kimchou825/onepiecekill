@@ -15,7 +15,7 @@ test('图鉴筛选项省略或留空时保留所有可选和预告角色',()=>{
 });
 
 test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别分开',()=>{
-  const examples={男:'托尼·托尼·乔巴',女:'乌塔',人妖:'安普里奥·伊万科夫',无性别:'托特姆吉卡',unknown:'斯潘达姆'};
+  const examples={男:'托尼·托尼·乔巴',女:'乌塔',人妖:'安普里奥·伊万科夫',无性别:'托特姆吉卡',unknown:'山治【阿拉巴斯坦】'};
   for (const gender of Object.keys(examples)) {
     const selected=names({gender});
     for (const [expected,name] of Object.entries(examples)) assert.equal(selected.includes(name),gender===expected,name);
@@ -52,11 +52,12 @@ test('切换到白马算另一形态，图鉴仍只按卡文迪许的初始资�
   assert.deepEqual(names({...filters,hp:'4'}),[]);
 });
 
-test('偎取可按幻势力和 CP 标签组合筛选，不归入政势力',()=>{
+test('CP 标签区分幻势力的偎取与政势力的斯潘达姆',()=>{
   const filters={tag:'CP',ability:'打',hp:'4',gender:'男',form:'single',haki:'见武'};
   assert.deepEqual(names({...filters,faction:'幻'}),['偎取']);
   assert.ok(!names({...filters,faction:'政'}).includes('偎取'));
   assert.deepEqual(names({...filters,faction:'幻',haki:'霸'}),[]);
+  assert.deepEqual(names({...filters,faction:'政',ability:'斩',haki:'none'}),['斯潘达姆']);
 });
 
 test('性别、体力和形态可与原筛选项组合，须同时满足全部条件',()=>{

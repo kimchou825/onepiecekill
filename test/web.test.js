@@ -610,7 +610,7 @@ test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发�
   }
 });
 
-test('破壳新生紧接噩梦降临，乌索普【东海】与千年龙仅在图鉴预告',()=>{
+test('破壳新生紧接噩梦降临，乌索普【东海】、千年龙和娜美【新世界】仅在图鉴预告',()=>{
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
   const order=libraryPackNames(packs);
@@ -622,9 +622,9 @@ test('破壳新生紧接噩梦降临，乌索普【东海】与千年龙仅在�
   assert.equal(pack.type,undefined);
   const {generals}=require('../src/js/game');
   const {active}=require('../src/data/generals.json');
-  assert.deepEqual(pack.heroes.map(h=>h.name),['乌索普【东海】','千年龙']);
-  for (const [hero,faction] of [[pack.heroes[0],'贼'],[pack.heroes[1],'民']]) {
-    assert.ok(matchesLibraryProfile(hero,{faction}),hero.name);
+  assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction]),[['乌索普【东海】','贼'],['千年龙','民'],['娜美【新世界】','贼']]);
+  for (const hero of pack.heroes) {
+    assert.ok(matchesLibraryProfile(hero,{faction:hero.faction,hp:'unknown'}),hero.name);
     assert.equal(haki[hero.name],'');
     assert.ok(!generals.some(h=>h.name===hero.name));
     assert.ok(!active.includes(hero.name));
@@ -640,15 +640,17 @@ test('幻与电波讯号的预告角色资料独立于对局和战绩名单',()=
   const signalNames=['摩根斯','斯潘达姆','山治【阿拉巴斯坦】'];
   assert.equal(signal.after,'永恒青绿');
   assert.deepEqual(signal.heroes.map(h=>h.name),signalNames);
-  const morgans=signal.heroes[0];
+  const [morgans,spandam]=signal.heroes;
   assert.deepEqual([morgans.alias,morgans.faction,morgans.baseHp,morgans.gender,morgans.ability],['大新闻','民',3,'男','知']);
   assert.deepEqual(morgans.tags,['世界经济新闻社','记者','人类','能力者']);
+  assert.deepEqual([spandam.alias,spandam.faction,spandam.baseHp,spandam.gender,spandam.ability],['CP9司令长官','政',4,'男','斩']);
+  assert.deepEqual(spandam.tags,['CP','人类']);
   for (const [pack,names] of [[phantom,['利莫西弗·麒麟戈姆圣']],[signal,signalNames]]) {
     for (const name of names) {
       const hero=pack.heroes.find(h=>h.name===name);
       assert.ok(hero,name);
       if (pack===phantom) assert.ok(hero.keywords.includes('幻·'+name));
-      if (hero!==morgans) {
+      if (hero!==morgans && hero!==spandam) {
         assert.deepEqual(hero.tags,[]);
         for (const key of ['alias','gender','faction','baseHp','ability']) assert.equal(hero[key],undefined);
       }
