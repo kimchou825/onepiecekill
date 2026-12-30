@@ -37,8 +37,8 @@ test('初始体力与体力上限分开筛选，护甲不计入体力，预告�
   assert.deepEqual(names({hp:'unknown'}),library.filter(h=>h.baseHp==null).map(h=>h.name).sort());
 });
 
-test('多形态包括乔巴、伊万科夫、卡文迪许和五名月狮，莫利亚的僵尸不算形态',()=>{
-  const multi=['托尼·托尼·乔巴','安普里奥·伊万科夫','卡文迪许','加洛特【月狮】','贝克慕斯【月狮】',
+test('多形态包括乔巴、伊万科夫、卡文迪许、托特姆吉卡和五名月狮，莫利亚的僵尸不算形态',()=>{
+  const multi=['托尼·托尼·乔巴','安普里奥·伊万科夫','卡文迪许','托特姆吉卡','加洛特【月狮】','贝克慕斯【月狮】',
     '贝波【月狮】','犬岚【月狮】','猫蝮蛇【月狮】'];
   assert.deepEqual(names({form:'multi'}),multi.sort());
   const single=names({form:'single'});

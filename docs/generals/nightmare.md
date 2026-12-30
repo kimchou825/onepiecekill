@@ -227,7 +227,7 @@
 
 ## 托特姆吉卡
 
-禁断之歌 · [无性别](../play.md#无性别) · FILM / 艾蕾吉亚王国 / 魔王 · 立绘暂无
+禁断之歌 · [无性别](../play.md#无性别) · FILM / 艾蕾吉亚王国 / 魔王 · [第一阶段](../../assets/generals/tot_musica.png) / [第二阶段](../../assets/generals/tot_musica_2.png) / [第三阶段](../../assets/generals/tot_musica_3.png)
 
 <a id="uta"></a>
 

@@ -3169,7 +3169,7 @@
   }
 
   function formCard(h,copy,i,total,source) {
-    const formNav=source ? stackNav(h.form,source,i,total,'形态') : '';
+    const formNav=stackNav(h.form,source,i,total,h.formUnit || '形态');
     return stackDetail(h.form,(h.preview ? 'preview-detail ' : '')+faction[h.faction],
       heroHeader(h,true,{formNav})+copy);
   }
@@ -3224,9 +3224,9 @@
     if (derivedHeroes[h.name]) return showHeroStack(h,derivedHeroes[h.name][0]);
     const forms=formsFor(h.name);
     if (forms.length>1) {
-      const cards=forms.map(form=>
-        formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},previewNote()));
-      return showCardStack(h.name+' · 形态',cards);
+      const cards=forms.map((form,i)=>
+        formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},previewNote(),i,forms.length,h.pack));
+      return showCardStack(h.name+' · '+(h.formUnit || '形态'),cards);
     }
     modal(h.pack+' · 即将推出',`
       <section class="preview-detail">

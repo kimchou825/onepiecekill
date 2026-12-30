@@ -488,6 +488,17 @@ test('偎取开放选用并计入战绩，沿用幻包的立绘、称号、检�
   assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===hero.name)));
 });
 
+test('托特姆吉卡的图鉴封面为第一阶段，翻页依次展示三个阶段的立绘',()=>{
+  const {previewPacks,formsFor,portraitFor}=require('../src/js/hero-profiles');
+  const hero=previewPacks.find(p=>p.name==='噩梦降临').heroes.find(h=>h.name==='托特姆吉卡');
+  const stages=formsFor(hero.name);
+  assert.deepEqual(stages,['第一阶段','第二阶段','第三阶段']);
+  const paths=stages.map(form=>portraitFor({...hero,form}));
+  assert.equal(portraitFor(hero),paths[0]);
+  assert.deepEqual(paths,['assets/generals/tot_musica.png','assets/generals/tot_musica_2.png','assets/generals/tot_musica_3.png']);
+  for (const file of paths) assert.ok(fs.existsSync(path.join(__dirname,'..',file)),file);
+});
+
 test('噩梦降临预告区分托特姆吉卡的魔王标签与乌塔的人类、能力者标签',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
