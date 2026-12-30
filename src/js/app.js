@@ -1306,7 +1306,7 @@
   function factionBadge(h) {
     return h.faction ? `<i>${h.faction}</i>` : '';
   }
-  function heroHeader(h,library=false,{derived=false,placeholder=false,formNav=''}={}) {
+  function heroHeader(h,library=false,{derived=false,placeholder=false}={}) {
     const badges=hakiBadges(h);
     const life = h.baseHp == null ? '' : heroLife(h,!library && selectedRole==='主');
     const meta = factionBadge(h)+(h.alias || '')+life;
@@ -1316,7 +1316,6 @@
         <div class="hero-name"><b>${h.name.replaceAll('·','·<wbr>')}</b>${library ? heroGender(h.gender) : ''}</div>
         ${meta ? `<div class="hero-meta">${meta}</div>` : ''}
         ${badges ? '<div class="hero-haki">霸气'+badges+'</div>' : ''}
-        ${formNav}
       </div></header>
       ${!library || h.ability || h.tags.length ? heroTags(h,library) : ''}
       ${library && h.preview && !derived && meta ? heroTiers(h.name) : ''}`;
@@ -3035,29 +3034,37 @@
     showHeroInfo(h.name,'胜率',rates);
   }
 
-  function previewNote(text='暂未开放对局选用。') {
-    return `<p class="preview-note">${icon('crest')}${text}</p>`;
-  }
-
-  function showHeroStack(owner,derived) {
-    showCardStack(owner.name+'与'+derived.name,[owner,derived].map(h=>({
-      label:h.name, style:'preview-detail '+faction[h.faction],
-      body:heroHeader(h,true,{derived:h===derived,placeholder:true})+
-        previewNote(h===derived ? owner.name+'的衍生角色。' : undefined)
-    })));
+  // 所有详情共用同一张前卡，额外的形态和衍生牌只作为后牌加入。
+  function heroCard(h,copy,{owner,nav=''}={}) {
+    const preview=h.preview || !!owner;
+    const note=owner ? owner.name+'的衍生角色。' : h.pack+' · 即将推出';
+    return {
+      label:h.form || h.name,
+      style:(preview ? 'preview-detail ' : '')+(faction[h.faction] || 'unaffiliated'),
+      body:heroHeader(h,true,{derived:!!owner,placeholder:true})+nav+
+        (preview ? `<p class="preview-note">${icon('crest')}${note}</p>` : copy)
+    };
   }
 
   function showCardStack(title,entries,shared='') {
+    const multiple=entries.length>1;
     const card=({label,style,body},i)=>`
       <article class="stack-card ${style}" aria-label="${label}" aria-hidden="${i!==0}" data-front="${i===0}" ${i>1?'hidden':''}>
-        <div class="stack-text" ${i?'inert':''}>${body}</div>
-        <span class="stack-edge" aria-hidden="true">${label}</span>
+        <div class="stack-text" ${i?'inert':''}>
+          <button data-close-stack aria-label="关闭">${icon('close-icon')}</button>
+          ${body}
+        </div>
+        ${multiple ? `<span class="stack-edge" aria-hidden="true">${label}</span>` : ''}
       </article>`;
     modal(title,`
-      <section class="hero-stack" tabindex="0" aria-live="polite" aria-label="左右滑动或按方向键切换卡片，点击空白处或按 Esc 关闭">
+      <section class="hero-stack" ${multiple ? 'tabindex="0" aria-live="polite" aria-label="左右滑动或按方向键切换卡片"' : ''}>
         ${entries.map(card).join('')}
       </section>`);
     const stack=panel.querySelector('.hero-stack');
+    if (!multiple) {
+      stack.querySelector('[data-close-stack]').onclick=close;
+      return;
+    }
     const cards=[...stack.children];
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
     let front=cards[0], back=cards[1], drag, turned=false;
@@ -3096,7 +3103,7 @@
       front.style.transform='';
       [front,back]=[back,front];
       update();
-      if (focused) front.querySelector(`[data-turn="${focused}"]`).focus({preventScroll:true});
+      if (focused) front.querySelector(`[data-turn="${focused}"]`)?.focus({preventScroll:true});
       if (reduced.matches) return prepare(1);
       const rear=getComputedStyle(back).transform;
       const away=`translateX(${sign*92}%) rotate(${sign*10}deg)`;
@@ -3159,38 +3166,30 @@
   function stackNav(label,source,i,total,unit) {
     return `<div class="form-nav">
       <button data-turn="1" aria-label="上一${unit}">${icon('chevron')}</button>
-      <strong>${label}</strong>
+      <strong>${label}</strong><span>${source}</span><small>${i+1} / ${total}</small>
       <button data-turn="-1" aria-label="下一${unit}">${icon('chevron')}</button>
-    </div><div class="form-position">${source}<span>${i+1} / ${total}</span></div>`;
-  }
-
-  function stackDetail(label,style,body) {
-    return {label,style:'form-card '+style,body:
-      `<button data-close-stack aria-label="关闭">${icon('close-icon')}</button>`+body};
+    </div>`;
   }
 
   function formCard(h,copy,i,total,source) {
-    const formNav=stackNav(h.form,source,i,total,h.formUnit || '形态');
-    return stackDetail(h.form,(h.preview ? 'preview-detail ' : '')+faction[h.faction],
-      heroHeader(h,true,{formNav})+copy);
+    return heroCard(h,copy,{nav:stackNav(h.form,source,i,total,h.formUnit || '形态')});
   }
 
   function showDerivedCard(h,{name,source},footer) {
     const prints=allCards.filter(c=>c.name===name);
-    const formNav=stackNav('角色牌',h.skills.length+' 个技能',0,2,'张牌');
-    const owner=stackDetail(h.name,faction[h.faction],heroHeader(h,true,{formNav})+skillSheet(h)+footer);
-    const derived=stackDetail(name,'derived-card '+faction[h.faction],`
+    const owner=heroCard(h,skillSheet(h)+footer);
+    const derived={label:name,style:'derived-card '+faction[h.faction],body:`
       <header class="hero-title">
         <div class="sample" aria-hidden="true">${face(prints[0],'',false)}</div>
         <div class="hero-heading">
           <div class="hero-name"><b>${cardName(name)}</b></div>
           <div class="hero-meta">${cards[name].kind} × ${prints.length}</div>
-          ${stackNav('衍生牌','源自【'+source+'】',1,2,'张牌')}
         </div>
       </header>
+      ${stackNav('衍生牌','源自【'+source+'】',1,2,'张牌')}
       ${cardPrints(prints)}
       <section class="skill-copy"><b>普通版</b><p>${skillInline(cardEffect(name))}</p></section>
-      <section class="skill-copy"><b>修改版（拥有【${source}】时）</b><p>${skillInline(cardEffect(name,true))}</p></section>`);
+      <section class="skill-copy"><b>修改版（拥有【${source}】时）</b><p>${skillInline(cardEffect(name,true))}</p></section>`};
     showCardStack(h.name+' · 衍生牌',[owner,derived]);
   }
 
@@ -3222,18 +3221,12 @@
   }
 
   function showPreview(h) {
-    if (derivedHeroes[h.name]) return showHeroStack(h,derivedHeroes[h.name][0]);
+    const derived=derivedHeroes[h.name];
     const forms=formsFor(h.name);
-    if (forms.length>1) {
-      const cards=forms.map((form,i)=>
-        formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},previewNote(),i,forms.length,h.pack));
-      return showCardStack(h.name+' · '+(h.formUnit || '形态'),cards);
-    }
-    modal(h.pack+' · 即将推出',`
-      <section class="preview-detail">
-        ${heroHeader(h,true,{placeholder:true})}
-        ${previewNote()}
-      </section>`);
+    const cards=!derived && forms.length>1
+      ? forms.map((form,i)=>formCard({...h,form,gender:genderSymbols[form] ? form : h.gender},'',i,forms.length,h.pack))
+      : [heroCard(h),...(derived || []).map(other=>heroCard(other,'',{owner:h}))];
+    showCardStack(h.name+' · 即将推出',cards);
   }
 
   function showHero(h) {
@@ -3274,7 +3267,7 @@
       const allSkills=sulong ? '' : `<details class="derived-skills"><summary>全部技能</summary>${skillSheet(h)}</details>`;
       showCardStack(h.name+' · 形态',cards,allSkills+footer);
     } else {
-      modal('角色图鉴',heroHeader(h,true)+skillSheet(h)+footer);
+      showCardStack(h.name,[heroCard(h,skillSheet(h)+footer)]);
     }
     panel.querySelector('.hero-history').onclick = ()=>showChanges(h.name);
     panel.querySelector('.hero-questions').onclick = ()=>showQuestions(h.name);
