@@ -268,3 +268,123 @@ test('门门防御判黑只标记一次关门，判红放弃弃牌时不关门',
     assert.deepEqual(ev.filter(e=>e.cue?.skill==='门门').map(e=>e.cue.kind),red?[]:['status']);
   }
 });
+
+test('服毒转桃飞向实际目标，庸医和服毒的毒标记按结算顺序区分',()=>{
+  const [g,p,t]=table('希鲁鲁克');
+  g.pile.push({...card('闪'),suit:'♦'});
+  p.poisonMarks=1;
+  t.hp=2;
+  p.hand=[card('毒')];
+  const list=events(g.play(p,p.hand[0],[t])).filter(e=>e.cue?.skill);
+  assert.deepEqual(list.map(({focus,cue})=>[focus.id,cue.skill,cue.label]),[
+    [1,'服毒','桃'],[0,'庸医','毒 −1'],[0,'庸医','毒 +1'],[1,'庸医','+1'],[0,'服毒','毒 +1']
+  ]);
+  assert.equal(list[0].cue.healer,p.id);
+  assert.equal(list[3].cue.healer,p.id);
+});
+
+test('庸医救治、失血和弃牌只在各自确实结算时出现',()=>{
+  const [g,p,t]=table('希鲁鲁克');
+  t.hp=0;
+  g.pile.push({...card('闪'),suit:'♥'});
+  const saved=events(g.usePeach(p,t));
+  assert.deepEqual(saved.filter(e=>e.cue?.skill==='庸医').map(e=>e.cue?.label),['+2','+1']);
+  g.pile.push(card('闪'));
+  const loss=events(g.usePeach(p,t));
+  assert.deepEqual(loss.filter(e=>e.cue?.skill==='庸医').map(e=>e.cue?.kind),['loss','recover']);
+  g.pile.push({...card('闪'),suit:'♣'});
+  t.hand=[card()];
+  const paid=events(g.usePeach(p,t),r=>r.options[0]);
+  assert.equal(paid.find(e=>e.cue?.kind==='move').cue.skill,'庸医');
+  assert.ok(!events(g.heal(t)).some(e=>e.cue?.skill));
+});
+
+test('残生多枚毒只加伤一点，转移后只标记最终目标，反噬后再减一枚毒',()=>{
+  const [g,p,t,proxy,other]=table('希鲁鲁克');
+  p.poisonMarks=2;
+  g.entrustment={owner:p,ward:t,proxy};
+  proxy.linked=other.linked=true;
+  proxy.armor=2;
+  const hits=events(g.damage(t,p,1,'火')).filter(e=>e.cue?.poisonBonus);
+  assert.deepEqual(hits.map(({focus,cue})=>[focus.id,cue.poisoner,cue.poisonBonus,cue.absorbed]),[[proxy.id,p.id,1,2]]);
+  assert.equal(other.hp,2);
+  t.skills=['橡胶'];
+  assert.ok(!events(g.damage(t,p,1,'雷')).some(e=>e.cue?.poisonBonus));
+  const feedback=events(g.turn(p),()=>null).filter(e=>e.cue?.skill==='残生');
+  assert.deepEqual(feedback.map(({focus,cue})=>[focus.id,cue.kind,cue.amount ?? cue.label]),[
+    [p.id,'loss',2],[p.id,'status','毒 −1']
+  ]);
+  assert.equal(p.poisonMarks,1);
+});
+
+test('书室只在拼点获胜且实际翻面时加印，平点收明书，烧书和同意复原分开',()=>{
+  const [g,p,t]=table('夏洛特·蒙多尔');
+  const compare=rank=>{
+    const top={...card('闪'),rank}, drawn={...card(),rank:'8'};
+    g.pile.push(top,drawn);
+    const steps=events(g.study(p,t),r=>r.optional?'发动':r.options[0]);
+    const [draw,reveal,duel]=steps;
+    assert.deepEqual([draw.focus.id,draw.cue.kind,draw.cue.skill,draw.cue.count],[t.id,'draw','书室',1]);
+    assert.deepEqual([reveal.focus.id,reveal.cue.kind,reveal.cue.skill],[p.id,'reveal','书室']);
+    assert.equal(reveal.card,top);
+    assert.equal(duel.cue.kind,'compare');
+    assert.deepEqual(duel.cue.cards,[top,drawn]);
+    return steps;
+  };
+  t.skills=['佛陀'];
+  assert.ok(!compare('K').some(e=>e.cue?.flip || e.cue?.kind==='status' && e.cue?.skill==='书室'));
+  t.skills=[];
+  assert.ok(compare('K').some(e=>e.focus===t && e.cue?.flip && e.cue?.skill==='书室'));
+  const entry=compare('8').find(e=>e.cue?.kind==='move');
+  assert.equal(entry.card,p.books[0]);
+  assert.equal(entry.cue.skill,'书室');
+  const burned=events(g.burnBooks(p),()=>'发动').filter(e=>e.cue?.skill==='书室');
+  assert.deepEqual(burned.map(({focus,cue})=>[focus.id,cue.kind,cue.label]),[[p.id,'move',undefined],[t.id,'status','复原']]);
+});
+
+test('寂静范围外看不到书室翻开的牌、拼点牌和入书牌面',()=>{
+  const [g,viewer,p,t]=table('夏洛特·蒙多尔');
+  p.skills=['书室'];
+  g.active=p;
+  g.silence={owner:t,group:[p,t]};
+  const top={...card('毒'),rank:'2'};
+  g.pile.push(top,card());
+  const steps=events(g.study(p,t));
+  assert.ok(steps.every(e=>!e.card && !e.cue?.cards && e.cue?.kind!=='reveal'));
+  assert.equal(p.books[0],top);
+  assert.ok(g.isHidden(top,viewer));
+});
+
+test('文书暗存和移书只公开数量，重复记录不带虚拟牌牌名',()=>{
+  const [g,p]=table('夏洛特·蒙多尔');
+  p.hand=[card('攻'),card('毒')];
+  const [place]=events(g.writing(p),r=>r.options.slice());
+  assert.equal(place.card,null);
+  assert.deepEqual(place.cue,{kind:'move',skill:'文书',from:p.id,to:p.id,count:2});
+  p.writtenNames.add('闪');
+  const [spend,repeat]=events(g.writeCard(p,{name:'闪',writing:true}));
+  assert.equal(spend.card,null);
+  assert.deepEqual(spend.cue,{kind:'move',skill:'文书',from:p.id,to:undefined,count:2});
+  assert.deepEqual(repeat.cue,{kind:'status',label:'重复',skill:'文书'});
+});
+
+test('魅惑给牌与回赠方向相反，花魁只展示首次摸牌和实际弃牌，伪装只暴露公开身份',()=>{
+  const [g,p,t]=table('小紫');
+  t.gender='男';
+  p.hand=[card()];
+  const charm=events(g.charm(p,t),r=>r.p===p ? r.options[0] : r.options.slice());
+  assert.deepEqual(charm.map(({cue})=>[cue.skill,cue.kind,cue.from,cue.to,cue.returned]),[
+    ['魅惑','move',0,1,undefined],['魅惑','move',1,0,true],['魅惑','loss',undefined,undefined,undefined]
+  ]);
+  const wine={...card('酒'),suit:'♣'};
+  p.hand=[wine];
+  const oiran=events(g.play(p,wine,[]),r=>[r.options[0]]).filter(e=>e.cue?.skill==='花魁');
+  assert.deepEqual(oiran.map(e=>e.cue?.kind),['draw','move']);
+  assert.ok(!events(g.cardTraits(p,wine,true)).some(e=>e.cue?.skill==='花魁'));
+  t.hand=[card(),card()];
+  const death=events(g.die(p,t));
+  assert.deepEqual(death.find(e=>e.cue?.label==='伪装').cue,{kind:'status',label:'伪装'});
+  const cost=death.find(e=>e.cue?.skill==='伪装');
+  assert.equal(cost.focus,t);
+  assert.equal(cost.cue.count,2);
+});

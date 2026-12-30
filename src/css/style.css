@@ -1628,6 +1628,16 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   clip-path:polygon(0 100%,7% 0,20% 49%,23% 0,38% 35%,50% 0,58% 38%,79% 0,80% 48%,94% 0,100% 100%);
 }
 
+.baron-tag.clinic { background:linear-gradient(#144759,#092438); border:1px solid #9ce3e1; color:#fff2e5; }
+.baron-tag.oiran { background:linear-gradient(#762140,#311837); border:1px solid #ffbf8b; color:#fff0d5; }
+.seat-art.oiran-fan .rib { transform-origin:100px 145px; }
+.seat-art.flower-comb .tassel { transform-origin:155px 73px; }
+.last-sands .sand { transform-origin:100px 54px; }
+.baron-tag.tome { color:#fff2c3; border:1px solid #ffd98a; background:linear-gradient(#823325,#321627); }
+.tome .binding { transform-origin:100px 74px; }
+.tome .folio { transform-origin:100px 104px; }
+.tome .signature { stroke-dasharray:1; }
+.tome .blaze { transform-origin:0 0; }
 .baron-tag.wano { background:linear-gradient(#802f23,#341013); border:1px solid #ffc579; color:#fff8cf; }
 .baron-tag.fox { background:linear-gradient(#492163,#181025); border:1px solid #f4afde; color:#fff4cf; }
 .baron-tag.tide { background:linear-gradient(#095a71,#112340); border:1px solid #92fff0; color:#fff9dd; }
@@ -1637,6 +1647,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .seat-art .ember { transform-origin:100px 132px; }
 .seat-art .sun { transform-origin:100px 94px; }
 .seat-art svg > g { transform-origin:100px 100px; }
+.seat-art:is(.drum-bloom,.oiran-fan,.last-sands,.veil-cost) svg > g[transform] { transform-origin:0 0; }
 .seat-art .flare { filter:drop-shadow(0 0 5px currentColor); }
 .seat-art .wave { transform-origin:100px 79px; }
 .seat-art .stamp,.seat-art .shock { transform-origin:116px 115px; }

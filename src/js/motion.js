@@ -2365,6 +2365,361 @@ const TableMotion = (() => {
     animate(trail,[{opacity:1},{opacity:1,offset:.78},{opacity:0}],485).onfinish=()=>trail.remove();
   }
 
+  // 磁鼓王国。判定时只打开药箱，翻牌和判定结果仍由原来的公开事件决定。
+  const medicalCross='<path d="M-7-21H7V-7H21V7H7V21H-7V7H-21V-7H-7Z" fill="#fff8dd" stroke="#ffe6ae" stroke-width="2"/>';
+  function doctorsCase(id) {
+    const el=seatArt(id,'doctor-case',`
+      <g class="case">
+        <path d="M72 75V54Q72 39 87 39H113Q128 39 128 54V75" stroke="#422332" stroke-width="17"/>
+        <path d="M72 75V54Q72 39 87 39H113Q128 39 128 54V75" stroke="url(#fx-gold)" stroke-width="9"/>
+        <rect x="27" y="64" width="146" height="85" rx="19" fill="#4a1d31" stroke="#faaf62" stroke-width="5"/>
+        <path d="M29 103L44 63H156L171 103Q100 124 29 103Z" fill="#aa3b30" stroke="#ffc577" stroke-width="3"/>
+        <path d="M52 66V146M148 66V146" stroke="#29122a" stroke-width="12"/>
+        <path d="M52 92V108M148 92V108" stroke="url(#fx-gold)" stroke-width="15"/>
+        <circle cx="100" cy="105" r="31" fill="url(#abyss-ruby)" stroke="url(#fx-gold)" stroke-width="5"/>
+        <g transform="translate(100 105)">${medicalCross}</g>
+      </g>
+      <path class="heartbeat" pathLength="1" d="M12 123H42L56 96L68 133L88 57L107 139L129 83L147 113H188" stroke="#afffea" stroke-width="5" stroke-dasharray=".42 1.1"/>`,
+      '庸医 · 判定',1.19,'clinic');
+    animate(el.querySelector('.case'),[{transform:'translateY(23px) rotate(-13deg) scale(.55)'},
+      {transform:'translateY(-6px) rotate(6deg) scale(1.05)',offset:.51},{transform:'none'}],330);
+    animate(el.querySelector('.heartbeat'),[{strokeDashoffset:.44},{strokeDashoffset:-1}],525,172);
+    glints(el,[[55,81,.8],[129,43,1.3]],208);
+  }
+
+  function medicine(id,cue) {
+    const peach=cue.label==='桃', gain=cue.label==='毒 +1';
+    if (peach) skillFlight(cue.healer,id,'#ff9db0',`<g transform="scale(.88)">${medicalCross}</g>`);
+    const el=seatArt(id,'drum-vial',`
+      <g class="flask">
+        <path d="M79 49V70C25 95 41 156 100 156S175 95 121 70V49Z" fill="#143849" stroke="#befff8" stroke-width="5"/>
+        <path d="M53 106Q76 85 101 103T147 100Q151 147 100 149Q53 147 53 106Z" fill="${peach?'url(#abyss-ruby)':'url(#vine-heart)'}" stroke="${peach?'#ffc6ce':'#dfff74'}" stroke-width="3"/>
+        <path d="M63 104Q63 89 86 78M72 120L78 129" stroke="#fffced" stroke-width="5"/>
+        <path d="M133 87H121M140 96H129" stroke="#fff5d8" stroke-width="3"/>
+        <rect x="71" y="41" width="58" height="17" rx="7" fill="url(#fx-brass)" stroke="#ffffdd" stroke-width="3"/>
+        <g transform="translate(100 120) scale(.84)">${peach?medicalCross:`
+          <path d="M-9-4L-13 15Q0 24 13 15L9-4" fill="#fff8c7" stroke="#532535" stroke-width="3"/>
+          <path d="M-25-4C-20-38 20-38 25-4Q1 5-25-4Z" fill="#da2950" stroke="#fff0ac" stroke-width="3"/>
+          <path d="M-13-12L-11-14M6-17L8-15" stroke="#fff" stroke-width="6"/>`}</g>
+      </g>
+      <g class="stopper"><path d="M79 16L84 41H116L121 16Z" fill="#ce7740" stroke="#562130" stroke-width="3"/>
+        <ellipse cx="100" cy="16" rx="21" ry="6" fill="#ffc47c" stroke="#ffffd8" stroke-width="2"/></g>
+      <g class="dose-drop"><path d="M100 5C96 16 85 24 85 32A15 15 0 0 0 115 32C115 24 104 16 100 5Z" fill="${peach?'url(#abyss-ruby)':'url(#vine-heart)'}" stroke="#fffbd9" stroke-width="3"/></g>`,
+      peach?'服毒 · 桃':cue.skill+' · '+cue.label,1.22,'clinic');
+    const drop=el.querySelector('.dose-drop');
+    drop.style.transformOrigin='100px 26px';
+    animate(el.querySelector('.flask'),gain?[
+      {transform:'translateY(16px) scale(.73)'},{transform:'none',offset:.42},{transform:'scale(1.09,.93)',offset:.7},{transform:'none'}
+    ]:[{transform:'rotate(0deg)'},{transform:'rotate(-17deg)',offset:.35},{transform:'rotate(11deg)',offset:.58},{transform:'none'}],560);
+    animate(el.querySelector('.stopper'),gain?[
+      {opacity:0,transform:'translate(48px,-28px) rotate(42deg)'},{opacity:1,transform:'none'}
+    ]:[{opacity:1},{opacity:0,transform:'translate(-42px,-23px) rotate(-58deg)'}],235,gain?370:25);
+    animate(drop,gain?[
+      {opacity:0,transform:'translateY(-18px)'},{opacity:1,transform:'none',offset:.27,easing:'ease-in'},
+      {opacity:1,transform:'translateY(60px)',offset:.8},{opacity:0,transform:'translateY(85px) scale(.2)'}
+    ]:[{opacity:0,transform:'translateY(69px) scale(.35)'},{opacity:1,transform:'translateY(14px) scale(1.17)',offset:.62},
+      {opacity:0,transform:'translateY(-30px) scale(.4)'}],404,gain?0:143);
+    glints(el,[[61,98,.9],[125,56,1]],317);
+  }
+
+  // 樱花从雪峰上空依次绽开，同时显示实际回复量。
+  function drumBloom(id,cue) {
+    const flowers=[[37,75,.57],[163,77,.54],[64,45,.78],[138,42,.75],[103,65,.83],[101,23,.51]];
+    const el=seatArt(id,'drum-bloom',`
+      <path d="M46 162L54 118H72L79 83H118L128 124H145L153 162Z" fill="#3c4368" stroke="#9ee2fe" stroke-width="3"/>
+      <path d="M40 138L54 112L74 120L72 94L88 81L110 82L127 98L124 125L147 119L156 142L133 133L115 144L85 121L61 141Z" fill="#edfffd"/>
+      <path d="M100 115C89 71 62 98 25 65Q57 80 79 74L60 46Q80 70 98 76L103 31L111 68L147 45L129 71L178 61C152 89 119 73 105 115Z" fill="#56273e" stroke="#ffc79d" stroke-width="3"/>
+      ${flowers.map(([x,y,s])=>`<g transform="translate(${x} ${y}) scale(${s})"><use class="bloom" href="#drum-sakura"/></g>`).join('')}
+      <g class="remedy"><circle cx="100" cy="117" r="27" fill="url(#abyss-ruby)" stroke="#fff9db" stroke-width="4"/>
+        <g transform="translate(100 117) scale(.8)">${medicalCross}</g></g>`,
+      '庸医 '+cue.label,1.33,'clinic');
+    for (const [i,flower] of el.querySelectorAll('.bloom').entries()) {
+      animate(flower,[{transform:'scale(0) rotate(-42deg)'},{transform:'scale(1.12) rotate(9deg)',offset:.57},
+        {transform:'scale(1)'}],302,55+i*46);
+    }
+    animate(el.querySelector('.remedy'),[{opacity:0,transform:'translateY(33px)'},{opacity:1,transform:'none'}],245,216);
+    pulse(id,'#ffacc6',290);
+    glints(el,[[37,55,.9],[149,40,1],[111,88,.7]],316);
+  }
+
+  // 同一只沙漏。增伤时翻转点火，反噬时玻璃碎落；扣血只取最终结算量。
+  function lastSands(id,count,debt) {
+    const el=seatArt(id,'last-sands',`
+      <g class="glass">
+        ${[0,180].map(turn=>`<g transform="rotate(${turn} 100 93)">
+          <path d="M51 28H149V45Q143 69 100 96Q57 69 51 45Z" fill="#261534" stroke="#ffd69c" stroke-width="4"/>
+          <path d="M42 28H158M47 39H153" stroke="url(#fx-gold)" stroke-width="10"/>
+          <path d="M64 51Q67 62 81 68" stroke="#fff3e4" stroke-width="4"/>
+          <path d="M47 43V97M153 43V97" stroke="#b87542" stroke-width="5"/>
+        </g>`).join('')}
+        <path class="sand" d="M68 54Q92 62 132 54L100 90Z" fill="#ff5573"/>
+        <path d="M100 87V141M72 144L100 131 128 144Z" stroke="#ff9261" stroke-width="4" fill="#ff5b45"/>
+        ${debt?'<path d="M136 25L97 74L115 74L82 111L97 112L64 157" stroke="#fff1cd" stroke-width="5"/>':''}
+      </g>
+      ${[-1,1].map(s=>`<g transform="translate(100 85) scale(${s} 1)"><path class="shard" d="${debt?'M40 3L76-24L68 7ZM57 19L83 31L69 49Z':'M26 22Q56 14 58-36L68-10L91-48Q88 28 26 41Z'}" fill="${debt?'#ffcbab':'#ff5744'}" stroke="#ffec9e" stroke-width="3"/></g>`).join('')}`,
+      debt?'残生 −'+count:'残生 +'+count,1.22,'wano');
+    animate(el.querySelector('.glass'),debt?[
+      {transform:'rotate(6deg)'},{transform:'rotate(-8deg)',offset:.3},{transform:'rotate(6deg)',opacity:1,offset:.59},
+      {opacity:0,transform:'translateY(39px) rotate(-22deg) scale(.69)'}
+    ]:[{transform:'rotate(-165deg) scale(.35)'},{transform:'rotate(9deg) scale(1.04)',offset:.54},{transform:'none'}],603);
+    animate(el.querySelector('.sand'),[{transform:'none'},{transform:'translateY(28px) scaleY(.3)',opacity:0}],380,150);
+    for (const part of el.querySelectorAll('.shard')) animate(part,[{opacity:0,transform:'scale(.25)'},
+      {opacity:1,transform:'none',offset:.44},{opacity:0,transform:debt?'translate(36px,43px) rotate(28deg)':'translate(12px,-29px)'}],410,197);
+    glints(el,[[110,93,1.48],[56,38,1]],261);
+  }
+
+  function sideEffect(id,cue) {
+    const wound=cue.kind==='loss';
+    const el=seatArt(id,'case-effect',`
+      <g class="report">
+        <path d="M55 24H146V146L135 138L121 148L110 141L95 149L82 138L67 147L55 140Z" fill="#ffeab8" stroke="#a86133" stroke-width="5"/>
+        <path d="M72 48H127M73 117H121M73 128H108" stroke="#9e543a" stroke-width="4"/>
+        <path fill="#182634" d="${wound?'M100 55C53 88 77 107 96 91L89 106H111L104 91C125 107 146 88 100 55':'M94 79C66 46 134 46 106 79C140 65 124 120 103 90L110 106H90L97 90C76 120 60 65 94 79'}"/>
+      </g>
+      ${wound?'<g class="bleed"><path d="M132 64Q76 142 132 143Q182 142 132 64" fill="url(#abyss-ruby)" stroke="#ffdbbd" stroke-width="4"/><path d="M119 121Q118 110 129 99" stroke="#fff" stroke-width="4"/></g>':''}`,
+      wound?'庸医 −'+cue.amount:'庸医 · 弃牌',1.18,'clinic');
+    animate(el.querySelector('.report'),wound?[
+      {transform:'translateY(-29px)'},{transform:'rotate(-12deg)',offset:.46},{transform:'translateY(13px) rotate(-9deg)'}
+    ]:[{transform:'rotate(-25deg)'},{transform:'rotate(11deg)',offset:.53},{transform:'translateY(56px) rotate(29deg)',opacity:0}],608);
+    if (wound) animate(el.querySelector('.bleed'),[{opacity:0,transform:'translateY(-37px)'},
+      {opacity:1,transform:'none',offset:.54},{opacity:0,transform:'translateY(21px)'}],460,204);
+  }
+
+  // 书室先翻牌堆顶，再对照双方的公开牌；参与拼点的人已在弹窗里看牌。
+  function readBook(cue,card,face,auto) {
+    const reveal=cue.kind==='reveal', cards=reveal?[card]:cue.cards;
+    if (!cards?.every(Boolean) || (!reveal && !auto && cue.players.some(p=>p.id===0))) return;
+    const {middle,space}=tableSpace();
+    const pile=document.querySelector('#draw .back');
+    const width=Math.min(120,Math.max(44,space*.57),layout().width*.22);
+    const starts=reveal?[point(pile)]:[middle,point(seat(cue.players[1].id))];
+    for (const [i,c] of cards.entries()) {
+      const offset=reveal?0:(i?1:-1)*width*.63, win=reveal || (i===0)===cue.won;
+      const tile=place(reveal?'played-card flying-card':'played-card',{x:middle.x+offset,y:middle.y});
+      tile.style.width=width+'px';
+      tile.style.setProperty('--glow',win?'#ffd362':'#836c84');
+      if (reveal) {
+        tile.style.aspectRatio='.71';
+        tile.append(pile.cloneNode(true));
+      }
+      tile.insertAdjacentHTML('beforeend',face(c));
+      if (reveal) flip(tile.firstElementChild,tile.lastElementChild,260,30);
+      const start=starts[i];
+      animate(tile,[
+        {opacity:0,transform:`translate(${start.x-middle.x-offset}px,${start.y-middle.y}px) scale(.65)`,easing:'ease-out'},
+        {opacity:1,transform:'none',offset:.29},
+        {opacity:win?1:.72,transform:win?'scale(1.06)':'translateY(6px) scale(.92)',offset:.5},
+        {opacity:win?1:.72,offset:.85},{opacity:0,transform:'scale(.95)'}
+      ],790).onfinish=()=>tile.remove();
+    }
+  }
+
+  // 书室和文书共用一册精装书。书脊固定在牌心，书页以它为轴向左翻。
+  function bookMagic(focus,cue) {
+    const {id}=focus, study=cue.skill==='书室';
+    const moving=cue.kind==='move', filing=moving && cue.to!=null;
+    const turning=study && cue.kind==='status' && cue.flip;
+    const repeat=!study && cue.kind==='status' && cue.label==='重复';
+    if (!moving && !turning && !repeat) return false;
+    const locked=turning && focus.faceDown;
+    const burning=repeat || (study && moving && !filing);
+    const writing=!study && moving && !filing;
+    const hidden=filing && !study;
+    const title=turning ? (locked?'书室 · 封印':'书室 · 解封') :
+      repeat?'文书 · 重名':burning?'书室 · 焚书':writing?'文书 · 化牌':
+      hidden?'文书 · 藏书 ×'+cue.count:'书室 · 入书';
+    const paper=burning?'#ffc979':'#fff1bc';
+    const page=`<path d="M0 65Q26 39 77 48L80 129Q30 121 0 143Z" fill="${paper}" stroke="#91512c" stroke-width="2"/>
+      <path d="M2 68Q21 49 45 52Q11 56 6 136L1 142Z" fill="#ca8036" opacity=".46"/>
+      <path d="M15 73Q31 59 66 60M16 116Q35 107 68 110" stroke="#bd7938" stroke-width="2.6"/>
+      <path d="M17 85Q35 74 59 75M17 95Q35 84 65 85M17 105Q34 95 48 96" stroke="#875439" stroke-width="3"/>`;
+    const spread=[-1,1].map(side=>`<g transform="translate(100 0) scale(${side} 1)">
+      <path d="M0 76Q29 47 85 54L90 145Q37 139 6 154H0" fill="#591629" stroke="url(#fx-gold)" stroke-width="4"/>
+      <path d="M0 73Q32 49 80 52L84 139Q36 132 0 149Z" fill="#b96a35" stroke="#592030" stroke-width="2"/>
+      <path d="M0 146Q34 128 82 135" stroke="#ffe299" stroke-width="3"/>${page}
+      <path d="M83 116L85 141L61 139Q79 134 83 116Z" fill="url(#fx-gold)"/>
+    </g>`).join('');
+    // 暗置只使用公开的张数。每张牌都画统一的书封，不读取手牌。
+    const backs=hidden?Array.from({length:cue.count},()=>`<g class="binding">
+      <rect x="77" y="42" width="46" height="65" rx="4" fill="#211b39" stroke="url(#fx-gold)" stroke-width="4"/>
+      <path d="M84 48H116V101H84Z M100 55L113 74L100 94L87 74Z" stroke="#ffde91" stroke-width="2"/>
+      <path d="M100 64L106 74L100 84L94 74Z" fill="#ebb575"/></g>`).join(''):'';
+    const lock=turning?`<g class="clasp">
+      <path d="M82 92V76a18 18 0 0 1 36 0V92" stroke="#472433" stroke-width="15"/>
+      <path d="M82 92V76a18 18 0 0 1 36 0V92" stroke="url(#fx-brass)" stroke-width="9"/>
+      <path d="M62 86Q100 79 138 86V116Q132 136 100 144Q68 136 62 116Z" fill="#6f1624" stroke="url(#fx-gold)" stroke-width="6"/>
+      <circle cx="100" cy="109" r="20" stroke="#6f2b1b" fill="url(#fx-gold)" stroke-width="3"/>
+      <path d="M96 111a7 7 0 1 1 8 0L107 121H93Z" fill="#341531"/></g>`:'';
+    const quill=writing?`<path class="signature" d="M46 105Q89 53 69 104T119 91L107 110L151 99" pathLength="1" stroke="#311553" stroke-width="6"/>
+      <g class="quill">
+        <path d="M51 90Q48 43 118 13L111 36L101 43L112 42Q99 69 78 73L84 77L51 90Z" fill="url(#fx-pearl)" stroke="#412568" stroke-width="3"/>
+        <path d="M43 109Q68 57 107 26" stroke="#693780" stroke-width="4"/>
+        <path d="M43 109L46 85L61 91Z" fill="url(#fx-gold)" stroke="#49214f" stroke-width="2"/></g>`:'';
+    const seal=repeat?`<g class="wax">
+      <circle cx="100" cy="98" r="40" fill="url(#abyss-ruby)" stroke="#581420" stroke-width="8" stroke-dasharray="7 6"/>
+      <circle cx="100" cy="98" r="31" stroke="#ffd15f" stroke-width="3"/>
+      <path d="M83 80L117 116M117 80L83 116" stroke="#ffe8a3" stroke-width="10"/></g>`:'';
+    const flames=burning?[-1,1,0].map(side=>`<g transform="translate(${100+side*50} 136) scale(${side||1} ${side ? .87 : 1.22})">
+      <g class="blaze"><path d="M0 5C-34 1-38-27-29-56Q-23-40-16-41Q-17-67 12-103Q6-68 24-55L30-69C41-24 31 2 0 5Z" fill="#e52f17" stroke="#ff9930" stroke-width="3"/>
+      <path d="M0 1Q-27-10-15-38L-8-24Q-5-60 8-68C8-38 39-29 0 1" fill="#ffcf43"/>
+      <path d="M0-2Q-12-10 4-34Q4-27 10-16Z" fill="#fffad2"/></g></g>`).join(''):'';
+    const el=seatArt(id,'tome',`
+      <g class="volume">${spread}
+        <path d="M62 53Q68 99 63 156L53 145L42 152Q49 112 46 48Z" fill="#b92938" stroke="#811831" stroke-width="2"/>
+        <path d="M52 50Q57 75 54 129" stroke="#f77746" stroke-width="3"/>
+        <g class="folio"><g transform="translate(100 0)">${page}</g></g>
+        <path d="M94 141H106V154H94Z" fill="url(#fx-gold)"/>
+      </g>
+      ${backs}${lock}${quill}${seal}<g>${flames}</g>`,title,1.3,'tome');
+    const volume=el.querySelector('.volume');
+    animate(volume,[
+      {opacity:0,transform:'translateY(24px) scale(.17,.75)',easing:'ease-out'},
+      {opacity:1,transform:'scale(1.04,1)',offset:.32},
+      {opacity:1,transform:'none',offset:.74,easing:'ease-in'},
+      {opacity:0,transform:burning?'translateY(-22px) scale(.83)':'scale(.36,.76)'}
+    ],730);
+    animate(el.querySelector('.folio'),[
+      {transform:'scaleX(1)'},{transform:'scaleX(.14) skewY(-14deg)',offset:.47},
+      {transform:'scaleX(-1)',opacity:1,offset:.86},{transform:'scaleX(-1)',opacity:0}
+    ],285,filing?311:70);
+    if (hidden) {
+      for (const [i,back] of el.querySelectorAll('.binding').entries()) {
+        const side=i-(cue.count-1)/2;
+        animate(back,[{opacity:0,transform:'translateY(-42px) scale(.3)'},
+          {opacity:1,transform:`translate(${side*39}px,-26px) rotate(${side*22}deg)`,offset:.37},
+          {opacity:1,transform:'translateY(4px) scale(.82)',offset:.74},
+          {opacity:0,transform:'translateY(35px) scale(.14)'}],402,17+i*61);
+      }
+    } else if (turning) {
+      flipSeat(focus);
+      animate(el.querySelector('.clasp'),locked?[
+        {opacity:0,transform:'translateY(-47px) scale(1.5)',easing:'ease-in'},
+        {opacity:1,transform:'scale(1.12,.76)',offset:.35},{transform:'none',offset:.58},{transform:'none'}
+      ]:[
+        {transform:'none'},{opacity:1,transform:'rotate(-14deg)',offset:.49,easing:'ease-in'},
+        {transform:'translateY(-51px) rotate(28deg)',opacity:0}
+      ],426,locked?187:91);
+      pulse(id,locked?'#ffb642':'#80ecff',331);
+    } else if (writing) {
+      animate(el.querySelector('.quill'),[{opacity:0,transform:'translate(-12px,-19px)'},
+        {opacity:1,transform:'none',offset:.16},{transform:'translate(30px,-21px) rotate(-11deg)',offset:.35},
+        {opacity:1,transform:'translate(58px,6px)',offset:.58},{transform:'translate(93px,-8px)',offset:.82},
+        {opacity:0,transform:'translate(97px,-36px)'}],533,87);
+      animate(el.querySelector('.signature'),[{strokeDashoffset:1},{strokeDashoffset:0}],356,179);
+    }
+    if (burning) {
+      if (repeat) animate(el.querySelector('.wax'),[
+        {opacity:0,transform:'scale(1.72) rotate(30deg)'},{opacity:1,transform:'scale(.91)',offset:.42},{transform:'none'}
+      ],251,49);
+      for (const [i,fire] of el.querySelectorAll('.blaze').entries()) {
+        animate(fire,[{transform:'scale(.18,0)'},{transform:'scale(1.06,.89) skewX(-8deg)',offset:.34},
+          {transform:'scale(.9,1.06) skewX(4deg)',offset:.63},{opacity:0,transform:'translateY(-48px) scale(.28,1.15)'}],
+          repeat?368:484,(repeat?234:117)+i*56);
+      }
+      pulse(id,'#ff6423',332);
+    } else glints(el,[[42,56,.9],[122,85,1.24],[164,115,.76]],355);
+    // 保留明书入位和消耗时的飞牌。背置的起点、终点相同，改在书页上合拢。
+    return !moving || hidden;
+  }
+
+  // 小紫的折扇沿扇钉展开。去程抛出红心，回礼时金钱落入合起的扇面。
+  function charmFan({from,to,count,returned}) {
+    const id=returned?to:from;
+    const leaves=Array.from({length:9},(_,i)=>`<g class="rib">
+      <path d="M100 145L84 35Q100 27 116 35L100 145" fill="${i%2?'#017a77':'#104155'}" stroke="#ffce84" stroke-width="2"/>
+      <path d="M85 40Q100 33 115 40L113 53Q100 46 87 53Z" fill="url(#fx-gold)"/>
+      <path d="M89 73Q99 66 111 73L108 92Q100 84 92 92Z" fill="#dd4560" stroke="#ffc582" stroke-width="2"/>
+      <path d="M100 145V89" stroke="url(#fx-brass)" stroke-width="5"/>
+      <path d="M95 63L100 54L105 63L100 69Z" fill="#fcefae"/></g>`).join('');
+    const token=returned?`<circle r="17" fill="url(#fx-brass)" stroke="#fff7bd" stroke-width="3"/>
+      <path d="M-5-5H5V5H-5Z" fill="#6e201e" stroke="#ac511f" stroke-width="3"/>`:
+      '<path d="M0 18C-47-10-10-29 0-10C11-29 46-10 0 18Z" fill="url(#abyss-ruby)" stroke="#ffe4ca" stroke-width="3"/>';
+    const el=seatArt(id,'oiran-fan',`
+      ${leaves}
+      <g class="pin"><use href="#oiran-peony" transform="translate(100 128) scale(.63)"/></g>
+      ${[-1,0,1].map(side=>`<g transform="translate(${100+side*43} ${side?60:33})"><g class="token">${token}</g></g>`).join('')}`,
+      returned?'回礼 ×'+count:'魅惑',1.24,'oiran');
+    for (const [i,rib] of el.querySelectorAll('.rib').entries()) {
+      const spread=`rotate(${(i-4)*14}deg)`;
+      animate(rib,returned?[
+        {opacity:1,transform:spread,offset:.55},{transform:'none',opacity:.3}
+      ]:[{transform:'none',easing:'ease-out'},{transform:spread,offset:.52},{transform:spread}],658);
+    }
+    for (const [i,coin] of el.querySelectorAll('.token').entries()) {
+      const reach=`translate(${(1-i)*40}px,65px) scale(.15)`;
+      animate(coin,returned?[
+        {transform:'translateY(-45px) scaleX(.3)',opacity:0},{opacity:1,transform:'none',offset:.38,easing:'ease-in'},
+        {transform:reach,opacity:0}
+      ]:[{transform:reach,opacity:0},{opacity:1,transform:'none',offset:.48},
+        {opacity:0,transform:'translateY(-32px) rotate(20deg)'}],380,118+i*48);
+    }
+    glints(el,[[101,126,.8],[41,76,.95]],238);
+  }
+
+  function brokenCharm(id,amount) {
+    const el=seatArt(id,'broken-charm',`
+      ${[-1,1].map(side=>`<g class="heart-piece">
+        <path d="M100 53 ${side<0?'C54-10-22 76 100 153':'C146-10 222 76 100 153'}L94 123L107 97L91 86Z"
+          fill="url(#abyss-ruby)" stroke="#ffe298" stroke-width="5"/>
+        <path d="M${100+side*28} 55Q${100+side*49} 52 ${100+side*47} 75" stroke="#ffcacc" stroke-width="6"/>
+      </g>`).join('')}
+      <path class="cut" d="M157 4L108 90L129 88L46 166L91 101L70 100Z" fill="#fff6c9" stroke="#f46877" stroke-width="3"/>`,
+      '魅惑 −'+amount,1.2,'oiran');
+    for (const [i,half] of el.querySelectorAll('.heart-piece').entries()) {
+      const s=i?1:-1;
+      animate(half,[{transform:'scale(.75)'},{transform:'scale(1.07)',offset:.29},
+        {opacity:1,transform:'none',offset:.47},{opacity:0,transform:`translate(${s*32}px,39px) rotate(${s*25}deg)`}],653);
+    }
+    animate(el.querySelector('.cut'),[{opacity:0,transform:'translate(28px,-45px)'},
+      {opacity:1,transform:'none',offset:.48},{opacity:0,transform:'translate(-14px,34px)'}],268,125);
+    glints(el,[[100,94,1.6],[55,65,.7]],192);
+  }
+
+  // 花魁只响应首张梅花的实际摸牌，以及确认后的可选弃牌。
+  function flowerComb(id,drawn) {
+    const el=seatArt(id,'flower-comb',`
+      <g class="comb">
+        ${Array.from({length:10},(_,i)=>`<path d="M${46+i*12} 74l-2 65 6-6 3-59" fill="url(#fx-gold)" stroke="#652b28" stroke-width="1.5"/>`).join('')}
+        <path d="M32 89Q10 19 100 24Q187 17 168 89Q100 69 32 89Z" fill="url(#fx-jade)" stroke="url(#fx-gold)" stroke-width="6"/>
+        <path d="M38 73Q95 56 162 73" stroke="#e68a54" stroke-width="3"/>
+        <path d="M33 116L167 36L181 40L176 53Z" fill="url(#fx-brass)" stroke="#ffe59a" stroke-width="2"/>
+        <use href="#oiran-peony" transform="translate(149 53) scale(.9)"/>
+        <use href="#oiran-peony" transform="translate(45 71) scale(.56)"/>
+      </g>
+      <g class="club"><circle cx="96" cy="87" r="38" fill="#15223a" stroke="url(#fx-gold)" stroke-width="6"/>
+        <path d="M90 86C56 48 135 48 102 86C141 64 124 126 99 97L107 113H85L93 97C70 126 50 64 90 86" fill="#fff2cf"/></g>
+      <g class="tassel"><path d="M155 76V125M169 69V105" stroke="#ffe1a6" stroke-width="5" stroke-dasharray="1 8"/>
+        <path d="M155 120L163 144L147 142ZM169 104L176 121L161 119Z" fill="#ea3353" stroke="#ffb77b" stroke-width="2"/></g>`,
+      drawn?'花魁 · 摸牌':'花魁 · 弃牌',1.21,'oiran');
+    animate(el.querySelector('.comb'),drawn?[
+      {transform:'translateY(42px) rotate(-17deg)'},{transform:'translateY(-5px) rotate(4deg)',offset:.48},{transform:'none'}
+    ]:[{opacity:1,transform:'none',offset:.62},{transform:'translateY(50px) rotate(17deg)',opacity:0}],613);
+    animate(el.querySelector('.club'),drawn?[
+      {transform:'scale(.2) rotateY(90deg)'},{transform:'scale(1.13)',offset:.68},{transform:'none'}
+    ]:[{opacity:1,transform:'none',offset:.31},{transform:'translateY(-25px) rotateY(85deg)',opacity:0}],390,127);
+    animate(el.querySelector('.tassel'),[{transform:'rotate(-24deg)'},{transform:'rotate(13deg)',offset:.36},
+      {opacity:1,transform:'rotate(-7deg)',offset:.6},{transform:'none',opacity:drawn?1:0}],540,100);
+    glints(el,[[129,35,.87],[65,111,1]],153);
+  }
+
+  // 伪装的代价落在击杀者身上，簪子划断牌背，不展示弃牌花色。
+  function veilCost(id,count) {
+    const el=seatArt(id,'veil-cost',`
+      ${Array.from({length:Math.min(count,3)},(_,i)=>`<g transform="rotate(${(i-(count-1)/2)*26} 100 145)">
+        <g class="sealed-card"><rect x="67" y="31" width="66" height="102" rx="6" fill="#352348" stroke="url(#fx-gold)" stroke-width="5"/>
+        <path d="M100 45L122 80L100 112L78 80Z" fill="#1e5b67" stroke="#ffdf90" stroke-width="3"/>
+        <use href="#oiran-peony" transform="translate(100 80) scale(.42)"/></g></g>`).join('')}
+      <g class="strike"><path d="M24 144L146 36L155 54Z" fill="url(#fx-gold)" stroke="#fff3b4" stroke-width="2"/>
+        <use href="#oiran-peony" transform="translate(154 41) scale(.72)"/></g>`,
+      '伪装 · 弃'+count,1.23,'oiran');
+    animate(el.querySelector('.strike'),[{opacity:0,transform:'translate(44px,-45px)'},{opacity:1,transform:'none',offset:.41},
+      {opacity:0,transform:'translate(-63px,55px)'}],369,123);
+    for (const [i,card] of el.querySelectorAll('.sealed-card').entries()) {
+      animate(card,[{opacity:1,transform:'none',offset:.33},{opacity:0,transform:'translateY(63px) rotate(18deg)'}],309,254+i*48);
+    }
+    glints(el,[[123,72,.85],[71,102,1.25]],210);
+  }
+
   function openingGate(id,to) {
     const el=seatArt(id,'opening-gate',`
       <g class="sun">
@@ -2464,7 +2819,7 @@ const TableMotion = (() => {
     glints(el,[[57,111,.7],[83,98,1.25]],230);
   }
 
-  function foxMask(id,disguise) {
+  function foxMask(id,disguise,oiran=false) {
     const el=seatArt(id,'fox-mask',`
       <g class="smoke">
         ${[1,-1].map(s=>`<path transform="translate(100 100) scale(${s} 1)" d="M4 60Q92 62 71-8Q66-27 94-45Q85-28 96-2Q113 54 4 60" fill="#b261fb" stroke="#fbc3ff" stroke-width="3"/>`).join('')}
@@ -2478,6 +2833,7 @@ const TableMotion = (() => {
           <path d="M0 135L15 131 0 144" fill="#7d1733"/></g>`).join('')}
         <path d="M100 47L112 71 100 91 88 71Z" fill="url(#abyss-ruby)"/>
       </g>
+      ${oiran?'<g class="headpiece"><path d="M21 102L149 39L170 44Z" fill="url(#fx-gold)"/><use href="#oiran-peony" transform="translate(143 50) scale(.7)"/></g>':''}
       ${disguise?'<g class="reveal"><circle cx="100" cy="94" r="57" fill="#522361" stroke="url(#fx-gold)" stroke-width="7"/><text x="100" y="120" text-anchor="middle" font-size="78" font-weight="bold" fill="#fff4d7">内</text></g>':''}`,
       disguise?'伪装 · 内奸':'附身 · 觉醒',1.23,'fox');
     animate(el.querySelector('.smoke'),[{transform:'scale(.45) rotate(-30deg)'},{transform:'scale(1.05)',opacity:1,offset:.6},
@@ -2485,6 +2841,8 @@ const TableMotion = (() => {
     animate(el.querySelector('.mask'),disguise ? [
       {transform:'none'},{transform:'none',offset:.47},{transform:'scaleX(0)',opacity:1,offset:.9},{opacity:0,transform:'scaleX(0)'}
     ] : [{transform:'translateY(-38px) scale(1.35)',opacity:0},{transform:'scale(.93)',opacity:1,offset:.62},{transform:'none'}],380);
+    if (oiran) animate(el.querySelector('.headpiece'),[{transform:'rotate(13deg)'},{opacity:1,transform:'none',offset:.45},
+      {transform:'translateY(63px) rotate(-34deg)',opacity:0}],473);
     if (disguise) animate(el.querySelector('.reveal'),[{transform:'scaleX(0)'},{transform:'scaleX(1.12)'},{transform:'none'}],210,340);
     glints(el,disguise?[[62,55,.8],[149,110,1]]:[[77,94,1.2],[123,94,1.2]],disguise?475:275);
   }
@@ -2631,8 +2989,32 @@ const TableMotion = (() => {
       if (cue.skill==='光合' || cue.bud) sprout(focus.id,105);
       if (cue.skill==='烹刑' || cue.skill==='开国') seatTag(focus.id,'wano',cue.skill+' · 摸'+cue.count,135,true,610);
       if (cue.skill==='执念') obsessionPetals(focus.id);
+      if (cue.skill==='书室') seatTag(focus.id,'tome','书室 · 摸牌',118,true,642);
     }
     if (!reduced.matches) {
+      if (cue.skill==='书室' && (cue.kind==='reveal' || cue.kind==='compare')) return readBook(cue,card,face,auto);
+      if ((cue.skill==='书室' || cue.skill==='文书') && bookMagic(focus,cue)) return;
+      if (cue.kind==='judge' && cue.label==='庸医') doctorsCase(focus.id);
+      if (cue.kind==='status' && cue.skill==='残生' && cue.label==='毒 −1') return medicine(focus.id,cue);
+      if (cue.skill==='庸医' || cue.skill==='服毒') {
+        if (cue.kind==='recover') return drumBloom(focus.id,cue);
+        if (cue.kind==='status') return medicine(focus.id,cue);
+        if (cue.kind==='loss' || cue.kind==='move') {
+          sideEffect(focus.id,cue);
+          if (cue.kind==='loss') return;
+        }
+      }
+      if (cue.poisonBonus) {
+        lastSands(cue.poisoner,cue.poisonBonus,false);
+        pulse(focus.id,'#ff9b55',215);
+      }
+      if (cue.kind==='loss' && cue.skill==='残生') return lastSands(focus.id,cue.amount,true);
+      if (cue.skill==='魅惑') {
+        if (cue.kind==='loss') return brokenCharm(focus.id,cue.amount);
+        if (cue.kind==='move') charmFan(cue);
+      }
+      if (cue.skill==='花魁' && (cue.kind==='draw' || cue.kind==='move')) flowerComb(focus.id,cue.kind==='draw');
+      if (cue.skill==='伪装' && cue.kind==='move') veilCost(focus.id,cue.count);
       if (cue.kind==='recover' && ['愚君','烹刑'].includes(cue.skill)) return blossom(focus.id,cue);
       if (cue.kind==='dodge' && cue.skill==='狂死') return frenzyCut(focus.id,cue);
       if (cue.kind==='move' && cue.skill==='开国') seatTag(focus.id,'wano','烹 ×'+cue.marks,255,true,510);
@@ -2646,7 +3028,7 @@ const TableMotion = (() => {
         if (cue.label==='开国') return openingGate(focus.id,cue.recipient);
         if (cue.skill==='愚君') return bearHit(focus.id,cue);
         if (cue.label==='卧薪') return endure(focus.id);
-        if (cue.skill==='附身' || cue.label==='伪装') return foxMask(focus.id,cue.label==='伪装');
+        if (cue.skill==='附身' || cue.label==='伪装') return foxMask(focus.id,cue.label==='伪装',focus.name==='小紫');
         if (cue.label==='共处') return coexistTide(focus.id,cue.sender);
         if (cue.label==='感化') return reform(focus.id,cue);
         if (cue.label==='革职') return cue.lostSkills ? breakOath(focus.id,cue.lostSkills) : dismissal(focus.id,cue.amount);
