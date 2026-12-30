@@ -30,11 +30,11 @@ function run(g,stream,answer=req=>bot(g,req)) {
   return step.value;
 }
 
-test('五档路飞普通身份开局3/5，船长4/6，笑颜补至上限后恢复到初始体力',()=>{
+test('五档路飞普通身份开局3/4，船长4/5，笑颜补至上限后恢复到初始体力',()=>{
   for (const role of ['主','忠','反','内']) {
     const {g,p}=table(role);
-    const max=role==='主' ? 6 : 5;
-    assert.deepEqual([p.hp,p.max],[max-2,max]);
+    const max=role==='主' ? 5 : 4;
+    assert.deepEqual([p.hp,p.max],[max-1,max]);
     let played=false;
     run(g,g.turn(p),req=>{
       if (req.type==='play') {
@@ -45,13 +45,13 @@ test('五档路飞普通身份开局3/5，船长4/6，笑颜补至上限后恢�
       return bot(g,req);
     });
     assert.ok(played);
-    assert.deepEqual([p.hp,p.max],[max-2,max]);
+    assert.deepEqual([p.hp,p.max],[max-1,max]);
   }
 });
 
-test('五档路飞归入人人果实，船长体力上限为6，领袖技护伴与泰格的限定技解放各自结算',()=>{
+test('五档路飞归入人人果实，船长体力上限为5，领袖技护伴与泰格的限定技解放各自结算',()=>{
   const {g,p,q}=table();
-  assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability],['草帽小子','人人果实','贼',5,6,'打']);
+  assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.max,p.ability],['草帽小子','人人果实','贼',4,5,'打']);
   assert.deepEqual(p.tags,['草帽一伙','超新星','人类','能力者']);
   assert.deepEqual(p.skills,['自由','笑颜','信念','护伴']);
   assert.match(skills.护伴,/^领袖技，.*草帽一伙/);
@@ -69,7 +69,7 @@ test('五档路飞归入人人果实，船长体力上限为6，领袖技护伴�
 });
 
 test('笑颜在正常摸牌后才补足手牌，已超过上限时不额外摸牌或提前弃牌',()=>{
-  for (const [start,expected] of [[1,5],[4,6]]) {
+  for (const [start,expected] of [[1,4],[2,4],[4,6]]) {
     const {g,p}=table('反');
     p.hp=2;
     p.hand=Array.from({length:start},()=>card('闪'));
@@ -81,7 +81,7 @@ test('笑颜在正常摸牌后才补足手牌，已超过上限时不额外摸�
       }
       if (req.type==='play') {
         phases.push('出牌');
-        assert.deepEqual([p.hp,p.hand.length],[5,expected]);
+        assert.deepEqual([p.hp,p.hand.length],[4,expected]);
         return null;
       }
       if (req.type==='discard') {
@@ -126,7 +126,7 @@ test('兵粮寸断不影响笑颜，额外出牌阶段再次补满，两次均�
     return bot(g,req);
   });
   assert.ok(g.skipDraw);
-  assert.deepEqual(phases,[[5,5],[5,5]]);
+  assert.deepEqual(phases,[[4,4],[4,4]]);
   assert.deepEqual([p.hp,p.hand.length],[1,1]);
 });
 

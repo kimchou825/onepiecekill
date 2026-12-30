@@ -23,7 +23,7 @@ test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别�
 });
 
 test('初始体力与体力上限分开筛选，护甲不计入体力，预告未标体力可单独查找',()=>{
-  for (const [name,max] of [['布鲁克','4'],['蒙奇·D·路飞【五档】','5']]) {
+  for (const [name,max] of [['布鲁克','4'],['蒙奇·D·路飞【五档】','4']]) {
     const hero=library.find(h=>h.name===name);
     assert.ok(matchesLibraryProfile(hero,{hp:'3'}),name);
     assert.ok(matchesLibraryProfile(hero,{hp:'max:'+max}),name);
@@ -95,7 +95,8 @@ test('组合筛选保留多能力、标签和霸气原有匹配规则',()=>{
   assert.deepEqual(names({...filters,ability:'知'}),[]);
   assert.deepEqual(names({...filters,haki:'any'}),[]);
   const luffy='蒙奇·D·路飞【五档】';
+  assert.ok(!names({hp:'max:5'}).includes(luffy));
   for (const haki of ['见','武','霸','见武霸','any']) {
-    assert.ok(names({gender:'男',hp:'max:5',haki}).includes(luffy));
+    assert.ok(names({gender:'男',hp:'max:4',haki}).includes(luffy));
   }
 });

@@ -268,7 +268,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'蒙奇·D·路飞【五档】', alias:'草帽小子', portrait:'assets/generals/luffy_gear5.jpg',
-    pack:'人人果实', faction:'贼', baseHp:5, initialHp:3, gender:'男',
+    pack:'人人果实', faction:'贼', baseHp:4, initialHp:3, gender:'男',
     tags:['草帽一伙','超新星','人类','能力者'], ability:'打', rarity:'史诗',
     skills:['自由','笑颜','信念','护伴'], keywords:['五档路飞','路飞五档','五挡','Luffy']
   });
