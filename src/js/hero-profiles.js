@@ -41,6 +41,7 @@ const HeroProfiles = (() => {
   };
 
   const cavendish = {
+    matchLoopFrame:true,
     faction:'贼', gender:'男', ability:'斩', tags:['德雷斯罗萨','俊美海贼团','超新星','草帽大船团','人类']
   };
 

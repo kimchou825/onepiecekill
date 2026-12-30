@@ -1272,7 +1272,7 @@
     const title=h.name+(form ? ' · '+form : '');
     if (!h.portrait) return '';
     const preview = portraitSrc(h), full = portraitSrc(h,true);
-    return `<button class="zoom-art" aria-label="放大${title}卡图">
+    return `<button class="zoom-art${h.matchLoopFrame ? ' match-loop-frame' : ''}" aria-label="放大${title}卡图">
         <img class="hero-art"${loopAttr(h,small)} draggable="false" src="${preview}" ${full!==preview ? `data-full="${full}"` : ''} alt="${title}插画">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>`;
   }
@@ -1354,7 +1354,7 @@
     const attrs = h.preview
       ? `data-preview="${h.name}" aria-label="${h.name}，即将推出${h.portrait ? '' : '，立绘暂无'}" aria-haspopup="dialog"`
       : `data-hero="${h.name}" aria-label="${h.name}${hint ? '，'+hint : ''}"`;
-    return `<button class="${faction[h.faction] || 'unaffiliated'}${showFrame ? ' art-choice' : ''}" ${attrs}>
+    return `<button class="${faction[h.faction] || 'unaffiliated'}${showFrame ? ' art-choice' : ''}${h.matchLoopFrame ? ' match-loop-frame' : ''}" ${attrs}>
       ${h.portrait ? `<img ${imageAttr}="${portraitSrc(h)}"${role ? loopAttr(h,true) : ''} alt="" draggable="false" ${role || defer ? '' : 'loading="lazy"'}>` : ''}
       ${h.preview && !h.portrait ? missingArt() : ''}
       ${factionBadge(h)}${h.preview ? '<strong>即将推出</strong>' : ''}
@@ -2535,6 +2535,7 @@
     if (btn.classList.contains('zoom-art')) {
       const img = btn.querySelector('img');
       const view = new Image();
+      artView.classList.toggle('match-loop-frame',btn.classList.contains('match-loop-frame'));
       view.alt = img.alt;
       view.src = img.dataset.still || img.src;
       artView.querySelector('img').replaceWith(view);
