@@ -848,7 +848,7 @@
       狂死:'选择攻击范围内的一名其他角色，交给其一张手牌并对其出杀',
       供金:'选择攻击范围内一名有牌的其他角色',
       缚身:'失去 1 点体力，对本回合受过伤害的一人使用【乐不思蜀】',
-      书室:'选择有手牌的其他角色拼点',
+      书室:'选择一名其他角色摸一张牌，再用牌堆顶的牌与其拼点',
       夺刀:'选择有手牌且武器对你可见的其他角色拼点',
       隐居:'选择一名其他角色猜测真实花色',
       寂静:`范围 ${range(me)} · ${count && !answer ? '请补齐连续座位' : '连续选 '+count+'/'+max+' 人 · 自己不计'}`,
@@ -886,7 +886,7 @@
     if (!selected.length && me.resting) return ['休整','下回合开始前不能使用或打出手牌'];
     if (!selected.length && game.negative===me) return ['消极','此阶段不能使用或打出手牌'];
     if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时先失去 1 点体力，再按上限 0 弃牌'];
-    if (!selected.length && me.poisonMarks) return [label,`毒 × ${me.poisonMarks} · 伤害 +${me.poisonMarks}，弃牌阶段结束失去 ${me.poisonMarks} 点体力`];
+    if (!selected.length && me.poisonMarks && me.skills.includes('残生')) return [label,`毒 × ${me.poisonMarks} · 伤害 +1，弃牌阶段结束失去 ${me.poisonMarks} 点体力，再移去一枚“毒”`];
     if (!selected.length && game.ransomDue && game.ransomCount>1) return ['赎女 ×'+game.ransomCount,
       '出牌阶段结束时逐次结算，每次失去全部当前体力，获救后摸等量的牌'];
     if (!selected.length && game.ransomDue) return ['赎女',`出牌阶段结束时失去 ${me.hp} 点体力，获救后摸 ${me.hp} 张牌`];
@@ -1234,7 +1234,7 @@
       ${name==='匪帮' && h===game?.lord ? '<small>'+(game.tankCrew(h) ? '火焰伤害 · 坚城上限 +'+game.tankCrew(h) : '场上没有其他同团角色')+'</small>' : ''}
       ${name==='文书' && h.writingUsed ? '<small>本回合已转化</small>' : ''}
       ${name==='文书' && h===game?.active && game.phaseUsed.has(name) ? '<small>本阶段已放书</small>' : ''}
-      ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +${h.poisonMarks} · 弃牌阶段结束失去 ${h.poisonMarks} 点体力</small>` : ''}
+      ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +1 · 弃牌阶段结束失去 ${h.poisonMarks} 点体力，再移去一枚“毒”</small>` : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${name==='夺果' && h===game?.active && game.phase==='出牌' && game.fruitTarget ? '<small>本阶段已对'+tableText(game.fruitTarget.name)+'发动</small>' : ''}
@@ -2113,7 +2113,7 @@
           '选带「赠」的手牌，点「赠予」，选人并确认。装备直接进入对方装备区。',
           '装备【信鸽】后，选一张手牌，点「信鸽」再选人确认。每个出牌阶段可暗送一次，无需「赠」标记。')}
         ${topic('毒与转交',
-          '起手或摸到【毒】时，可点亮起的角色再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌或拼点亮出【毒】时，每张失去 1 点体力。【引蜂衣】每次额外加 1 点，同时移出两张共失去 3 点。',
+          '起手或摸到【毒】时，可点亮起的角色再点「转交」，也可「保留」。立即转交不失去体力。公开移出手牌中的【毒】时（含从手牌拼出），每张失去 1 点体力。【引蜂衣】每次额外加 1 点，同时移出两张共失去 3 点。',
           '用【信鸽】暗送、因【趁火打劫】交出、在【寂静】下暗中赠予或弃置【毒】，均不失去体力。希鲁鲁克出牌阶段可对自己使用【毒】发动【服毒】，视为对一名角色使用【桃】。公开使用手牌中的【毒】先失去体力，使用存牌中的【毒】不扣体力。',
           '【牛鬼】令你免疫【毒】的负面效果。出牌阶段，选手牌中的【毒】点「重铸」，将其置入弃牌堆并摸 1 张牌。你于弃牌阶段外因弃置而失去的牌均视为【毒】（死亡后失效）。',
           '【恶梦】移除目标的“广播”标记和技能【广播】。【恶梦】与【广播】令目标从牌堆或弃牌堆获得的【毒】不能立即转交。')}

@@ -898,7 +898,10 @@ test('同日按角色总体评价排序，筛选保留整条记录',()=>{
   for (const last of [fire,opening]) {
     const skill=current.items.find(i=>i.comparison?.name===last.name).comparison;
     assert.equal(skill.before.replaceAll('**',''),last.after.replaceAll('**',''));
-    assert.equal(skill.after.replaceAll('**',''),require('../src/js/game').skills[last.name.slice(1,-1)]);
+    const update=select('光月御田').find(c=>c.date==='2026-12-30').items[0].comparison;
+    if (last===fire) assert.equal(skill.after.replaceAll('**',''),update.before.replaceAll('**',''));
+    const active=last===fire ? update : skill;
+    assert.equal(active.after.replaceAll('**',''),require('../src/js/game').skills[last.name.slice(1,-1)]);
   }
   assert.match(oden.items[1].text,/每张都要结算一次火焰伤害/);
   const chopper=select('托尼·托尼·乔巴','加强').find(c=>c.date==='2026-12-17');

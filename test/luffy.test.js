@@ -270,10 +270,10 @@ test('船长护伴不能取消自己的延时锦囊、横置或书室翻面，�
   assert.deepEqual(p.delays.map(c=>c.name),['围城','断粮']);
   run(g,g.mass(q,'连营',[p]),accept);
   assert.ok(p.linked);
-  q.hand=[{...card('闪'),rank:'K'},card('闪')];
+  g.pile.push({...card('闪'),rank:'K'},card('闪'));
   run(g,g.study(q,p),accept);
   assert.ok(p.faceDown);
-  assert.equal(p.hand.length,1);
+  assert.equal(p.hand.length,2);
 });
 
 test('船长护伴可取消其他草帽一伙的乐、兵粮和横置，解除连环不触发',()=>{

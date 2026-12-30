@@ -510,12 +510,36 @@ test('多张烹插入救援后继续，救援用的同花色桃不重复触发',
   run(g.triggerCooking(p,card()),req=>{
     if (req.type==='reply') return req.options[0];
     if (req.title==='烹刑' && !req.optional) return '回复体力';
-    if (req.title==='烹刑') { hits++; return r; }
+    if (req.title==='烹刑') {
+      assert.equal(req.options.includes(r),hits===0);
+      return hits++===0 ? r : null;
+    }
     return null;
   });
-  assert.deepEqual([hits,p.hp,p.alive,r.hp,r.hand.length],[2,1,true,3,0]);
+  assert.deepEqual([hits,p.hp,p.alive,r.hp,r.hand.length],[2,1,true,2,0]);
   assert.equal(g.pendingCooking.size,0);
   assert.deepEqual(p.cooking,[]);
+});
+
+test('烹刑每回合按最终受益人计次，免伤或转移仍弃烹但不能选人',()=>{
+  for (const rule of ['护甲','免伤','转移']) {
+    const {g,p,r,s}=table();
+    p.cooking=[card()];
+    if (rule==='免伤') p.skills=['笑颜'];
+    if (rule==='护甲') p.armor=1;
+    if (rule==='转移') g.entrustment={owner:s,ward:p,proxy:s};
+    r.hp=1;
+    const help=req=>req.title==='烹刑' ? req.optional ? r : '回复体力' : null;
+    run(g.triggerCooking(p,card()),help);
+    assert.equal(r.hp,rule==='护甲'?2:1);
+    assert.deepEqual(p.cooking,[]);
+    assert.equal(p.hp,p.max);
+    g.resetTurn();
+    p.skills=['烹刑'];
+    p.cooking=[card()];
+    run(g.triggerCooking(p,card()),help);
+    assert.equal(r.hp,rule==='护甲'?3:2);
+  }
 });
 
 test('烹刑奖励摸毒转交触发开国，新放的同花色烹不追溯结算',()=>{

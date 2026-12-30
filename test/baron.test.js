@@ -414,7 +414,7 @@ test('获得同名技能后各自结算，原持有者的船医、屠宰和援�
   assert.ok(g.brotherGuards.has(t) && g.brotherGuards.has(p));
 });
 
-test('反射不消耗自己拼点或服毒所需的唯一材料，赎女按支付后的手牌分配',()=>{
+test('反射可以用最后一张牌改指书室，保留服毒材料，赎女按支付后手牌分配',()=>{
   for (const skill of ['书室','服毒','赎女']) {
     const [g,p,t,u]=table();
     g.gainSkill(p,skill);
@@ -427,7 +427,7 @@ test('反射不消耗自己拼点或服毒所需的唯一材料，赎女按支�
     const it=skill==='服毒'?g.play(p,p.hand[0],[t]):g.activate(p,skill,skill==='赎女'?p:t);
     run(it,req=>{
       if (req.title==='反射') {
-        assert.equal(skill,'赎女');
+        assert.notEqual(skill,'服毒');
         return req.options[0];
       }
       if (req.title==='赎女') {
@@ -437,6 +437,10 @@ test('反射不消耗自己拼点或服毒所需的唯一材料，赎女按支�
       }
       return req.options?.[0];
     });
+    if (skill==='书室') {
+      assert.deepEqual([p.hand.length,t.hand.length,u.hand.length],[0,1,1]);
+      assert.equal(g.log.some(e=>e.text.includes('将目标由'+t.name+'改为'+u.name)),true);
+    }
     if (skill==='赎女') assert.deepEqual([p.hand.length,t.hand.length,u.hand.length],[4,1,6]);
   }
 });

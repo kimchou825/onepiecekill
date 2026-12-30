@@ -41,14 +41,17 @@ test('蒙多尔进入异世之旅，书室限一次，赢了可以翻面、放�
   for (const rule of ['发动','放弃','佛陀']) {
     const g=table(),[p,t]=g.players;
     assert.deepEqual([p.alias,p.pack,p.baseHp,p.faction,p.skills],['文书官','异世之旅',3,'贼',['书室','文书']]);
-    p.hand=[card('闪','K'),card()];
-    t.hand=[card('攻','Q'),card()];
+    p.hand=[card('闪','2'),card()];
+    g.pile.push(card('闪','K'),card('攻','Q'));
     if (rule==='佛陀') t.skills=['佛陀'];
-    assert.deepEqual(g.skillTargets(p,'书室'),[t]);
+    assert.deepEqual(g.skillTargets(p,'书室'),g.players.slice(1));
     run(g.activate(p,'书室',t),r=>{
       if (r.optional) return rule==='放弃' ? null : '发动';
       assert.equal(r.title,'书室');
       assert.equal(p.hand.length,2);
+      assert.equal(r.p,t);
+      assert.equal(t.hand[0].rank,'Q');
+      assert.match(r.reason,/K/);
       return r.options[0];
     });
     assert.equal(t.faceDown,rule==='发动');
@@ -61,11 +64,12 @@ test('书室输或平点时只明置自己的拼点牌，不再选择对方的�
   for (const rank of ['7','8']) {
     const g=table(),[p,t]=g.players;
     const mine=card('攻',rank),theirs=card(),other=card('毒'),armor=card('白银狮子');
-    p.hand=[mine];
-    t.hand=[theirs,other];
+    g.pile.push(mine,other);
+    t.hand=[theirs];
     t.gear=[armor];
     t.hp=2;
     run(g.activate(p,'书室',t),r=>{
+      if (r.title==='摸到毒') return null;
       assert.equal(r.title,'书室');
       assert.ok(!r.optional && r.type!=='take');
       return r.options[0];
@@ -80,32 +84,65 @@ test('书室输或平点时只明置自己的拼点牌，不再选择对方的�
     assert.ok(g.phaseUsed.has('书室'));
   }
 });
-test('书室公开拼毒只扣一次，明书和文书的暗书可一起移去',()=>{
+test('书室从牌堆顶翻毒不扣体力，明书和文书的暗书可一起移去',()=>{
   const g=table(),[p,t]=g.players;
   const poison=card('毒','2'),hidden=card('攻'),theirs=card();
-  p.hand=[poison,hidden];
+  p.hand=[hidden];
+  g.pile.push(poison,card());
   t.hand=[theirs];
   run(g.activate(p,'书室',t),r=>r.options[0]);
-  assert.equal(p.hp,p.max-1);
+  assert.equal(p.hp,p.max);
   assert.deepEqual(p.books,[poison]);
   run(g.activate(p,'文书',p),()=>[hidden]);
   assert.deepEqual(p.books,[poison,hidden]);
   assert.ok(g.players.every(viewer=>!g.isHidden(poison,viewer) && g.isHidden(hidden,viewer)));
   assert.ok(g.canWrite(p));
   write(g,'整军');
-  assert.equal(p.hp,p.max-1);
+  assert.equal(p.hp,p.max);
   assert.deepEqual(p.books,[]);
   assert.deepEqual(g.discard,[theirs,poison,hidden]);
   assert.ok(g.discard.every(c=>!g.isHidden(c)));
 });
+test('书室对方公开从手牌拼毒时仅对方失去体力',()=>{
+  const g=table(),[p,t]=g.players;
+  const poison=card('毒','K'),book=card('攻','Q');
+  t.hand=[poison];
+  g.pile.push(book,card());
+  run(g.activate(p,'书室',t),r=>r.options[0]);
+  assert.deepEqual([p.hp,t.hp,p.books,g.discard],[p.max,3,[book],[poison]]);
+});
+
+test('书室双方空手时人机可发动，先摸后翻，若无牌可翻则结束',()=>{
+  const g=table(),[p,t]=g.players;
+  t.support=-5;
+  assert.deepEqual(bot(g,{type:'play',p}),{skill:'书室',target:t});
+  const last=card();
+  g.pile=[last];
+  run(g.activate(p,'书室',t),()=>assert.fail('无牌不拼点'));
+  assert.deepEqual(t.hand,[last]);
+  assert.ok(g.phaseUsed.has('书室'));
+  assert.equal(p.books.length,0);
+});
+
+test('书室目标将唯一的毒转交后无法拼点，翻开的牌弃置且不成为书',()=>{
+  const g=table(),[p,t,u]=g.players;
+  const poison=card('毒'),top=card('攻');
+  g.pile.push(top,poison);
+  run(g.activate(p,'书室',t),r=>{
+    assert.equal(r.title,'摸到毒');
+    return u;
+  });
+  assert.deepEqual([t.hand,u.hand,p.books,g.discard],[[],[poison],[],[top]]);
+  assert.ok(g.phaseUsed.has('书室'));
+});
+
 test('寂静中的书室仅对静组展示拼点牌和所得的书',()=>{
   const g=table(),[viewer,p,t]=g.players;
   p.skills=['书室','文书'];
   g.active=p;
   g.silence={owner:t,group:[p,t]};
   const mine=card('毒','2');
-  p.hand=[mine];
-  t.hand=[card()];
+  g.pile.push(mine,card());
   run(g.activate(p,'书室',t),r=>r.options[0]);
   assert.equal(p.hp,4);
   assert.deepEqual(p.books,[mine]);

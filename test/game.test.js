@@ -3282,7 +3282,7 @@ test('庸医先移去至多一枚毒再判定，桃和刮骨疗毒均可判红�
     assert.equal(p.poisonMarks,remaining+Number(suit==='♦'));
     q.hp=q.max=6;
     exhaust(g.damage(q,p));
-    assert.equal(q.hp,5-p.poisonMarks);
+    assert.equal(q.hp,p.poisonMarks ? 4 : 5);
   }
 });
 
@@ -3708,16 +3708,16 @@ test('没有残生时毒标记本身不加伤也不扣血',()=>{
   assert.equal(p.hp,p.max);
 });
 
-test('毒标记提高每次伤害，传导不重复加成，防具仍有效，体力流失不加成',()=>{
+test('残生多枚毒也只增加一点伤害，传导不重复加成，防具仍有效，体力流失不加成',()=>{
   const g=doctorGame(),[p,q,r,s]=g.players;
   p.poisonMarks=2;
   q.linked=r.linked=true;
   q.hp=r.hp=s.hp=4;
   exhaust(g.damage(q,p,1,'火'));
-  assert.deepEqual([q.hp,r.hp],[1,1]);
+  assert.deepEqual([q.hp,r.hp],[2,2]);
   g.resetTurn();
   exhaust(g.damage(s,p,1,'普通',{trick:true}));
-  assert.equal(s.hp,1);
+  assert.equal(s.hp,2);
   s.hp=4;s.gear=[card('白银狮子')];
   exhaust(g.damage(s,p));
   assert.equal(s.hp,3);
@@ -3725,7 +3725,7 @@ test('毒标记提高每次伤害，传导不重复加成，防具仍有效，�
   assert.equal(s.hp,2);
 });
 
-test('每次弃牌阶段结束按毒标记失去体力，无需弃牌也结算，标记不清除',()=>{
+test('每次弃牌阶段结束按毒标记失去体力，无需弃牌也结算，之后移去一枚',()=>{
   const g=doctorGame(),p=g.players[0];
   p.poisonMarks=2;p.gear=[card('引蜂衣')];
   g.pile=Array.from({length:10},()=>card('闪'));
@@ -3736,8 +3736,11 @@ test('每次弃牌阶段结束按毒标记失去体力，无需弃牌也结算�
       if(req.cue?.kind==='loss')flow.push([g.phase,p.hp,p.hand.length]);
     });
   }
-  assert.deepEqual(flow,[['弃牌',3,2],'弃牌',['弃牌',1,3]]);
-  assert.equal(p.poisonMarks,2);
+  assert.deepEqual(flow,[['弃牌',3,2],'弃牌',['弃牌',2,3]]);
+  assert.equal(p.poisonMarks,0);
+  const q=g.players[1],hp=q.hp;
+  exhaust(g.damage(q,p));
+  assert.equal(q.hp,hp-1);
 });
 
 function otohimeGame() {

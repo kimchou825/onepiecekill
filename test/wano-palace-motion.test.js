@@ -34,6 +34,7 @@ test('开国先显示烹标记再按实际数量摸牌，烹刑的两次奖励�
   assert.deepEqual([gate.label,gate.recipient,mark.marks,draw.count],['开国',t.id,1,2]);
   t.tags.push('赤鞘九侠');
   for (const kind of ['recover','draw']) {
+    g.resetTurn();
     t.hp=t.max-1;
     if (!p.cooking.length) p.cooking.push(card());
     const events=cues(g.resolveCooking(p,p.cooking[0]),r=>{

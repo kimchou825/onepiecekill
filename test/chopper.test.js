@@ -650,12 +650,13 @@ test('怪物期间失去船医，不能防止回合末或回合外的流失，�
   assert.deepEqual(p.gear,[gear]);
   q.skills=['残生'];q.poisonMarks=1;
   run(g.turn(q),noDoctor);
-  assert.equal(q.hp,3);
+  assert.deepEqual([q.hp,q.poisonMarks],[3,0]);
+  q.poisonMarks=1;
   run(g.turn(p),noDoctor);
   assert.equal(p.faceDown,false);
   assert.ok(p.skills.includes('船医'));
   run(g.turn(q),req=>req.title==='船医'?'发动':null);
-  assert.equal(q.hp,3);
+  assert.deepEqual([q.hp,q.poisonMarks],[3,0]);
   assert.ok(g.discard.includes(gear));
 });
 

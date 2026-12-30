@@ -140,12 +140,12 @@ const ZhuLu = (() => {
     卷卷:'每轮限一次，当有牌进入弃牌堆时，若此时不是你的回合，你可以弃一张牌，然后从弃牌堆中获得此牌。',
     缚身:'锁定技，【兵粮寸断】和【乐不思蜀】对你无效，结束阶段，若你本回合造成过伤害，你可以失去一点体力然后将牌堆最上方的一张牌当作【乐不思蜀】对本回合一名受到过伤害的角色使用。',
     忍术:'当判定牌生效时，你亮出牌堆顶最上方一张牌，然后你可以选择是否用此牌替换判定结果；当有角色的任意一个阶段被跳过时，你摸一张牌。',
-    书室:'出牌阶段限一次，你可以与一名角色进行拼点，若你赢，你可以令其翻面，若你没赢，则你将拼点牌正面朝上置于角色牌上，称为“书”。当你受到火焰伤害时，你弃置角色牌的一张“书”，全场翻面状态下的角色可以复原其角色牌。',
+    书室:'出牌阶段限一次，你可以令一名其他角色摸一张牌，然后翻开牌堆顶的一张牌，用此牌与其拼点。若你赢，你可以令其翻面。若你没赢，将翻开的牌正面朝上置于角色牌上，称为“书”。当你受到火焰伤害时，你弃置角色牌上的一张“书”，所有翻面的角色可以各自复原其角色牌。',
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于角色牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
     镜世: '锁定技，游戏开始时，你令所有角色获得“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。',
     反射: '每轮限一次，当场上的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以弃置一张牌，令该牌或该技能对拥有“镜”标记的角色无效。当场上的角色使用指定单目标的手牌或发动指定单目标的技能时，若指定的对象拥有“镜”标记，你可以弃置一张牌，将目标修改为另一名拥有“镜”标记的角色。',
     镜镜: '出牌阶段限一次，你可以弃置一张牌，令一名没有“镜”标记的角色获得“镜”标记。',
-    烹刑: '当你使用的牌与角色牌上的“烹”花色或点数相同时，你受到一点火焰伤害，并将该“烹”置入弃牌堆。然后你可以选择一名其他角色，令其回复一点体力或摸一张牌。若其含“赤鞘九侠”特征，则你也获得相同效果。',
+    烹刑: '当你使用的牌与角色牌上的“烹”花色或点数相同时，你受到一点火焰伤害，并将该“烹”置入弃牌堆。每回合每名角色限一次，若你因此受到火焰伤害，你可以选择一名其他角色，令其回复一点体力或摸一张牌。若其含“赤鞘九侠”特征，则你也获得相同效果。',
     开国: '锁定技，除你以外，若你的“烹”标记未达到上限，每轮每名角色在回合外首次获得手牌时，你将牌堆最上方的一张牌置于角色牌上作为“烹”标记。若如此做，你摸X+1张牌，并交给该角色一张手牌，若这张牌是装备牌，则改为置入其装备区。（X为“烹”标记的数量，上限为你的剩余体力值-1）',
     愚君: '领袖技，每回合当场上其他有“和之国”特征的角色第一次受到伤害时，你可以将任意张牌按任意顺序置于牌堆底并将此伤害转移给自己，若对方手牌大于你，你可以令此伤害无效。\n当场上有“赤鞘九侠”或“光月家”特征的角色流失体力时，你可以摸一张牌，然后弃两张牌，令其回复一点体力。',
     自由: '每回合限一次，当你失去最后一张手牌时，你可以摸一张牌。若此时为你自己的回合，你可以视为使用一张任意的普通锦囊牌。',
@@ -187,7 +187,7 @@ const ZhuLu = (() => {
     藏子: '当你在回合外成为伤害牌的唯一目标时，你可以防止此伤害，然后弃置伤害来源区域内的一张牌并获得等同于伤害值的“时”标记。\n出牌阶段开始时，你失去X点体力，并移去所有“时”标记。\n当你死亡时，你令一名角色回复一点体力并获得你因死亡弃置的所有手牌。（X为“时”标记的数量）',
     庸医: '锁定技，当你使用【桃】或【刮骨疗毒】时，你失去一枚“毒”标记，若此时为濒死状态，将体力恢复至2。然后进行一次判定，若为♥，此次回复的体力值+1，若为♦️，你获得一枚“毒”标记，若为♣，回复体力的角色需弃置一张手牌，若为♠，回复体力的角色失去一点体力。',
     服毒: '出牌阶段，你可以对自己使用【毒】，当你使用【毒】时，视为对任意一名角色使用【桃】，并复原其角色牌，若如此做你获得一枚“毒”标记。',
-    残生: '锁定技，本局游戏你造成的伤害+X，弃牌阶段结束时，你失去X点体力。（X为“毒”标记的数量）',
+    残生: '锁定技，若你有“毒”标记，你造成的伤害+1。弃牌阶段结束时，你失去X点体力，然后失去一枚“毒”标记。（X为“毒”标记的数量）',
     大话: '锁定技，游戏开始时，你声明一个角色，声明完成后，其他角色可选择“相信”或“怀疑”。\n选择“相信”的角色与你选择的角色之间的距离互相视为1。\n每回合摸牌阶段开始前，你摸X+1张牌，并交给每个选择“相信”的角色各一张牌，然后获得一枚护甲。（X为选择“相信”的人数）',
     欺君: '锁定技，若第一个死亡的角色不是你选择的角色，所有选择“怀疑”的角色视为对你使用一张无距离限制的普通【杀】并摸一张牌，所有选择“相信”的角色失去一点体力。\n若第一个死亡的角色是你选择的角色，你增加一点体力上限，获得“故友”。然后你失去“大话”。',
     故友: '摸牌阶段，你可以多摸一张牌。',
@@ -1055,6 +1055,7 @@ const ZhuLu = (() => {
         p.inspired = 0;
         p.drank = false;
         p.oiranUsed=false;
+        p.cookingRecipients=new Set();
         p.kindnessRange=0;
         p.hammerUsed = false;
         p.goldUsed = false;
@@ -1234,18 +1235,18 @@ const ZhuLu = (() => {
     }
     *redirect(owner,actor,name,t,legal,benefit,material) {
       // A copied 反射 must leave the current skill its comparison card or material.
-      const keepHand=owner===actor && ['书室','夺刀','魅惑','狂死'].includes(name) && actor.hand.length===1;
+      const keepHand=owner===actor && ['夺刀','魅惑','狂死'].includes(name) && actor.hand.length===1;
       const costs=(keepHand ? owner.gear : [...owner.hand,...owner.gear]).filter(c=>c!==material);
       if (!costs.length) return t;
       // Redirecting may ignore the original range or return an attack to its source.
       // Preserve required material for comparisons, delayed tricks and 借刀杀人.
-      const needsHand=['书室','夺刀','隐居','瞭望','火计','索贡'].includes(name);
+      const needsHand=['夺刀','隐居','瞭望','火计','索贡'].includes(name);
       const options=this.living.filter(x=>{
         if (x===t || !this.hasMirror(x) || x.resting) return false;
         if (name==='魅惑' && !hasGender(x)) return false;
         if (cards[name] && !this.canTarget(actor,x,name,true)) return false;
         if (needsHand && (!x.hand.length || (x===owner && x.hand.length===1 && !x.gear.length))) return false;
-        if (['借势','服药','缚身','求援','仁义','夺刀','心脏','狂死','烹刑','筹款','恶梦'].includes(name) && !legal?.includes(x)) return false;
+        if (['借势','服药','缚身','求援','仁义','夺刀','心脏','狂死','书室','烹刑','筹款','恶梦'].includes(name) && !legal?.includes(x)) return false;
         if (['围城','断粮','落雷'].includes(name) && x.delays.some(c=>c.name===name)) return false;
         return x!==actor || !['书室','夺刀','隐居','瞭望','互市','夺粮','索贡','魅惑','鹿角','供金','蒙士'].includes(name);
       });
@@ -1515,8 +1516,8 @@ const ZhuLu = (() => {
       if (skill === '时间') return this.timeCards(p).length ? [p] : [];
       if (skill === '文书') return this.bookLimit(p) || this.canWrite(p) ? [p] : [];
       if (skill === '书室') {
-        if (!p.hand.length) return [];
-        return this.skillRecipients(p).filter(t=>t!==p && t.hand.length && (!this.hasSilence(p) || this.hasSilence(t)));
+        if (!this.pile.length && !this.discard.length) return [];
+        return this.skillRecipients(p).filter(t=>t!==p && (!this.hasSilence(p) || this.hasSilence(t)));
       }
       if (skill === '夺刀') {
         if (this.disarmLost || !p.hand.length) return [];
@@ -1562,7 +1563,7 @@ const ZhuLu = (() => {
       if (['魅惑','心脏','消极','瞭望','狂死','夺刀','书室','自陨','寻医','藏孤'].includes(skill)) {
         target=yield* this.retarget(p,skill,target,this.skillTargets(p,skill));
         if (this.winner || !p.alive || !target.alive) return;
-        if (['书室','夺刀'].includes(skill) && (!p.hand.length || !target.hand.length)) return;
+        if (skill==='夺刀' && (!p.hand.length || !target.hand.length)) return;
       }
       if (skill==='收容') return yield* this.takeIn(p,target);
       if (skill==='魅惑') return yield* this.charm(p,target);
@@ -1667,19 +1668,24 @@ const ZhuLu = (() => {
       if (victim) yield* this.damage(victim,p,1,'火');
     }
 
-    *compare(p,t,skill) {
-      const players=[p,t], picks=[];
-      // Both players commit before either hand changes or a face is revealed.
-      for (const actor of players) {
+    *compare(p,t,skill,revealed=null) {
+      const players=[p,t], picks=revealed ? [revealed] : [];
+      // 书室的发起者用已翻开的牌拼点，只有对方从手牌选牌。
+      const fromHand=revealed ? [t] : players;
+      for (const actor of fromHand) {
         const other=actor===p ? t : p;
-        const reason='与'+other.name+'拼点，暗选一张手牌，双方选完后同时亮牌。A 最小，K 最大，平点算发起者没赢。';
+        const reason=revealed
+          ? other.name+' 已翻开「'+cardLabel(revealed)+'」，请选择一张手牌拼点。平点算对方没赢。'
+          : '与'+other.name+'拼点，暗选一张手牌，双方选完后同时亮牌。A 最小，K 最大，平点算发起者没赢。';
         picks.push(yield* this.choose(actor,skill,reason,actor.hand.slice(),duelCard(this,actor)));
       }
       const won=point(picks[0])>point(picks[1]);
       if (!won && skill==='夺刀') this.disarmLost=true;
       const silent=this.quietPlay;
-      const poisoned=players.filter((actor,i)=>!silent && this.handPoison(actor,picks[i]));
+      const poisoned=[];
       for (const [i,c] of picks.entries()) {
+        if (i===0 && revealed) continue;
+        if (!silent && this.handPoison(players[i],c)) poisoned.push(players[i]);
         remove(players[i].hand,c);
         this.concealed.delete(c);
         if (silent) this.conceal(c);
@@ -1689,7 +1695,7 @@ const ZhuLu = (() => {
       yield this.event(skill+' · '+summary+'，'+p.name+(won?'赢':skill==='夺刀'?'没赢，本回合失去【夺刀】':'没赢'),p,null,
         visible ? {kind:'compare',players,cards:picks,won,skill} : null);
       if (!won && skill==='夺刀') yield* this.afterSkillLoss(p,[skill]);
-      for (const actor of players) yield* this.offerFreedom(actor);
+      for (const actor of fromHand) yield* this.offerFreedom(actor);
       for (const actor of poisoned) yield* this.poison(actor,1);
       if (skill==='书室' && !won && p.alive && !this.winner) {
         const [book,other]=picks;
@@ -1723,7 +1729,18 @@ const ZhuLu = (() => {
     }
     *study(p,t) {
       this.phaseUsed.add('书室');
-      const won=yield* this.compare(p,t,'书室');
+      yield* this.drawCards(t,1,'书室');
+      if (this.winner || !p.alive || !t.alive) return;
+      const top=this.top();
+      if (!top) return;
+      yield this.event(p.name+' 发动【书室】翻开「'+cardLabel(top)+'」',p,top);
+      // 摸到的毒可能已转交，目标此时未必还有手牌。
+      if (!t.hand.length) {
+        yield* this.moveToDiscard([top],p);
+        yield this.event(t.name+' 没有手牌，无法拼点，翻开的牌置入弃牌堆',p);
+        return;
+      }
+      const won=yield* this.compare(p,t,'书室',top);
       if (!won || !p.alive || !t.alive || this.winner) return;
       const reason='拼点获胜，是否令'+t.name+'翻至'+(t.faceDown?'正面':'背面')+'？';
       if (!(yield* this.confirm(p,'书室',reason,t.faceDown===(threat(this,p,t)<0)))) return;
@@ -3206,12 +3223,15 @@ const ZhuLu = (() => {
       yield this.event(`${p.name} 因${skill}获得 1 枚「毒」，现有 ${p.poisonMarks} 枚`,p,null,{kind:'status',label:'毒 +1'});
     }
 
+    *removePoisonMark(p,skill) {
+      if (!p.alive || this.winner || !p.poisonMarks) return;
+      p.poisonMarks--;
+      yield this.event(`${p.name} 因${skill}失去 1 枚「毒」，现有 ${p.poisonMarks} 枚`,p,null,{kind:'status',label:'毒 −1'});
+    }
+
     *diagnose(p,target) {
       if (!p.skills.includes('庸医')) return null;
-      if (p.poisonMarks>0) {
-        p.poisonMarks--;
-        yield this.event(`${p.name} 因庸医失去 1 枚「毒」，现有 ${p.poisonMarks} 枚`,p,null,{kind:'status',label:'毒 −1'});
-      }
+      yield* this.removePoisonMark(p,'庸医');
       // Dying targets get the card's base recovery before judgment, only once.
       const rescued = target.alive && target.hp<=0;
       if (rescued) {
@@ -4234,12 +4254,15 @@ const ZhuLu = (() => {
 
     *resolveCooking(p,mark) {
       yield this.event(p.name+' 的【烹刑】触发',p,null,{kind:'status',label:'烹刑'});
-      yield* this.damage(p,null,1,'火');
+      // 转移给他人也会返回成功，只有御田本人受到这次火伤才能选人。
+      const hit={};
+      yield* this.damage(p,null,1,'火',{hit});
       if (!p.alive) return;
       yield* this.discardCards([remove(p.cooking,mark)]);
       yield this.event(p.name+' 将“烹”置入弃牌堆',p,null,null,[mark]);
-      if (this.winner) return;
-      const others=this.skillRecipients(p).filter(t=>t!==p);
+      if (this.winner || hit.target!==p || hit.element!=='火') return;
+      const others=this.skillRecipients(p).filter(t=>t!==p && !p.cookingRecipients.has(t));
+      if (!others.length) return;
       const scabbard=t=>t.tags.includes('赤鞘九侠');
       const score=t=>{
         const recovery=t.hp<t.max;
@@ -4251,6 +4274,7 @@ const ZhuLu = (() => {
         .sort((a,b)=>score(b)-score(a))[0];
       const t=yield* this.chooseSkillTarget(p,'烹刑','选一名其他角色回复 1 点体力或摸 1 张牌，满体力时只能摸牌。选赤鞘九侠时，你也获得相同效果。',others,best ?? null,true);
       if (!t || !t.alive || t===p || this.winner) return;
+      p.cookingRecipients.add(t);
       const bonus=scabbard(t);
       const options=t.hp<t.max ? ['回复体力','摸牌'] : ['摸牌'];
       const pick=yield* this.choose(p,'烹刑','令'+t.name+'回复 1 点体力或摸 1 张牌。'+(bonus?'你也获得相同效果。':''),options,options[0]);
@@ -4679,7 +4703,7 @@ const ZhuLu = (() => {
       }
       const bonus = n>0 && !options.transferred ? source?.inspired || 0 : 0;
       // Transferred and propagated damage already include the source's modifiers.
-      const poison = n>0 && original && source?.skills.includes('残生') ? source.poisonMarks : 0;
+      const poison = n>0 && original && source?.skills.includes('残生') && source.poisonMarks ? 1 : 0;
       const power = n>0 && source && original ?
         Number(source.skills.includes('腕力')) + Number(source.rumble==='怪物' && !source.tankMuted && !source.darkWaterSkills && !source.lockedSeal) : 0;
       if (n>0 && original && lustBonus(source,p)) {
@@ -4863,6 +4887,7 @@ const ZhuLu = (() => {
       // Armor offsets HP loss only. Damage triggers and chain propagation still use n.
       const absorbed = Math.min(p.armor, n);
       p.armor -= absorbed;
+      if (options.hit && n>0) Object.assign(options.hit,{target:p,element});
       p.hp -= n - absorbed;
       if (n>0) {
         this.hurtThisTurn.add(p);
@@ -6292,6 +6317,7 @@ const ZhuLu = (() => {
       }
       if (p.skills.includes('残生') && p.poisonMarks && this.turnContinues(p)) {
         yield* this.loseHp(p,p.poisonMarks,'残生');
+        yield* this.removePoisonMark(p,'残生');
       }
       this.phase = '结束';
       if (this.turnContinues(p)) yield* this.offerBinding(p);
@@ -7466,7 +7492,7 @@ const ZhuLu = (() => {
 
   function sourceDamageBonus(p,other,slash) {
     let damage=other.inspired || 0;
-    if (other.skills.includes('残生')) damage+=other.poisonMarks;
+    if (other.skills.includes('残生') && other.poisonMarks) damage++;
     if (other.skills.includes('硬汉')) damage+=other.toughCount;
     if (other.skills.includes('腕力') || other.rumble==='怪物') damage++;
     if (other.skills.includes('奋起')) damage++;
@@ -7755,9 +7781,10 @@ const ZhuLu = (() => {
         return {skill,target:p};
       }
       if (skill==='书室') {
-        const targets=g.skillTargets(p,skill).filter(t=>!t.faceDown && !t.skills.includes('佛陀') && threat(g,p,t)>0);
-        const stake=targets.length && duelCard(g,p);
-        if (stake && stake.name!=='毒' && value(g,p,stake)<8 && (p.books.length<4 || point(stake)>=10)) {
+        // 已有足够的书或能存牌时，优先用文书对付空手敌人。
+        const targets=g.skillTargets(p,skill).filter(t=>!t.faceDown && !t.skills.includes('佛陀') && threat(g,p,t)>0 &&
+          (t.hand.length || (p.books.length<2 && !booksToPlace(g,p).length)));
+        if (targets.length) {
           const target=targets.sort((a,b)=>threat(g,p,b)-threat(g,p,a))[0];
           return {skill,target};
         }
