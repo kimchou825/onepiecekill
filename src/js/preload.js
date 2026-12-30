@@ -222,7 +222,9 @@ const MatchPreload = (() => {
       for (const img of visible) {
         if (active.has(img)) continue;
         active.set(img,start(img,delay));
-        delay+=70;
+        // 牌桌立绘每帧约 67ms。相邻席位间隔 50ms，在 60Hz 屏幕上
+        // 错开一个刷新周期，分散循环解码。详情大图沿用原来的间隔。
+        delay+=img.hasAttribute('data-small') ? 50 : 70;
       }
     };
   }

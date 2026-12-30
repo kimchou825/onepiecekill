@@ -120,7 +120,10 @@ test('八席错开加载并同时循环，重绘不重播，离开牌桌还原�
   t.mock.timers.tick(180);
   assert.equal(seats.filter(img=>img.src==='small').length,1);
   sync(seats);
-  t.mock.timers.tick(600);
+  // 第二席在首帧循环（约 67ms）前启播，重绘不重排已有的启动计时。
+  t.mock.timers.tick(40);
+  assert.equal(seats.filter(img=>img.src==='small').length,2);
+  t.mock.timers.tick(560);
   assert.ok(seats.every(img=>img.src==='small' && img.dataset.still==='still'));
   sync(seats);
   assert.ok(seats.every(img=>img.src==='small'));

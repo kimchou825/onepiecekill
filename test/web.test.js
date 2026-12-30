@@ -584,7 +584,8 @@ function motionScene(left=0) {
   const document={
     getElementById:id=>id==='effects'?layer:center,
     querySelector:selector=>selector==='.center'?center:seats[selector.match(/\d+/)[0]],
-    createElement:()=>({style:{setProperty(){}},offsetWidth:80,animate:()=>({})})
+    createElement:()=>({style:{setProperty(){}},widthReads:0,
+      get offsetWidth(){this.widthReads++;return 80;},animate:()=>({})})
   };
   const source=fs.readFileSync(path.join(__dirname,'../src/js/motion.js'),'utf8');
   const reduced={matches:false,addEventListener(){}};
@@ -609,6 +610,17 @@ test('多目标出牌时连线与光圈共用一次座位测量，下次出牌�
     const rings=nodes.filter(el=>el.className==='focus-ring');
     assert.deepEqual(rings.map(el=>el.style.left),targets.map(id=>(id*50+20*round)+'px'));
   }
+});
+
+test('中间席位的短标签不强制同步布局，靠近边缘时仍测量宽度',()=>{
+  const {nodes,seats,play}=motionScene(128);
+  const show=()=>{
+    play('巴伦大男爵&莉莉康乃馨',{kind:'status',label:'交易',amount:3});
+    return nodes.findLast(el=>el.textContent==='交易 +3');
+  };
+  assert.equal(show().widthReads,0);
+  seats[0].left=24;
+  assert.equal(show().widthReads,1);
 });
 
 test('边缘座位以整张角色牌的中心为落点，长标题缩放时仍与图案同轴',()=>{

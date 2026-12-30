@@ -1647,7 +1647,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .baron-tag.wano { background:linear-gradient(#802f23,#341013); border:1px solid #ffc579; color:#fff8cf; }
 .baron-tag.fox { background:linear-gradient(#492163,#181025); border:1px solid #f4afde; color:#fff4cf; }
 .baron-tag.tide { background:linear-gradient(#095a71,#112340); border:1px solid #92fff0; color:#fff9dd; }
-.skill-flight { position:absolute; inset:0; pointer-events:none; }
+.skill-flight { position:absolute; pointer-events:none; }
 .skill-flight svg { position:absolute; width:100%; height:100%; fill:none; }
 .skill-flight .projectile { position:absolute; width:clamp(36px,11vmin,78px); height:auto; overflow:visible; filter:drop-shadow(0 0 3px currentColor); }
 .seat-art .ember { transform-origin:100px 132px; }
@@ -1773,7 +1773,7 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 .judge-card { width:clamp(62px,19vmin,142px); aspect-ratio:.707; }
 /* 把判定和出牌的观察范围限定在特效层，避免更新手牌和提示时匹配整桌。 */
 #effects:has(> .played-card, > .judge-card, > .moon-volley) + .table .center { opacity:0; }
-#effects:has(> .judge-card.turning) + .table #status span { display:none; }
+#effects:has(> .judge-card.turning) + .table #status .status-hint { display:none; }
 #effects:has(> .judge-card.turning) + .table #status::after { content:attr(data-judging); margin-left:1em; }
 .ripple {
   position: absolute;

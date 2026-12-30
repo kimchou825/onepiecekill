@@ -65,7 +65,7 @@ const TableMotion = (() => {
 
   // Bend the line away from the hand and the status bar. Trim both ends
   // along the curve's tangents to leave room for the source and target seals.
-  function trajectory(a,b,includesSelf) {
+  function trajectory(a,b,includesSelf,trail) {
     const dx = b.x-a.x, dy = b.y-a.y;
     const horizontal = Math.abs(dx) > Math.abs(dy);
     const midX = (a.x+b.x)/2, midY = (a.y+b.y)/2;
@@ -80,11 +80,22 @@ const TableMotion = (() => {
       x = lower.x - Math.max(24,Math.abs(dx)*.24);
       y = midY - Math.min(Math.abs(dy)*.7,Math.abs(dx)*.56);
     }
+    // 二次曲线在起点、控制点和终点的包围盒内。按局部坐标画线，
+    // 让逐帧变化的虚线只重绘经过的区域，飞行物使用同一条路径。
+    let left=0, top=0;
+    if (trail) {
+      left=Math.floor(Math.min(a.x,b.x,x))-5;
+      top=Math.floor(Math.min(a.y,b.y,y))-5;
+      trail.style.left=left+'px';
+      trail.style.top=top+'px';
+      trail.style.width=Math.ceil(Math.max(a.x,b.x,x)-left+5)+'px';
+      trail.style.height=Math.ceil(Math.max(a.y,b.y,y)-top+5)+'px';
+    }
     function inset(p,margin) {
       const k = Math.min(.45,margin/Math.hypot(x-p.x,y-p.y));
-      return `${p.x+(x-p.x)*k} ${p.y+(y-p.y)*k}`;
+      return `${p.x+(x-p.x)*k-left} ${p.y+(y-p.y)*k-top}`;
     }
-    return `M${inset(a,5)} Q${x} ${y} ${inset(b,b.w*.18)}`;
+    return `M${inset(a,5)} Q${x-left} ${y-top} ${inset(b,b.w*.18)}`;
   }
 
   function aim(source,targets,name,preview = true,moon = false) {
@@ -812,6 +823,10 @@ const TableMotion = (() => {
 
   function fitLabel(node,x,peak) {
     const room = centeredWidth(x)-6;
+    // 空间充裕时无需同步布局。为全角字、字距和标签边框留足余量，
+    // 边缘席位和长文案仍按实际宽度缩放。
+    const font=parseFloat(node.style.fontSize);
+    if ((node.textContent.length*font*1.2+18)*peak<=room) return;
     const width = node.offsetWidth*peak;
     if (width>room) node.style.scale = String(room/width);
   }
@@ -2350,8 +2365,8 @@ const TableMotion = (() => {
   function skillFlight(from,to,color,shape) {
     if (from===to) return;
     const a=point(seat(from)),b=point(seat(to));
-    const path=trajectory(a,b,from===0 || to===0);
     const trail=place('skill-flight',{x:0,y:0});
+    const path=trajectory(a,b,from===0 || to===0,trail);
     trail.style.color=color;
     trail.innerHTML=`<svg><path d="${path}" stroke="currentColor" stroke-width="7" opacity=".6" pathLength="1"/>
       <path d="${path}" stroke="#fff9cb" stroke-width="2" pathLength="1"/></svg>
