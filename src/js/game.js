@@ -28,7 +28,7 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
   };
   const skills = {
-    梦魇:'锁定技，你造成和受到的非属性伤害改为体力流失；有角色失去体力后，你摸一张牌。你对标签为“天龙人”的伤害+1。',
+    梦魇:'锁定技，你造成和受到的非属性伤害改为体力流失；每回合限一次，当有角色失去体力后，你摸一张牌。你对拥有“天龙人”标签的角色造成的伤害+1。',
     天洪:'当你使用普通【杀】指定其他角色时，你可以进行判定，若结果为黑色，令其获得一枚“雨”标记。',
     暴雨:'锁定技，你免疫火焰伤害，当一名角色受到雷属性伤害后，若其有“雨”标记，所有座次与之相连的含“雨”标记的角色失去1点体力。然后这些角色失去一枚“雨”标记。',
     人妖:'锁定技，你的初始性别视为“人妖”。“人妖”免疫所有与性别有关的效果，也无法触发这些效果。当你改变性别时，你摸一张牌。',
@@ -1077,6 +1077,7 @@ const ZhuLu = (() => {
         p.hormoneUsed = false;
         p.appealUsed = false;
         p.shipDoctorUsed = false;
+        p.nightmareDrawn = false;
         p.canineSlashUsed = false;
         p.catLaugh = false;
         p.freedomUsed = false;
@@ -5029,7 +5030,10 @@ const ZhuLu = (() => {
       if (!this.winner) {
         for (const owner of this.living) {
           if (owner.alive && !this.winner && owner.skills.includes('屠宰')) yield* this.drawCards(owner,1,'屠宰');
-          if (owner.alive && !this.winner && owner.skills.includes('梦魇')) yield* this.drawCards(owner,1,'梦魇');
+          if (owner.alive && !this.winner && !owner.nightmareDrawn && owner.skills.includes('梦魇')) {
+            owner.nightmareDrawn=true;
+            yield* this.drawCards(owner,1,'梦魇');
+          }
         }
       }
       if (p.alive && !this.winner) yield* this.offerRestitution(p);

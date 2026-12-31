@@ -35,18 +35,33 @@ function run(stream,answer=()=>null) {
 test('梦魇双向转化非属性伤害，护甲和白银狮子不抵消，天龙人只精确匹配',()=>{
   const [g,p,a,b]=table();
   a.tags=['天龙人'];
+  a.hp=a.max=6;
   b.tags=['原天龙人奴隶'];
   p.armor=a.armor=2;
   a.gear=[card('白银狮子')];
   run(g.damage(a,p));
+  assert.deepEqual([a.hp,a.armor,p.hand.length],[4,2,1]);
+  run(g.damage(a,p));
   assert.deepEqual([a.hp,a.armor,p.hand.length],[2,2,1]);
   run(g.damage(b,p,1,'普通',{slash:'刺攻'}));
   run(g.damage(p,b,2));
-  assert.deepEqual([b.hp,p.hp,p.armor,p.hand.length],[3,2,2,3]);
+  assert.deepEqual([b.hp,p.hp,p.armor,p.hand.length],[3,2,2,1]);
   assert.equal(g.hurtThisTurn.size,0);
   assert.equal(g.dealtThisTurn.size,0);
+});
+
+test('梦魇每回合只摸一次，自己和他人失去体力共用次数，进入他人回合刷新',()=>{
+  const [g,p,a,b]=table();
+  run(g.loseHp(p,1,'毒'));
+  assert.equal(p.hand.length,1);
+  run(g.loseHp(a,1,'毒'));
+  assert.equal(p.hand.length,1);
+  g.active=b;
+  g.resetTurn();
   run(g.loseHp(b,2,'假死'));
-  assert.equal(p.hand.length,4);
+  assert.equal(p.hand.length,2);
+  run(g.damage(p,b));
+  assert.equal(p.hand.length,2);
 });
 
 test('天龙人属性伤害也加一，雷电和黑枪保留属性，哗哗免疫火焰',()=>{
@@ -100,9 +115,9 @@ test('暴雨从雷击座位向两边连续扩展，隔位不受影响，每人�
   run(g.damage(b,p,1,'雷'));
   assert.deepEqual([a,b,c,d,e,f].map(t=>t.hp),[3,2,3,3,4,4]);
   assert.deepEqual([a,b,c,d,e,f].map(t=>t.rainMarks),[1,1,1,1,0,2]);
-  assert.equal(p.hand.length,4);
+  assert.equal(p.hand.length,1);
   run(g.damage(e,p,1,'雷'));
-  assert.equal(p.hand.length,4);
+  assert.equal(p.hand.length,1);
 });
 
 test('暴雨按存活座次越过空位、连接首尾，全桌有雨不重复，失去体力含自己',()=>{
@@ -115,7 +130,7 @@ test('暴雨按存活座次越过空位、连接首尾，全桌有雨不重复�
   run(g.damage(e,null,1,'雷'));
   assert.ok(g.living.every(t=>t.rainMarks===0));
   assert.deepEqual([p,b,c,d,e,f,h].map(t=>t.hp),[2,2,3,3,2,3,1]);
-  assert.equal(p.hand.length,10);
+  assert.equal(p.hand.length,1);
 });
 
 test('暴雨只需一名带雨角色，护甲全挡仍触发，免疫雷电不触发，封锁后不触发',()=>{
@@ -135,13 +150,15 @@ test('暴雨只需一名带雨角色，护甲全挡仍触发，免疫雷电不�
   assert.deepEqual([t.hp,t.armor,t.rainMarks,p.hand.length,p.hp],[3,1,1,1,3]);
 });
 
-test('暴雨的流失被船医减至零，仍移除雨，梦魇不摸牌',()=>{
+test('暴雨的流失被船医减至零，仍移除雨，不消耗梦魇的摸牌次数',()=>{
   const [g,p,t,doctor]=table();
   t.rainMarks=1;
   doctor.skills=['船医'];
   doctor.hand=[card()];
   run(g.damage(t,p,1,'雷'),r=>r.options[0]);
   assert.deepEqual([t.hp,t.rainMarks,doctor.hand.length,p.hand.length],[3,0,0,0]);
+  run(g.loseHp(t,1,'毒'));
+  assert.equal(p.hand.length,1);
 });
 
 test('雷电连环逐次触发暴雨，已用完的雨不再触发，失去体力不会传导',()=>{
@@ -152,7 +169,7 @@ test('雷电连环逐次触发暴雨，已用完的雨不再触发，失去体�
   run(g.damage(a,p,1,'雷'));
   assert.deepEqual([a.hp,b.hp,c.hp],[2,1,3]);
   assert.deepEqual([a.rainMarks,b.rainMarks,c.rainMarks],[0,0,0]);
-  assert.equal(p.hand.length,4);
+  assert.equal(p.hand.length,1);
 });
 
 test('人机知道暴雨免火，留闪防雷',()=>{
