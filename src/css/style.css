@@ -1972,9 +1972,6 @@ button.match-loop-frame > img,
 .zoom-art > img:is([data-loop="托特姆吉卡"],[data-loop^="托特姆吉卡·"]) {
   position:absolute; top:0; left:50%; translate:-50% 0; width:auto; height:100%; aspect-ratio:3/4;
 }
-/* 乌塔卡面取视频防抖后的共同画幅，点开放大仍展示全身原画。 */
-.art-choice[data-preview="乌塔"] > img,
-.zoom-art > img[data-loop="乌塔"]:not([data-still]) { object-position:50% 20%; scale:1.3125; }
 /* 第二阶段的帽顶较高，和视频一样裁掉上方 120、下方 200 像素。 */
 .zoom-art > img[data-loop="托特姆吉卡·第二阶段"],
 #art-view[data-portrait="托特姆吉卡·第二阶段"] img { object-position:50% 37.5%; }
