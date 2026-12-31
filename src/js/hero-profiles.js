@@ -198,16 +198,16 @@ const HeroProfiles = (() => {
   // 只响应获得形态的公开事件。普通技能同名或判定未成功时不播放。
   function transformationFor(p,label) {
     if (p.name==='托尼·托尼·乔巴' && label && label===(p.rumble || p.form)) {
-      if (label==='怪物') return {theme:'monster',title:label,caption:'乔巴 · 第三次蓝波'};
-      return {theme:p.rumble?'rumble':'blossom',title:label,caption:p.rumble?'乔巴 · 蓝波':'乔巴 · 变形'};
+      if (label==='怪物') return {theme:'monster',title:label,caption:'乔巴'};
+      return {theme:p.rumble?'rumble':'blossom',title:label,caption:'乔巴'};
     }
     if (sulongBase[p.name]) {
       const name=p.name.split('【')[0];
       if (label==='月落' && !p.skills.includes('月神')) {
-        return {theme:'moon',title:'月落',caption:name+' · 常态',waning:true};
+        return {theme:'moon',title:'月落',caption:name,waning:true};
       }
       if ((label==='月狮' || label==='护主') && p.skills.includes('月神')) {
-        return {theme:'moon',title:'月狮',caption:name+' · '+(label==='护主'?'护主':'觉醒')};
+        return {theme:'moon',title:'月狮',caption:name};
       }
     }
   }
@@ -216,11 +216,11 @@ const HeroProfiles = (() => {
   function skillEffectFor(label,ownerName) {
     const who=ownerName?.split('&')[0].split('·').at(-1);
     switch (label) {
-      case 'Room': return {theme:'room',title:'手术',caption:(who || '罗')+' · ROOM'};
-      case '门门': return {theme:'door',title:label,caption:(who || '布鲁诺')+' · 无视距离'};
-      case '暗水': return {theme:'vortex',title:label,caption:(who || '蒂奇')+' · 封技'};
+      case 'Room': return {theme:'room',title:'手术',caption:who || '罗'};
+      case '门门': return {theme:'door',title:label,caption:who || '布鲁诺'};
+      case '暗水': return {theme:'vortex',title:label,caption:who || '蒂奇'};
       case '烹刑': return {theme:'pyre',title:label,caption:who || '光月御田'};
-      case '森森': return {theme:'forest',title:label,caption:(who || '荒牧')+' · 回复至上限'};
+      case '森森': return {theme:'forest',title:label,caption:who || '荒牧'};
     }
   }
 

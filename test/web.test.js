@@ -373,6 +373,7 @@ test('技能特效跟随结算焦点，取消、未封技和普通减伤不触�
   assert.deepEqual(effects(door.offerDoor(blueno)),[]);
   door.pile.push({...card,suit:'♠'});
   assert.deepEqual(effects(door.offerDoor(blueno),'发动'),[[blueno.id,'door','门门']]);
+  assert.equal(skillEffectFor('门门',blueno.name).caption,'布鲁诺');
 
   const [dark,teach,target]=table('马歇尔·D·蒂奇');
   target.tags.push('能力者');
@@ -584,10 +585,12 @@ function motionScene(left=0) {
     }
   }));
   const center={getBoundingClientRect:()=>({left:140,top:315,width:80,height:80})};
+  const sprite={content:{firstElementChild:{animate:()=>({})}}};
   const document={
-    getElementById:id=>id==='effects'?layer:center,
+    getElementById:id=>id==='effects'?layer:id==='quench-sprite'?sprite:center,
+    importNode:node=>({...node}),
     querySelector:selector=>selector==='.center'?center:seats[selector.match(/\d+/)[0]],
-    createElement:()=>({style:{setProperty(){}},widthReads:0,
+    createElement:()=>({style:{setProperty(){}},widthReads:0,append(){},querySelector:()=>({animate:()=>({})}),
       get offsetWidth(){this.widthReads++;return 80;},animate:()=>({})})
   };
   const source=fs.readFileSync(path.join(__dirname,'../src/js/motion.js'),'utf8');
@@ -596,8 +599,25 @@ function motionScene(left=0) {
     document,matchMedia:()=>reduced,HeroProfiles:require('../src/js/hero-profiles'),ZhuLu:require('../src/js/game')
   });
   const play=(name,cue,card)=>motion.play({focus:{name,id:0},cue,card},()=>'');
-  return {nodes,play,seats};
+  return {nodes,play,seats,reduced};
 }
+
+test('暴雨扑火只播画面，流失只显示实际数值，减少动态效果时仍提示免疫',()=>{
+  const {nodes,play,reduced}=motionScene(128);
+  const hero='哗哗【MMA】',immune={kind:'status',skill:'暴雨',label:'免疫'};
+  const labels=()=>nodes.map(el=>el.textContent).filter(Boolean);
+  play(hero,immune);
+  assert.ok(nodes.some(el=>el.className.includes('rain-quench')));
+  assert.deepEqual(labels(),[]);
+  nodes.length=0;
+  play(hero,{kind:'loss',skill:'暴雨',amount:2});
+  assert.ok(nodes.some(el=>el.className.includes('rain-loss')));
+  assert.deepEqual(labels(),['−2']);
+  nodes.length=0;
+  reduced.matches=true;
+  play(hero,immune);
+  assert.deepEqual(labels(),['免疫']);
+});
 
 test('多目标出牌时连线与光圈共用一次座位测量，下次出牌重新计算落点',()=>{
   const {nodes,play,seats}=motionScene();

@@ -800,14 +800,17 @@ const TableMotion = (() => {
     const effect=verdict ? forecastVerdict : cue.label==='大话' && cue.source!=null ? forecastMark :
       cue.skill==='大话' && cue.label==='护甲 +1' ? goldGuard : null;
     if (!effect) return false;
-    if (!reduced.matches) effect(id,cue.correct);
+    if (!reduced.matches) {
+      effect(id,cue.correct);
+      if (effect===forecastMark) return true;
+    }
     const at=point(seat(id));
     const width=Math.min(160,at.w*1.14,centeredWidth(at.x)-4);
     if (!reduced.matches) at.y+=Math.min(at.h*.36,width*.46);
     const badge=place('outcome status legend',at);
     badge.style.width=width+'px';
     badge.style.fontSize=width*(verdict ? .167 : .216)+'px';
-    badge.textContent=verdict ? (cue.correct ? '欺君·应验' : '欺君·落空') : cue.label;
+    badge.textContent=verdict ? (cue.correct ? '应验' : '落空') : cue.label;
     badge.classList.toggle('failed',verdict && !cue.correct);
     if (!reduced.matches) {
       animate(badge,[{opacity:0,transform:'translateY(24%) scaleX(.6)'},{opacity:1,transform:'none',offset:.19},
@@ -836,19 +839,18 @@ const TableMotion = (() => {
     const cut=!reduced.matches && cue.kind==='loss' && focus.name==='黑炭大蛇' && cue.amount>0;
     if (cut) serpentCut(focus,cue.amount);
     const vines=!reduced.matches && cue.growth && growthImpact(focus.id,cue.growth);
+    if (vines && cue.growth==='guard') return;
     const shield=vines && cue.growth!=='hit';
     const at = shield ? point(vines) : point(seat(focus.id));
     if (cut) at.y += at.h*.28;
     const badge = place('outcome '+cue.kind,at);
-    if (cue.growth==='guard') badge.classList.add('guard');
     badge.textContent = cue.lostSkills ? cue.lostSkills.join('、')+'失效' : cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
     if (shield) {
-      // 先露出盾面的变化，再显示免疫或护甲结算后的实际扣血。
-      const guard=cue.growth==='guard';
-      badge.style.fontSize=at.w*(guard ? .26 : .32)+'px';
+      // 先露出盾面的变化，再显示护甲结算后的实际扣血。
+      badge.style.fontSize=at.w*.32+'px';
       animate(badge,[{opacity:0,transform:'scale(.55)'},{opacity:1,transform:'scale(1.1)',offset:.16},
         {transform:'none',offset:.28},{opacity:1,transform:'none',offset:.72},
-        {opacity:0,transform:'translateY(-.36em)'}],550,guard?155:190).onfinish=()=>badge.remove();
+        {opacity:0,transform:'translateY(-.36em)'}],550,190).onfinish=()=>badge.remove();
       return;
     }
     const blast=cue.negativeSource!=null;
@@ -1474,7 +1476,6 @@ const TableMotion = (() => {
       tile.remove();
     };
     pulse(id,poison?'#db82ff':'#ff9ac7',325);
-    seatTag(id,poison?'abyss':'gain',label,300,true,470);
   }
 
   // 每个扇面绕同一颗扇钉打开。后续奖励只收金，不重播整把扇子。
@@ -1623,14 +1624,20 @@ const TableMotion = (() => {
     devourFlower(from,to);
     pulse(fromId,'#9d1e57',190);
     pulse(toId,'#ff5c93',710);
-    seatTag(toId,'gain','吞食',640,true,610);
+  }
+
+  // 只在实际扣血或回复时显示一次，避免将免疫、增伤或消耗标记误读为体力变化。
+  function seatHealth(id,delta) {
+    if (!delta) return;
+    seatTag(id,delta>0?'heal':'hurt',(delta>0?'+':'−')+Math.abs(delta),155,true,590);
   }
 
   function seatTag(id, kind, text, delay = 60, rise = true, duration = 940) {
     const at = point(seat(id));
     const width = Math.min(164, at.w * 1.16);
     const tag = place('baron-tag ' + kind, { x: at.x, y: at.y + Math.min(at.h * .36, width * .44) });
-    tag.style.fontSize = Math.max(11, Math.min(15, width * .135)) + 'px';
+    const health=kind==='heal' || kind==='hurt';
+    tag.style.fontSize=(health?Math.max(18,Math.min(32,width*.23)):Math.max(11,Math.min(15,width*.135)))+'px';
     tag.textContent = text;
     fitLabel(tag, at.x, 1.04);
     animate(tag, rise ? [
@@ -1679,7 +1686,7 @@ const TableMotion = (() => {
         {transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+12}px) rotate(${i*50+180}deg) scale(.5)`,opacity:0}
       ],760,90+i*35).onfinish = () => petal.remove();
     }
-    seatTag(id, 'gain', gained ? `重现·${gained}` : '重现', 80, true);
+    if (gained) seatTag(id,'gain','＋'+gained,80,true);
     pulse(id,'#ff7aa8',80);
   }
 
@@ -1704,7 +1711,7 @@ const TableMotion = (() => {
         {transform:`translate(${sx*1.28 + (i%2?8:-8)}px,${sy+48}px) rotate(${i*25+190}deg) scale(.45)`,opacity:0}
       ],820,i*40).onfinish = () => petal.remove();
     }
-    seatTag(id, 'loss', lost ? `暴食·失${lost}` : '暴食', 50, false);
+    if (lost) seatTag(id,'loss','−'+lost,50,false);
   }
 
   function tradeRing(id, amount) {
@@ -1723,7 +1730,7 @@ const TableMotion = (() => {
       {transform:'scale(1.04) rotate(10deg)',opacity:1,offset:.35,easing:'ease-out'},
       {transform:'scale(1.14) rotate(35deg)',opacity:0}
     ],760).onfinish = () => seal.remove();
-    seatTag(id, 'trade', amount ? `交易 +${amount}` : '交易', 40, true);
+    if (amount) seatTag(id,'trade','交易 +'+amount,40,true);
     pulse(id,'#e03e6f',50);
   }
 
@@ -1779,7 +1786,7 @@ const TableMotion = (() => {
       {transform:'none',opacity:1,offset:.72},{opacity:0}],390,178);
     glints(el,[[74,90,1],[135,125,1.2],[43,45,.9]],260);
     animate(el,[{opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}],690).onfinish=()=>el.remove();
-    if (conversion) seatTag(id,'iron','羽槛 · '+ZhuLu.cardName(conversion),135,true,600);
+    if (conversion) seatTag(id,'iron',ZhuLu.cardName(conversion),135,true,600);
   }
 
   function blackLances(source,target) {
@@ -1801,7 +1808,6 @@ const TableMotion = (() => {
         {transform:fly(length,9,1),opacity:1,offset:.54},{transform:fly(length,9,.1),opacity:0}],410,Math.abs(i)*64);
     }
     pulse(target,'#ff80b8',190);
-    seatTag(target,'iron','黑枪',170,true,590);
   }
 
   // 消耗魄时复用牌桌的体力勾玉。回复聚向自己，流失只在受术者处碎裂。
@@ -1842,7 +1848,6 @@ const TableMotion = (() => {
     ],540,210).onfinish=()=>el.remove();
     glints(el,[[55,114,.9],[124,61,1.3],[150,97,.85],[86,42,1.1]],310);
     pulse(id,'#a2efbc',360);
-    seatTag(id,'soul','魂汲 · 回复',128,true,642);
   }
 
   function soulSever(id,target) {
@@ -1888,9 +1893,7 @@ const TableMotion = (() => {
     glints(el,[[68,116,1.4],[134,78,1],[161,60,.8]],264);
     animate(el,[{opacity:1,offset:.93},{opacity:0}],740).onfinish=()=>el.remove();
     pulse(target,'#bea9ff',300);
-    seatTag(target,'soul','魂汲 · 流失',184,false,600);
   }
-
 
   // 取自灵魂之王立绘背后的魂影。两侧镜像，黄泉时再展开骨爪。
   function brookSpirit(arms=false) {
@@ -1951,7 +1954,7 @@ const TableMotion = (() => {
       {transform:'translateY(-12px) scale(.6)',opacity:0}],500,280);
     glints(el,[[28,53,1],[100,121,1.2],[171,49,1],[127,135,.8]],330);
     pulse(id,'#c8ffcb',420);
-    seatTag(id,'soul','黄泉 +1',130,true,650);
+    seatHealth(id,1);
   }
 
   function soulAstral(id,cue) {
@@ -1985,7 +1988,6 @@ const TableMotion = (() => {
     else trail.remove();
     glints(el,inward?[[62,151,.8],[100,148,1.3],[141,151,.8]]:[[64,86,.8],[131,53,1],[96,40,.7]],inward?317:208);
     pulse(id,'#89efce',inward?425:180);
-    seatTag(id,'soul',cue.label,90,true,570);
   }
 
   function soulKing(id,cue) {
@@ -2010,16 +2012,14 @@ const TableMotion = (() => {
     glints(el,[[42,114,1],[139,45,1.2],[125,144,.85]],185);
     animate(el,[{opacity:1,offset:.92},{opacity:0}],735).onfinish=()=>el.remove();
     pulse(id,color,210);
-    seatTag(id,'soul',cue.label,105,true,650);
   }
 
 
-  // 座位特效共用的画布和标题。所有部件跟随牌桌倍速，最迟在下一条常规事件前收起。
-  function seatArt(id,kind,body,tag,scale=1.25,ink='abyss',delay=0) {
+  // 座位插画只演动作。体力数值和会影响后续选择的结果由结算处单独显示。
+  function seatArt(id,kind,body,scale=1.25,delay=0) {
     const el=seatProp(id,'seat-art '+kind,scale);
     el.innerHTML=`<svg viewBox="0 0 200 200" fill="none" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
     animate(el,[{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.77},{opacity:0}],770,delay).onfinish=()=>el.remove();
-    if (tag) seatTag(id,ink,tag,95+delay,true,670);
     return el;
   }
 
@@ -2203,7 +2203,6 @@ const TableMotion = (() => {
         a.cancel();
       }
     };
-    seatTag(id,'oath','契约 · 回满',490,true,305);
   }
 
   function oathShards(el) {
@@ -2229,8 +2228,8 @@ const TableMotion = (() => {
       ${['west','east'].map(side=>`<g class="half"><use href="#oath-seal" clip-path="url(#oath-${side})"/></g>`).join('')}
       ${Array.from({length:10},(_,i)=>`<g class="shard"><path d="M94 82L107 95 97 114Z" fill="${i%2?'#985aff':'#65cbff'}" stroke="#fff5cc" stroke-width="2"/></g>`).join('')}
       <path class="crack flare" color="#704aff" stroke="#fff4cc" stroke-width="5" pathLength="1" stroke-dasharray="1"
-        d="M108 0L87 74 113 87 86 127 100 136 88 200"/>`,
-      lost.join('、')+'失效');
+        d="M108 0L87 74 113 87 86 127 100 136 88 200"/>`);
+    seatTag(id,'abyss',lost.join('、')+'失效',95,true,670);
     animate(el.querySelector('g'),[
       {transform:'rotate(-95deg) scale(.45)'},{transform:'rotate(0deg) scale(1)',opacity:1,offset:.45},
       {transform:'rotate(26deg) scale(1.12)',opacity:0}
@@ -2270,7 +2269,8 @@ const TableMotion = (() => {
         <path d="M93 115H139M116 92V138" stroke="#fff5bb" stroke-width="5"/>
         <path d="M93 115H139M116 92V138" stroke="#fff5bb" stroke-width="15" stroke-dasharray=".01 22.99"/>
       </g>
-      <circle class="shock" cx="116" cy="115" r="46" stroke="#ffe299" stroke-width="5"/>`,'革职 · 上限 +'+amount,1.2);
+      <circle class="shock" cx="116" cy="115" r="46" stroke="#ffe299" stroke-width="5"/>`,1.2);
+    seatTag(id,'abyss','手牌上限 +'+amount,95,true,670);
     animate(el.querySelector('g'),[{transform:'rotate(-12deg) scaleY(.04)'},{transform:'rotate(-6deg)'}],190);
     animate(el.querySelector('.stamp'),[
       {opacity:0,transform:'translateY(-40px) scale(2.2)',easing:'ease-in'},
@@ -2300,7 +2300,7 @@ const TableMotion = (() => {
       <path d="M73 151L113 118H87L127 151M52 168H148" stroke="url(#fx-gold)" stroke-width="8"/>
       <circle class="flare" color="#4fffdc" cx="100" cy="79" r="23" fill="url(#fx-jade)" stroke="url(#fx-gold)" stroke-width="6"/>
       <circle cx="94" cy="72" r="6" fill="#fffbe0"/></g>`;
-    const el=seatArt(id,cancel?'nightmare':'broadcast',waves+(cancel?eye:tower),cancel?'恶梦 · 断讯':'广播',1.23,cancel?'abyss':'signal');
+    const el=seatArt(id,cancel?'nightmare':'broadcast',waves+(cancel?eye:tower),1.23);
     for (const [i,wave] of el.querySelectorAll('.wave').entries()) {
       animate(wave,cancel ? [{opacity:1},{opacity:0,transform:'scale(.3)'}] :
         [{opacity:0,transform:'scale(.5)'},{opacity:1,offset:.35},{opacity:1,offset:.7},{opacity:0,transform:'scale(1.1)'}],
@@ -2328,8 +2328,7 @@ const TableMotion = (() => {
       <g>${guard||drip?horns:arrows}
         ${guard?'<path d="M55 69L100 50 145 69Q140 114 100 136Q60 114 55 69Z" fill="#481657b8" stroke="url(#fx-gold)" stroke-width="6"/>':''}
       </g>
-      <g class="venom flare" color="#c047ff"><use href="#abyss-drop" x="100" y="101"/></g>`,
-      '牛鬼 · '+(drip?'化毒':guard?'免疫':'重铸'),1.15);
+      <g class="venom flare" color="#c047ff"><use href="#abyss-drop" x="100" y="101"/></g>`,1.15);
     animate(el.querySelector('g'),drip||guard ? [
       {transform:'translateY(32px) scaleX(.3)'},{transform:'scale(1.12)',offset:.54},{transform:'none'}
     ] : [{transform:'scale(.45) rotate(-160deg)'},{transform:'scale(1) rotate(210deg)',opacity:1,easing:'ease-out',offset:.8},
@@ -2397,8 +2396,7 @@ const TableMotion = (() => {
         <circle cx="100" cy="105" r="31" fill="url(#abyss-ruby)" stroke="url(#fx-gold)" stroke-width="5"/>
         <g transform="translate(100 105)">${medicalCross}</g>
       </g>
-      <path class="heartbeat" pathLength="1" d="M12 123H42L56 96L68 133L88 57L107 139L129 83L147 113H188" stroke="#afffea" stroke-width="5" stroke-dasharray=".42 1.1"/>`,
-      '庸医 · 判定',1.19,'clinic');
+      <path class="heartbeat" pathLength="1" d="M12 123H42L56 96L68 133L88 57L107 139L129 83L147 113H188" stroke="#afffea" stroke-width="5" stroke-dasharray=".42 1.1"/>`,1.19);
     animate(el.querySelector('.case'),[{transform:'translateY(23px) rotate(-13deg) scale(.55)'},
       {transform:'translateY(-6px) rotate(6deg) scale(1.05)',offset:.51},{transform:'none'}],330);
     animate(el.querySelector('.heartbeat'),[{strokeDashoffset:.44},{strokeDashoffset:-1}],525,172);
@@ -2422,8 +2420,7 @@ const TableMotion = (() => {
       </g>
       <g class="stopper"><path d="M79 16L84 41H116L121 16Z" fill="#ce7740" stroke="#562130" stroke-width="3"/>
         <ellipse cx="100" cy="16" rx="21" ry="6" fill="#ffc47c" stroke="#ffffd8" stroke-width="2"/></g>
-      <g class="dose-drop"><path d="M100 5C96 16 85 24 85 32A15 15 0 0 0 115 32C115 24 104 16 100 5Z" fill="${peach?'url(#abyss-ruby)':'url(#vine-heart)'}" stroke="#fffbd9" stroke-width="3"/></g>`,
-      peach?'服毒 · 桃':cue.skill+' · '+cue.label,1.22,'clinic');
+      <g class="dose-drop"><path d="M100 5C96 16 85 24 85 32A15 15 0 0 0 115 32C115 24 104 16 100 5Z" fill="${peach?'url(#abyss-ruby)':'url(#vine-heart)'}" stroke="#fffbd9" stroke-width="3"/></g>`,1.22);
     const drop=el.querySelector('.dose-drop');
     drop.style.transformOrigin='100px 26px';
     animate(el.querySelector('.flask'),gain?[
@@ -2449,8 +2446,8 @@ const TableMotion = (() => {
       <path d="M100 115C89 71 62 98 25 65Q57 80 79 74L60 46Q80 70 98 76L103 31L111 68L147 45L129 71L178 61C152 89 119 73 105 115Z" fill="#56273e" stroke="#ffc79d" stroke-width="3"/>
       ${flowers.map(([x,y,s])=>`<g transform="translate(${x} ${y}) scale(${s})"><use class="bloom" href="#drum-sakura"/></g>`).join('')}
       <g class="remedy"><circle cx="100" cy="117" r="27" fill="url(#abyss-ruby)" stroke="#fff9db" stroke-width="4"/>
-        <g transform="translate(100 117) scale(.8)">${medicalCross}</g></g>`,
-      '庸医 '+cue.label,1.33,'clinic');
+        <g transform="translate(100 117) scale(.8)">${medicalCross}</g></g>`,1.33);
+    seatHealth(id,Number(cue.label));
     for (const [i,flower] of el.querySelectorAll('.bloom').entries()) {
       animate(flower,[{transform:'scale(0) rotate(-42deg)'},{transform:'scale(1.12) rotate(9deg)',offset:.57},
         {transform:'scale(1)'}],302,55+i*46);
@@ -2474,8 +2471,8 @@ const TableMotion = (() => {
         <path d="M100 87V141M72 144L100 131 128 144Z" stroke="#ff9261" stroke-width="4" fill="#ff5b45"/>
         ${debt?'<path d="M136 25L97 74L115 74L82 111L97 112L64 157" stroke="#fff1cd" stroke-width="5"/>':''}
       </g>
-      ${[-1,1].map(s=>`<g transform="translate(100 85) scale(${s} 1)"><path class="shard" d="${debt?'M40 3L76-24L68 7ZM57 19L83 31L69 49Z':'M26 22Q56 14 58-36L68-10L91-48Q88 28 26 41Z'}" fill="${debt?'#ffcbab':'#ff5744'}" stroke="#ffec9e" stroke-width="3"/></g>`).join('')}`,
-      debt?'残生 −'+count:'残生 +'+count,1.22,'wano');
+      ${[-1,1].map(s=>`<g transform="translate(100 85) scale(${s} 1)"><path class="shard" d="${debt?'M40 3L76-24L68 7ZM57 19L83 31L69 49Z':'M26 22Q56 14 58-36L68-10L91-48Q88 28 26 41Z'}" fill="${debt?'#ffcbab':'#ff5744'}" stroke="#ffec9e" stroke-width="3"/></g>`).join('')}`,1.22);
+    if (debt) seatHealth(id,-count);
     animate(el.querySelector('.glass'),debt?[
       {transform:'rotate(6deg)'},{transform:'rotate(-8deg)',offset:.3},{transform:'rotate(6deg)',opacity:1,offset:.59},
       {opacity:0,transform:'translateY(39px) rotate(-22deg) scale(.69)'}
@@ -2494,8 +2491,8 @@ const TableMotion = (() => {
         <path d="M72 48H127M73 117H121M73 128H108" stroke="#9e543a" stroke-width="4"/>
         <path fill="#182634" d="${wound?'M100 55C53 88 77 107 96 91L89 106H111L104 91C125 107 146 88 100 55':'M94 79C66 46 134 46 106 79C140 65 124 120 103 90L110 106H90L97 90C76 120 60 65 94 79'}"/>
       </g>
-      ${wound?'<g class="bleed"><path d="M132 64Q76 142 132 143Q182 142 132 64" fill="url(#abyss-ruby)" stroke="#ffdbbd" stroke-width="4"/><path d="M119 121Q118 110 129 99" stroke="#fff" stroke-width="4"/></g>':''}`,
-      wound?'庸医 −'+cue.amount:'庸医 · 弃牌',1.18,'clinic');
+      ${wound?'<g class="bleed"><path d="M132 64Q76 142 132 143Q182 142 132 64" fill="url(#abyss-ruby)" stroke="#ffdbbd" stroke-width="4"/><path d="M119 121Q118 110 129 99" stroke="#fff" stroke-width="4"/></g>':''}`,1.18);
+    if (wound) seatHealth(id,-cue.amount);
     animate(el.querySelector('.report'),wound?[
       {transform:'translateY(-29px)'},{transform:'rotate(-12deg)',offset:.46},{transform:'translateY(13px) rotate(-9deg)'}
     ]:[{transform:'rotate(-25deg)'},{transform:'rotate(11deg)',offset:.53},{transform:'translateY(56px) rotate(29deg)',opacity:0}],608);
@@ -2543,9 +2540,6 @@ const TableMotion = (() => {
     const burning=repeat || (study && moving && !filing);
     const writing=!study && moving && !filing;
     const hidden=filing && !study;
-    const title=turning ? (locked?'书室 · 封印':'书室 · 解封') :
-      repeat?'文书 · 重名':burning?'书室 · 焚书':writing?'文书 · 化牌':
-      hidden?'文书 · 藏书 ×'+cue.count:'书室 · 入书';
     const paper=burning?'#ffc979':'#fff1bc';
     const page=`<path d="M0 65Q26 39 77 48L80 129Q30 121 0 143Z" fill="${paper}" stroke="#91512c" stroke-width="2"/>
       <path d="M2 68Q21 49 45 52Q11 56 6 136L1 142Z" fill="#ca8036" opacity=".46"/>
@@ -2588,7 +2582,7 @@ const TableMotion = (() => {
         <g class="folio"><g transform="translate(100 0)">${page}</g></g>
         <path d="M94 141H106V154H94Z" fill="url(#fx-gold)"/>
       </g>
-      ${backs}${lock}${quill}${seal}<g>${flames}</g>`,title,1.3,'tome');
+      ${backs}${lock}${quill}${seal}<g>${flames}</g>`,1.3);
     const volume=el.querySelector('.volume');
     animate(volume,[
       {opacity:0,transform:'translateY(24px) scale(.17,.75)',easing:'ease-out'},
@@ -2641,7 +2635,7 @@ const TableMotion = (() => {
   }
 
   // 小紫的折扇沿扇钉展开。去程抛出红心，回礼时金钱落入合起的扇面。
-  function charmFan({from,to,count,returned}) {
+  function charmFan({from,to,returned}) {
     const id=returned?to:from;
     const leaves=Array.from({length:9},(_,i)=>`<g class="rib">
       <path d="M100 145L84 35Q100 27 116 35L100 145" fill="${i%2?'#017a77':'#104155'}" stroke="#ffce84" stroke-width="2"/>
@@ -2655,8 +2649,7 @@ const TableMotion = (() => {
     const el=seatArt(id,'oiran-fan',`
       ${leaves}
       <g class="pin"><use href="#oiran-peony" transform="translate(100 128) scale(.63)"/></g>
-      ${[-1,0,1].map(side=>`<g transform="translate(${100+side*43} ${side?60:33})"><g class="token">${token}</g></g>`).join('')}`,
-      returned?'回礼 ×'+count:'魅惑',1.24,'oiran');
+      ${[-1,0,1].map(side=>`<g transform="translate(${100+side*43} ${side?60:33})"><g class="token">${token}</g></g>`).join('')}`,1.24);
     for (const [i,rib] of el.querySelectorAll('.rib').entries()) {
       const spread=`rotate(${(i-4)*14}deg)`;
       animate(rib,returned?[
@@ -2681,8 +2674,8 @@ const TableMotion = (() => {
           fill="url(#abyss-ruby)" stroke="#ffe298" stroke-width="5"/>
         <path d="M${100+side*28} 55Q${100+side*49} 52 ${100+side*47} 75" stroke="#ffcacc" stroke-width="6"/>
       </g>`).join('')}
-      <path class="cut" d="M157 4L108 90L129 88L46 166L91 101L70 100Z" fill="#fff6c9" stroke="#f46877" stroke-width="3"/>`,
-      '魅惑 −'+amount,1.2,'oiran');
+      <path class="cut" d="M157 4L108 90L129 88L46 166L91 101L70 100Z" fill="#fff6c9" stroke="#f46877" stroke-width="3"/>`,1.2);
+    seatHealth(id,-amount);
     for (const [i,half] of el.querySelectorAll('.heart-piece').entries()) {
       const s=i?1:-1;
       animate(half,[{transform:'scale(.75)'},{transform:'scale(1.07)',offset:.29},
@@ -2707,8 +2700,7 @@ const TableMotion = (() => {
       <g class="club"><circle cx="96" cy="87" r="38" fill="#15223a" stroke="url(#fx-gold)" stroke-width="6"/>
         <path d="M90 86C56 48 135 48 102 86C141 64 124 126 99 97L107 113H85L93 97C70 126 50 64 90 86" fill="#fff2cf"/></g>
       <g class="tassel"><path d="M155 76V125M169 69V105" stroke="#ffe1a6" stroke-width="5" stroke-dasharray="1 8"/>
-        <path d="M155 120L163 144L147 142ZM169 104L176 121L161 119Z" fill="#ea3353" stroke="#ffb77b" stroke-width="2"/></g>`,
-      drawn?'花魁 · 摸牌':'花魁 · 弃牌',1.21,'oiran');
+        <path d="M155 120L163 144L147 142ZM169 104L176 121L161 119Z" fill="#ea3353" stroke="#ffb77b" stroke-width="2"/></g>`,1.21);
     animate(el.querySelector('.comb'),drawn?[
       {transform:'translateY(42px) rotate(-17deg)'},{transform:'translateY(-5px) rotate(4deg)',offset:.48},{transform:'none'}
     ]:[{opacity:1,transform:'none',offset:.62},{transform:'translateY(50px) rotate(17deg)',opacity:0}],613);
@@ -2728,8 +2720,7 @@ const TableMotion = (() => {
         <path d="M100 45L122 80L100 112L78 80Z" fill="#1e5b67" stroke="#ffdf90" stroke-width="3"/>
         <use href="#oiran-peony" transform="translate(100 80) scale(.42)"/></g></g>`).join('')}
       <g class="strike"><path d="M24 144L146 36L155 54Z" fill="url(#fx-gold)" stroke="#fff3b4" stroke-width="2"/>
-        <use href="#oiran-peony" transform="translate(154 41) scale(.72)"/></g>`,
-      '伪装 · 弃'+count,1.23,'oiran');
+        <use href="#oiran-peony" transform="translate(154 41) scale(.72)"/></g>`,1.23);
     animate(el.querySelector('.strike'),[{opacity:0,transform:'translate(44px,-45px)'},{opacity:1,transform:'none',offset:.41},
       {opacity:0,transform:'translate(-63px,55px)'}],369,123);
     for (const [i,card] of el.querySelectorAll('.sealed-card').entries()) {
@@ -2755,7 +2746,7 @@ const TableMotion = (() => {
         <path d="M8 16Q100 39 192 16L179 39Q100 49 21 39Z" fill="#24182e" stroke="url(#fx-gold)" stroke-width="4"/>
         <path d="M88 39H112V70H88ZM33 143H60V160H33ZM140 143H167V160H140Z" fill="#24192c" stroke="#ffc25d" stroke-width="3"/>
         <path d="M100 44L106 55 100 65 94 55Z" fill="#ffeaaa"/>
-      </g>`,'开国',1.23,'wano');
+      </g>`,1.23);
     animate(el.querySelector('.sun'),[{transform:'translateY(33px) scale(.35)'},{transform:'none'}],340,95);
     for (const [i,gate] of el.querySelectorAll('.gate').entries()) {
       animate(gate,[{transform:'none',opacity:1,easing:'ease-in-out'},
@@ -2771,7 +2762,8 @@ const TableMotion = (() => {
     const el=seatArt(id,'blossom',`
       ${Array.from({length:5},(_,i)=>`<g class="petal"><g transform="translate(100 100) rotate(${72*i}) scale(1.55)">${petal}</g></g>`).join('')}
       <path class="cross" d="M100 75V125M75 100H125" stroke="#962c3d" stroke-width="19"/>
-      <path class="cross" d="M100 75V125M75 100H125" stroke="#fff9bd" stroke-width="12"/>`,cue.skill+' +1',1.07,'wano');
+      <path class="cross" d="M100 75V125M75 100H125" stroke="#fff9bd" stroke-width="12"/>`,1.07);
+    seatHealth(id,1);
     for (const [i,part] of el.querySelectorAll('.petal').entries()) {
       animate(part,[{opacity:0,transform:'rotate(-75deg) scale(.05)'},{opacity:1,transform:'scale(1.12)',offset:.72},
         {transform:'none'}],270,175+i*30);
@@ -2790,7 +2782,7 @@ const TableMotion = (() => {
           <circle cx="100" cy="100" r="37" fill="url(#abyss-ruby)" stroke="#fff3b4" stroke-width="5"/>
           <path d="M78 86Q100 106 122 86Q100 138 78 86" fill="#ffeb91"/>
         </g>
-        <g class="halo"><circle cx="100" cy="100" r="68" stroke="#fff4ca" stroke-width="6"/></g>`,'愚君 · 免伤',1.18,'wano');
+        <g class="halo"><circle cx="100" cy="100" r="68" stroke="#fff4ca" stroke-width="6"/></g>`,1.18);
       animate(crest.querySelector('.rays'),[{transform:'rotate(-120deg) scale(0)',easing:'ease-out'},
         {transform:'rotate(0deg) scale(1.07)',offset:.46},{transform:'rotate(18deg) scale(.93)'}],635);
       animate(crest.querySelector('.halo'),[{transform:'scale(.5)',opacity:1},{transform:'scale(1.6)',opacity:0}],330,223);
@@ -2802,8 +2794,7 @@ const TableMotion = (() => {
       <g class="halo"><circle cx="100" cy="100" r="67" fill="#480c31c9" stroke="url(#fx-gold)" stroke-width="7"/>
         <path d="M62 85Q100 108 138 85Q101 151 62 85" fill="#ffbe46"/></g>
       <g class="blade"><use href="#fx-katana"/></g><g class="blade"><use href="#fx-katana"/></g>
-      <g class="hit"><use href="#flurry-hit" transform="translate(100 100) scale(.85)"/></g>`,
-      '愚君 · 转移',1.28,'wano');
+      <g class="hit"><use href="#flurry-hit" transform="translate(100 100) scale(.85)"/></g>`,1.28);
     animate(el.querySelector('.halo'),[{opacity:0,transform:'scale(.35)'},{opacity:1,transform:'none',offset:.38},
       {opacity:0,transform:'scale(.45)'}],480,145);
     for (const [i,blade] of el.querySelectorAll('.blade').entries()) {
@@ -2827,7 +2818,7 @@ const TableMotion = (() => {
       ${[60,100,140].map(x=>`<g class="ember"><path transform="translate(${x} 130)" d="M0 8Q-34-9-15-57L-6-39Q13-51 8-91Q52-8 0 8" fill="#ff5231" stroke="#ffba55" stroke-width="4"/>
         <path transform="translate(${x} 130)" d="M0 4Q-19-6 9-47Q24-8 0 4" fill="#ffe784"/></g>`).join('')}
       <g class="sheathed"><use href="#fx-katana"/><path d="M88 99Q146 94 190 81" stroke="#ffbb63" stroke-width="20"/>
-        <path d="M88 99Q146 94 190 81" stroke="#371534" stroke-width="14"/></g>`,'卧薪',1.2,'fox');
+        <path d="M88 99Q146 94 190 81" stroke="#371534" stroke-width="14"/></g>`,1.2);
     for (const [i,fire] of el.querySelectorAll('.ember').entries()) {
       animate(fire,[{transform:'scaleY(.15)'},{transform:'skewX(-6deg)'},{transform:'scaleY(.63) skewX(6deg)'},
         {transform:'scaleY(1.12)'},{transform:'scaleY(.45)'}],565,i*58);
@@ -2852,8 +2843,7 @@ const TableMotion = (() => {
         <path d="M100 47L112 71 100 91 88 71Z" fill="url(#abyss-ruby)"/>
       </g>
       ${oiran?'<g class="headpiece"><path d="M21 102L149 39L170 44Z" fill="url(#fx-gold)"/><use href="#oiran-peony" transform="translate(143 50) scale(.7)"/></g>':''}
-      ${disguise?'<g class="reveal"><circle cx="100" cy="94" r="57" fill="#522361" stroke="url(#fx-gold)" stroke-width="7"/><text x="100" y="120" text-anchor="middle" font-size="78" font-weight="bold" fill="#fff4d7">内</text></g>':''}`,
-      disguise?'伪装 · 内奸':'附身 · 觉醒',1.23,'fox');
+      ${disguise?'<g class="reveal"><circle cx="100" cy="94" r="57" fill="#522361" stroke="url(#fx-gold)" stroke-width="7"/><text x="100" y="120" text-anchor="middle" font-size="78" font-weight="bold" fill="#fff4d7">内</text></g>':''}`,1.23);
     animate(el.querySelector('.smoke'),[{transform:'scale(.45) rotate(-30deg)'},{transform:'scale(1.05)',opacity:1,offset:.6},
       {transform:'translateY(-34px)',opacity:0}],690);
     animate(el.querySelector('.mask'),disguise ? [
@@ -2876,8 +2866,7 @@ const TableMotion = (() => {
         <path d="M39 162Q157 97 174 49" stroke="currentColor" stroke-width="4"/>
       </g>
       <g class="blade"><use href="#fx-katana"/></g>
-      <g class="hit"><use href="#flurry-hit" transform="translate(100 100) scale(.78)"/></g>`,
-      block?'狂死 · 闪':'狂死 · 杀',1.28,'fox');
+      <g class="hit"><use href="#flurry-hit" transform="translate(100 100) scale(.78)"/></g>`,1.28);
     animate(el.querySelector('.blade'),block ? [
       {opacity:0,transform:'translateY(64px) rotate(63deg)'},{opacity:1,transform:'rotate(-8deg)',offset:.39},
       {transform:'translateY(10px) rotate(12deg)',offset:.56},{transform:'rotate(4deg)'}
@@ -2917,7 +2906,7 @@ const TableMotion = (() => {
           <path d="M30 129Q8 32 107 40Q21 55 30 129" fill="currentColor" stroke="#efffff" stroke-width="2"/>
           <use href="#fx-koi" transform="translate(123 46) rotate(24)"/></g>`).join('')}
       </g>
-      <g class="gem"><g transform="translate(100 100)">${pearl}</g></g>`,'共处',1.22,'tide');
+      <g class="gem"><g transform="translate(100 100)">${pearl}</g></g>`,1.22);
     animate(el.querySelector('.fish'),[{opacity:0,transform:'rotate(-235deg) scale(.38)',easing:'ease-out'},
       {opacity:1,transform:'rotate(-18deg)',offset:.55},{transform:'rotate(62deg)'}],635,105);
     animate(el.querySelector('.gem'),[{transform:'scale(0)'},{transform:'scale(1.45)'},{transform:'none'}],270,234);
@@ -2937,7 +2926,7 @@ const TableMotion = (() => {
       <g class="arrow" stroke="#ffbf88" stroke-width="3">
         <path d="M86 112L156 42" stroke="#261137" stroke-width="12"/><path d="M86 112L157 41" stroke-width="4"/>
         <path d="M53 145L73 81 91 106 118 125Z M124 70L130 36 165 10 156 41 188 34 160 66Z" fill="#46183c"/>
-        <path d="M53 145L91 106 118 125Z" fill="#ff3361"/></g>`,'遇害 · 杀',1.19,'tide');
+        <path d="M53 145L91 106 118 125Z" fill="#ff3361"/></g>`,1.19);
     animate(el.querySelector('.sight'),[{transform:'rotate(-50deg) scale(1.45)',opacity:0},
       {transform:'none',opacity:1,offset:.54},{opacity:0,transform:'scale(.75)'}],565,70);
     animate(el.querySelector('.arrow'),[{transform:'translate(53px,-53px)',opacity:0,easing:'ease-in'},
@@ -2961,8 +2950,8 @@ const TableMotion = (() => {
       ${cue.kind==='move'?[-1,1].map(side=>`<g class="cost"><g transform="rotate(${side*16} 100 94)">
         <rect x="78" y="47" width="44" height="65" rx="6" stroke="#ffd695" stroke-width="4" fill="#102932"/>
         <path d="M100 59L115 78 100 97 85 78Z" stroke="#ffcf80" stroke-width="3"/></g></g>`).join(''):''}
-      <path d="M23 114Q100 149 177 114Q101 204 23 114Z" fill="url(#fx-jade)" stroke="#fff3d0" stroke-width="4"/>`,
-      peace?'感化 · 止伤':cue.kind==='loss'?'感化 −'+cue.amount:'感化 · 弃牌',1.21,'tide');
+      <path d="M23 114Q100 149 177 114Q101 204 23 114Z" fill="url(#fx-jade)" stroke="#fff3d0" stroke-width="4"/>`,1.21);
+    if (cue.kind==='loss') seatHealth(id,-cue.amount);
     for (const [i,half] of el.querySelectorAll('.shell').entries()) {
       const dir=i?1:-1;
       animate(half,peace ? [
@@ -3018,8 +3007,7 @@ const TableMotion = (() => {
         <circle cx="100" cy="94" r="24" stroke="#fff5af" stroke-width="8" stroke-dasharray="3.14 6.28"/>
         <circle cx="100" cy="94" r="17" fill="url(#dawn-gold)" stroke="#fff0a2" stroke-width="2"/>
       </g>${cloudWings}${chains}
-      <g class="snap"><use href="#fx-gleam" transform="translate(100 96) scale(3.6)"/></g>`,
-      '自由',1.34,'dawn');
+      <g class="snap"><use href="#fx-gleam" transform="translate(100 96) scale(3.6)"/></g>`,1.34);
     animate(el.querySelector('.leap'),[{transform:'scale(.85,1.1)'},{transform:'translateY(17px) scale(1.1,.64)',offset:.22},
       {transform:'translateY(-19px) rotate(13deg) scale(.9,1.12)',offset:.49,easing:'ease-out'},
       {transform:'rotate(-8deg)',offset:.8},{transform:'translateY(-12px) rotate(-4deg)'}],676);
@@ -3048,7 +3036,7 @@ const TableMotion = (() => {
         <path d="M100 142L87 119L55 127L65 98L45 82L80 83L92 56L109 81L144 65L135 94L155 118L119 117Z" fill="#ae1731" stroke="#421536" stroke-width="4"/>
         <path d="M100 137L91 110L68 117L76 98L60 88L86 91L93 69L106 90L136 77L125 98L141 113L114 111Z" fill="url(#dawn-gold)"/>
         <path d="M98 82L104 99L124 95L107 105L101 123L96 107L80 101L96 99Z" fill="#fff"/>
-      </g>`,'笑颜 · 免疫',1.37,'dawn');
+      </g>`,1.37);
     const band=el.querySelector('.rubber');
     band.style.transformOrigin='100px 78px';
     animate(band,[{transform:'scale(.4,.09)'},{transform:'scaleY(.16)',offset:.26},
@@ -3065,7 +3053,6 @@ const TableMotion = (() => {
   // 收势时鼓声向内收束，体力流失沿用实际结算值。
   function liberationDrum(id,cue) {
     const spent=cue.kind==='loss';
-    const label=spent?'流失 '+cue.amount:'回复 '+cue.amount;
     const el=seatArt(id,'sun-drum',`
       <g class="echo" stroke="${spent?'#ded4ff':'#ffcf62'}" stroke-width="4">
         <circle cx="100" cy="96" r="90"/><circle cx="100" cy="96" r="79" stroke-width="7" stroke-dasharray="5 11"/>
@@ -3080,7 +3067,8 @@ const TableMotion = (() => {
         <path d="M74 77Q79 66 88 74M112 74Q121 66 126 77" stroke="#52162e" stroke-width="4"/>
         <path d="M68 84Q100 97 132 84C122 118 78 118 68 84Z" fill="#fffaf0" stroke="#6f2032" stroke-width="3"/>
         <path d="M84 90L87 104M100 91V107M116 90L113 104" stroke="#c28073" stroke-width="2"/>
-      </g>`, '笑颜 · '+label,1.35,spent?'spent':'dawn');
+      </g>`,1.35);
+    seatHealth(id,spent?-cue.amount:cue.amount);
     uncoil(el,spent?110:0);
     const echo=el.querySelector('.echo'),drum=el.querySelector('.drum');
     if (spent) {
@@ -3108,7 +3096,8 @@ const TableMotion = (() => {
         <path d="M52 90Q51 78 63 80L81 88Q108 73 119 85Q125 96 101 108L111 123Q93 113 84 130Q75 138 66 128Z" fill="#35132c" stroke="#d92a42" stroke-width="3"/>
         <path d="M58 87L79 94L100 85L86 100L67 102ZM130 89L145 85L125 118L114 111ZM88 138L120 130L125 138L80 146Z" fill="#bb2439"/>
         <path d="M63 68L68 60L74 65M86 56L92 50L97 54M109 51L115 48L120 54M93 87L108 83" stroke="#ffc2a1" stroke-width="4"/>
-      </g>`, '信念 · 减伤 '+(cue.count??cue.amount),1.32,'dawn');
+      </g>`,1.32);
+    seatTag(id,'dawn','减伤 '+(cue.count??cue.amount),95,true,670);
     const empty=cue.kind==='status';
     animate(el.querySelector('.knuckles'),[
       {transform:empty?'translateY(55px) rotate(-24deg) scale(.52)':'translate(42px,-42px) rotate(38deg) scale(.45)'},
@@ -3139,7 +3128,7 @@ const TableMotion = (() => {
         <path d="M44 134Q57 154 100 161Q143 154 156 134" stroke="#fff5d7" stroke-width="4"/>
       </g>
       ${cloudWings}
-      ${hat}`,null,1.31);
+      ${hat}`,1.31);
     animate(el.querySelector('.hat'),[{opacity:0,transform:'translateY(-68px) rotate(-32deg) scale(.45)'},
       {opacity:1,transform:'translateY(8px) rotate(5deg) scale(1.08,.87)',offset:.51},
       {transform:'translateY(-5px) rotate(-6deg)'},{transform:'none'}],392,174);
@@ -3147,7 +3136,6 @@ const TableMotion = (() => {
       {transform:'scale(1.1)',opacity:0}],395,338);
     uncoil(el,156);
     glints(el,[[43,94,.95],[128,54,1],[151,118,1.24]],356);
-    seatTag(protectedSeat,'dawn','护伴 · 取消',260,true,510);
   }
 
   // 体尾藏在脸后，双臂各绕自己的肩向上或向下摆，吐舌只用于飞行和炸弹。
@@ -3203,9 +3191,8 @@ const TableMotion = (() => {
         <circle cx="100" cy="95" r="62" fill="${block?'#2a146eb5':'#c7247970'}" stroke-width="4"/>
         <circle cx="100" cy="95" r="73" stroke-dasharray="2 10" stroke-width="5"/>
       </g>
-      ${block ? effect+hollow() : hollow()+effect}`,null,1.35);
+      ${block ? effect+hollow() : hollow()+effect}`,1.35);
     const start=flying?228:0;
-    seatTag(id,'haunt',block?'幽灵 · 无效':'幽灵 · 灵 +1',start+77,true,667-start);
     flutter(el,start);
     animate(el.querySelector('.orbit'),[{transform:'scale(.4)',opacity:0},{transform:'rotate(29deg)',opacity:1,offset:.37},
       {transform:'rotate(105deg) scale(1.21)',opacity:0}],676-start,start);
@@ -3233,8 +3220,7 @@ const TableMotion = (() => {
   // 受伤后灵附在伤害来源上。与主动转移不同，不出现引线，也不失去技能。
   function hauntAttacker(id,sender) {
     sendHollow(sender,id);
-    const el=seatArt(id,'spirit-gift',hollow(true),null,1.33);
-    seatTag(id,'haunt','幽灵 · 灵 +1',265,true,505);
+    const el=seatArt(id,'spirit-gift',hollow(true),1.33);
     flutter(el,210);
     animate(el.querySelector('.hollow'),[{opacity:0,transform:'scale(.34)'},
       {opacity:1,transform:'rotate(-13deg) scale(1.04)',offset:.37},
@@ -3247,7 +3233,7 @@ const TableMotion = (() => {
       <g class="seal" stroke="#ee98ff">
         <ellipse cx="100" cy="136" rx="68" ry="21" fill="#240a42ac" stroke-width="3"/>
         <ellipse cx="100" cy="136" rx="56" ry="14" stroke-dasharray="5 7" stroke-width="4"/>
-      </g>${hollow()}`,'幽灵 · 暂失',1.25,'haunt');
+      </g>${hollow()}`,1.25);
     flutter(el);
     animate(el.querySelector('.hollow'),[{transform:'translateY(24px) scale(.53)'},{transform:'rotate(14deg)',offset:.36},
       {transform:'translate(-21px,-20px) rotate(-15deg) scale(.87)',offset:.65,opacity:1},
@@ -3267,7 +3253,7 @@ const TableMotion = (() => {
           <path d="M100 107L113 127L100 147L87 127Z" stroke="#bf91fa" stroke-width="3"/></g>`).join('')}
         <path d="M54 121H146" stroke="#461446" stroke-width="17"/>
         <path d="M54 121H146" stroke="#ff6c90" stroke-width="9"/>
-      </g>${hollow()}`,'消极 · 封手',1.33,'haunt');
+      </g>${hollow()}`,1.33);
     flutter(el);
     const spirit=el.querySelector('.hollow');
     animate(spirit,[{transform:'translateY(-58px) scale(.48)'},{transform:'translateY(-26px) rotate(-8deg) scale(.82)',offset:.41},
@@ -3295,15 +3281,13 @@ const TableMotion = (() => {
           <path d="M-24 -6L-9 -12L-4 -26L6 -11L21 -14L14 1L21 17L6 13L-3 25L-9 9L-25 13L-12 2Z" fill="#ff7533" stroke="#ffcd66" stroke-width="3"/>
           <use href="#fx-gleam"/>
         </g></g>
-      </g>`,null,1.26,'haunt',delay);
+      </g>`,1.26,delay);
     const wick=el.querySelector('.wick'),shell=el.querySelector('.shell');
     if (ignite) {
-      seatTag(id,'dawn','消极 · 引燃',delay+85,true,673);
       animate(wick,[{transform:'scale(.32)'},{transform:'rotate(40deg) scale(1.04)'},{transform:'rotate(90deg) scale(.6)'}],225,delay).effect.updateTiming({iterations:3});
       animate(shell,[{transform:'scale(.81)'},{transform:'scale(1.07) rotate(7deg)',offset:.3},
         {transform:'rotate(-9deg) scale(.94)',offset:.55},{transform:'scale(1.04)'},{transform:'rotate(5deg) scale(.94)'}],669,delay);
     } else {
-      seatTag(id,'haunt','炸弹 · 灵 +1',261,true,506);
       wick.remove();
       animate(shell,[{transform:'rotate(-24deg) scale(.28)',opacity:0},
         {transform:'translateY(7px) rotate(9deg) scale(1.08,.9)',offset:.37,opacity:1},
@@ -3324,7 +3308,7 @@ const TableMotion = (() => {
     const el=seatArt(id,'ghost-blast',`
       <g class="fire"><path d="M98 4L117 55L171 21L149 81L198 98L143 117L182 171L117 149L94 191L76 140L17 165L53 114L3 92L54 74L26 16L79 55Z" fill="#ff8135" stroke="#ffdf7d" stroke-width="4"/>
         <path d="M103 34L117 73L150 48L136 90L177 102L126 111L149 146L108 128L92 158L82 125L44 144L68 106L29 91L71 83L54 44L89 74Z" fill="#fffab9"/>
-      </g><g class="plume">${clouds}</g>`,null,1.45);
+      </g><g class="plume">${clouds}</g>`,1.45);
     animate(el.querySelector('.plume'),[{transform:'scale(.1)',opacity:0},
       {transform:'rotate(8deg)',opacity:1,offset:.28},{transform:'rotate(20deg) scale(1.09)',opacity:.9}],453,272);
     for (const [i,puff] of el.querySelectorAll('.puff').entries()) {
@@ -3333,7 +3317,6 @@ const TableMotion = (() => {
     animate(el.querySelector('.fire'),[{transform:'scale(.1)',opacity:0},
       {transform:'scale(1)',opacity:1,offset:.3},{transform:'scale(.73) rotate(18deg)',opacity:0}],316,271);
     glints(el,[[37,48,1],[171,64,1.2],[49,139,.96],[159,141,.76]],395);
-    seatTag(id,'haunt','消极 · 火伤',294,true,477);
   }
 
   // 哗哗。帽檐落下后才睁眼。这里只表现判定，发放雨珠要等黑色判定生效。
@@ -3364,7 +3347,7 @@ const TableMotion = (() => {
           <path d="M25 82L23 118M41 79L40 142" stroke="url(#fx-gold)" stroke-width="8" stroke-dasharray=".1 11"/>
           <circle cx="23" cy="125" r="8" fill="url(#fx-pearl)"/><use href="#rain-drop" transform="translate(40 145) scale(.27)"/>
         </g>`).join('')}
-      </g>`,'天洪 · 判定',1.45,'rain');
+      </g>`,1.45);
     animate(el.querySelector('.brim'),[{transform:'translateY(-29px) scale(.7)'},{transform:'translateY(6px)',offset:.34},
       {transform:'none',offset:.6},{transform:'translateY(-9px)'}],695);
     animate(el.querySelector('.veil'),[{transform:'translateY(-22px) scaleY(.3)'},{transform:'none',offset:.46},{transform:'translateY(6px)'}],680);
@@ -3391,7 +3374,7 @@ const TableMotion = (() => {
     }
     const el=seatArt(id,'rain-marked',`
       <g class="pool"><use href="#rain-pool"/></g>
-      <g class="jewel"><use href="#rain-drop" x="100" y="87"/></g>`,'天洪 · 雨 +1',1.33,'rain');
+      <g class="jewel"><use href="#rain-drop" x="100" y="87"/></g>`,1.33);
     animate(el.querySelector('.jewel'),[{transform:'translateY(-54px) scale(.3,.65)',opacity:0},
       {opacity:1,transform:'translateY(-18px) scale(.82,1.16)',offset:.18},
       {transform:'translateY(21px) scale(1.2,.7)',offset:.32},{transform:'translateY(-9px)',offset:.6},
@@ -3413,7 +3396,6 @@ const TableMotion = (() => {
     frames.push({transform:frames.at(-1).transform,offset:1});
     animate(sheet,frames,784);
     animate(el,[{opacity:0},{opacity:1,offset:.08},{opacity:1,offset:.82},{opacity:0}],784).onfinish=()=>el.remove();
-    seatTag(id,'rain','暴雨 · 免火',208,true,568);
   }
 
   // 暴雨只沿引擎给出的两条路径传递，不跨过无雨的存活角色。
@@ -3450,7 +3432,6 @@ const TableMotion = (() => {
         {opacity:1,transform:'none',offset:.48},{opacity:.94,offset:.72},{opacity:0,transform:'scale(.72,1)'}],460,delay)
         .onfinish=()=>el.remove();
     }
-    seatTag(origin,'rain','暴雨 · 扩散',60,true,568);
   }
 
   function rainLoss(id,amount) {
@@ -3465,7 +3446,8 @@ const TableMotion = (() => {
         <use href="#rain-drop" transform="translate(51 62) rotate(-42) scale(.32)"/>
         <use href="#rain-drop" transform="translate(155 74) rotate(34) scale(.25)"/>
         <use href="#rain-drop" transform="translate(93 42) rotate(-10) scale(.21)"/>
-      </g>`,'暴雨 · 流失 '+amount,1.24,'rain');
+      </g>`,1.24);
+    seatHealth(id,-amount);
     fallingRain(el,0);
     animate(el.querySelector('.jewel'),[{transform:'translateY(-30px) scale(.6)'},{transform:'none',offset:.35},
       {transform:'none',opacity:1,offset:.72},{transform:'translateY(56px) scale(1.2,.08)',opacity:0}],390);
@@ -3486,14 +3468,14 @@ const TableMotion = (() => {
     <path d="M32 107Q100 171 168 107" stroke="url(#fx-pearl)" stroke-width="8" stroke-dasharray=".1 11"/>
   </g>`;
 
-  function brokenCrown(id,elemental) {
+  function brokenCrown(id) {
     const el=seatArt(id,'rain-crown',['','translate(200 0) scale(-1 1)'].map((flip,i)=>`
       <g class="shard"><g transform="${flip}">
         <path d="M100 9L73 37L44 18L56 61H100L${i?105:95} 47L${i?95:105} 33Z" fill="url(#fx-gold)" stroke="#fff3ac" stroke-width="4"/>
         <path d="M57 52H88" stroke="#b55316" stroke-width="4"/>
         <circle cx="45" cy="17" r="6" fill="#fff8c4"/>
         <path d="M70 43L76 35L82 43L76 51Z" fill="#b6275a"/>
-      </g></g>`).join(''),elemental?'梦魇 · 增伤':null,1.36,'dream');
+      </g></g>`).join(''),1.36);
     for (const [i,half] of el.querySelectorAll('.shard').entries()) {
       const dir=i?1:-1;
       animate(half,[{transform:'translateY(-10px) scale(.9)'},{transform:'none',offset:.3},
@@ -3520,8 +3502,9 @@ const TableMotion = (() => {
       <g class="tear">
         <path d="M100 99C93 116 80 122 80 135A20 20 0 1 0 120 135C120 122 107 116 100 99" fill="url(#abyss-ruby)" stroke="#ffc5e7" stroke-width="3"/>
         <path d="M89 135L94 126" stroke="#fff" stroke-width="5"/>
-      </g>`,'梦魇 · 流失 '+cue.amount,1.36,'dream');
-    if (cue.nightmareBonus) brokenCrown(id,false);
+      </g>`,1.36);
+    seatHealth(id,-cue.amount);
+    if (cue.nightmareBonus) brokenCrown(id);
     const delay=incoming?0:185;
     animate(el.querySelector('.dream-eye'),[{transform:incoming?'scale(1.1,.09)':'scale(.1) rotate(-32deg)',opacity:0},
       {transform:'scale(1.03)',opacity:1,offset:.28},{transform:'none',opacity:1,offset:.58},
@@ -3540,8 +3523,7 @@ const TableMotion = (() => {
       <g class="halo"><circle cx="100" cy="87" r="65" stroke="#abefff" stroke-width="3"/>
         <circle cx="100" cy="87" r="74" stroke="url(#fx-gold)" stroke-width="5" stroke-dasharray="15 12 2 12"/>
       </g>${dreamEye}
-      <g class="pearl"><circle cx="100" cy="87" r="16" fill="url(#fx-pearl)" stroke="#fff" stroke-width="3"/></g>`,
-      '梦魇 · 摸牌',1.28,'dream');
+      <g class="pearl"><circle cx="100" cy="87" r="16" fill="url(#fx-pearl)" stroke="#fff" stroke-width="3"/></g>`,1.28);
     animate(el.querySelector('.dream-eye'),[{transform:'scaleY(.03)'},{transform:'none',offset:.27},
       {transform:'none',opacity:1,offset:.64},{transform:'scaleY(.02)',opacity:0}],663);
     animate(el.querySelector('.pearl'),[{transform:'translateY(70px) scale(.42)'},{transform:'none',offset:.6},
@@ -3569,10 +3551,8 @@ const TableMotion = (() => {
     if (cue.kind === 'draw' && cue.count && !reduced.matches) {
       draw(focus.id,cue.count);
       if (cue.skill==='光合' || cue.bud) sprout(focus.id,105);
-      if (cue.skill==='烹刑' || cue.skill==='开国') seatTag(focus.id,'wano',cue.skill+' · 摸'+cue.count,135,true,610);
       if (cue.skill==='梦魇') nightmareDraw(focus.id);
       if (cue.skill==='执念') obsessionPetals(focus.id);
-      if (cue.skill==='书室') seatTag(focus.id,'tome','书室 · 摸牌',118,true,642);
     }
     if (!reduced.matches) {
       if (cue.kind==='judge' && cue.label==='天洪') summonRain(focus.id);
@@ -3591,11 +3571,11 @@ const TableMotion = (() => {
         return nightmareLoss(focus.id,cue);
       }
       // 属性增伤保留原有伤害、护甲及连环表现。
-      if (cue.nightmareBonus) brokenCrown(focus.id,true);
+      if (cue.nightmareBonus) brokenCrown(focus.id);
       if (cue.skill==='自由' && cue.kind==='status') return breakChains(focus.id);
       if ((cue.skill==='自由' && cue.kind==='use') || (cue.skill==='笑颜' && cue.kind==='draw' && cue.count)) {
         const trick=cue.kind==='use';
-        const clouds=seatArt(cue.source??focus.id,'cloud-flight',cloudWings,trick?'自由 · 锦囊':'笑颜 · 摸'+cue.count,1.3,'dawn');
+        const clouds=seatArt(cue.source??focus.id,'cloud-flight',cloudWings,1.3);
         uncoil(clouds,trick?0:96);
       }
       if (cue.skill==='笑颜' && cue.kind==='status') return rubberRebound(focus.id);
@@ -3639,7 +3619,6 @@ const TableMotion = (() => {
       if (cue.skill==='伪装' && cue.kind==='move') veilCost(focus.id,cue.count);
       if (cue.kind==='recover' && ['愚君','烹刑'].includes(cue.skill)) return blossom(focus.id,cue);
       if (cue.kind==='dodge' && cue.skill==='狂死') return frenzyCut(focus.id,cue);
-      if (cue.kind==='move' && cue.skill==='开国') seatTag(focus.id,'wano','烹 ×'+cue.marks,255,true,510);
       if (cue.skill==='感化') {
         reform(focus.id,cue);
         if (cue.kind==='loss') return;
@@ -3656,7 +3635,7 @@ const TableMotion = (() => {
         if (cue.label==='革职') return cue.lostSkills ? breakOath(focus.id,cue.lostSkills) : dismissal(focus.id,cue.amount);
         if (cue.label==='广播') return airwaves(focus.id,cue.sender);
         if (cue.label==='恶梦') {
-          if (cue.lostSkills) return seatTag(focus.id,'abyss','失去技能 · 广播',40,false,620);
+          if (cue.lostSkills) return seatTag(focus.id,'abyss',cue.lostSkills.join('、')+'失效',40,false,620);
           return airwaves(focus.id);
         }
         if (cue.label==='牛鬼' && cue.immune) return oxVenom(focus.id,'immune');
@@ -3664,10 +3643,7 @@ const TableMotion = (() => {
       if (cue.kind==='move' && cue.venomOwner!=null) oxVenom(cue.venomOwner,'convert');
       if (cue.kind==='use' && cue.skill==='牛鬼') oxVenom(cue.source,'recast');
       if (cue.cage) ironCage(cue.source ?? focus.id,cue.cage);
-      if (cue.skill==='黒槛') {
-        ironCage(cue.linkedSeat);
-        seatTag(focus.id,'iron','黒槛 +1',130,true,610);
-      }
+      if (cue.skill==='黒槛') ironCage(cue.linkedSeat);
       if (cue.gunner!=null) blackLances(cue.gunner,focus.id);
       if (cue.skill==='黄泉' || (cue.kind==='status' && (cue.skill==='魂汲' || cue.skill==='出窍' || cue.label==='出窍'))) {
         soulKing(focus.id,cue);
