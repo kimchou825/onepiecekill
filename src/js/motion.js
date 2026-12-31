@@ -3400,23 +3400,20 @@ const TableMotion = (() => {
     glints(el,[[80,64,.89],[116,100,.55],[146,76,.7]],417);
   }
 
+  // 免火的 48 帧按行排列。只平移一张图，浪头、火焰和蒸汽共用牌桌的倍速与取消逻辑。
   function quenchFire(id) {
-    const el=seatArt(id,'rain-quench',`
-      <g class="flame">
-        <path d="M53 106Q54 80 66 61Q71 90 87 90Q72 47 101 16Q99 46 124 63Q144 85 137 103Q152 90 151 76C179 148 127 158 103 158Q46 154 53 106" fill="#fd4b27" stroke="#ffd675" stroke-width="4"/>
-        <path d="M76 118Q87 114 106 66Q111 86 125 108Q143 147 103 150Q72 145 76 118" fill="#ffea6b"/>
-      </g>
-      <g class="steam" stroke="#e4ffff" stroke-width="8">
-        <path d="M78 103C49 78 96 72 75 46M105 85C75 63 125 51 105 23M132 116C105 90 158 77 137 51"/>
-      </g>
-      <g class="breaker"><use href="#rain-crest"/></g>`,'暴雨 · 免火',1.39,'rain');
-    animate(el.querySelector('.flame'),[{transform:'scale(.5,.25)'},{transform:'scale(1.06)',opacity:1,offset:.52},
-      {transform:'translate(20px,53px) scale(1.1,.1)',opacity:0}],390);
-    animate(el.querySelector('.breaker'),[{opacity:0,transform:'translate(-41px,41px) scale(.4) rotate(-40deg)'},
-      {opacity:1,transform:'translate(-9px,-9px) rotate(-8deg)',offset:.37},{transform:'none',offset:.59},
-      {opacity:0,transform:'translate(25px,43px) scale(1,.31) rotate(13deg)'}],565,127);
-    animate(el.querySelector('.steam'),[{opacity:0,transform:'translateY(54px) scale(.51)'},{opacity:.94,offset:.46},
-      {opacity:0,transform:'translateY(-26px) scale(1.06)'}],395,312);
+    const el=seatProp(id,'seat-art rain-quench',1.53);
+    const sheet=document.importNode(document.getElementById('quench-sprite').content.firstElementChild,true);
+    sheet.onerror=()=>{ if (el.isConnected) pulse(id,'#7ceaff',0); };
+    el.append(sheet);
+    const frames=Array.from({length:48},(_,i)=>({
+      offset:i/48,easing:'steps(1,end)',
+      transform:`translate(${-(i%8)*100/8}%,${-Math.floor(i/8)*100/6}%)`
+    }));
+    frames.push({transform:frames.at(-1).transform,offset:1});
+    animate(sheet,frames,784);
+    animate(el,[{opacity:0},{opacity:1,offset:.08},{opacity:1,offset:.82},{opacity:0}],784).onfinish=()=>el.remove();
+    seatTag(id,'rain','暴雨 · 免火',208,true,568);
   }
 
   // 暴雨只沿引擎给出的两条路径传递，不跨过无雨的存活角色。

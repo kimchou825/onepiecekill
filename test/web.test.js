@@ -240,7 +240,7 @@ test('离线打包从首页和样式文件所在目录加载脚本、图片和�
   assert.match(html,/<link rel="icon"[^>]+href="data:image\/png;base64,/);
   assert.equal(html.split('<script>').length-1,11);
   assert.ok(html.includes('src="data:image/webp;base64,'));
-  assert.doesNotMatch(html,/src="assets\/voyage|src\/css\/previews\.css/);
+  assert.doesNotMatch(html,/src="assets\/(?:voyage|effects\/)|src\/css\/previews\.css/);
   assert.equal(html.split('url("data:font/woff;base64,').length-1,2);
 });
 

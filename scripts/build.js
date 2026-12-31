@@ -46,7 +46,7 @@ function offlineLoop(_, file) {
 const html = read('index.html')
   .replace(localAsset, '$1$2"')
   .replace('  <link rel="stylesheet" href="src/css/previews.css">\n','')
-  .replace('src="assets/voyage.webp"', () => 'src="'+data('assets/voyage.webp','image/webp')+'"')
+  .replace(/src="(assets\/(?:voyage|effects\/quench)\.webp)"/g, (_, file) => 'src="'+data(file,'image/webp')+'"')
   .replace(/  <link rel="manifest" href="manifest\.webmanifest">\n/, '')
   .replace(/href="(assets\/icons\/[^"]+\.png)"/g, (_, file) => 'href="' + data(file,'image/png') + '"')
   .replace(/<link rel="stylesheet" href="(src\/css\/[^"]+\.css)">/g, inlineStyle)

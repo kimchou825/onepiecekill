@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/sail-48.png?v=4f3600fa57b6">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/sail-180.png?v=ead9d3065fc9">
   <link rel="manifest" href="manifest.webmanifest?v=a2c3581f64ad">
-  <link rel="stylesheet" href="src/css/style.css?v=70cd27bf5734">
+  <link rel="stylesheet" href="src/css/style.css?v=6077e0993c4b">
   <link rel="stylesheet" href="src/css/previews.css?v=4d4599a8591f">
 </head>
 <body>
@@ -47,7 +47,7 @@
         <stop stop-color="#fff"/><stop offset=".4" stop-color="#bffaff"/>
         <stop offset=".77" stop-color="#d198ec"/><stop offset="1" stop-color="#4e498d"/>
       </radialGradient>
-      <!-- 雨之神。水珠、浪头和雷光也用于多席结算，每席只放实例。 -->
+      <!-- 雨之神。水珠、雨丝和雷光用于多席结算，每席只放实例。 -->
       <linearGradient id="rain-water" x1=".25" x2=".72" y2="1">
         <stop stop-color="#e9ffff"/><stop offset=".22" stop-color="#63fafa"/>
         <stop offset=".52" stop-color="#088fe2"/><stop offset=".82" stop-color="#193c9a"/><stop offset="1" stop-color="#31c2df"/>
@@ -60,15 +60,6 @@
         <path d="M-29 16Q-12 23 5 9T30 15Q26 41 2 42Q-22 42-29 16" fill="#79faff" opacity=".53"/>
         <path d="M-19 3Q-10-9-6-19M10 34Q24 27 24 17" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="5"/>
         <circle cx="-21" cy="11" r="3.4" fill="white"/>
-      </g>
-      <g id="rain-crest" stroke-linejoin="round">
-        <path d="M4 152C55 124 17 37 99 35Q148 30 151 79Q137 58 124 75Q127 65 114 68C78 78 92 160 189 106Q148 184 4 152Z" fill="url(#rain-water)" stroke="#a8faff" stroke-width="3"/>
-        <path d="M12 149C54 121 25 53 104 43C56 63 61 87 49 116Q69 89 77 91Q66 142 144 139Q86 161 50 141Z" fill="#244bb5"/>
-        <path d="M32 102Q51 34 112 36Q147 38 152 83Q133 60 132 92Q121 75 110 82Q117 67 97 71L80 85Q81 68 61 79L52 97L50 81Z" fill="#eeffff"/>
-        <path d="M16 143Q40 127 43 109M78 131Q113 161 173 124" stroke="#82faff" fill="none" stroke-width="5" stroke-linecap="round"/>
-        <path d="M44 55Q64 11 101 24Q79 25 44 55M143 47Q164 48 173 71Z" fill="#c3fffe"/>
-        <circle cx="113" cy="21" r="6" fill="url(#fx-pearl)"/><circle cx="143" cy="32" r="4" fill="white"/>
-        <circle cx="105" cy="93" r="4" fill="white"/><circle cx="88" cy="80" r="3" fill="#8cf5ff"/>
       </g>
       <g id="rain-streaks" stroke-linecap="round" fill="none">
         <path d="M45 23L26 68M71 7L54 48M92 21L70 74M128 5L106 58M156 26L131 86M182 39L164 82M41 94L30 120M74 112L59 148M114 90L87 154M146 116L129 157M179 83L157 136" stroke="#51f0ff" stroke-width="4"/>
@@ -479,6 +470,7 @@
         <button id="new" aria-label="重新开局"><svg><use href="#restart"/></svg><span>重新开局</span></button>
       </nav>
     </header>
+    <template id="quench-sprite"><img src="assets/effects/quench.webp?v=eed9c9288280" alt=""></template>
     <div id="effects" aria-hidden="true"></div>
     <section class="table" aria-label="牌桌">
       <div class="rim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -549,13 +541,13 @@
   <script src="src/js/deck.js?v=db77b5a0a827"></script>
   <script src="src/js/hero-profiles.js?v=21cd0573b1fb"></script>
   <script src="src/js/game.js?v=565835e3f646"></script>
-  <script src="src/js/motion.js?v=c6c04d2dfdd8"></script>
+  <script src="src/js/motion.js?v=192f2afc8ac6"></script>
   <script src="src/js/stats.js?v=bcd4bc216243"></script>
   <script src="src/js/sync.js?v=b5fe30a86748"></script>
   <script src="src/js/community.js?v=0c794e4cfd00"></script>
   <script src="src/js/hero-history.js?v=0e44a9a1e5bb"></script>
   <script src="src/js/hero-qa.js?v=0b7005aa3e79"></script>
   <script src="src/js/preload.js?v=477c37cef9c8"></script>
-  <script src="src/js/app.js?v=3a23d2be4251"></script>
+  <script src="src/js/app.js?v=7da865206aa0"></script>
 </body>
 </html>

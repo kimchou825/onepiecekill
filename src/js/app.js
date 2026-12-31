@@ -106,6 +106,9 @@
     if (typeof MatchPreload==='undefined' || defaultArt.攻.startsWith('data:')) return {};
     const plan = MatchPreload.plan(match,HeroProfiles,portraitSrc,match.deck,
       name=>art.has(name) ? null : defaultArt[name]);
+    if (!reducedMotion.matches && match.players.some(p=>p.skills.includes('暴雨'))) {
+      plan.firstTurn.push($('quench-sprite').content.firstElementChild.getAttribute('src'));
+    }
     const active = ()=>game===match && !match.winner && !gameBoard.hidden && !document.hidden;
     return MatchPreload.prepare(plan,active);
   }

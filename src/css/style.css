@@ -1650,6 +1650,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 /* 哗哗。电弧从受击席中心向两边延伸，整组雷雨只动画局部的位移和透明度。 */
 .baron-tag.rain { background:linear-gradient(#095187,#101e43); border:1px solid #83edff; color:#edffff; }
 .baron-tag.dream { background:linear-gradient(#543180,#20173f); border:1px solid #edb7ff; color:#fff5ec; }
+.seat-prop.rain-quench { filter:none; overflow:hidden; }
+.rain-quench img { display:block; width:800%; height:600%; max-width:none; }
 .rain-arc { position:absolute; height:clamp(16px,3.5vh,36px); translate:0 -50%; transform-origin:0 50%; }
 .rain-arc svg { display:block; width:100%; height:100%; }
 .seat-prop.rain-strike { filter:none; z-index:2; }
