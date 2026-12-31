@@ -28,6 +28,9 @@ const ZhuLu = (() => {
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
   };
   const skills = {
+    梦魇:'锁定技，你造成和受到的非属性伤害改为体力流失；有角色失去体力后，你摸一张牌。你对标签为“天龙人”的伤害+1。',
+    天洪:'当你使用普通【杀】指定其他角色时，你可以进行判定，若结果为黑色，令其获得一枚“雨”标记。',
+    暴雨:'锁定技，你免疫火焰伤害，当一名角色受到雷属性伤害后，若其有“雨”标记，所有座次与之相连的含“雨”标记的角色失去1点体力。然后这些角色失去一枚“雨”标记。',
     人妖:'锁定技，你的初始性别视为“人妖”。“人妖”免疫所有与性别有关的效果，也无法触发这些效果。当你改变性别时，你摸一张牌。',
     激素:'出牌阶段开始时，你从“人妖”“男”“女”中选择一个作为自己的性别。每回合限一次，当你受到其他角色造成的伤害或对其他角色造成伤害时，你可以进行一次判定。若对方为男性，判定为红色则将其性别改为“女”，为黑色则再判定一次。若第二次判定为红色，将牌堆、弃牌堆或场上的一张【女装】置入其装备区。若为黑色，其获得一枚“炼”标记。若对方为女性且判定为黑色，则将其性别改为“男”。',
     桃色:'锁定技，当其他角色的性别由“男”变为“女”时，其弃置一张牌。由“女”变为“男”时，你摸一张牌。若此时你的性别为“人妖”，则效果翻倍。',
@@ -498,6 +501,11 @@ const ZhuLu = (() => {
     tags:['革命军','卡玛巴卡王国','人类','原天龙人奴隶','能力者'],
     skills:['人妖','激素','桃色','试炼'], derived:['月步']
   });
+  generals.push({
+    name:'哗哗【MMA】', alias:'雨之神', portrait:'assets/generals/zaza.jpg',
+    pack:'噩梦降临', faction:'政', baseHp:3, gender:'女', ability:'特',
+    tags:['MMA'], skills:['梦魇','天洪','暴雨']
+  });
   const skillPool = [...new Set(generals.flatMap(g=>g.skills.concat(g.derived || [])))];
   // A silenced skill is still owned. Temporary changes of form replace skills.
   const isLocked = name => /^((领袖技|限定技)，)?锁定技/.test(skills[name]);
@@ -656,7 +664,7 @@ const ZhuLu = (() => {
         id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), toughCount:0, slaughterMarks:0, broadcast:false, spirits:0, soulMarks:0, fatigue:0, astral:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
         get acquiredSkills() { return ownedSkills(this).filter(s=>!names[id].skills.includes(s)); },
         hp: (names[id].initialHp ?? names[id].baseHp) + Number(role === '主'),
-        armor: names[id].initialArmor ?? 0, trialMarks:0, trialPassed:false,
+        armor: names[id].initialArmor ?? 0, trialMarks:0, trialPassed:false, rainMarks:0,
         max: names[id].baseHp + Number(role === '主'),
         hand: [], gear: [], delays: [], cargo: [], cooking: [], books: [], souls: [], medicine: [], fortress: [], gold: [], writtenNames: new Set(), linked: false, faceDown:false, resting:false, alive: true,
         // Public evidence of allegiance, positive when helping the lord.
@@ -2918,7 +2926,7 @@ const ZhuLu = (() => {
       const from=p.skills.includes('穿越') ? '从牌堆底' : '';
       const cue={kind:'draw',count,...extraCue};
       // 摸牌来源和牌上的芽可以同时存在。
-      if (['执念','花魁','书室','笑颜'].includes(skill)) cue.skill=skill;
+      if (['执念','花魁','书室','笑颜','梦魇'].includes(skill)) cue.skill=skill;
       if (count && this.marksDraw(p)) {
         if (cue.skill) cue.bud=true;
         else cue.skill='光合';
@@ -4685,6 +4693,34 @@ const ZhuLu = (() => {
       source.escapeBonus+=x;
       yield this.event(source.name+' 因【逃亡】本回合手牌上限 +'+x,source,null,{kind:'status',label:'上限 +'+x});
     }
+    // Snapshot the connected seats before a lethal hit changes the living ring.
+    rainGroup(center) {
+      const seats=this.order(center);
+      const group=new Set([center]);
+      for (const step of [1,-1]) {
+        for (let i=1;i<seats.length;i++) {
+          const t=seats.at(i*step);
+          if (!t.rainMarks || group.has(t)) break;
+          group.add(t);
+        }
+      }
+      return seats.filter(t=>group.has(t));
+    }
+    *downpour(group) {
+      for (const owner of this.living) {
+        if (!owner.alive || this.winner || !owner.skills.includes('暴雨')) continue;
+        const targets=group.filter(t=>t.alive && t.rainMarks);
+        if (!targets.length || !group[0].rainMarks) return;
+        yield this.event(owner.name+' 发动【暴雨】，'+targets.map(t=>t.name).join('、')+'各失去1点体力',owner,null,
+          {kind:'status',label:'暴雨',skill:'暴雨'});
+        for (const t of targets) {
+          if (t.alive && !this.winner) yield* this.loseHp(t,1,'暴雨');
+        }
+        for (const t of targets) {
+          if (t.rainMarks) t.rainMarks--;
+        }
+      }
+    }
     *resolveDamage(p,source,n,element,options,chain) {
       const original=!options.transferred && !options.spreading;
       if (n>0 && original && options.slash==='攻' && source?.skills.includes('铁拳')) {
@@ -4712,6 +4748,10 @@ const ZhuLu = (() => {
         sameAllegiance(source,p);
       n += bonus + poison + power + outgoing + Number(!!allegiance);
       if (allegiance) this.record(source.name+' 因【假投】对'+p.name+'造成的伤害 +1');
+      if (n>0 && original && source?.skills.includes('梦魇') && p.tags.includes('天龙人')) {
+        n++;
+        this.record(source.name+' 因【梦魇】对'+p.name+'造成的伤害 +1');
+      }
       // 造成伤害时❷ precedes the recipient's modifiers, including 藤甲 and 白银狮子.
       if (n>0 && source?.alive && source.skills.includes('幽灵') &&
           (yield* this.ghost(source,p))) return false;
@@ -4723,6 +4763,12 @@ const ZhuLu = (() => {
           source.inspired = 0;
         }
       };
+      const convertToLoss=n>0 && element==='普通';
+      if (convertToLoss && source?.skills.includes('梦魇')) {
+        commitSourceBonus();
+        yield* this.loseHp(p,n,'梦魇');
+        return false;
+      }
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
         const reason='是否判定？若为黑色，可消耗一枚“魄”回复 1 点体力，或令'+p.name+'改为失去 '+n+' 点体力。';
         const bypass=p.skills.some(s=>['藏子','幽灵','感化','毛皮'].includes(s)) ||
@@ -4762,6 +4808,15 @@ const ZhuLu = (() => {
       if (n>0 && !options.transferred) yield* this.indignation(source,p);
       // 【义愤】的反击可能触发【托志】，让原目标在伤害结算中途进入休整。
       if (!this.canTakeDamage(p)) return false;
+      if (convertToLoss && p.skills.includes('梦魇')) {
+        commitSourceBonus();
+        yield* this.loseHp(p,n,'梦魇');
+        return false;
+      }
+      if (element==='火' && p.skills.includes('暴雨')) {
+        yield this.event(p.name+' 因【暴雨】免疫火焰伤害',p,null,{kind:'status',label:'免疫',skill:'暴雨'});
+        return false;
+      }
       if (p.skills.includes('屹立') && (!original || options.redirected || options.splash)) {
         yield this.event(p.name+' 因【屹立】免受间接伤害',p,null,{kind:'status',label:'免疫'});
         return false;
@@ -4879,6 +4934,7 @@ const ZhuLu = (() => {
       // Save distances at the hit. Death would otherwise remove the victim from the seat ring.
       const nearby=options.slash==='攻' && n>1 && source?.alive && source!==p &&
         source.skills.includes('震震') && this.living.filter(t=>t!==source && t!==p && this.distance(p,t)===1);
+      const rain=n>0 && element==='雷' && p.rainMarks && this.rainGroup(p);
       const link = p.linked && element !== '普通';
       if (link) p.linked = false;
       // Armor offsets HP loss only. Damage triggers and chain propagation still use n.
@@ -4900,6 +4956,7 @@ const ZhuLu = (() => {
       if (options.poisonBonus && !this.quietFor()) Object.assign(cue,{poisoner:source.id,poisonBonus:options.poisonBonus});
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
       if (p.hp <= 0) yield* this.dying(p,source);
+      if (rain && !this.winner) yield* this.downpour(rain);
       if (n>0 && source?.alive && p.alive && !this.winner && p.skills.includes('幽灵')) {
         source.spirits++;
         yield this.event(source.name+' 因'+p.name+'的【幽灵】获得一枚“灵”',source,null,
@@ -4966,12 +5023,13 @@ const ZhuLu = (() => {
       }
       p.hp -= amount;
       yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,
-        {kind:'loss',amount,...(['感化','庸医','残生','魅惑','笑颜'].includes(reason) ? {skill:reason} : {})});
+        {kind:'loss',amount,...(['感化','庸医','残生','魅惑','笑颜','梦魇','暴雨'].includes(reason) ? {skill:reason} : {})});
       if (p.hp <= 0) yield* this.dying(p,null);
       if (p.fortress.length) yield* this.trimFortress(p);
       if (!this.winner) {
-        for (const surgeon of this.living) {
-          if (surgeon.alive && !this.winner && surgeon.skills.includes('屠宰')) yield* this.drawCards(surgeon,1,'屠宰');
+        for (const owner of this.living) {
+          if (owner.alive && !this.winner && owner.skills.includes('屠宰')) yield* this.drawCards(owner,1,'屠宰');
+          if (owner.alive && !this.winner && owner.skills.includes('梦魇')) yield* this.drawCards(owner,1,'梦魇');
         }
       }
       if (p.alive && !this.winner) yield* this.offerRestitution(p);
@@ -5491,6 +5549,17 @@ const ZhuLu = (() => {
       return context.flurry ? context.nextFlurry : hit;
     }
 
+    *skyFlood(p,targets) {
+      for (const t of targets) {
+        if (!p.alive || this.winner || !p.skills.includes('天洪')) break;
+        if (t===p || !t.alive || t.resting) continue;
+        const prompt='你用普通【杀】指定了'+t.name+'。是否判定？若为黑色，其获得一枚“雨”标记。';
+        if (!(yield* this.confirm(p,'天洪',prompt,threat(this,p,t)>0))) continue;
+        if (!(yield* this.judge(p,'天洪',c=>black(c.suit),null,t)) || !t.alive || this.winner) continue;
+        t.rainMarks++;
+        yield this.event(t.name+' 因【天洪】获得一枚“雨”标记',t,null,{kind:'status',label:'雨 +1',skill:'天洪'});
+      }
+    }
     *attackTargets(p,targets,name,n,card,unanswerable=false,exempt=[],use={}) {
       // Forced and skill-generated attacks enter here directly. A normal play was judged before target effects.
       const life=use.resolveSlash ? use.lifeReturn : !use.fromPlay && this.takeLifeReturn(p);
@@ -5509,6 +5578,7 @@ const ZhuLu = (() => {
       if (name === '攻' && has(p,'朱雀羽扇') &&
           (yield* this.confirm(p,'朱雀羽扇','将本次普通【杀】转为火【杀】？'))) name = '炎攻';
       // Target designation precedes 求援, defensive skills and all responses, even on a miss.
+      if (name==='攻' && p.skills.includes('天洪')) yield* this.skyFlood(p,targets);
       if (p.skills.includes('暗水')) {
         for (const t of targets) {
           if (!t.alive || t.darkWaterSkills || !t.tags.includes('能力者')) continue;
@@ -6547,7 +6617,7 @@ const ZhuLu = (() => {
         case '门门': case '月狮': case '魂汲': case '幽灵': return Number(!red);
         case '灵魂': return p.souls.some(s=>s.suit===c.suit) ? 0 : 1;
         case '庸医': return ({'♥':3,'♦':2,'♣':1,'♠':0})[suit];
-        case '消极': case '女装': case '八卦阵': return Number(red);
+        case '天洪': case '消极': case '女装': case '八卦阵': return Number(red);
         default: return 0;
       }
     };
@@ -6849,11 +6919,12 @@ const ZhuLu = (() => {
 
   function immuneToHit(g,p,t,element,slash) {
     if (t.resting) return true;
-    if (!element || (!shellImmune(t) && !t.skills.includes('橡胶') && !t.skills.includes('茂盛'))) return false;
+    if (!element || (!shellImmune(t) && !t.skills.includes('橡胶') && !t.skills.includes('茂盛') && !t.skills.includes('暴雨'))) return false;
     if (g.roomTarget(p,t) || (slash && p.skills.includes('暗水') && t.tags.includes('能力者')) ||
         (p.skills.includes('坦克') && g.distance(p,t)>baseRange(p))) return false;
     const nature=g.damageElement(p,element,slash);
-    return growthImmune(t,p,nature,slash) || (nature!=='普通' && shellImmune(t)) ||
+    if (nature==='普通' && (p.skills.includes('梦魇') || t.skills.includes('梦魇'))) return false;
+    return (nature==='火' && t.skills.includes('暴雨')) || growthImmune(t,p,nature,slash) || (nature!=='普通' && shellImmune(t)) ||
       rubberImmune(t,p,nature,slash);
   }
 
@@ -6863,14 +6934,21 @@ const ZhuLu = (() => {
     return g.nativeFire(p,card) || !g.slashBlocker(p,target,name,g.suit(p,card),true);
   }
 
+  function rainBonus(g,p,t,name) {
+    if (!t.rainMarks || g.damageElement(p,cards[name].attack,name)!=='雷' ||
+        !g.living.some(q=>q.skills.includes('暴雨'))) return 0;
+    return g.rainGroup(t).reduce((score,q)=>score+(threat(g,p,q)>0 ? 2 : -3),0);
+  }
+
   function electricBonus(g,p,t,name) {
-    if (!t.linked || !p.skills.includes('电气')) return 0;
+    const rain=rainBonus(g,p,t,name);
+    if (!t.linked || !p.skills.includes('电气')) return rain;
     const element=cards[name].attack;
     if (g.damageElement(p,element,name)==='普通') return 0;
     const others=g.living.filter(q=>q!==t && q.linked && !q.skills.includes('屹立') &&
       !q.skills.includes('茂盛') && !immuneToHit(g,p,q,element,name));
     if (others.some(q=>threat(g,p,q)<=0)) return -5;
-    return others.length ? 3 : 0;
+    return rain+(others.length ? 3 : 0);
   }
 
   // The rules allow targeting through armor. The bot skips known ineffective hits.
@@ -7492,6 +7570,7 @@ const ZhuLu = (() => {
     if (other.skills.includes('腕力') || other.rumble==='怪物') damage++;
     if (other.skills.includes('奋起')) damage++;
     if (other.skills.includes('假投') && sameAllegiance(other,p)) damage++;
+    if (other.skills.includes('梦魇') && p.tags.includes('天龙人')) damage++;
     if (slash==='攻' && other.skills.includes('铁拳')) damage++;
     return damage;
   }
@@ -8013,7 +8092,7 @@ const ZhuLu = (() => {
         if (gain>0 && gearPower(p,card)>0) score=5+gain*0.7;
       } else if (def.attack) {
         const chainHit=g.damageElement(p,def.attack,name)!=='普通' && targets[0].linked;
-        score = 4 + (name==='雷攻' && targets.length>1 && p.skills.includes('电气') ? 2 : 0) + (g.nativeFire(p,card) ? 3 : 0) + (chainHit || (def.attack!=='普通' && g.visibleEffect(targets[0],'藤甲',p)) ? 1 : 0);
+        score = 4 + rainBonus(g,p,targets[0],name) + (name==='雷攻' && targets.length>1 && p.skills.includes('电气') ? 2 : 0) + (g.nativeFire(p,card) ? 3 : 0) + (chainHit || (def.attack!=='普通' && g.visibleEffect(targets[0],'藤甲',p)) ? 1 : 0);
       } else if (name === '酒' && plan.healing) {
         score = 9;
       } else if (name === '酒') {

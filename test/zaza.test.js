@@ -1,0 +1,165 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot}=require('../src/js/game');
+
+const general='哗哗【MMA】';
+const card=(name='闪',suit='♠')=>({name,suit,rank:'7'});
+function table() {
+  const g=new Game({general,role:'主',random:()=>.42});
+  for (const p of g.players) {
+    if (p.id) {
+      p.skills=[];
+      p.tags=[];
+    }
+    p.hp=p.max=4;
+    p.hand=[];
+    p.armor=0;
+  }
+  g.phase='出牌';
+  g.room=null;
+  g.pile=Array.from({length:32},()=>card());
+  return [g,...g.players];
+}
+function run(stream,answer=()=>null) {
+  const prompts=[];
+  let step=stream.next();
+  while (!step.done) {
+    const r=step.value;
+    if (r.type!=='event') prompts.push(r);
+    step=stream.next(r.type==='event' ? undefined : answer(r));
+  }
+  return prompts;
+}
+
+test('梦魇双向转化非属性伤害，护甲和白银狮子不抵消，天龙人只精确匹配',()=>{
+  const [g,p,a,b]=table();
+  a.tags=['天龙人'];
+  b.tags=['原天龙人奴隶'];
+  p.armor=a.armor=2;
+  a.gear=[card('白银狮子')];
+  run(g.damage(a,p));
+  assert.deepEqual([a.hp,a.armor,p.hand.length],[2,2,1]);
+  run(g.damage(b,p,1,'普通',{slash:'刺攻'}));
+  run(g.damage(p,b,2));
+  assert.deepEqual([b.hp,p.hp,p.armor,p.hand.length],[3,2,2,3]);
+  assert.equal(g.hurtThisTurn.size,0);
+  assert.equal(g.dealtThisTurn.size,0);
+  run(g.loseHp(b,2,'假死'));
+  assert.equal(p.hand.length,4);
+});
+
+test('天龙人属性伤害也加一，雷电和黑枪保留属性，哗哗免疫火焰',()=>{
+  const [g,p,a,b]=table();
+  a.tags=['天龙人'];
+  a.hp=a.max=5;
+  run(g.damage(a,p,1,'火'));
+  run(g.damage(a,p,1,'雷'));
+  assert.equal(a.hp,1);
+  assert.equal(p.hand.length,0);
+  b.skills=['黑枪'];
+  p.armor=2;
+  run(g.damage(p,b,1,'普通',{slash:'攻'}));
+  run(g.damage(p,null,2,'火'));
+  assert.deepEqual([p.hp,p.armor,p.hand.length],[4,1,0]);
+  run(g.damage(p,null,1,'雷'));
+  assert.deepEqual([p.hp,p.armor,p.hand.length],[4,0,0]);
+});
+
+test('天洪逐目标选择，在闪避前判定，可叠加，红色和放弃都不加雨',()=>{
+  const [g,p,a,b,c]=table();
+  a.hand=[card()];
+  a.rainMarks=1;
+  g.pile.push(card('攻','♥'),card());
+  let count=0;
+  const prompts=run(g.attackTargets(p,[a,b,c],'攻',1,card('攻')),r=>{
+    if (r.title==='天洪') return ++count<=2 ? '发动' : null;
+    if (r.type==='reply') return r.options[0];
+  });
+  assert.equal(prompts[0].title,'天洪');
+  assert.equal(count,3);
+  assert.deepEqual([a.rainMarks,b.rainMarks,c.rainMarks],[2,0,0]);
+  assert.equal(a.hp,4);
+  assert.equal(a.hand.length,0);
+});
+
+test('天洪不响应火杀、雷杀、刺杀和朱雀羽扇转化的火杀',()=>{
+  for (const name of ['炎攻','雷攻','刺攻','攻']) {
+    const [g,p,t]=table();
+    if (name==='攻') p.gear=[card('朱雀羽扇')];
+    const prompts=run(g.attackTargets(p,[t],name,1,card(name)),r=>r.title==='朱雀羽扇' ? '发动' : null);
+    assert.ok(!prompts.some(r=>r.title==='天洪'));
+    assert.equal(t.rainMarks,0);
+    assert.equal(p.hand.length,Number(name==='刺攻'));
+  }
+});
+
+test('暴雨从雷击座位向两边连续扩展，隔位不受影响，每人只失去一枚',()=>{
+  const [g,p,a,b,c,d,e,f]=table();
+  for (const t of [a,b,c,d,f]) t.rainMarks=2;
+  run(g.damage(b,p,1,'雷'));
+  assert.deepEqual([a,b,c,d,e,f].map(t=>t.hp),[3,2,3,3,4,4]);
+  assert.deepEqual([a,b,c,d,e,f].map(t=>t.rainMarks),[1,1,1,1,0,2]);
+  assert.equal(p.hand.length,4);
+  run(g.damage(e,p,1,'雷'));
+  assert.equal(p.hand.length,4);
+});
+
+test('暴雨按存活座次越过空位、连接首尾，全桌有雨不重复，失去体力含自己',()=>{
+  const [g,p,a,b,c,d,e,f,h]=table();
+  a.alive=false;
+  for (const t of [b,p,h,d]) t.rainMarks=1;
+  run(g.damage(h,null,1,'雷'));
+  assert.deepEqual([b,p,h,d].map(t=>t.hp),[3,3,2,4]);
+  for (const t of g.living) t.rainMarks=1;
+  run(g.damage(e,null,1,'雷'));
+  assert.ok(g.living.every(t=>t.rainMarks===0));
+  assert.deepEqual([p,b,c,d,e,f,h].map(t=>t.hp),[2,2,3,3,2,3,1]);
+  assert.equal(p.hand.length,10);
+});
+
+test('暴雨只需一名带雨角色，护甲全挡仍触发，免疫雷电不触发，封锁后不触发',()=>{
+  const [g,p,t]=table();
+  t.rainMarks=2;
+  t.skills=['橡胶'];
+  run(g.damage(t,p,1,'雷'));
+  assert.equal(t.rainMarks,2);
+  t.skills=[];
+  t.armor=3;
+  run(g.damage(t,p,1,'雷'));
+  assert.deepEqual([t.hp,t.armor,t.rainMarks,p.hand.length],[3,2,1,1]);
+  run(g.sealLockedSkills([p]));
+  assert.deepEqual(p.skills,['天洪']);
+  run(g.damage(t,p,1,'雷'));
+  run(g.damage(p,null,1,'火'));
+  assert.deepEqual([t.hp,t.armor,t.rainMarks,p.hand.length,p.hp],[3,1,1,1,3]);
+});
+
+test('暴雨的流失被船医减至零，仍移除雨，梦魇不摸牌',()=>{
+  const [g,p,t,doctor]=table();
+  t.rainMarks=1;
+  doctor.skills=['船医'];
+  doctor.hand=[card()];
+  run(g.damage(t,p,1,'雷'),r=>r.options[0]);
+  assert.deepEqual([t.hp,t.rainMarks,doctor.hand.length,p.hand.length],[3,0,0,0]);
+});
+
+test('雷电连环逐次触发暴雨，已用完的雨不再触发，失去体力不会传导',()=>{
+  const [g,p,a,b,c]=table();
+  a.linked=b.linked=true;
+  a.rainMarks=c.rainMarks=1;
+  b.rainMarks=2;
+  run(g.damage(a,p,1,'雷'));
+  assert.deepEqual([a.hp,b.hp,c.hp],[2,1,3]);
+  assert.deepEqual([a.rainMarks,b.rainMarks,c.rainMarks],[0,0,0]);
+  assert.equal(p.hand.length,4);
+});
+
+test('人机知道暴雨免火，留闪防雷',()=>{
+  const [g,p,t]=table();
+  const dodge=card();
+  p.hand=[dodge];
+  const answer=(slash,element)=>bot(g,{type:'reply',p,other:t,need:'闪',options:[dodge],slashPower:1,slash,element});
+  assert.equal(answer('炎攻','火'),null);
+  assert.equal(answer('雷攻','雷'),dodge);
+});

@@ -422,10 +422,12 @@ test('试炼获得的霸气与已有霸气合并显示，不叠加也不改变�
   }
 });
 
-test('哗哗【MMA】的预告图鉴只展示雨之神立绘',()=>{
+test('哗哗【MMA】开放选用后保留雨之神立绘和图鉴资料',()=>{
+  const {generals}=require('../src/js/game');
   const {previewPacks,portraitForms,portraitFor}=require('../src/js/hero-profiles');
-  const pack=previewPacks.find(p=>p.name==='噩梦降临');
-  const hero=pack.heroes.find(h=>h.name==='哗哗【MMA】');
+  const hero=generals.find(h=>h.name==='哗哗【MMA】');
+  assert.deepEqual([hero.alias,hero.faction,hero.baseHp,hero.gender,hero.ability,hero.tags],['雨之神','政',3,'女','特',['MMA']]);
+  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===hero.name)));
   assert.equal(portraitForms[hero.name],undefined);
   assert.equal(portraitFor(hero),'assets/generals/zaza.jpg');
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
@@ -556,7 +558,7 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
   }
 });
 
-test('噩梦降临开放萨坦圣和伊万科夫，图鉴和选人保留原包序',()=>{
+test('噩梦降临开放萨坦圣、伊万科夫和哗哗，图鉴和选人保留原包序',()=>{
   const {generals}=require('../src/js/game');
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,matchesLibraryProfile}=require('../src/js/hero-profiles');
@@ -567,8 +569,8 @@ test('噩梦降临开放萨坦圣和伊万科夫，图鉴和选人保留原包�
   assert.ok(matchesLibraryProfile(hero,{tag:'深海契约',faction:'政',ability:'特',haki:'见霸',hp:'3'}));
   assert.equal(packs[packs.indexOf('生命游行')+1],hero.pack);
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
-  assert.deepEqual(generals.filter(h=>h.pack===hero.pack).map(h=>h.name),[name,'安普里奥·伊万科夫']);
-  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,8);
+  assert.deepEqual(generals.filter(h=>h.pack===hero.pack).map(h=>h.name),[name,'安普里奥·伊万科夫','哗哗【MMA】']);
+  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,7);
 });
 
 function motionScene(left=0) {
@@ -822,7 +824,7 @@ test('图鉴问答与扩展包文档一致，按角色及其技能或衍生技�
   }
 });
 
-const pendingTiers=new Set();
+const pendingTiers=new Set(['哗哗【MMA】']);
 
 test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有立绘且只出现一次',()=>{
   const {tiers} = require('../src/js/hero-history');

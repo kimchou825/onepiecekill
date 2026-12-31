@@ -3354,10 +3354,13 @@ const TableMotion = (() => {
       draw(focus.id,cue.count);
       if (cue.skill==='光合' || cue.bud) sprout(focus.id,105);
       if (cue.skill==='烹刑' || cue.skill==='开国') seatTag(focus.id,'wano',cue.skill+' · 摸'+cue.count,135,true,610);
+      if (cue.skill==='梦魇') seatTag(focus.id,'soul','梦魇 · 摸牌',105,true,590);
       if (cue.skill==='执念') obsessionPetals(focus.id);
       if (cue.skill==='书室') seatTag(focus.id,'tome','书室 · 摸牌',118,true,642);
     }
     if (!reduced.matches) {
+      if (cue.skill==='天洪' || cue.skill==='暴雨') pulse(focus.id,'#7ceaff',0);
+      if (cue.skill==='梦魇' && cue.kind==='loss') pulse(focus.id,'#bf9aff',0);
       if (cue.skill==='自由' && cue.kind==='status') return breakChains(focus.id);
       if ((cue.skill==='自由' && cue.kind==='use') || (cue.skill==='笑颜' && cue.kind==='draw' && cue.count)) {
         const trick=cue.kind==='use';

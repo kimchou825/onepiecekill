@@ -435,7 +435,7 @@
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits,
+      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits, p.rainMarks && '雨'+p.rainMarks,
       p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', p.ghostIndex!=null && '暂失幽灵',
       game.hasMirror(p) && '镜', p.broadcast && '广播', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
@@ -2052,6 +2052,9 @@
           '横置角色受到属性伤害时解除横置，伤害传导给其他横置角色。火焰伤害、雷电伤害和【黑枪】转化的伤害都能传导，普通伤害和体力流失不会传导。')}
         ${topic('护甲与体力流失',
           '每点护甲能抵消 1 点伤害造成的体力扣减。即使全部抵消，仍算受到伤害，属性伤害仍能传导。直接失去体力时不消耗护甲，也不触发受伤效果。')}
+        ${topic('雨与暴雨',
+          '【天洪】在普通【杀】指定目标时判定。带“雨”的角色受到雷电伤害后，【暴雨】从其座位沿两侧扩展，遇到没有“雨”的存活角色就停下。首尾相连，包含受雷击者，每人只算一次。',
+          '这些角色各失去 1 点体力，然后各失去一枚“雨”。每实际发生一次体力流失，【梦魇】摸一张牌。')}
         ${topic('休整',
           '【灵魂】【托志】可令角色进入休整。进入休整时先复原角色牌，弃置判定区里的所有牌、翻回正面并解除横置。',
           '休整期间，你仍算存活，保留装备，照常计算距离。你不能使用或打出手牌，也不受任何伤害，包括连环伤害。',
