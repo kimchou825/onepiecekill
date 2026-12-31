@@ -435,7 +435,7 @@
     const hiddenGear = p.gear.filter(c=>game.isHidden(c)).length;
     if (hiddenGear) statuses.push({text:'暗装×'+hiddenGear,kind:'status',attached:true});
     const effects = [game.brotherGuards.has(p) && p.skills.includes('援兄') && '援兄', game.room===p && 'Room', p.slaughterMarks && '屠'+p.slaughterMarks, p.skills.includes('屠心') && '屠心',
-      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits, p.rainMarks && '雨'+p.rainMarks,
+      p.toughCount && '硬汉'+p.toughCount, p.darkWaterSkills && '暗水', p.tankMuted && '锁定技失效', p.resting && (p.entrusted ? '托志·休整' : '休整'), game.openDoor===p && '门门', p.skills.includes('门门') && p.doorRound===game.round && '门门防御已用', p.spirits && '灵'+p.spirits,
       p.alive && p.feigning && '假死', p.fatigue && '疲'+p.fatigue, p.soulMarks && '魄'+p.soulMarks, p.astral && '出窍'+(p.astral>0?'+':'')+p.astral, game.negative===p && '消极', p.ghostIndex!=null && '暂失幽灵',
       game.hasMirror(p) && '镜', p.broadcast && '广播', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
@@ -463,6 +463,7 @@
     if (p.gender && (original==='人妖' || original!==p.gender)) effects.unshift(p.gender);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
     const items=effects.map(text=>({text,kind:'skill'}));
+    if (p.rainMarks) items.push({text:'雨'+p.rainMarks,kind:'skill rain-mark'});
     for (const [pile,label] of Object.entries(pileMarks)) {
       const count=p[pile].length;
       if (!count) continue;

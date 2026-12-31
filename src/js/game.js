@@ -4695,25 +4695,41 @@ const ZhuLu = (() => {
       yield this.event(source.name+' 因【逃亡】本回合手牌上限 +'+x,source,null,{kind:'status',label:'上限 +'+x});
     }
     // Snapshot the connected seats before a lethal hit changes the living ring.
-    rainGroup(center) {
+    rainGroup(center,routes) {
       const seats=this.order(center);
       const group=new Set([center]);
-      for (const step of [1,-1]) {
-        for (let i=1;i<seats.length;i++) {
-          const t=seats.at(i*step);
-          if (!t.rainMarks || group.has(t)) break;
+      // 逐层向两侧延伸，汇合时只记录第一条入射路径。结算仍按座次进行。
+      for (let i=1;i<seats.length;i++) {
+        const size=group.size;
+        for (const step of [1,-1]) {
+          const from=seats.at((i-1)*step), t=seats.at(i*step);
+          if (!group.has(from) || !t.rainMarks || group.has(t)) continue;
           group.add(t);
+          routes?.push([from.id,t.id]);
         }
+        if (size===group.size) break;
       }
       return seats.filter(t=>group.has(t));
     }
-    *downpour(group) {
+    *downpour(group,routes=[]) {
       for (const owner of this.living) {
         if (!owner.alive || this.winner || !owner.skills.includes('暴雨')) continue;
         const targets=group.filter(t=>t.alive && t.rainMarks);
         if (!targets.length || !group[0].rainMarks) return;
-        yield this.event(owner.name+' 发动【暴雨】，'+targets.map(t=>t.name).join('、')+'各失去1点体力',owner,null,
-          {kind:'status',label:'暴雨',skill:'暴雨'});
+        const cue={kind:'status',label:'暴雨',skill:'暴雨'};
+        if (!this.quietFor()) {
+          cue.origin=group[0].id;
+          cue.targets=targets.map(t=>t.id);
+          // 同次雷击可能有多名暴雨持有者。保留雷击时的雨组，连线跳过已阵亡的中间席。
+          cue.routes=[];
+          const skipped=new Map();
+          for (const [from,to] of routes) {
+            const start=skipped.get(from) ?? from;
+            if (!this.players[to].alive) skipped.set(to,start);
+            else if (cue.targets.includes(to) && (start===cue.origin || cue.targets.includes(start))) cue.routes.push([start,to]);
+          }
+        }
+        yield this.event(owner.name+' 发动【暴雨】，'+targets.map(t=>t.name).join('、')+'各失去1点体力',owner,null,cue);
         for (const t of targets) {
           if (t.alive && !this.winner) yield* this.loseHp(t,1,'暴雨');
         }
@@ -4751,6 +4767,7 @@ const ZhuLu = (() => {
       if (allegiance) this.record(source.name+' 因【假投】对'+p.name+'造成的伤害 +1');
       if (n>0 && original && source?.skills.includes('梦魇') && p.tags.includes('天龙人')) {
         n++;
+        options={...options,nightmareBonus:true};
         this.record(source.name+' 因【梦魇】对'+p.name+'造成的伤害 +1');
       }
       // 造成伤害时❷ precedes the recipient's modifiers, including 藤甲 and 白银狮子.
@@ -4767,7 +4784,7 @@ const ZhuLu = (() => {
       const convertToLoss=n>0 && element==='普通';
       if (convertToLoss && source?.skills.includes('梦魇')) {
         commitSourceBonus();
-        yield* this.loseHp(p,n,'梦魇');
+        yield* this.loseHp(p,n,'梦魇',{nightmareOwner:source.id,...(options.nightmareBonus ? {nightmareBonus:true} : {})});
         return false;
       }
       if (n>0 && !options.transferred && source?.alive && source.soulMarks && source.skills.includes('魂汲')) {
@@ -4811,7 +4828,7 @@ const ZhuLu = (() => {
       if (!this.canTakeDamage(p)) return false;
       if (convertToLoss && p.skills.includes('梦魇')) {
         commitSourceBonus();
-        yield* this.loseHp(p,n,'梦魇');
+        yield* this.loseHp(p,n,'梦魇',{nightmareOwner:p.id});
         return false;
       }
       if (element==='火' && p.skills.includes('暴雨')) {
@@ -4935,7 +4952,11 @@ const ZhuLu = (() => {
       // Save distances at the hit. Death would otherwise remove the victim from the seat ring.
       const nearby=options.slash==='攻' && n>1 && source?.alive && source!==p &&
         source.skills.includes('震震') && this.living.filter(t=>t!==source && t!==p && this.distance(p,t)===1);
-      const rain=n>0 && element==='雷' && p.rainMarks && this.rainGroup(p);
+      let rain,routes;
+      if (n>0 && element==='雷' && p.rainMarks) {
+        routes=[];
+        rain=this.rainGroup(p,routes);
+      }
       const link = p.linked && element !== '普通';
       if (link) p.linked = false;
       // Armor offsets HP loss only. Damage triggers and chain propagation still use n.
@@ -4954,10 +4975,11 @@ const ZhuLu = (() => {
       if (element==='属性' && blackGun(source,options.slash) && !options.spreading && !this.quietFor()) cue.gunner=source.id;
       if (growth && n>absorbed) cue.growth=growth;
       if (options.negative && !this.quietFor()) cue.negativeSource=source.id;
+      if (options.nightmareBonus && !this.quietFor()) Object.assign(cue,{nightmareOwner:source.id,nightmareBonus:true});
       if (options.poisonBonus && !this.quietFor()) Object.assign(cue,{poisoner:source.id,poisonBonus:options.poisonBonus});
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
       if (p.hp <= 0) yield* this.dying(p,source);
-      if (rain && !this.winner) yield* this.downpour(rain);
+      if (rain && !this.winner) yield* this.downpour(rain,routes);
       if (n>0 && source?.alive && p.alive && !this.winner && p.skills.includes('幽灵')) {
         source.spirits++;
         yield this.event(source.name+' 因'+p.name+'的【幽灵】获得一枚“灵”',source,null,
@@ -4996,7 +5018,7 @@ const ZhuLu = (() => {
       return true;
     }
 
-    *loseHp(p,amount,reason) {
+    *loseHp(p,amount,reason,extraCue) {
       if (!(amount>0) || !p.alive || this.winner) return;
       for (const doctor of this.living) {
         if (p.resting || !doctor.alive || doctor.shipDoctorUsed || !doctor.skills.includes('船医') ||
@@ -5024,7 +5046,8 @@ const ZhuLu = (() => {
       }
       p.hp -= amount;
       yield this.event(`${p.name} 因${reason}失去 ${amount} 点体力`,p,null,
-        {kind:'loss',amount,...(['感化','庸医','残生','魅惑','笑颜','梦魇','暴雨'].includes(reason) ? {skill:reason} : {})});
+        {kind:'loss',amount,...(['感化','庸医','残生','魅惑','笑颜','梦魇','暴雨'].includes(reason) ? {skill:reason} : {}),
+          ...(extraCue && !this.quietFor() ? extraCue : {})});
       if (p.hp <= 0) yield* this.dying(p,null);
       if (p.fortress.length) yield* this.trimFortress(p);
       if (!this.winner) {
@@ -5561,7 +5584,8 @@ const ZhuLu = (() => {
         if (!(yield* this.confirm(p,'天洪',prompt,threat(this,p,t)>0))) continue;
         if (!(yield* this.judge(p,'天洪',c=>black(c.suit),null,t)) || !t.alive || this.winner) continue;
         t.rainMarks++;
-        yield this.event(t.name+' 因【天洪】获得一枚“雨”标记',t,null,{kind:'status',label:'雨 +1',skill:'天洪'});
+        yield this.event(t.name+' 因【天洪】获得一枚“雨”标记',t,null,
+          {kind:'status',label:'雨 +1',skill:'天洪',...(!this.quietFor() ? {sender:p.id} : {})});
       }
     }
     *attackTargets(p,targets,name,n,card,unanswerable=false,exempt=[],use={}) {

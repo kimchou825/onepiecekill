@@ -3336,6 +3336,225 @@ const TableMotion = (() => {
     seatTag(id,'haunt','消极 · 火伤',294,true,477);
   }
 
+  // 哗哗。帽檐落下后才睁眼。这里只表现判定，发放雨珠要等黑色判定生效。
+  function summonRain(id) {
+    const sides=['','translate(200 0) scale(-1 1)'];
+    const el=seatArt(id,'rain-oracle',`
+      <use class="shower" href="#rain-streaks"/>
+      <g class="veil">
+        <path d="M36 74Q100 11 164 74L158 146Q115 170 100 158Q85 170 42 146Z" fill="#132e51" stroke="#6dcbec" stroke-width="3"/>
+        <g class="gaze">
+          ${sides.map(t=>`<g transform="${t}">
+            <path d="M48 79Q71 94 94 76Q77 118 48 79" fill="#efffff" stroke="#f7dc9c" stroke-width="3"/>
+            <circle cx="73" cy="88" r="10" fill="url(#rain-water)"/><circle cx="73" cy="87" r="5" fill="#071938"/>
+            <circle cx="77" cy="85" r="3" fill="white"/>
+            <path d="M44 72Q73 89 95 74Q70 100 44 72" fill="#f6f3e8"/>
+          </g>`).join('')}
+        </g>
+        <path d="M39 97Q65 124 100 97Q135 124 161 97L157 145Q99 186 43 145Z" fill="url(#fx-pearl)" opacity=".88"/>
+        <path d="M52 110L58 150M80 112L81 157M120 112L119 157M148 110L142 150" stroke="#7391bd" stroke-width="4"/>
+        <path d="M39 97Q65 124 100 97Q135 124 161 97" stroke="url(#fx-gold)" stroke-width="9" stroke-dasharray=".1 11"/>
+      </g>
+      <g class="brim">
+        <path d="M9 82Q100-19 191 82Q100 47 9 82Z" fill="url(#fx-pearl)" stroke="url(#fx-gold)" stroke-width="5"/>
+        <path d="M18 77Q45 94 58 57Q80 74 100 45Q120 74 142 57Q155 94 182 77" stroke="#b07a42" stroke-width="4"/>
+        <path d="M18 77Q45 94 58 57Q80 74 100 45Q120 74 142 57Q155 94 182 77" stroke="#fff5cd" stroke-width="7" stroke-dasharray=".1 9"/>
+        <circle cx="100" cy="23" r="13" fill="url(#fx-pearl)" stroke="url(#fx-gold)" stroke-width="4"/>
+        ${sides.map(t=>`<g transform="${t}">
+          <path d="M25 82L23 118M41 79L40 142" stroke="url(#fx-gold)" stroke-width="8" stroke-dasharray=".1 11"/>
+          <circle cx="23" cy="125" r="8" fill="url(#fx-pearl)"/><use href="#rain-drop" transform="translate(40 145) scale(.27)"/>
+        </g>`).join('')}
+      </g>`,'天洪 · 判定',1.45,'rain');
+    animate(el.querySelector('.brim'),[{transform:'translateY(-29px) scale(.7)'},{transform:'translateY(6px)',offset:.34},
+      {transform:'none',offset:.6},{transform:'translateY(-9px)'}],695);
+    animate(el.querySelector('.veil'),[{transform:'translateY(-22px) scaleY(.3)'},{transform:'none',offset:.46},{transform:'translateY(6px)'}],680);
+    animate(el.querySelector('.gaze'),[{transform:'scaleY(.03)'},{transform:'none',offset:.33},{transform:'none',offset:.83},
+      {transform:'scaleY(.08)'}],490,180);
+    fallingRain(el,75);
+    glints(el,[[99,20,1.05],[38,140,.76],[162,140,.74]],276);
+  }
+
+  function fallingRain(el,delay) {
+    animate(el.querySelector('.shower'),[{transform:'translate(13px,-32px)',opacity:0},
+      {opacity:1,offset:.3},{opacity:.82,offset:.68},{transform:'translate(-9px,23px)',opacity:0}],405,delay);
+  }
+
+  function waterImpact(el,delay) {
+    animate(el.querySelector('.pool'),[{opacity:0,transform:'scale(.3,.06)'},{opacity:1,transform:'scale(1,1.13)',offset:.27},
+      {opacity:.92,transform:'scale(1,.83)',offset:.67},{opacity:0,transform:'scale(1.1,.24)'}],375,delay);
+  }
+
+  function rainMark(id,sender) {
+    if (sender!=null && sender!==id) {
+      const tip=skillFlight(sender,id,'#48dfff','<use href="#rain-drop" transform="scale(.67)"/>');
+      tip.style.offsetRotate='0deg';
+    }
+    const el=seatArt(id,'rain-marked',`
+      <g class="pool"><use href="#rain-pool"/></g>
+      <g class="jewel"><use href="#rain-drop" x="100" y="87"/></g>`,'天洪 · 雨 +1',1.33,'rain');
+    animate(el.querySelector('.jewel'),[{transform:'translateY(-54px) scale(.3,.65)',opacity:0},
+      {opacity:1,transform:'translateY(-18px) scale(.82,1.16)',offset:.18},
+      {transform:'translateY(21px) scale(1.2,.7)',offset:.32},{transform:'translateY(-9px)',offset:.6},
+      {transform:'none',offset:.84},{transform:'scale(.66)'}],525,211);
+    waterImpact(el,344);
+    glints(el,[[80,64,.89],[116,100,.55],[146,76,.7]],417);
+  }
+
+  function quenchFire(id) {
+    const el=seatArt(id,'rain-quench',`
+      <g class="flame">
+        <path d="M53 106Q54 80 66 61Q71 90 87 90Q72 47 101 16Q99 46 124 63Q144 85 137 103Q152 90 151 76C179 148 127 158 103 158Q46 154 53 106" fill="#fd4b27" stroke="#ffd675" stroke-width="4"/>
+        <path d="M76 118Q87 114 106 66Q111 86 125 108Q143 147 103 150Q72 145 76 118" fill="#ffea6b"/>
+      </g>
+      <g class="steam" stroke="#e4ffff" stroke-width="8">
+        <path d="M78 103C49 78 96 72 75 46M105 85C75 63 125 51 105 23M132 116C105 90 158 77 137 51"/>
+      </g>
+      <g class="breaker"><use href="#rain-crest"/></g>`,'暴雨 · 免火',1.39,'rain');
+    animate(el.querySelector('.flame'),[{transform:'scale(.5,.25)'},{transform:'scale(1.06)',opacity:1,offset:.52},
+      {transform:'translate(20px,53px) scale(1.1,.1)',opacity:0}],390);
+    animate(el.querySelector('.breaker'),[{opacity:0,transform:'translate(-41px,41px) scale(.4) rotate(-40deg)'},
+      {opacity:1,transform:'translate(-9px,-9px) rotate(-8deg)',offset:.37},{transform:'none',offset:.59},
+      {opacity:0,transform:'translate(25px,43px) scale(1,.31) rotate(13deg)'}],565,127);
+    animate(el.querySelector('.steam'),[{opacity:0,transform:'translateY(54px) scale(.51)'},{opacity:.94,offset:.46},
+      {opacity:0,transform:'translateY(-26px) scale(1.06)'}],395,312);
+  }
+
+  // 暴雨只沿引擎给出的两条路径传递，不跨过无雨的存活角色。
+  function rainArc(a,b,delay,step) {
+    const dx=b.x-a.x, dy=b.y-a.y;
+    const arc=place('rain-arc',a);
+    arc.style.width=Math.hypot(dx,dy)+'px';
+    arc.style.rotate=Math.atan2(dy,dx)+'rad';
+    const d='M0 20L27 14L38 22L73 4L67 20L106 14L92 31L131 16L151 27L159 12L171 21L200 20';
+    arc.innerHTML=`<svg viewBox="0 0 200 40" preserveAspectRatio="none" fill="none" stroke-linejoin="round">
+      <path d="${d}" stroke="#0e448c" stroke-width="13"/><path d="${d}" stroke="#62edff" stroke-width="8"/>
+      <path d="${d}" stroke="#fffdd8" stroke-width="3.5"/></svg>`;
+    animate(arc,[{opacity:0,transform:'scaleX(.01)'},{opacity:1,transform:'none',offset:step/355},
+      {opacity:.9,transform:'scaleY(-1)',offset:.56},{opacity:.8,transform:'scaleY(-1)',offset:.78},{opacity:0,transform:'scaleY(-.25)'}],355,delay).onfinish=()=>arc.remove();
+  }
+
+  function rainStorm({origin,targets,routes}) {
+    const depths=new Map([[origin,0]]);
+    for (const [from,to] of routes) depths.set(to,depths.get(from)+1);
+    const step=Math.min(95,300/Math.max(1,...depths.values()));
+    const spots=new Map([...new Set([origin,...targets])].map(id=>[id,point(seat(id))]));
+    for (const [from,to] of routes) rainArc(spots.get(from),spots.get(to),depths.get(from)*step+45,step);
+    for (const id of spots.keys()) {
+      const delay=(depths.get(id)??0)*step;
+      const el=seatProp(id,'rain-strike',id===origin?1.42:1.13);
+      el.innerHTML=`<svg viewBox="0 0 200 200" fill="none" stroke-linejoin="round">
+        <use class="shower" href="#rain-streaks"/>
+        <g class="pool"><use href="#rain-pool"/></g>
+        <g class="bolt"><use href="#rain-bolt"/></g></svg>`;
+      fallingRain(el,delay);
+      waterImpact(el,delay+85);
+      animate(el.querySelector('.bolt'),[{opacity:0,transform:'translateY(-27px) scaleY(.14)'},
+        {opacity:1,transform:'scale(1.04)',offset:.2},{opacity:.53,offset:.39},
+        {opacity:1,transform:'none',offset:.48},{opacity:.94,offset:.72},{opacity:0,transform:'scale(.72,1)'}],460,delay)
+        .onfinish=()=>el.remove();
+    }
+    seatTag(origin,'rain','暴雨 · 扩散',60,true,568);
+  }
+
+  function rainLoss(id,amount) {
+    const el=seatArt(id,'rain-loss',`
+      <g class="pool"><use href="#rain-pool"/></g>
+      <use class="shower" href="#rain-streaks"/>
+      <g class="jewel"><use href="#rain-drop" x="100" y="82"/>
+        <path d="M104 51L89 82L106 78L96 109" stroke="#142879" stroke-width="9"/>
+        <path d="M104 51L89 82L106 78L96 109" stroke="#fffcc4" stroke-width="4"/>
+      </g>
+      <g class="spray">
+        <use href="#rain-drop" transform="translate(51 62) rotate(-42) scale(.32)"/>
+        <use href="#rain-drop" transform="translate(155 74) rotate(34) scale(.25)"/>
+        <use href="#rain-drop" transform="translate(93 42) rotate(-10) scale(.21)"/>
+      </g>`,'暴雨 · 流失 '+amount,1.24,'rain');
+    fallingRain(el,0);
+    animate(el.querySelector('.jewel'),[{transform:'translateY(-30px) scale(.6)'},{transform:'none',offset:.35},
+      {transform:'none',opacity:1,offset:.72},{transform:'translateY(56px) scale(1.2,.08)',opacity:0}],390);
+    waterImpact(el,302);
+    animate(el.querySelector('.spray'),[{transform:'translateY(32px) scale(.15)',opacity:0},
+      {transform:'none',opacity:1,offset:.47},{transform:'translateY(60px) scale(1.21)',opacity:0}],349,355);
+  }
+
+  // 梦魇。对外射出紫泪，受击时珠帘向内合拢，摸牌时泪珠逆流回到瞳孔。
+  const dreamEye=`<g class="dream-eye">
+    <path d="M6 56Q30 74 54 58L37 36L76 52L100 36L124 52L163 36L146 58Q170 74 194 56L175 87L191 108L166 103Q100 169 34 103L9 108L25 87Z" fill="#161739" stroke="#c5a4ff" stroke-width="3"/>
+    <path d="M23 86Q100 18 177 86Q100 164 23 86" fill="url(#fx-pearl)" stroke="url(#fx-gold)" stroke-width="4"/>
+    <circle cx="100" cy="87" r="36" fill="url(#rain-iris)" stroke="#39245e" stroke-width="4"/>
+    <circle cx="100" cy="87" r="26" stroke="#9bfaff" stroke-width="3" stroke-dasharray="1 7"/>
+    <path d="M100 57Q127 88 100 117Q73 88 100 57" fill="#110d36" stroke="#d8adff" stroke-width="2"/>
+    <circle cx="87" cy="73" r="8" fill="white"/>
+    <path d="M23 86Q100 9 177 86Q100 27 23 86" fill="#ffefb1"/>
+    <path d="M32 107Q100 171 168 107" stroke="url(#fx-pearl)" stroke-width="8" stroke-dasharray=".1 11"/>
+  </g>`;
+
+  function brokenCrown(id,elemental) {
+    const el=seatArt(id,'rain-crown',['','translate(200 0) scale(-1 1)'].map((flip,i)=>`
+      <g class="shard"><g transform="${flip}">
+        <path d="M100 9L73 37L44 18L56 61H100L${i?105:95} 47L${i?95:105} 33Z" fill="url(#fx-gold)" stroke="#fff3ac" stroke-width="4"/>
+        <path d="M57 52H88" stroke="#b55316" stroke-width="4"/>
+        <circle cx="45" cy="17" r="6" fill="#fff8c4"/>
+        <path d="M70 43L76 35L82 43L76 51Z" fill="#b6275a"/>
+      </g></g>`).join(''),elemental?'梦魇 · 增伤':null,1.36,'dream');
+    for (const [i,half] of el.querySelectorAll('.shard').entries()) {
+      const dir=i?1:-1;
+      animate(half,[{transform:'translateY(-10px) scale(.9)'},{transform:'none',offset:.3},
+        {transform:`translate(${dir*20}px,-5px) rotate(${dir*10}deg)`,opacity:1,offset:.59},
+        {transform:`translate(${dir*25}px,27px) rotate(${dir*29}deg)`,opacity:0}],630,50);
+    }
+    glints(el,[[100,32,1.5],[51,15,.8],[138,18,.67]],210);
+  }
+
+  function nightmareLoss(id,cue) {
+    const incoming=id===cue.nightmareOwner;
+    if (!incoming) {
+      skillFlight(cue.nightmareOwner,id,'#b997ff',`
+        <path d="M-56 0Q40-58 40 0Q40 58-56 0" fill="url(#rain-iris)" stroke="#fdfaff" stroke-width="3"/>
+        <circle cx="17" cy="-7" r="8" fill="#fffbff"/>`);
+    }
+    const curtains=incoming?['','translate(200 0) scale(-1 1)'].map(t=>`
+      <g class="curtain"><g transform="${t}">
+        <path d="M19 39Q63 84 24 150L11 126Q29 86 19 39" fill="url(#fx-pearl)" stroke="#9addff" stroke-width="3"/>
+        <path d="M18 35Q72 86 32 149" stroke="url(#fx-gold)" stroke-width="8" stroke-dasharray=".1 10"/>
+        <circle cx="33" cy="148" r="9" fill="url(#fx-pearl)"/>
+      </g></g>`).join(''):'';
+    const el=seatArt(id,'dream-loss',dreamEye+curtains+`
+      <g class="tear">
+        <path d="M100 99C93 116 80 122 80 135A20 20 0 1 0 120 135C120 122 107 116 100 99" fill="url(#abyss-ruby)" stroke="#ffc5e7" stroke-width="3"/>
+        <path d="M89 135L94 126" stroke="#fff" stroke-width="5"/>
+      </g>`,'梦魇 · 流失 '+cue.amount,1.36,'dream');
+    if (cue.nightmareBonus) brokenCrown(id,false);
+    const delay=incoming?0:185;
+    animate(el.querySelector('.dream-eye'),[{transform:incoming?'scale(1.1,.09)':'scale(.1) rotate(-32deg)',opacity:0},
+      {transform:'scale(1.03)',opacity:1,offset:.28},{transform:'none',opacity:1,offset:.58},
+      {transform:incoming?'scale(.68,.04)':'scale(1.15,.62)',opacity:0}],560,delay);
+    for (const [i,part] of el.querySelectorAll('.curtain').entries()) {
+      const dir=i?-1:1;
+      animate(part,[{transform:`translateX(${dir*-17}px)`},{transform:'none',opacity:1,offset:.46},
+        {transform:`translateX(${dir*64}px)`,opacity:.12}],595);
+    }
+    animate(el.querySelector('.tear'),[{opacity:0,transform:'translateY(-41px) scale(.21)'},
+      {opacity:1,transform:'none',offset:.46},{opacity:1,offset:.74},{opacity:0,transform:'translateY(32px) scale(.74)'}],370,delay+153);
+  }
+
+  function nightmareDraw(id) {
+    const el=seatArt(id,'dream-draw',`
+      <g class="halo"><circle cx="100" cy="87" r="65" stroke="#abefff" stroke-width="3"/>
+        <circle cx="100" cy="87" r="74" stroke="url(#fx-gold)" stroke-width="5" stroke-dasharray="15 12 2 12"/>
+      </g>${dreamEye}
+      <g class="pearl"><circle cx="100" cy="87" r="16" fill="url(#fx-pearl)" stroke="#fff" stroke-width="3"/></g>`,
+      '梦魇 · 摸牌',1.28,'dream');
+    animate(el.querySelector('.dream-eye'),[{transform:'scaleY(.03)'},{transform:'none',offset:.27},
+      {transform:'none',opacity:1,offset:.64},{transform:'scaleY(.02)',opacity:0}],663);
+    animate(el.querySelector('.pearl'),[{transform:'translateY(70px) scale(.42)'},{transform:'none',offset:.6},
+      {transform:'scale(1.35)',opacity:1,offset:.79},{transform:'scale(.1)',opacity:0}],530);
+    animate(el.querySelector('.halo'),[{transform:'scale(.24)',opacity:0},{opacity:1,offset:.5},
+      {transform:'scale(1.26) rotate(83deg)',opacity:0}],610,100);
+    glints(el,[[100,87,1.44],[67,37,.8],[138,57,.67]],325);
+  }
+
+
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
@@ -3354,13 +3573,28 @@ const TableMotion = (() => {
       draw(focus.id,cue.count);
       if (cue.skill==='光合' || cue.bud) sprout(focus.id,105);
       if (cue.skill==='烹刑' || cue.skill==='开国') seatTag(focus.id,'wano',cue.skill+' · 摸'+cue.count,135,true,610);
-      if (cue.skill==='梦魇') seatTag(focus.id,'soul','梦魇 · 摸牌',105,true,590);
+      if (cue.skill==='梦魇') nightmareDraw(focus.id);
       if (cue.skill==='执念') obsessionPetals(focus.id);
       if (cue.skill==='书室') seatTag(focus.id,'tome','书室 · 摸牌',118,true,642);
     }
     if (!reduced.matches) {
-      if (cue.skill==='天洪' || cue.skill==='暴雨') pulse(focus.id,'#7ceaff',0);
-      if (cue.skill==='梦魇' && cue.kind==='loss') pulse(focus.id,'#bf9aff',0);
+      if (cue.kind==='judge' && cue.label==='天洪') summonRain(focus.id);
+      if (cue.kind==='status' && cue.skill==='天洪') return rainMark(focus.id,cue.sender);
+      if (cue.skill==='暴雨' && cue.kind==='status') {
+        if (cue.label==='免疫') return quenchFire(focus.id);
+        if (cue.origin!=null && cue.routes && cue.targets) return rainStorm(cue);
+      }
+      if (cue.kind==='loss' && (cue.skill==='暴雨' || (cue.skill==='梦魇' && cue.nightmareOwner!=null))) {
+        // 大蛇逐点断首的演出仍交给通用结算，避免重叠两套流失数字。
+        if (focus.name==='黑炭大蛇') {
+          pulse(focus.id,cue.skill==='暴雨'?'#7ceaff':'#bf9aff',0);
+          return result(focus,cue);
+        }
+        if (cue.skill==='暴雨') return rainLoss(focus.id,cue.amount);
+        return nightmareLoss(focus.id,cue);
+      }
+      // 属性增伤保留原有伤害、护甲及连环表现。
+      if (cue.nightmareBonus) brokenCrown(focus.id,true);
       if (cue.skill==='自由' && cue.kind==='status') return breakChains(focus.id);
       if ((cue.skill==='自由' && cue.kind==='use') || (cue.skill==='笑颜' && cue.kind==='draw' && cue.count)) {
         const trick=cue.kind==='use';

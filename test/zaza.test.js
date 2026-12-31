@@ -180,3 +180,88 @@ test('人机知道暴雨免火，留闪防雷',()=>{
   assert.equal(answer('炎攻','火'),null);
   assert.equal(answer('雷攻','雷'),dodge);
 });
+
+test('梦魇特效使用转化者座位，天龙人增伤只给实际命中的伤害，不传给连环',()=>{
+  const [g,p,a,b]=table();
+  a.tags=['天龙人'];
+  const hit=[...g.damage(a,p)];
+  assert.deepEqual(hit.map(e=>e.cue),[
+    {kind:'loss',amount:2,skill:'梦魇',nightmareOwner:p.id,nightmareBonus:true},
+    {kind:'draw',count:1,skill:'梦魇'}
+  ]);
+  assert.deepEqual([...g.damage(p,b)].map(e=>e.cue),[
+    {kind:'loss',amount:1,skill:'梦魇',nightmareOwner:p.id}
+  ]);
+  a.linked=b.linked=true;
+  a.armor=2;
+  const chain=[...g.damage(a,p,1,'雷')];
+  assert.deepEqual(chain.filter(e=>e.cue?.nightmareBonus).map(e=>e.focus.id),[a.id]);
+  assert.equal(chain[0].cue.absorbed,2);
+  assert.deepEqual(chain.find(e=>e.focus===b).cue,{kind:'loss',amount:2});
+});
+
+test('天洪只在判黑后飞向目标，寂静组外看不到判定牌和特效路径',()=>{
+  const [g,p,a,b]=table();
+  const flood=(owner,t)=>{
+    const seq=g.skyFlood(owner,[t]);
+    assert.equal(seq.next().value.title,'天洪');
+    return [seq.next('发动').value,...seq];
+  };
+  const [judge,mark]=flood(p,a);
+  assert.deepEqual(judge.cue,{kind:'judge',label:'天洪'});
+  assert.equal(mark.focus,a);
+  assert.deepEqual(mark.cue,{kind:'status',label:'雨 +1',skill:'天洪',sender:p.id});
+  p.skills.push('失感');
+  assert.equal(flood(p,a).length,1);
+
+  g.active=a;
+  g.silence={group:[a,b]};
+  a.skills=['天洪','梦魇'];
+  b.tags=['天龙人'];
+  const [hidden,rain]=flood(a,b);
+  assert.equal(hidden.card,null);
+  assert.deepEqual(hidden.cue,{kind:'judge',label:'暗牌'});
+  assert.deepEqual(rain.cue,{kind:'status',label:'雨 +1',skill:'天洪'});
+  b.hp=b.max=8;
+  const events=[...g.damage(b,a),...g.damage(b,a,1,'雷')];
+  assert.deepEqual(events.find(e=>e.cue?.label==='暴雨').cue,{kind:'status',label:'暴雨',skill:'暴雨'});
+  assert.ok(events.every(e=>e.cue?.nightmareOwner==null && !e.cue?.nightmareBonus));
+});
+
+test('暴雨特效从雷击者双向逐层扩散，跳过空位，在断雨处停下，全桌不重击',()=>{
+  const [g,p,a,b,c,d,e,f,h]=table();
+  a.alive=false;
+  for (const t of [p,b,c,e,h]) t.rainMarks=1;
+  const wave=()=>[...g.damage(p,null,1,'雷')].find(e=>e.cue?.label==='暴雨').cue;
+  const first=wave();
+  assert.equal(first.origin,p.id);
+  assert.deepEqual(first.targets,[p.id,b.id,c.id,h.id]);
+  assert.deepEqual(first.routes,[[p.id,b.id],[p.id,h.id],[b.id,c.id]]);
+  for (const t of g.living) t.rainMarks=1;
+  p.hp=4;
+  const all=wave();
+  assert.deepEqual(all.routes,[[p.id,b.id],[p.id,h.id],[b.id,c.id],[h.id,f.id],[c.id,d.id],[f.id,e.id]]);
+});
+
+test('暴雨雷击者阵亡仍保留原点，不在其身上播放后续流失',()=>{
+  const [g,p,a,b,c]=table();
+  a.rainMarks=b.rainMarks=c.rainMarks=1;
+  b.hp=1;
+  const events=[...g.damage(b,null,1,'雷')];
+  const wave=events.find(e=>e.cue?.label==='暴雨');
+  assert.equal(wave.focus,p);
+  assert.equal(wave.cue.origin,b.id);
+  assert.deepEqual(wave.cue.targets,[c.id,a.id]);
+  assert.deepEqual(wave.cue.routes,[[b.id,c.id],[b.id,a.id]]);
+  assert.deepEqual(events.filter(e=>e.cue?.skill==='暴雨' && e.cue.kind==='loss').map(e=>e.focus.id),[c.id,a.id]);
+});
+
+test('多名角色接连发动暴雨，后一次的路径跳过前一次中阵亡的席位',()=>{
+  const [g,p,a,b,c,d]=table();
+  d.skills=['暴雨'];
+  a.rainMarks=b.rainMarks=c.rainMarks=2;
+  b.hp=1;
+  const waves=[...g.damage(a,null,1,'雷')].filter(e=>e.cue?.label==='暴雨');
+  assert.deepEqual(waves.map(e=>e.focus.id),[p.id,d.id]);
+  assert.deepEqual(waves.map(e=>e.cue.routes),[[[a.id,b.id],[b.id,c.id]],[[a.id,c.id]]]);
+});
