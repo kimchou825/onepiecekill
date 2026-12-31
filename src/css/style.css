@@ -1946,6 +1946,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 #art-view img { width:min(92vw,68.25dvh,864px); aspect-ratio:3/4; max-width:92vw; max-height:91dvh; display:block; object-fit:cover; }
 /* 9:16 原画上下裁成动图的 3:4，避免卡框边线改变取景。 */
 button.match-loop-frame > img,
+.art-choice[data-preview="乌塔"] > img,
+.zoom-art > img[data-loop="乌塔"],
 .art-choice[data-preview="托特姆吉卡"] > img,
 .zoom-art > img:is([data-loop="托特姆吉卡"],[data-loop^="托特姆吉卡·"]) {
   position:absolute; top:0; left:50%; translate:-50% 0; width:auto; height:100%; aspect-ratio:3/4;

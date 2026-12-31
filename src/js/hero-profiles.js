@@ -59,7 +59,7 @@ const HeroProfiles = (() => {
       {...cavendish, name:'卡文迪许', portrait:'assets/generals/cavendish.jpg', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish','白马']},
       {name:'托特姆吉卡', portrait:'assets/generals/tot_musica.png', formUnit:'阶段', alias:'禁断之歌', faction:'民', baseHp:1, gender:'无性别', ability:'特',
         tags:['FILM','艾蕾吉亚王国','魔王'], keywords:['Tot Musica']},
-      {name:'乌塔', alias:'红发歌姬', faction:'民', baseHp:4, gender:'女', ability:'特',
+      {name:'乌塔', portrait:'assets/generals/uta.png', alias:'红发歌姬', faction:'民', baseHp:4, gender:'女', ability:'特',
         tags:['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类'], keywords:['Uta']},
       {name:'拉斐特', alias:'魔鬼保安官', faction:'贼', baseHp:4, gender:'男', ability:'打',
         tags:['黑胡子海贼团','能力者','人类']},
