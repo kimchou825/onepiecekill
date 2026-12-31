@@ -496,6 +496,25 @@
       `<i class="${i < p.hp ? 'full' : ''}">${icon('vitality')}</i>`).join('');
     return hp+('<i class="full">'+icon('armor')+'</i>').repeat(p.armor);
   }
+  const abilityIcons = {打:'strike',斩:'slash',射:'shoot',特:'special',知:'knowledge'};
+  // 复用整枚圆章。双能力共用一圈金边，两侧图案各自完整显示。
+  const abilitySeals = new Map();
+  function abilitySeal(ability) {
+    if (abilitySeals.has(ability)) return abilitySeals.get(ability);
+    const [first,second]=ability.split('/').map(type=>abilityIcons[type]);
+    if (!first) return '';
+    const glyph=(symbol,offset,size)=>`<use href="#ability-${symbol}" class="${symbol}" x="${offset}" y="${offset}" width="${size}" height="${size}"/>`;
+    const face=second ? `
+      <path class="${first}" d="M7 33A18.385 18.385 0 0 1 33 7Z"/>
+      <path d="M7 33 33 7" stroke="#ffdf92" stroke-width="1.6"/>
+      ${glyph(first,4.5,17)}${glyph(second,18.5,17)}` : glyph(first,7,26);
+    const seal=`<svg class="ability-seal" viewBox="0 0 40 40" aria-hidden="true">
+      <circle class="${second || first}" cx="20" cy="20" r="18.5"/>${face}
+      <circle cx="20" cy="20" r="18.5" fill="none" stroke="url(#gold)" stroke-width="3"/>
+    </svg>`;
+    abilitySeals.set(ability,seal);
+    return seal;
+  }
   function generalInfo(p, detail) {
     const role = revealed(p) ? shownRole(p) : marks[p.id] || '?';
     const order = '一二三四五六七八'[seatNumber(p)-1];
@@ -507,7 +526,7 @@
       <span class="flag">${icon('seal-rim')}<span>${p.faction || '无'}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
-      ${p.ability ? `<span class="ability${p.ability.includes('/') ? ' dual' : ''}">${p.ability}</span>` : p === me ? '<span class="self-stamp">我</span>' : ''}
+      ${p.ability ? `<span class="ability${p.ability.includes('/') ? ' dual' : ''}">${p.ability}</span>${abilitySeal(p.ability)}` : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${!p.alive ? '<strong class="fallen">阵亡</strong>' : ''}
       <span class="stats">
         ${badge(role,!detail && !revealed(p))}
@@ -611,7 +630,7 @@
     updateText(held.lastElementChild,p.hand.length);
     updateAttribute(button,'aria-keyshortcuts',revealed(p) ? null : 'M');
     const indicators=seatMarks(p), delays=delayNames(p);
-    const label = [p.name,p.faction || '无势力',seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
+    const label = [p.name,p.faction || '无势力',p.ability && '能力'+p.ability,seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',p.linked && '连环',prediction(p),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
@@ -2079,6 +2098,10 @@
         ${topic('势力、身份与标签',
           '军、贼、民、革、政、幻是角色势力，胜负由本局身份决定。点角色牌查看当前标签，图鉴展示初始标签。',
           '技能写“标签含”时按关键词判断。斯库亚德的“白胡子海贼团旗下”符合【父爱】，“原天龙人奴隶”符合【除烙】。')}
+        ${topic('角色能力',
+          '<span class="ability-key">'+[...Object.keys(abilityIcons),'射/特'].map(type=>`<span>${abilitySeal(type)}${type}</span>`).join('')+'</span>',
+          '立绘右上角的圆章表示角色能力，牌顶保留对应的汉字。双能力共用一枚双色圆章。例如，巴伦大男爵&莉莉康乃馨的圆章一半是“射”，一半是“特”，两类能力的效果都适用。',
+          '“特”是能力类别，“能力者”是角色标签。结算时按技能写明的条件判断。')}
         ${topic('无性别',
           '图鉴中用斜线圆环表示无性别。无性别角色不参与性别判定，不视为男性或女性，与任何角色都不构成同性或异性。',
           '例如，无性别角色使用【杀】或成为【杀】的目标时，均不触发【雌雄双股剑】。')}
@@ -2923,7 +2946,7 @@
         <input id="hero-search" type="search" placeholder="搜索角色、技能或标签" aria-label="搜索角色、技能或标签">
       </div>
       ${selector('faction','势力',options(Object.keys(faction)))}
-      ${selector('ability','能力',options(['打','斩','射','特','知']))}
+      ${selector('ability','能力',options(Object.keys(abilityIcons)))}
       ${selector('tag','标签',options(tags))}
       ${selector('haki','霸气',`
         ${Object.entries(hakiTypes).map(([mark,type])=>`<option value="${mark}">${type.name}</option>`).join('')}

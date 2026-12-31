@@ -363,6 +363,22 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   box-shadow:inset 0 0 0 1px #edcd8677;
 }
 .has-portrait .ability.dual { width:23cqw; font-size:9cqw; white-space:nowrap; }
+/* 圆章贴在立绘右上角，顶栏保留能力字和完整的体力栏。 */
+.general .ability-seal {
+  position:absolute; top:calc(var(--art-top,30%) + 1.5cqw); right:5.5cqw;
+  width:20cqw; height:20cqw; pointer-events:none;
+}
+.ability-seal { border-radius:50%; stroke:none; box-shadow:0 0 0 1px #321c0e,0 1px 3px #160c07bb; }
+.ability-seal .strike { --ink:#821f19; color:#ffb58d; }
+.ability-seal .slash { --ink:#103e76; color:#a7e1ff; }
+.ability-seal .shoot { --ink:#704009; color:#ffde60; }
+.ability-seal .special { --ink:#542374; color:#ebc2ff; }
+.ability-seal .knowledge { --ink:#075047; color:#99ffdc; }
+.ability-seal :is(circle,path)[class] { fill:var(--ink); }
+.ability-seal use { fill:none; stroke:currentColor; }
+.ability-key { display:flex; flex-wrap:wrap; gap:8px; font:700 15px/1 var(--serif); }
+.ability-key > span { display:flex; align-items:center; gap:3px; }
+.ability-key .ability-seal { width:26px; height:26px; }
 .has-portrait .gear-strip {
   bottom:var(--art-bottom); height:var(--gear-height); align-items:stretch;
   border:0; font-size:10cqw; line-height:var(--gear-height);
@@ -520,6 +536,10 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   grid-template-columns:100%; justify-items:end;
   grid-auto-rows:clamp(var(--min-row),var(--row) - var(--gap),1.45em);
   font-size:clamp(8px,min(13cqw,var(--row) * .69),17px);
+}
+/* 暗装、求药和烹等会伸进立绘，给圆章让出一行。 */
+.seat:has(.ability-seal) .mark-rail:has(.attached) {
+  top:calc(14% + 23cqw); --row:calc(76cqw / var(--marks));
 }
 .mark-rail b {
   width:var(--mark-width);
