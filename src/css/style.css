@@ -357,17 +357,14 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
 }
 .has-portrait .hp i { min-width:0; }
 .has-portrait .hp i svg { max-width:100%; height:12cqw; }
+/* 能力圆章与文字共用顶栏，缩小后仍可直接读出双能力。 */
 .has-portrait .ability {
-  width:14cqw; justify-content:center; font-size:11cqw;
-  padding:0; background:#172b3d9c; border:0; color:#ffe7ac;
-  box-shadow:inset 0 0 0 1px #edcd8677;
+  gap:1cqw; padding:0 0 0 1cqw; flex-wrap:nowrap; white-space:nowrap;
+  background:none; border:0; box-shadow:none; color:#fff5d6;
+  font-size:11.5cqw; text-shadow:0 1px 2px #160d05,0 0 2px #160d05;
 }
-.has-portrait .ability.dual { width:23cqw; font-size:9cqw; white-space:nowrap; }
-/* 圆章贴在立绘右上角，顶栏保留能力字和完整的体力栏。 */
-.general .ability-seal {
-  position:absolute; top:calc(var(--art-top,30%) + 1.5cqw); right:5.5cqw;
-  width:20cqw; height:20cqw; pointer-events:none;
-}
+.has-portrait .ability.dual, .has-portrait .hp:has(~ .ability.dual) b { font-size:10cqw; }
+.ability .ability-seal { flex:none; align-self:flex-end; width:15cqw; height:15cqw; }
 .ability-seal { border-radius:50%; stroke:none; box-shadow:0 0 0 1px #321c0e,0 1px 3px #160c07bb; }
 .ability-seal .strike { --ink:#821f19; color:#ffb58d; }
 .ability-seal .slash { --ink:#103e76; color:#a7e1ff; }
@@ -536,10 +533,6 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   grid-template-columns:100%; justify-items:end;
   grid-auto-rows:clamp(var(--min-row),var(--row) - var(--gap),1.45em);
   font-size:clamp(8px,min(13cqw,var(--row) * .69),17px);
-}
-/* 暗装、求药和烹等会伸进立绘，给圆章让出一行。 */
-.seat:has(.ability-seal) .mark-rail:has(.attached) {
-  top:calc(14% + 23cqw); --row:calc(76cqw / var(--marks));
 }
 .mark-rail b {
   width:var(--mark-width);

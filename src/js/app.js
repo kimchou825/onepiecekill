@@ -526,7 +526,7 @@
       <span class="flag">${icon('seal-rim')}<span>${p.faction || '无'}</span></span>
       ${nameplate(detail ? p.name : tableText(p.name))}
       ${detail ? '' : gearStrip(p)}
-      ${p.ability ? `<span class="ability${p.ability.includes('/') ? ' dual' : ''}">${p.ability}</span>${abilitySeal(p.ability)}` : p === me ? '<span class="self-stamp">我</span>' : ''}
+      ${p.ability ? `<span class="ability${p.ability.includes('/') ? ' dual' : ''}">${abilitySeal(p.ability)}${p.ability}</span>` : p === me ? '<span class="self-stamp">我</span>' : ''}
       ${!p.alive ? '<strong class="fallen">阵亡</strong>' : ''}
       <span class="stats">
         ${badge(role,!detail && !revealed(p))}
@@ -2100,7 +2100,7 @@
           '技能写“标签含”时按关键词判断。斯库亚德的“白胡子海贼团旗下”符合【父爱】，“原天龙人奴隶”符合【除烙】。')}
         ${topic('角色能力',
           '<span class="ability-key">'+[...Object.keys(abilityIcons),'射/特'].map(type=>`<span>${abilitySeal(type)}${type}</span>`).join('')+'</span>',
-          '立绘右上角的圆章表示角色能力，牌顶保留对应的汉字。双能力共用一枚双色圆章。例如，巴伦大男爵&莉莉康乃馨的圆章一半是“射”，一半是“特”，两类能力的效果都适用。',
+          '角色牌顶部，势力与体力之间的圆章和汉字表示能力。双能力共用一枚双色圆章。例如，巴伦大男爵&莉莉康乃馨的圆章一半是“射”，一半是“特”，两类能力的效果都适用。',
           '“特”是能力类别，“能力者”是角色标签。结算时按技能写明的条件判断。')}
         ${topic('无性别',
           '图鉴中用斜线圆环表示无性别。无性别角色不参与性别判定，不视为男性或女性，与任何角色都不构成同性或异性。',
