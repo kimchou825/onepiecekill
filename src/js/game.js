@@ -547,6 +547,7 @@ const ZhuLu = (() => {
   const damageTricks = new Set(['单挑','箭雨','伏兵','火计','索贡','落雷']);
   const attackCue = (p,targets,name,context) => ({
     kind: 'attack', source: p.id, targets: targets.map(t => t.id), name,
+    ...((name==='炎攻' || name==='攻') && p.skills.includes('火拳') ? {fireFist:'normal'} : {}),
     ...(context?.flurry ? {skill:'乱打'} : {})
   });
   const useCue = (p,targets) => ({ kind:'use', source:p.id, targets:targets.map(t => t.id) });
@@ -1012,9 +1013,10 @@ const ZhuLu = (() => {
       const options=this.reproductionPool();
       if (!options.length) return;
       const name=options[Math.floor(this.random()*options.length)];
+      const firstShadow=name==='百影' && !p.shadowMarks;
       this.gainSkill(p,name);
       if (p===this.lord) yield* this.afterSkillLoss(p,this.refreshKurozumi());
-      yield this.event(p.name+' 因【重现】获得【'+name+'】',p,null,{kind:'status',label:'重现',gained:name});
+      yield this.event(p.name+' 因【重现】获得【'+name+'】',p,null,{kind:'status',label:'重现',gained:name,...(firstShadow && {firstShadow})});
       if (name==='契约' || name==='革职') yield* this.checkBroadcast();
       if (name==='试炼') yield* this.checkTrial();
       if (name==='念力') yield* this.clearMind(p);
@@ -1022,13 +1024,15 @@ const ZhuLu = (() => {
 
     *devour(p,dead) {
       p.devourRound=this.round;
+      const before=p.shadowMarks;
       const gained=[];
       for (const name of ownedSkills(dead)) {
         if (this.gainSkill(p,name)) gained.push(name);
       }
       if (p===this.lord) yield* this.afterSkillLoss(p,this.refreshKurozumi());
       const text=gained.length ? '获得【'+gained.join('】【')+'】' : '没有新的技能可获得';
-      yield this.event(p.name+' 对'+dead.name+'发动【吞食】，'+text,p,null,{kind:'status',label:'吞食',from:dead.id});
+      yield this.event(p.name+' 对'+dead.name+'发动【吞食】，'+text,p,null,
+        {kind:'status',label:'吞食',from:dead.id,...(!before && gained.includes('百影') && {firstShadow:true})});
       if (gained.includes('念力')) yield* this.clearMind(p);
     }
 
@@ -1306,7 +1310,7 @@ const ZhuLu = (() => {
       const pool=needsHand && chosen===owner && owner.hand.length===1 ? owner.gear.slice() : costs;
       if (!(yield* this.payReflection(owner,'弃置一张牌，将目标改为'+chosen.name+'。',true,pool))) return t;
       yield this.event(owner.name+' 发动【反射】，将目标由'+t.name+'改为'+chosen.name,owner,null,
-        {kind:'status',label:'反射'});
+        {kind:'status',label:'反射',...(!this.quietFor() && {mirrorFrom:t.id,mirrorTo:chosen.id})});
       return chosen;
     }
     *chooseSkillTarget(actor,skill,reason,options,...args) {
@@ -1341,7 +1345,7 @@ const ZhuLu = (() => {
       const recommend=hidden ? mirrors.includes(owner) : score>0;
       if (!(yield* this.payReflection(owner,reason,recommend))) return [];
       yield this.event(owner.name+' 发动【反射】，对'+mirrors.map(t=>t.name).join('、')+'无效',owner,null,
-        {kind:'status',label:'反射'});
+        {kind:'status',label:'反射',...(!this.quietFor() && {mirrorTargets:mirrors.map(t=>t.id)})});
       return mirrors;
     }
     hasSilence(p) { return !!this.silence?.group.includes(p); }
@@ -1591,7 +1595,7 @@ const ZhuLu = (() => {
         yield* this.drop(p,[cost],{message:p.name+' 发动【镜镜】弃置一张牌'});
         if (!p.alive || this.winner || !target.alive || this.hasMirror(target) || protectedByRest(p,target)) return;
         target.mirror=true;
-        yield this.event(target.name+' 获得“镜”标记',target,null,{kind:'status',label:skill});
+        yield this.event(target.name+' 获得“镜”标记',target,null,{kind:'status',label:skill,sender:p.id});
         return;
       }
       if (['魅惑','心脏','炸弹','瞭望','狂死','夺刀','书室','自陨','寻医','藏孤'].includes(skill)) {
@@ -2437,13 +2441,13 @@ const ZhuLu = (() => {
       p.max++;
       return '增加 1 点体力上限';
     }
-    *collectShadows(count) {
+    *collectShadows(count,from) {
       if (count<=0) return;
       for (const p of this.living) {
-        if (p.skills.includes('百影')) yield* this.changeShadows(p,count,'百影');
+        if (p.skills.includes('百影')) yield* this.changeShadows(p,count,'百影',from);
       }
     }
-    *changeShadows(p,delta,skill) {
+    *changeShadows(p,delta,skill,from) {
       if (!p.alive || this.winner || !delta) return;
       const old=p.shadowMarks;
       p.shadowMarks=Math.max(p.stormTurn ? 1 : 0,old+delta);
@@ -2457,8 +2461,9 @@ const ZhuLu = (() => {
         p.max=Math.ceil(p.shadowMarks/10)+Number(p===this.lord);
         p.hp=Math.min(p.hp,p.max);
       }
-      yield this.event(p.name+' 因【'+skill+'】'+(change>0?'获得':'失去')+Math.abs(change)+'枚“影”，现有'+p.shadowMarks+'枚',
-        p,null,{kind:'status',skill,label,delta:change});
+      const cue={kind:'status',skill,label,delta:change};
+      if (change>0 && from && !this.quietFor()) cue.shadowFrom=from.id;
+      yield this.event(p.name+' 因【'+skill+'】'+(change>0?'获得':'失去')+Math.abs(change)+'枚“影”，现有'+p.shadowMarks+'枚',p,null,cue);
       if (body && !p.shadowMarks) {
         yield this.event(p.name+' 的“影”耗尽，因【百影】直接死亡',p,null,{kind:'status',label:'百影'});
         return yield* this.die(p,null);
@@ -2466,7 +2471,7 @@ const ZhuLu = (() => {
       if (p.max>prev) yield* this.heal(p,p,p.name+' 因【百影】体力上限增至 '+p.max+'，回复 1 点体力');
       if (p.shadowMarks<100 || !p.skills.includes('灌体') || p.used.has('灌体') || !p.alive || this.winner) return;
       p.used.add('灌体');
-      if (p.hp<p.max) yield* this.heal(p,p,p.name+' 因【灌体】回复所有体力',null,{kind:'recover'},p.max-p.hp);
+      if (p.hp<p.max) yield* this.heal(p,p,p.name+' 因【灌体】回复所有体力',null,{kind:'recover',label:'+'+(p.max-p.hp)},p.max-p.hp);
       yield* this.replaceSkills(p,['念力'],['暴风','剑师','暴走']);
       yield this.event(p.name+' 觉醒【灌体】，获得【暴风】【剑师】【暴走】',p,null,{kind:'status',label:'灌体',skill:'灌体'});
     }
@@ -3568,6 +3573,8 @@ const ZhuLu = (() => {
           // A response to 单挑 or 伏兵 consumes an attack without targeting a seat.
           const cue = context.forced ? attackCue(p,context.targets || [other],played,context)
             : need === '闪' ? { kind:'dodge' } : useCue(p,need === '攻' ? [] : [other]);
+          if (need==='攻' && played==='炎攻' && p.skills.includes('火拳'))
+            cue.fireFist=context.forced && this.nativeFire(p,context.material) ? 'strong' : 'normal';
           if (bartend && this.wineSkill(p)==='酒保') cue.skill='酒保';
           if (cage==='攻') cue.cage=need;
           const label = need==='攻' && played==='炎攻' && choice.name!=='炎攻' ? cardName(choice.name)+'（火拳，视为火杀）' :
@@ -3825,7 +3832,9 @@ const ZhuLu = (() => {
         return;
       }
       if (this.active===p && this.phase==='出牌' && !this.roomTarget(p,target)) this.attacks++;
-      yield this.event(p.name+' 因【义愤】对'+target.name+'使用「火杀」',target,null,attackCue(p,[target],'炎攻'));
+      const cue=attackCue(p,[target],'炎攻');
+      if (indignantWin && cue.fireFist) cue.fireFist='strong';
+      yield this.event(p.name+' 因【义愤】对'+target.name+'使用「火杀」',target,null,cue);
       yield* this.attackTargets(p,[target],'炎攻',this.attackPower(p),{name:'炎攻'},false,[],{indignantWin});
     }
 
@@ -3895,11 +3904,13 @@ const ZhuLu = (() => {
       // Give the entire hand as one event. A nested gain can itself lead to another attack.
       ace.appealUsed=true;
       if (empty) {
-        yield this.event(ace.name+' 发动【求援】，将牌的效果转移给'+target.name,target);
+        yield this.event(ace.name+' 发动【求援】，将牌的效果转移给'+target.name,target,null,
+          {kind:'status',label:'求援',skill:'求援',from:ace.id,to:target.id});
       } else {
         const hand=ace.hand.splice(0);
         target.hand.push(...hand);
-        yield this.event(ace.name+' 发动【求援】，将 '+hand.length+' 张手牌交给'+target.name+'，并将牌的效果转移给该角色',target,null,moveCue(ace,target,hand.length));
+        yield this.event(ace.name+' 发动【求援】，将 '+hand.length+' 张手牌交给'+target.name+'，并将牌的效果转移给该角色',target,null,
+          {...moveCue(ace,target,hand.length),skill:'求援'});
         yield* this.afterHandGain(target,hand);
       }
       if (ace.alive && !this.winner) yield* this.drawCards(ace,1,'求援');
@@ -4257,6 +4268,7 @@ const ZhuLu = (() => {
         yield this.event(t.name+' 因【筹款】可再发动一次【'+name+'】',t,null,{kind:'status',...benefit});
       } else if (reward===restore) {
         const name=yield* this.choose(t,'筹款','选择一个已失去的技能。',this.restoreOptions(t));
+        if (name==='百影' && !t.shadowMarks) benefit.firstShadow=true;
         if (!this.restoreSkill(t,name)) return;
         yield this.event(t.name+' 因【筹款】恢复【'+name+'】',t,null,{kind:'status',...benefit});
         if (t===this.lord) yield* this.afterSkillLoss(t,this.refreshKurozumi());
@@ -4306,8 +4318,8 @@ const ZhuLu = (() => {
       // Resolve the victim's skill before checking what the killer still owns.
       if (p.skills.includes('筹款')) yield* this.charity(p,source);
       // Hand cleanup and death are separate 百影 triggers. Equipment and stored cards do not count.
-      yield* this.collectShadows(2*hand.length);
-      yield* this.collectShadows(p.max);
+      yield* this.collectShadows(2*hand.length,p);
+      yield* this.collectShadows(p.max,p);
       if (source?.alive && source!==p && source.skills.includes('吞食')) yield* this.devour(source,p);
       yield* this.checkTrial();
       yield* this.afterDiscard(fallen);
@@ -5078,6 +5090,7 @@ const ZhuLu = (() => {
       const shattered = n>0 && p.mirror;
       if (shattered) p.mirror = false;
       const cue=absorbed && absorbed===n ? {kind:'status',absorbed,label:'护甲 −'+absorbed} : {kind:'loss',amount:n-absorbed};
+      if (shattered) cue.mirrorBreak=true;
       if (element==='属性' && blackGun(source,options.slash) && !options.spreading && !this.quietFor()) cue.gunner=source.id;
       if (growth && n>absorbed) cue.growth=growth;
       if (options.negative && !this.quietFor()) cue.negativeSource=source.id;
@@ -5363,7 +5376,7 @@ const ZhuLu = (() => {
       }
       if (converted) Object.assign(notice.cue,{venomOwner:p.id,venomCount:converted});
       if (destination===this.removed && list.some(c=>!virtualCopy(c))) this.record(actor.name+' 发动【穿越】，将弃置的牌移出本局。');
-      if (discardedHand) yield* this.collectShadows(2*discardedHand);
+      if (discardedHand) yield* this.collectShadows(2*discardedHand,p);
       if (destination===this.discard) yield* this.afterDiscard(moved,operator);
       if (lostHand) yield* this.offerFreedom(p);
       for (const [c,name] of equipment) yield* this.lostGear(p,c,operator,name);
@@ -5988,7 +6001,7 @@ const ZhuLu = (() => {
           const c = yield* this.choose(q,name,'可安全弃一张毒。',poisons,poisons[0],true);
           if (c) {
             yield* this.discardCards([remove(q.hand,c)],q);
-            yield* this.collectShadows(2);
+            yield* this.collectShadows(2,q);
             yield* this.offerFreedom(q);
             yield this.event(`${q.name} 安全弃置「${cardLabel(c)}」`,q,c);
           }
@@ -6162,6 +6175,7 @@ const ZhuLu = (() => {
       // 仁义 removes a target before reflection and sole-target checks.
       if (def.replyWith && p.skills.includes('仁义')) recipients=yield* this.benevolence(p,name,recipients);
       const cue=def.attack ? attackCue(p,targets,name) : useCue(p,recipients);
+      if (cue.fireFist && !fire && !virtual && this.nativeFire(p,card.timeCost || card.delayCost || card.swordCost || card)) cue.fireFist='strong';
       if (moon && def.attack) cue.moon=true;
       if (mode==='牛鬼') cue.skill='牛鬼';
       if (card.freedom) cue.skill='自由';
@@ -6728,10 +6742,15 @@ const ZhuLu = (() => {
       const mirror = this.living.find(p=>p.skills.includes('镜世'));
       if (mirror) {
         for (const t of this.living) t.mirror = true;
-        yield this.event(mirror.name+' 发动【镜世】，所有角色获得「镜」',mirror,null,{kind:'status',label:'镜'});
+        yield this.event(mirror.name+' 发动【镜世】，所有角色获得「镜」',mirror,null,
+          {kind:'status',label:'镜',mirrorTargets:this.living.map(t=>t.id)});
       }
       if (this.room?.skills.includes('手术')) {
         yield this.event(this.room.name+' 发动【手术】，获得「Room」',this.room,null,{kind:'status',label:'Room'});
+      }
+      for (const p of this.living) {
+        if (p.skills.includes('百影') && p.shadowMarks===1)
+          yield this.event(p.name+' 因【百影】初始拥有 1 枚“影”',p,null,{kind:'status',skill:'百影',label:'影 +1',delta:1});
       }
       // Snapshot before any transfer. A received card is not drawn twice.
       const initial = this.order(this.lord).map(p => [p,p.hand.slice()]);

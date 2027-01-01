@@ -503,3 +503,87 @@ test('寂静范围外不通过消极特效公开判定结果与火伤来源',()=
   assert.deepEqual(judge.cue,{kind:'judge',label:'暗牌'});
   assert.deepEqual(hit.cue,{kind:'loss',amount:1});
 });
+
+test('火拳区分转化杀、原生火杀与义愤胜负，其他角色的火杀不附带火拳',()=>{
+  for (const [name,level] of [['攻','normal'],['炎攻','strong'],['雷攻',undefined]]) {
+    const [g,p,q]=table('波特卡斯·D·艾斯');
+    p.hand=[card(name)];
+    const attack=events(g.play(p,p.hand[0],[q])).find(e=>e.cue?.kind==='attack');
+    assert.equal(attack.cue.fireFist,level);
+    assert.equal(q.hp,level==='strong'?2:3);
+  }
+  const [g,p,q]=table('波特卡斯·D·艾斯');
+  assert.equal(events(g.indignantSlash(p,q,true))[0].cue.fireFist,'strong');
+  assert.equal(events(g.indignantSlash(q,p))[0].cue.fireFist,undefined);
+});
+
+test('求援交牌和空手转移都指向实际接手者，空手时不生成飞牌',()=>{
+  for (const count of [0,2]) {
+    const [g,p,q,r]=table('波特卡斯·D·艾斯');
+    p.delays=[card('围城')];
+    p.hand=Array.from({length:count},()=>card('闪'));
+    const list=events(g.offerAppeal(p,q,'攻'),req=>req.options?.includes(r)?r:null);
+    const cue=list.find(e=>e.cue?.skill==='求援').cue;
+    assert.deepEqual([cue.from,cue.to,cue.kind,cue.count],[p.id,r.id,count?'move':'status',count||undefined]);
+  }
+});
+
+test('镜世记录所有开镜席位，单目标改指与多目标护镜只标出实际涉及的席位',()=>{
+  const [g,b,p,q,r,s]=table('夏洛特·布蕾');
+  assert.deepEqual(g.run().next().value.cue.mirrorTargets,g.players.map(t=>t.id));
+  b.hand=[card(),card()];
+  g.phase='出牌';
+  g.active=p;
+  const choose=req=>req.options?.includes(r)?r:first(req);
+  const redirect=events(g.retarget(p,'攻',q),choose).find(e=>e.cue?.label==='反射');
+  assert.deepEqual([redirect.cue.mirrorFrom,redirect.cue.mirrorTo],[q.id,r.id]);
+  g.round++;
+  r.mirror=false;
+  const shield=events(g.reflected(p,'箭雨',[q,r,s])).find(e=>e.cue?.label==='反射');
+  assert.deepEqual(shield.cue.mirrorTargets,[q.id,s.id]);
+});
+
+test('护甲全抵也碎镜，补镜后再受伤仍然碎镜，流失体力不碎镜',()=>{
+  const [g,b,p,q]=table('夏洛特·布蕾');
+  q.mirror=true;
+  q.armor=1;
+  assert.ok(!events(g.loseHp(q,1,'测试')).some(e=>e.cue?.mirrorBreak));
+  const [firstHit]=events(g.damage(q,p)).filter(e=>e.cue?.mirrorBreak);
+  assert.equal(firstHit.cue.absorbed,1);
+  b.hand=[card()];
+  const set=events(g.activate(b,'镜镜',q)).find(e=>e.cue?.label==='镜镜');
+  assert.equal(set.cue.sender,b.id);
+  const second=events(g.damage(q,p));
+  assert.equal(second.find(e=>e.cue?.mirrorBreak).cue.amount,1);
+  assert.ok(!second.some(e=>e.cue?.kind==='draw'));
+});
+
+test('百影开局、弃牌和阵亡分别吸收；暴风保护到一枚后不多播',()=>{
+  const [g,p,q,r]=table('噩梦路飞');
+  const opening=g.run().next().value;
+  assert.equal(opening.cue.skill,'百影');
+  assert.equal(opening.cue.delta,1);
+  const gains=it=>events(it).filter(e=>e.cue?.skill==='百影').map(e=>[e.focus.id,e.cue.shadowFrom,e.cue.delta]);
+  p.hand=[card()];
+  q.hand=[card(),card()];
+  r.hand=[card()];
+  assert.deepEqual(gains(g.drop(p,p.hand.slice())),[[p.id,p.id,2]]);
+  assert.deepEqual(gains(g.drop(q,q.hand.slice())),[[p.id,q.id,4]]);
+  assert.deepEqual(gains(g.die(r,null)),[[p.id,r.id,2],[p.id,r.id,r.max]]);
+  p.stormTurn=true;
+  const delta=1-p.shadowMarks;
+  assert.equal(events(g.changeShadows(p,-99,'暴走'))[0].cue.delta,delta);
+  assert.deepEqual(events(g.changeShadows(p,-1,'暴走')),[]);
+});
+
+test('寂静组外的百影仍吸收但不指向来源，暗置火杀不泄露火拳',()=>{
+  const [g,,p,q]=table('噩梦路飞');
+  g.active=p;
+  g.silence={owner:p,group:[p,q]};
+  p.skills=['火拳'];
+  p.hand=[card('炎攻'),card('闪')];
+  const cue=events(g.drop(p,[p.hand[1]])).find(e=>e.cue?.skill==='百影').cue;
+  assert.equal(cue.delta,2);
+  assert.equal(cue.shadowFrom,undefined);
+  assert.ok(!events(g.play(p,p.hand[0],[q])).some(e=>e.cue?.fireFist));
+});

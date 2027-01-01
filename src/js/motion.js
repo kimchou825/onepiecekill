@@ -842,7 +842,7 @@ const TableMotion = (() => {
     if (vines && cue.growth==='guard') return;
     const shield=vines && cue.growth!=='hit';
     const at = shield ? point(vines) : point(seat(focus.id));
-    if (cut) at.y += at.h*.28;
+    if (cut || cue.mirrorBreak && !reduced.matches) at.y += at.h*.28;
     const badge = place('outcome '+cue.kind,at);
     badge.textContent = cue.lostSkills ? cue.lostSkills.join('、')+'失效' : cue.label || (cue.kind === 'dodge' ? '闪' : cue.kind === 'recover' ? '+1' : '−'+cue.amount);
     if (shield) {
@@ -854,7 +854,7 @@ const TableMotion = (() => {
       return;
     }
     const blast=cue.negativeSource!=null;
-    if (blast) badge.style.zIndex=3;
+    if (blast || cue.mirrorBreak) badge.style.zIndex=3;
     if (cue.label!=='疲 +1') badge.style.fontSize = Math.max(24,at.w*.34)+'px';
     if (cue.kind==='status' && badge.textContent.length>=3 && cue.label!=='疲 +1') {
       badge.style.width='max-content';
@@ -881,7 +881,7 @@ const TableMotion = (() => {
       {opacity:1,transform:'scale(1)',offset:.3},
       {opacity:1,transform:'none',offset:.7},
       {opacity:0,transform:'translateY(-.55em)'}
-    ],blast?466:700,blast?300:0).onfinish = () => badge.remove();
+    ],blast?466:cue.mirrorBreak?552:700,blast?300:cue.mirrorBreak?215:0).onfinish = () => badge.remove();
   }
 
   // 以整张角色牌的中心为落点。边缘座位只缩小画布，不移动图案。
@@ -3534,6 +3534,484 @@ const TableMotion = (() => {
   }
 
 
+  // 拳的轴向为 +x，前臂在火尾中，近侧火舌从指节前掠过。
+  const blazingKnuckles=`
+    <g transform="rotate(15) scale(.69) translate(-248 -532)">
+      <use href="#ember-knuckles"/>
+      <path d="M87 527Q120 546 116 603L142 593Q143 553 114 521Z" fill="#58242b" stroke="#6b2520" stroke-width="3"/>
+      <path d="M93 527Q127 546 122 599M109 521Q134 541 138 593" fill="none" stroke="#cba77e" stroke-width="3"/>
+      <path d="M102 528Q121 536 122 557" fill="none" stroke="#ffdf8b" stroke-width="4"/>
+    </g>
+    <path d="M-58-55C-110-80-101-33-150-58Q-131-36-121-38Q-137-15-154-29
+      C-135 0-112-9-96-20Q-89 4-136 9Q-91 19-85-11C-74-41-99-46-58-55Z" fill="#ff760c"/>
+    <path d="M-62-54Q-99-65-107-37Q-119-23-134-29Q-118-15-107-24Q-95-35-102-15
+      C-80-12-102-49-62-54Z" fill="#ffdc45"/>
+    <path d="M-66-53Q-93-55-101-37Q-90-47-66-53ZM-105-18Q-119-10-133-15Q-122-7-105-18Z" fill="#fffbb5"/>`;
+
+  const firePlume=`
+    <ellipse cx="-45" rx="142" ry="83" fill="url(#ember-light)"/>
+    <path fill="url(#ember-stream)" d="M45-22C7-81-39-34-94-85Q-93-67-69-56C-106-61-120-104-168-75
+      C-136-83-132-50-111-43C-170-74-188-14-251-60Q-234-24-162-25C-185-13-210-20-239 6
+      Q-188-10-164 7C-192 26-217 14-245 27Q-197 21-170 44C-133 82-97 44-118 33Q-113 54-152 38
+      C-66 22-45 107 8 62Q-29 72-41 41C-1 53 51 49 45-22Z"/>
+    <path fill="#ff6b0b" d="M-4-29C-58-68-77-23-132-68Q-111-41-83-43
+      Q-130-19-172-45Q-167-29-139-22Q-185-29-202-17Q-143-9-136 19Q-175 12-191 35
+      C-141 7-113 76-65 48Q-84 55-93 34C-40 75-13 49 2 27Z"/>
+    <path fill="#ffbd27" d="M-54-21C-87-55-126 7-175-25C-166-13-141-3-122-6Q-136 11-169 6
+      C-129 40-110 12-84 42Q-91 27-77 29L-7 45L27-22Z"/>
+    <path fill="#fff5a1" d="M-37-17Q-111-30-147-12Q-110-6-111 10Q-135 7-139 17Q-97 6-72 36L0 12Z"/>
+    <path fill="#ffcc53" d="M-157-43Q-191-45-187-62Q-181-49-157-43M-129 47Q-153 70-183 55Q-161 63-129 47
+      M-238-9Q-210-2-204-9Q-208 4-238-9M-186 9L-223 17L-211 11Z"/>`;
+
+  // 两股焰舌以相反的相位卷起，碎火独自拖慢消散。
+  const fireLick=`
+    <path fill="url(#ember-stream)" d="M56-18C44-69-9-82-13-50Q-1-65 11-50
+      C-44-15-48-96-114-50Q-98-53-94-39Q-129-5-156-46Q-160-6-112-4Q-128 7-159-4
+      C-122 23-93 4-79-18C-31-61 16-13 29-41Q50-33 56-18Z"/>
+    <path fill="#ffaa17" d="M36-33C23-61-15-26-46-48Q-76-65-105-40Q-75-48-63-32Q-90-43-106-26
+      Q-135-6-147-24Q-139-4-111-9C-57-45-24-22 11-38Q24-45 36-33"/>
+    <path fill="#fff8b2" d="M-129-12C-92-15-101-41-57-38Q-32-45-11-27Q-44-44-80-31Q-120-5-129-12M11-43Q29-56 44-32Q30-48 11-43Z"/>`;
+
+  function fireFist(source,targets,strong) {
+    if (!targets.length) return kindleFire(source);
+    const a=point(seat(source));
+    for (const id of targets) {
+      const b=point(seat(id)),dx=b.x-a.x,dy=b.y-a.y;
+      const distance=Math.hypot(dx,dy);
+      fireBurst(id,strong);
+      const fist=seatProp(id,'fire-fist',strong?1.54:1.27);
+      fist.style.rotate=Math.atan2(dy,dx)+'rad';
+      const width=parseFloat(fist.style.width);
+      // 邻座缩短火尾，拳头保持原比例。
+      const stretch=Math.min(1.28,Math.max(.36,distance/width*.75));
+      fist.innerHTML=`<svg viewBox="0 0 200 200" fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <g transform="translate(100 100)">
+          <g transform="scale(${stretch} 1)">
+            <g class="wake">${firePlume}</g>
+            ${strong?'<g class="spiral"><ellipse cx="-18" rx="105" ry="81" fill="url(#ember-light)"/></g>':''}
+          </g>
+          <g transform="scale(1 ${dx<0?-1:1})"><g class="hand">${blazingKnuckles}</g></g>
+          ${[-1,1].map(d=>`<g transform="scale(1 ${d})"><g class="curl">${fireLick}</g></g>`).join('')}
+          <g class="ash" fill="#ffdc65">
+            <path d="M-11-70L-36-83L-27-75ZM-71 64L-107 68L-81 69ZM-36 60L-60 88L-52 74ZM-110-43L-162-58L-156-53Z"/>
+            <circle cx="4" cy="-74" r="3"/><circle cx="-97" cy="-71" r="2"/><circle cx="-41" cy="75" r="3"/>
+          </g>
+        </g></svg>`;
+      const windup=Math.min(16,distance*.12);
+      animate(fist,[
+        {opacity:0,transform:`translateX(${-distance}px) scale(.18)`},
+        {opacity:1,transform:`translateX(${-distance-windup}px) scale(.62)`,offset:.2,easing:'cubic-bezier(.47,0,.9,.62)'},
+        {transform:'scale(1.14,.92)',offset:.51},
+        {opacity:1,transform:'scale(.94,1.11)',offset:.59},
+        {opacity:1,transform:'scale(1.05)',offset:.78},
+        {opacity:0,transform:'translateX(8px) scale(.74)'}
+      ],696).onfinish=()=>fist.remove();
+      animate(fist.querySelector('.wake'),[
+        {transform:'scale(.08,.5)'},{transform:'scale(.43,.83)',offset:.24},
+        {transform:'scale(1.13,.8)',offset:.48},{transform:'scale(.75,1.12)',opacity:1,offset:.64},
+        {transform:'scale(.11,.78)',opacity:0}
+      ],604);
+      animate(fist.querySelector('.hand'),[
+        {transform:'rotate(-37deg)'},{transform:'rotate(7deg)',offset:.5},{transform:'rotate(-4deg)'}
+      ],620);
+      if (strong) animate(fist.querySelector('.spiral'),[
+        {transform:'scale(.08,.47)',opacity:0},{transform:'scale(.6,1.09)',opacity:1,offset:.31},
+        {transform:'scale(1.1,.84)',opacity:1,offset:.59},{transform:'scale(.21,1.3)',opacity:0}
+      ],413,76);
+      for (const [i,tongue] of fist.querySelectorAll('.curl').entries()) {
+        animate(tongue,[
+          {transform:'translateX(18px) scale(.41,.56)',opacity:0},
+          {transform:'translateX(-18px) scale(.78,1.07)',opacity:1,offset:.28},
+          {transform:'rotate(-6deg) scale(1.1,.89)',offset:.46},
+          {transform:'translateX(-12px) rotate(10deg) scale(.93,1.02)',offset:.61},
+          {transform:'translateX(14px) scale(.76,1.23)',opacity:.94,offset:.81},
+          {transform:'translateX(-62px) scale(1.12,.84)',opacity:0}
+        ],575,28+i*51);
+      }
+      animate(fist.querySelector('.ash'),[{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.35},
+        {opacity:0,transform:'translateX(-63px) scale(1.33)'}],483,132);
+    }
+  }
+
+  function fireBurst(id,strong) {
+    const hit=seatProp(id,'fire-burst',strong?1.6:1.24);
+    // 强化时六股旋焰从拳头背后反卷，内层冲击波先于火星散去。
+    const corona=strong ? Array.from({length:6},(_,i)=>`
+      <g transform="rotate(${i*60})">
+        <path fill="url(#vine-flame)" d="M-48-29Q-49-66 1-93L-12-75Q20-89 34-80Q-4-78-7-38Z"/>
+        <path fill="#ffbf18" d="M-44-32Q-44-58-12-78L-26-59Q-11-74 8-75L-20-44Z"/>
+        <path fill="#fffed1" d="M-37-46Q-37-56-27-63L-33-51-17-62Z"/>
+      </g>`).join(''):'';
+    const sparks=Array.from({length:strong?8:5},(_,i)=>`
+      <path transform="rotate(${i*(strong?45:72)}) scale(${i%2?.84:1})"
+        d="M-9-42L-4-98 0-60ZM5-78L8-95 13-82 8-71ZM22-58L34-78 29-60Z"
+        fill="${i%2?'#ffd940':'#fff8b3'}" stroke="#ff5309" stroke-width="1.7"/>`).join('');
+    hit.innerHTML=`<svg viewBox="0 0 200 200" fill="none"><g transform="translate(100 100)">
+      ${strong?`<g class="corona">${corona}</g>`:''}
+      <g class="blast"><use href="#flurry-hit" transform="scale(1.4)"/>
+        <circle r="72" stroke="#ff6709" stroke-width="8"/>
+        <circle r="72" stroke="#fff9a4" stroke-width="4" stroke-dasharray="86 9 6 13"/>
+      </g>
+      <g class="cinders">${sparks}</g>
+    </g></svg>`;
+    if (strong) animate(hit.querySelector('.corona'),[
+      {transform:'rotate(-85deg) scale(.22)'},{transform:'rotate(5deg) scale(1)',opacity:1,offset:.56},
+      {transform:'rotate(48deg) scale(.84)',opacity:0}
+    ],375,340);
+    animate(hit.querySelector('.blast'),[
+      {transform:'scale(.14)'},{transform:'scale(.9)',opacity:1,offset:.46},{transform:'scale(1.16)',opacity:0}
+    ],208,349);
+    animate(hit.querySelector('.cinders'),[
+      {transform:'scale(.25)'},{transform:'scale(.91)',opacity:1,offset:.48},{transform:'scale(1.28) rotate(13deg)',opacity:0}
+    ],342,376);
+    animate(hit,[{opacity:0},{opacity:1,offset:.05},{opacity:1,offset:.89},{opacity:0}],393,340).onfinish=()=>hit.remove();
+  }
+
+  const emberHeart=`
+    <path fill="url(#vine-flame)" stroke="#ffda6d" stroke-width="2.8"
+      d="M0 47C-29 47-54 22-33-17Q-33-2-21 4C-24-26 5-28-7-60
+        Q20-44 18-10Q26-14 28-30C33-12 48 0 39 23Q30 46 0 47Z"/>
+    <path fill="#ffb915" d="M1 43Q-35 35-30 8L-16 21Q-17-4 4-30L5 3Q27 1 29-9Q39 37 1 43Z"/>
+    <path fill="#fffccd" d="M-3 42Q-22 28-5 8L2 18 16-2Q30 30-3 42Z"/>`;
+
+  // 响应打出的牌没有指定攻击目标，只在原座骤燃。
+  function kindleFire(id) {
+    const el=seatProp(id,'fire-kindling',1.18);
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <g transform="translate(100 107)">
+        <g class="torch">${emberHeart}</g>
+        <g class="gust" fill="#ffbc24"><path d="M-27-24Q-40-44-21-57Q-17-39-27-24ZM35-46L20-68Q18-50 35-46ZM-58 24L-46 5Q-57 6-58 24ZM56-6L68-24Q58-22 56-6Z"/></g>
+      </g>
+      <path d="M27 140Q47 177 132 145Q60 160 27 140Z M59 161Q151 158 179 114Q166 157 59 161Z" fill="url(#fx-gold)"/>
+    </svg>`;
+    animate(el.querySelector('.torch'),[
+      {transform:'translateY(41px) scale(.3,.16)'},{transform:'skewX(8deg) scale(1,1.31)',offset:.26},
+      {transform:'skewX(-9deg) scale(1.12,.84)',offset:.41},{transform:'skewX(6deg) scale(.93,1.19)',offset:.66},
+      {transform:'translateY(-18px) scale(.38,.89)'}
+    ],568);
+    animate(el.querySelector('.gust'),[{transform:'translateY(22px) scale(.65)'},
+      {transform:'translateY(-39px) scale(1.26)',opacity:0}],420,94);
+    animate(el,[{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.7},{opacity:0}],570).onfinish=()=>el.remove();
+  }
+
+  // 拼点只用交锋和弹开表示胜负，牌面与点数由原来的拼点界面展示。
+  function furyClash(id,target,won) {
+    pulse(id,'#ff7d29',36);
+    const el=seatProp(target,'fury-clash',1.32);
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none" stroke-linejoin="round">
+      <g transform="translate(100 100)">
+        <g class="saber">
+          <path d="M-81-19Q-32-17-25-37C0-6 50-55 95-21L72-3-82 16Z" fill="url(#vine-flame)"/>
+          <path d="M-75-4Q-46-20-10-17T85-21L56 3H-63Z" fill="#ffec4f"/>
+          <use href="#fx-katana" x="-100" y="-100"/>
+        </g>
+        <g class="saber">
+          <path d="M-73-13Q-59-31-20-15C23 1 50-44 97-29L56 2H-75Z" fill="#4dceff"/>
+          <use href="#fx-katana" x="-100" y="-100"/>
+        </g>
+        <g class="spark"><use href="#flurry-hit"/></g>
+      </g>
+    </svg>`;
+    for (const [i,saber] of el.querySelectorAll('.saber').entries()) {
+      const d=i?-1:1;
+      const loss=i?won:!won;
+      animate(saber,[
+        {transform:`translateX(${-d*101}px) scale(${d},1) rotate(-89deg)`},
+        {transform:`scale(${d},1) rotate(-36deg)`,offset:.36,easing:'ease-out'},
+        {transform:`scale(${d},1) rotate(-43deg)`,opacity:1,offset:.49},
+        {transform:`translateX(${d*(loss?-73:24)}px) scale(${d},1) rotate(${loss?-146:-24}deg)`,opacity:loss?0:1}
+      ],583);
+    }
+    animate(el.querySelector('.spark'),[{transform:'scale(.15)',opacity:0},
+      {transform:'scale(1.13)',opacity:1,offset:.35},{transform:'scale(1.45)',opacity:0}],225,168);
+    animate(el,[{opacity:0},{opacity:1,offset:.22},{opacity:1,offset:.78},{opacity:0}],675).onfinish=()=>el.remove();
+  }
+
+  // 求援。火种沿交牌方向飞行，落点的珠链由两侧合拢，围成护印。
+  function fireAppeal(source,target) {
+    const beacon=skillFlight(source,target,'#ff9931',`<g transform="scale(.72)">${emberHeart}</g>`);
+    if (beacon) beacon.style.offsetRotate='0deg';
+    const el=seatProp(target,'fire-appeal',1.19);
+    const beads=Array.from({length:8},(_,i)=>`<circle transform="rotate(${i*22.5+11.25})" cy="-62" r="10.8"
+      fill="url(#abyss-ruby)" stroke="#ffca65" stroke-width="2"/>`).join('');
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <g transform="translate(100 100)">
+        <circle r="58" fill="#641133bd" stroke="url(#fx-gold)" stroke-width="6"/>
+        <g class="strand">${beads}</g><g class="strand">${beads}</g>
+        <g class="heart">${emberHeart}</g>
+      </g></svg>`;
+    for (const [i,strand] of el.querySelectorAll('.strand').entries()) {
+      const d=i?-1:1;
+      animate(strand,[
+        {transform:`translateX(${d*50}px) rotate(${i*180+90}deg)`,opacity:0},
+        {transform:`rotate(${i*180-12}deg)`,opacity:1,offset:.61},
+        {transform:`rotate(${i*180}deg)`}
+      ],285,193);
+    }
+    animate(el.querySelector('.heart'),[{transform:'translateY(32px) scale(.15)'},
+      {transform:'scale(.9,1.1)',offset:.68},{transform:'scale(.85)'}],246,273);
+    glints(el,[[58,58,1.4],[114,40,.77],[148,143,1]],382);
+    animate(el,[{opacity:0,transform:'scale(.42)'},{opacity:1,transform:'scale(1.09)',offset:.38},
+      {opacity:1,transform:'none',offset:.76},{opacity:0,transform:'scale(.9)'}],548,190).onfinish=()=>el.remove();
+  }
+
+  // 镜框随座位转动，镜内有独立的扫光与同心波纹。
+  function lookingGlass(id,kind,delay,duration,scale=1.33) {
+    const el=seatProp(id,'looking-glass '+kind,scale);
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <use href="#mirror-frame"/>
+      <g clip-path="url(#mirror-pane)">
+        <circle cx="100" cy="100" r="73" fill="url(#mirror-glass)"/>
+        <path d="M9 106L114 13H135L16 127ZM12 147L158 14H173L25 157ZM26 174L179 34 190 56 48 185ZM86 190L192 90V97L101 190Z"
+          fill="url(#mirror-light)"/>
+        <path d="M13 146L165 8M42 190L192 51M14 176L177 29" stroke="#fff6fc" stroke-width="1.3" opacity=".45"/>
+        <path class="sheen" d="M-20 188L165 12H210L24 188ZM35 188L220 12H229L45 188Z" fill="url(#mirror-light)"/>
+        ${[0,1].map(()=>`<g class="ripples">
+          <ellipse cx="100" cy="100" rx="65" ry="54" stroke="#694870" stroke-width="5"/>
+          <ellipse cx="100" cy="98" rx="64" ry="54" stroke="#fff2ff" stroke-width="3"/>
+          <path d="M45 99A55 43 0 0 1 141 71M155 110A58 37 0 0 1 67 131" stroke="white" stroke-width="2"/>
+        </g>`).join('')}
+        <circle cx="100" cy="100" r="73" fill="url(#mirror-bevel)"/>
+      </g>
+    </svg>`;
+    animate(el.querySelector('.sheen'),[{transform:'translateX(-145px)',opacity:0},
+      {opacity:.86,offset:.51},{transform:'translateX(142px)',opacity:0}],duration*.76,delay+duration*.09);
+    for (const [i,ripple] of el.querySelectorAll('.ripples').entries()) {
+      ripple.style.transformOrigin='100px 100px';
+      animate(ripple,[{opacity:0,transform:'scale(.06)'},{opacity:.74,offset:.34},
+        {opacity:0,transform:'scale(1.18) rotate(24deg)'}],duration*.64,delay+duration*(.08+i*.2));
+    }
+    return el;
+  }
+
+  function unfoldMirror(id,delay,group) {
+    const length=770-delay;
+    const el=lookingGlass(id,group?'mirror-world':'mirror-set',delay,length,group?1.05:1.25);
+    animate(el,[
+      {opacity:0,transform:'perspective(420px) rotateY(-105deg) scale(.38)'},
+      {opacity:1,transform:'perspective(420px) rotateY(18deg) scale(1.04)',offset:.37,easing:'ease-out'},
+      {transform:'none',offset:.56},{opacity:1,transform:'none',offset:.72},
+      {opacity:0,transform:'perspective(420px) rotateY(73deg) scale(.47)'}
+    ],length,delay).onfinish=()=>el.remove();
+    glints(el,group?[[72,62,1.13]]:[[76,61,1.28],[149,94,.7],[96,169,.86]],delay+length*.34);
+  }
+
+  function mirrorWorld(ids) {
+    for (const id of ids) boxOf(seat(id));
+    ids.forEach((id,i)=>unfoldMirror(id,Math.min(7,i)*22,true));
+  }
+
+  function mirrorSet(id,sender) {
+    const flying=sender!=null && sender!==id;
+    if (flying) skillFlight(sender,id,'#dda4dc',
+      '<path d="M-49 0L-10-14L30 0L-10 14Z" fill="url(#fx-pearl)" stroke="#ffda7a" stroke-width="3"/><use href="#fx-gleam"/>');
+    unfoldMirror(id,flying?200:0,false);
+    pulse(id,'#efcbff',335);
+  }
+
+  // 从同一撞击点分出相邻裂片。玻璃先开裂，再各自翻面、散开、坠落。
+  function mirrorBreak(id) {
+    const el=seatProp(id,'looking-glass mirror-break',1.25);
+    const rim=[[94,27],[151,48],[172,88],[164,135],[113,172],[58,160],[28,113],[48,49]];
+    const joints=[[100,62],[122,78],[126,86],[112,114],[95,135],[85,121],[70,95],[81,72]];
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <g class="splinters" stroke="#fff3fc" stroke-width="2" fill="url(#mirror-glass)">
+        ${rim.map((point,i)=>{
+          const next=(i+1)%rim.length;
+          return `<path d="M95 94L${joints[i]} ${point}A73 73 0 0 1 ${rim[next]}L${joints[next]}Z"/>`;
+        }).join('')}
+      </g>
+      <g class="chips" fill="url(#fx-pearl)" stroke="#e2ffff" stroke-width="1">
+        <path d="M77 56L67 38L75 40ZM122 79L137 38L139 52ZM134 87L156 69L148 84ZM125 112L131 123L146 126Z"/>
+        <path d="M101 128L111 161L100 149ZM77 119L65 155L61 149ZM84 111L48 120L52 130ZM68 87L32 65L57 91Z"/>
+      </g>
+      <use class="frame" href="#mirror-frame"/>
+      <path class="impact" d="M96 8L101 75 151 39 109 89 186 97 110 103 141 152 99 108 95 185 87 109 50 147 80 101 12 96 80 87 51 42 90 79Z" fill="#fff8d3"/>
+    </svg>`;
+    animate(el,[{opacity:0,transform:'scale(.68)'},{opacity:1,transform:'none',offset:.16},
+      {transform:'rotate(-6deg)',offset:.24},{transform:'none',offset:.31},{opacity:1,offset:.68},{opacity:0}],750)
+      .onfinish=()=>el.remove();
+    animate(el.querySelector('.frame'),[{opacity:1,transform:'none'},
+      {opacity:0,transform:'scale(1.14,1.04)'}],205,209);
+    animate(el.querySelector('.impact'),[{opacity:0,transform:'scale(.05)'},
+      {opacity:1,transform:'scale(.95)',offset:.29},{opacity:0,transform:'scale(1.24)'}],216,122);
+    const glass=el.querySelector('.splinters');
+    animate(glass,[{strokeOpacity:0},{strokeOpacity:1}],77,112);
+    animate(el.querySelector('.chips'),[{opacity:0,transform:'scale(.12) rotate(-42deg)'},
+      {opacity:1,transform:'scale(.88) rotate(-15deg)',offset:.28},{opacity:0,transform:'scale(1.75) rotate(33deg)'}],397,201);
+    const scatter=[[7,-23,14],[28,-19,-32],[19,1,41],[13,21,-17],[-7,7,48],[-27,16,-13],[-19,-4,33],[-21,-24,-7]];
+    for (const [i,piece] of glass.querySelectorAll('path').entries()) {
+      const [x,y,spin]=scatter[i];
+      piece.style.transformOrigin=joints[i].join('px ')+'px';
+      animate(piece,[{transform:'none',easing:'ease-out'},
+        {transform:`translate(${x}px,${y-8}px) rotate(${spin}deg)`,offset:.41,easing:'ease-in'},
+        {transform:`translate(${x*1.5}px,${y+45}px) rotate(${spin*3}deg) scale(.28,.63)`}],480,213+i*5);
+    }
+    glints(el,[[92,97,1.3],[56,55,.87],[163,128,.92],[73,157,.62]],221);
+  }
+
+  // 单目标折射沿两面镜子的连线传递，折射光先接触原镜，随后在新镜里显现。
+  function mirrorReflect(from,to) {
+    const a=point(seat(from)),b=point(seat(to));
+    const dx=b.x-a.x,dy=b.y-a.y,side=dx<0?-1:1;
+    const source=lookingGlass(from,'mirror-source',0,515,1.19);
+    const target=lookingGlass(to,'mirror-target',280,490,1.19);
+    const ray=place('mirror-ray',a);
+    ray.style.width=Math.hypot(dx,dy)+'px';
+    ray.style.rotate=Math.atan2(dy,dx)+'rad';
+    ray.innerHTML=`<svg viewBox="0 0 200 48" preserveAspectRatio="none">
+      <path d="M0 24L92 7 73 17 184 13 200 24 118 39 127 30 20 36Z" fill="#ad72bd" opacity=".75"/>
+      <path d="M0 24L160 15 200 24 39 33Z" fill="#f7cde8"/>
+      <path d="M0 24L161 19 200 24 43 29Z" fill="#fff"/>
+    </svg>`;
+    animate(ray,[{transform:'scaleX(0)',opacity:0},{opacity:1,offset:.21},
+      {transform:'scaleX(1)',offset:.62},{opacity:.94,offset:.8},{opacity:0,transform:'scaleY(.1)'}],413,156)
+      .onfinish=()=>ray.remove();
+    animate(source,[{opacity:0,transform:'scale(.45)'},{opacity:1,transform:'none',offset:.26},
+      {opacity:1,transform:`perspective(360px) rotateY(${side*47}deg)`,offset:.61},
+      {opacity:0,transform:`perspective(360px) rotateY(${side*90}deg) scale(.77)`}],515).onfinish=()=>source.remove();
+    animate(target,[{opacity:0,transform:`perspective(360px) rotateY(${side*-90}deg) scale(.65)`},
+      {opacity:1,transform:'scale(1.06)',offset:.33},{opacity:1,transform:'none',offset:.7},
+      {opacity:0,transform:'scale(.73)'}],490,280).onfinish=()=>target.remove();
+    glints(source,[[98,96,1.8]],99);
+    glints(target,[[95,104,1.9],[123,68,.83]],365);
+    pulse(to,'#efc5ff',388);
+  }
+
+  function mirrorGuard(ids) {
+    for (const id of ids) boxOf(seat(id));
+    for (const id of ids) {
+      const el=lookingGlass(id,'mirror-guard',0,755,1.16);
+      el.querySelector('svg').insertAdjacentHTML('beforeend',`
+        <g class="ward">
+          <circle cx="100" cy="100" r="84" stroke="#ffe5fb" stroke-width="2" stroke-dasharray="70 16 4 12"/>
+          <path d="M11 64Q-6 122 44 160Q7 122 11 64M189 135Q206 78 156 40Q196 83 189 135" fill="#fce9fc"/>
+          <path d="M37 90Q100 15 163 90Q100 162 37 90Z" fill="#925bb6" fill-opacity=".16" stroke="#fff0fc" stroke-width="2"/>
+          <circle cx="100" cy="90" r="21" fill="url(#mirror-light)" stroke="#fff3ff" stroke-width="2"/>
+        </g>`);
+      animate(el,[{opacity:0,transform:'scale(.58) translateY(20px)'},
+        {opacity:1,transform:'none',offset:.26},{transform:'scale(.93,.81)',offset:.36},
+        {transform:'scale(1.03)',offset:.53},{opacity:1,offset:.68},{opacity:0,transform:'scale(.95)'}],755)
+        .onfinish=()=>el.remove();
+      animate(el.querySelector('.ward'),[{opacity:0,transform:'scale(.52)'},
+        {opacity:1,transform:'scale(.94)',offset:.34},{opacity:.88,offset:.61},{opacity:0,transform:'scale(1.17)'}],412,194);
+      glints(el,[[100,87,1.82]],223);
+    }
+  }
+
+  // 以公开的弃牌者或阵亡者为起点。自己弃牌、开局和暗置时，影从牌边卷入。
+  // 每次结算独立播放，单次同时飞行的影不超过四条。
+  function absorbShadows(id,from,amount) {
+    const b=point(seat(id)), source=from!=null && from!==id && seat(from);
+    const start=source && point(source);
+    const remote=start && Math.hypot(b.x-start.x,b.y-start.y)>b.w*.5;
+    const count=Math.min(4,amount), radius=Math.min(b.w,138);
+    const {width,height}=layout();
+    const inward=b.x<width/2 ? 1 : -1;
+    const edge=Math.min(b.x,width-b.x)<radius*1.15;
+    const vortex=shadowWell(id,'shadow-well');
+    animate(vortex,[{opacity:0,transform:'scale(.08)'},{opacity:1,transform:'scale(.8)',offset:.29},
+      {transform:'scale(.94)',offset:.68},{transform:'scale(.24)',opacity:1,offset:.84},{transform:'scale(.04)',opacity:0}],665,78)
+      .onfinish=()=>vortex.remove();
+    animate(vortex.querySelector('.vortex'),[{transform:'rotate(-12deg)'},{transform:'rotate(283deg)'}],642,78);
+    pulse(id,'#ba96ff',400);
+    for (let i=0;i<count;i++) {
+      const side=i%2 ? -1 : 1;
+      // 靠边的牌只在朝向桌内的一侧展开，避免影的面部越出屏幕。
+      const approach=inward*side;
+      const a=remote ? start : edge ?
+        {x:b.x+radius*inward*(i<2 ? .33 : .71),y:b.y+radius*side*(i<2 ? .53 : .18)} :
+        {x:b.x+radius*.42*approach,y:b.y+radius*(i<2 ? .46 : -.46)};
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+      const lane=count===1 ? .55 : side*(Math.floor(i/2)+.5);
+      let bend=remote ? lane*Math.min(len*.32,radius*.77) : radius*approach*(edge ? .4 : .68);
+      // 收窄同侧相邻座位之间的弧线，保留起点、终点和切线方向。
+      const margin=radius*.46;
+      for (const [center,limit,shift] of [[(a.x+b.x)/2,width,-dy/len],[(a.y+b.y)/2,height,dx/len]]) {
+        if (!shift) continue;
+        const room=(shift*bend>0 ? limit-center : center)-margin;
+        if (Math.abs(shift*bend)>room) bend=Math.sign(bend)*Math.max(0,room)/Math.abs(shift);
+      }
+      const midX=(a.x+b.x)/2-dy/len*bend,midY=(a.y+b.y)/2+dx/len*bend;
+      const node=place('seat-prop shadow-wisp',a);
+      node.style.width=radius*(i ? .64 : .79)*(remote ? 1 : .8)+'px';
+      node.innerHTML='<svg viewBox="-60 -60 120 120"><use href="#shade-wisp"/></svg>';
+      const angle=Math.atan2(dy,dx);
+      // 用切线转向，跨过 ±π 时角度连续，尾部始终指向影的来路。
+      const frames=Array.from({length:13},(_,j)=>{
+        const t=j/12,u=1-t;
+        const x=u*u*a.x+2*t*u*midX+t*t*b.x-a.x,y=u*u*a.y+2*t*u*midY+t*t*b.y-a.y;
+        const turn=angle+Math.atan2((1-2*t)*2*bend,len);
+        const scale=Math.min(1,.16+t*5,u*4);
+        return {opacity:Math.min(1,t*7,u*9),transform:`translate(${x}px,${y}px) rotate(${turn}rad) scale(${scale},${scale*(dx<0?-1:1)})`};
+      });
+      animate(node,frames,485,i*51).onfinish=()=>node.remove();
+    }
+  }
+
+  function shadowWell(id,kind,extra='') {
+    const el=seatProp(id,kind,1.44);
+    el.innerHTML=`<svg viewBox="0 0 200 200" fill="none">
+      <g class="vortex">
+        <g transform="translate(100 100)">
+          ${[0,90,180,270].map(angle=>`<use href="#shade-hook" transform="rotate(${angle})"/>`).join('')}
+          <circle r="36" fill="url(#shade-core)"/>
+          <path d="M-12-28Q25-38 29 3Q24-25-12-28ZM-30-2Q-18 39 20 20Q-17 45-30-2Z" fill="#a090ff"/>
+        </g>
+      </g>${extra}</svg>`;
+    return el;
+  }
+
+  // 灌体由内向外炸开；暴风以横向风带升起，避免和逐次吸影混淆。
+  function shadowSurge(id,awaken) {
+    const face=`<path d="M21 53L59 68 47 43 84 67 88 49 102 69 136 42 129 64 181 42 157 91 173 84
+      141 129 116 137 98 157 62 127 26 118 43 100 19 81 38 83Z" fill="#0a0822" stroke="#aa85ff" stroke-width="3"/>
+      ${[-1,1].map(s=>`<g transform="translate(100 101) scale(${s} 1)">
+        <path d="M5-1L63-26Q49 24 5-1Z" fill="#7856ff"/>
+        <path d="M9 0L55-18Q45 11 9 0Z" fill="#efffff"/>
+        <path d="M27-6L35-9 32 0Z" fill="#372270"/>
+        <path d="M6-5L34-32 28-20 63-34Z" fill="#6542ce"/>
+        <path d="M4 17L35 11 20 17 28 16 10 24Z" fill="#96ecff"/>
+      </g>`).join('')}`;
+    const winds=[0,1,2].map(i=>`<g transform="translate(100 ${54+i*44}) scale(${1-i*.22} .35) rotate(-13)">
+      <path d="M-99 1C-105-66 84-86 100-14C76-55-59-58-80-10C-100 35 75 59 99-14C94 43 7 86-65 48Z"
+        fill="#311677" stroke="#85dfff" stroke-width="5"/>
+      <path d="M-74 17Q25 58 83 0Q43 65-74 17Z" fill="#fff"/>
+    </g>`).join('');
+    const el=shadowWell(id,'shadow-storm',`<g class="surge">${awaken?face:winds}</g>`);
+    const surge=el.querySelector('.surge');
+    surge.style.transformOrigin='100px 100px';
+    animate(el.querySelector('.vortex'),[{transform:'scale(.05)'},{transform:'scale(1.13) rotate(-182deg)',offset:.52},
+      {transform:'scale(1.26) rotate(-240deg)',opacity:0}],754);
+    animate(surge,awaken ? [{transform:'scale(.17,.02)',opacity:0},{opacity:1,transform:'scale(.91,.08)',offset:.27},
+      {transform:'scale(1.14)',offset:.43},{transform:'scale(.98)',offset:.59},{transform:'scale(1.03)',offset:.82},
+      {transform:'scale(1.3,.06)',opacity:0}] :
+      [{transform:'translateY(58px) scale(.3)',opacity:0},{transform:'translateY(19px) scale(1.07)',opacity:1,offset:.33},
+        {transform:'translateY(-10px) scale(.91)',offset:.72},{transform:'translateY(-60px) scale(.55)',opacity:0}],750);
+    animate(el,[{opacity:0},{opacity:1,offset:.11},{opacity:1,offset:.81},{opacity:0}],770).onfinish=()=>el.remove();
+    glints(el,[[40,75,1.14],[154,78,.95],[131,159,.77]],310);
+    pulse(id,'#aedaff',238);
+  }
+
+  function spendShadows(id,sword) {
+    const el=seatArt(id,'shadow-split',`
+      <g class="slash">
+        <path d="M10 171Q50 93 176 23L103 89 136 70 72 126 92 99Z" fill="#2d155c" stroke="#b39eff" stroke-width="4"/>
+        <path d="M11 171L94 90 67 104 181 18 91 106 112 93Z" fill="#c1faff"/>
+      </g>
+      ${sword?'<g class="steel"><use href="#fx-katana"/></g>':''}
+      ${[-1,1].map(d=>`<g class="smoke"><use href="#shade-wisp" transform="translate(100 100) rotate(${d===1?30:210}) scale(.54)"/></g>`).join('')}`,1.26);
+    for (const [i,smoke] of el.querySelectorAll('.smoke').entries()) {
+      const d=i?1:-1;
+      animate(smoke,[{opacity:0,transform:'scale(.05)'},{opacity:1,transform:`translate(${d*32}px,${d*16}px)`,offset:.46},
+        {opacity:0,transform:`translate(${d*81}px,${d*60}px) scale(.2)`}],530,108);
+    }
+    animate(el.querySelector('.slash'),[{transform:'scale(.05)'},{transform:'scale(1.1)',offset:.37},{transform:'scale(.85)',opacity:0}],484);
+    if (sword) animate(el.querySelector('.steel'),[{transform:'rotate(-110deg) scale(.2)'},{transform:'rotate(-37deg)',offset:.49},
+      {transform:'rotate(-32deg)',offset:.76},{transform:'rotate(-18deg) translateX(46px)',opacity:0}],650);
+    glints(el,[[113,86,.84],[151,54,.6]],225);
+  }
+
   function play({cue,focus,card},face,portraitSrc,auto) {
     if (!cue) return;
     if (cue.kind === 'moon' && (auto || focus.id!==0)) moonVolley(cue,face,focus.id);
@@ -3547,6 +4025,8 @@ const TableMotion = (() => {
     }
     if (!reduced.matches && cue.skill==='乱打' && (cue.kind==='attack' || cue.kind==='use')) {
       for (const id of cue.targets) rubberBarrage(cue.source,id);
+    } else if (!reduced.matches && cue.fireFist) {
+      fireFist(cue.source,cue.targets,cue.fireFist==='strong');
     } else if (cue.kind === 'attack') aim(cue.source,cue.targets,cue.name,false,cue.moon);
     if (cue.kind === 'draw' && cue.count && !reduced.matches) {
       draw(focus.id,cue.count);
@@ -3555,6 +4035,25 @@ const TableMotion = (() => {
       if (cue.skill==='执念') obsessionPetals(focus.id);
     }
     if (!reduced.matches) {
+      if (cue.kind==='compare' && cue.skill==='义愤') return furyClash(focus.id,cue.players[1].id,cue.won);
+      if (cue.skill==='求援') {
+        fireAppeal(cue.from,cue.to);
+        if (cue.kind==='status') return;
+      }
+      // 碎镜附在同一次伤害上，保留护甲或扣血结算。失去体力不会碎镜。
+      if (cue.mirrorBreak) mirrorBreak(focus.id);
+      if (cue.firstShadow) absorbShadows(focus.id,cue.from,1);
+      if (cue.kind==='status') {
+        if (cue.label==='镜') return cue.mirrorTargets ? mirrorWorld(cue.mirrorTargets) : mirrorSet(focus.id);
+        if (cue.label==='镜镜') return mirrorSet(focus.id,cue.sender);
+        if (cue.label==='反射') {
+          if (cue.mirrorTo!=null) return mirrorReflect(cue.mirrorFrom,cue.mirrorTo);
+          return mirrorGuard(cue.mirrorTargets || [focus.id]);
+        }
+        if (cue.skill==='百影' && cue.delta>0) return absorbShadows(focus.id,cue.shadowFrom,cue.delta);
+        if ((cue.skill==='剑师' || cue.skill==='暴走') && cue.delta<0) return spendShadows(focus.id,cue.skill==='剑师');
+        if (cue.label==='灌体' || cue.label==='暴风') return shadowSurge(focus.id,cue.label==='灌体');
+      }
       if (cue.kind==='judge' && cue.label==='天洪') summonRain(focus.id);
       if (cue.kind==='status' && cue.skill==='天洪') return rainMark(focus.id,cue.sender);
       if (cue.skill==='暴雨' && cue.kind==='status') {
