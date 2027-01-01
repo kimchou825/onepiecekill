@@ -156,7 +156,7 @@ test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
-  for (const [name,key] of [['光月御田','oden'],['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie'],['乌塔','uta']]) {
+  for (const [name,key] of [['光月御田','oden'],['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie'],['乌塔','uta'],['拉斐特','laffitte']]) {
     assert.ok(loops[name]?.startsWith('assets/animations/'+key+'.webp?'),name);
   }
   const {previewPacks,derivedHeroes,formsFor,portraitFor,portraitLoopKey}=require('../src/js/hero-profiles');
@@ -556,7 +556,8 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
     assert.deepEqual(hero.tags,tags);
     assert.ok(matchesLibraryProfile(hero,{faction:'贼',gender:'男',hp:'4',ability,tag:'人类'}));
     assert.equal(haki[name],'');
-    for (const key of ['portrait','rarity','skills']) assert.equal(hero[key],undefined);
+    assert.equal(hero.portrait,name==='拉斐特'?'assets/generals/laffitte.jpg':undefined);
+    for (const key of ['rarity','skills']) assert.equal(hero[key],undefined);
     assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
   }
 });

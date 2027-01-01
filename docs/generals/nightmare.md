@@ -341,7 +341,7 @@
 
 ## 拉斐特
 
-魔鬼保安官 · 男 · 黑胡子海贼团 / 能力者 / 人类 · 立绘暂无
+魔鬼保安官 · 男 · 黑胡子海贼团 / 能力者 / 人类 · [查看插画](../../assets/generals/laffitte.jpg)
 
 [《生命卡》0268 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/5-（201902空岛住民+新鱼人海贼团）.txt#L170-L200)记载拉斐特是黑胡子海贼团五号船船长兼航海士。该版果实和霸气栏均留空，图鉴按本作设定保留「能力者」标签。
 

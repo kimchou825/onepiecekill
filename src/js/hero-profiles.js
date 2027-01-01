@@ -58,7 +58,7 @@ const HeroProfiles = (() => {
         tags:['FILM','艾蕾吉亚王国','魔王'], keywords:['Tot Musica']},
       {name:'乌塔', portrait:'assets/generals/uta.png', alias:'红发歌姬', faction:'民', baseHp:4, gender:'女', ability:'特',
         tags:['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类'], keywords:['Uta']},
-      {name:'拉斐特', alias:'魔鬼保安官', faction:'贼', baseHp:4, gender:'男', ability:'打',
+      {name:'拉斐特', portrait:'assets/generals/laffitte.jpg', alias:'魔鬼保安官', faction:'贼', baseHp:4, gender:'男', ability:'打',
         tags:['黑胡子海贼团','能力者','人类']},
       {name:'赞高', alias:'催眠师', faction:'贼', baseHp:4, gender:'男', ability:'特',
         tags:['东海','黑猫海贼团','西罗布村','人类']}
