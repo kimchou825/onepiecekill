@@ -48,14 +48,15 @@ test('兄弟团圆艾斯四血，初始火拳与萨博共用，原生火杀无�
   run(g.play(a,c,[far]));
   assert.equal(far.hp,2);
 });
-test('义愤在回合外拼赢后插入虚拟火杀，不占用当前角色的杀次数，不享受原生火杀加成',()=>{
+test('义愤在回合外拼赢后插入虚拟火杀，不占用当前角色的杀次数，享受火拳加成',()=>{
   const [g,a,s,t]=table();
   const high=card('攻','K'),low=card('攻','3');
-  a.hand=[high]; s.hand=[low]; g.attacks=1;
+  a.hand=[high]; s.hand=[low]; s.gear=[card('白银狮子')]; g.attacks=1;
   run(g.damage(t,s),compare);
-  assert.deepEqual([s.hp,t.hp,g.attacks],[3,3,1]);
+  assert.deepEqual([s.hp,t.hp,g.attacks],[2,3,1]);
   assert.deepEqual(g.discard,[high,low]);
-  assert.ok(g.log.findIndex(x=>x.text.includes('受到 1 点火属性伤害'))<g.log.findIndex(x=>x.text.includes('受到 1 点伤害')));
+  const counter=g.log.findIndex(x=>x.text.includes('受到 2 点火属性伤害'));
+  assert.ok(counter>=0 && counter<g.log.findIndex(x=>x.text.includes('受到 1 点伤害')));
 });
 test('义愤不响应失去体力、无来源、自伤、艾斯造成的伤害及无法拼点的场合',()=>{
   const [g,a,s,t]=table();
@@ -103,6 +104,7 @@ test('义愤没赢后可不放乐，也可用装备，失去白银狮子正常�
 test('判定区已有乐，义愤反击不消耗实体杀，但在自己的出牌阶段计次',()=>{
   const [g,a,s,t]=table();
   const draw=card('攻');
+  s.skills=['火拳'];
   g.pile=[draw];a.delays=[card('围城')];a.hand=[card('攻','2')];s.hand=[card('攻','K')];
   run(g.damage(t,s),compare);
   assert.deepEqual([a.hp,t.hp,g.attacks],[3,3,1]);
@@ -197,21 +199,22 @@ test('求援可转移决斗、火攻和趁火打劫，无懈抵消后弃置乐',
   }
 });
 
-test('艾斯受伤也可拼点，义愤的虚拟火杀正常响应且不穿透八卦阵',()=>{
-  const [g,a,s]=table();
-  a.hand=[card('攻','K')];s.hand=[card('攻','3')];s.gear=[card('八卦阵')];
-  g.pile=[card(),card('闪','2','♥')];
-  let asked=false;
-  run(g.damage(a,s),q=>{
-    if(q.title==='八卦阵') {
-      asked=true;
-      assert.equal(a.hp,4);
-      return '发动';
-    }
-    return compare(q);
-  });
-  assert.ok(asked);
-  assert.deepEqual([s.hp,a.hp],[4,3]);
+test('义愤拼赢时火拳无视八卦阵，仍允许手牌闪，失去火拳则不再穿甲加伤',()=>{
+  for(const [boost,dodge] of [[true,false],[true,true],[false,false]]) {
+    const [g,a,s]=table();
+    if(!boost) a.skills=['义愤'];
+    a.hand=[card('攻','K')];s.hand=[card('攻','3')];s.gear=[card('八卦阵')];
+    const evasion=card('闪');
+    if(dodge)s.hand.push(evasion);
+    let asked=false;
+    run(g.damage(a,s),q=>{
+      if(q.title==='八卦阵') asked=true;
+      if(q.options?.includes(evasion) && q.title!=='义愤') return evasion;
+      return compare(q);
+    });
+    assert.equal(asked,!boost);
+    assert.deepEqual([s.hp,a.hp],[dodge?4:boost?2:3,3]);
+  }
 });
 
 test('义愤只有艾斯拼赢后的火杀不限距离，远处来源拼赢只摸牌不能反击',()=>{
@@ -221,7 +224,7 @@ test('义愤只有艾斯拼赢后的火杀不限距离，远处来源拼赢只�
     a.hand=[card('攻',win?'K':'2')];s.hand=[card('攻','5')];
     a.delays=[card('围城')];g.pile=[card('酒')];
     run(g.damage(t,s),compare);
-    assert.deepEqual([s.hp,a.hp,t.hp,s.hand.length],[win?3:4,4,3,win?0:1]);
+    assert.deepEqual([s.hp,a.hp,t.hp,s.hand.length],[win?2:4,4,3,win?0:1]);
   }
 });
 
@@ -271,7 +274,7 @@ test('求援后即使有插入的其他伤害，原牌被防止仍按未造成�
     if (q.title==='藏子') return '发动';
     return aid(q,t);
   });
-  assert.deepEqual([a.hp,s.hp,t.hp,t.timeMarks],[4,3,4,1]);
+  assert.deepEqual([a.hp,s.hp,t.hp,t.timeMarks],[4,2,4,1]);
   assert.ok(g.discard.includes(delay));
 });
 
