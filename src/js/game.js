@@ -515,7 +515,7 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'噩梦路飞', alias:'草帽小子', portrait:'assets/generals/nightmare_luffy.jpg',
-    pack:'噩梦降临', faction:'贼', baseHp:1, gender:'男', ability:'特',
+    pack:'噩梦降临', faction:'贼', baseHp:1, initialArmor:1, gender:'男', ability:'特',
     tags:['草帽一伙','恐怖三桅帆船','人类','能力者'],
     keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船'],
     skills:['百影','念力','灌体'], derived:['暴风','剑师','暴走']

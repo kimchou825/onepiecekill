@@ -33,6 +33,20 @@ function run(it,answer=()=>null) {
 }
 function awaken(g,p) { run(g.changeShadows(p,99,'百影')); }
 
+test('噩梦路飞各身份初始一甲，船长只额外增加体力，百影成长不补甲',()=>{
+  for (const role of '主忠反内') {
+    const [g,p,q]=table(role);
+    const hp=role==='主'?2:1;
+    assert.deepEqual([p.hp,p.max,p.armor,p.shadowMarks],[hp,hp,1,1]);
+    run(g.damage(p,q));
+    assert.deepEqual([p.hp,p.armor,p.shadowMarks],[hp,0,1]);
+    run(g.changeShadows(p,10,'百影'));
+    assert.deepEqual([p.hp,p.max,p.armor],[hp+1,hp+1,0]);
+    run(g.loseHp(p,1,'测试'));
+    assert.equal(p.hp,hp);
+  }
+});
+
 test('百影按所有角色实际弃置的手牌双倍计数，一次跨多档只回复一点，船长额外加一',()=>{
   for (const role of ['主','反']) {
     const [g,p,q]=table(role);
@@ -72,7 +86,7 @@ test('阵亡手牌与上限分别计影，契约救回不计影，弃牌阶段�
 
 test('百影只计弃置手牌，起手、摸牌、用牌和存书不加影，安全弃毒照常加影',()=>{
   const fresh=new Game({general,role:'反',random:()=>.42}).players[0];
-  assert.deepEqual([fresh.hand.length,fresh.shadowMarks,fresh.armor],[4,1,0]);
+  assert.deepEqual([fresh.hand.length,fresh.shadowMarks,fresh.armor],[4,1,1]);
   const [g,p,q]=table();
   run(g.drawCards(p,3));
   run(g.drop(p,[p.hand[0]],{asUse:true}));
