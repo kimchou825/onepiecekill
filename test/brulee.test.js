@@ -72,19 +72,20 @@ test('流失体力、防止伤害不碎镜，实际伤害与传导分别碎镜�
   assert.ok(!g.hasMirror(q));
 });
 
-test('布蕾受伤不再给来源补镜，主动发动镜镜后恢复距离特权，再次碎镜仍触发镜世',()=>{
+test('布蕾受伤不再给来源补镜，主动发动镜镜后恢复距离特权，跨轮再次碎镜不再让布蕾摸牌',()=>{
   const g=table(),[b,p,q,,,r]=g.players;
   resolve(g.damage(p,q));
-  assert.deepEqual(resolve(g.damage(b,p,2)),[]);
+  assert.deepEqual(resolve(g.damage(b,p,2)).map(r=>r.title),['镜世']);
   assert.ok(!g.hasMirror(p) && !g.plan(p,card('攻')).targets.includes(r));
   assert.equal(b.hand.length,2);
   g.active=b;
   resolve(g.activate(b,'镜镜',p),req=>req.options?.[0]);
   assert.ok(g.hasMirror(p) && g.plan(p,card('攻')).targets.includes(r));
   assert.equal(b.hand.length,1);
+  g.round++;
   resolve(g.damage(p,q));
   assert.ok(!g.hasMirror(p));
-  assert.equal(b.hand.length,2);
+  assert.equal(b.hand.length,1);
 });
 
 test('失镜的布蕾仍能保护其他有镜目标，群体和连环伤害都不给来源补镜',()=>{
@@ -102,7 +103,37 @@ test('失镜的布蕾仍能保护其他有镜目标，群体和连环伤害都�
   assert.ok(!g.hasMirror(p) && !g.hasMirror(q));
 });
 
-test('镜世每次碎镜各摸一张，布蕾自身受伤也摸牌，无镜不再摸牌',()=>{
+test('镜世自己每次碎镜摸牌，可弃刚摸的手牌或装备补镜，也可以放弃，不占镜镜',()=>{
+  const g=table(),[b,p]=g.players;
+  const gear=card('八卦阵');
+  b.gear=[gear];
+  for (const cost of [g.pile.at(-1),gear]) {
+    resolve(g.damage(b,p),r=>{
+      if(r.title!=='镜世')return null;
+      assert.ok(r.options.includes(cost));
+      assert.equal(b.hand.length,1);
+      return cost;
+    });
+    assert.ok(g.hasMirror(b) && g.discard.includes(cost));
+    assert.ok(!g.phaseUsed.has('镜镜'));
+  }
+  resolve(g.damage(b,p));
+  assert.equal(b.hand.length,2);
+  assert.ok(!g.hasMirror(b));
+});
+
+test('每名镜世拥有者各自记录其他角色，跨轮和重新获得技能都不刷新',()=>{
+  const g=table(),[b,p,q]=g.players;
+  resolve(g.damage(p,b));
+  b.skills=[]; q.skills=['镜世']; p.mirror=true;
+  resolve(g.damage(p,b));
+  g.round++;
+  b.skills=['镜世']; p.mirror=true;
+  resolve(g.damage(p,b));
+  assert.deepEqual([b.hand.length,q.hand.length,p.mirror],[1,1,false]);
+});
+
+test('镜世每名其他角色首次碎镜各摸一张，布蕾自身受伤也摸牌，无镜不再摸牌',()=>{
   const g=table(),[b,p]=g.players;
   resolve(g.damage(b,p,2));
   resolve(g.damage(b,p));
@@ -381,9 +412,9 @@ test('无牌或取消弃牌保留反射次数，原目标无镜不触发，改�
   q.mirror=true;
   assert.equal(cast(q,false).length,2);
   assert.equal(q.hp,2);
-  assert.equal(b.hand.length,2);
+  assert.equal(b.hand.length,1); // 同一角色再次碎镜不再摸牌。
   assert.equal(cast(b,true).length,2);
-  assert.deepEqual([b.hp,p.hp,b.hand.length],[4,3,2]); // 出牌者碎镜，布蕾摸一张。
+  assert.deepEqual([b.hp,p.hp,b.hand.length],[4,3,1]); // 出牌者碎镜，布蕾摸一张。
 });
 
 test('布蕾失镜后仍可改指单目标技能，魅惑交牌与失去体力都改给新目标',()=>{

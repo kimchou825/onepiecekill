@@ -35,8 +35,8 @@ const ZhuLu = (() => {
     暴风:'限定技，弃牌阶段结束后，你可以将手牌摸至体力上限，然后获得一个额外回合。此额外回合内，你的“影”标记数不会小于1。',
     剑师:'当一张武器牌置入你的装备区后，你可以移去10枚“影”标记，然后进行一次判定。你可以将此判定牌当作一张不计入使用次数的刺【杀】使用。',
     暴走:'锁定技，每当你使用或打出一张手牌后，你失去等同于此牌点数的“影”标记。',
-    梦魇:'锁定技，你造成和受到的非属性伤害改为体力流失；每回合限一次，当有角色失去体力后，你摸一张牌。你对拥有“天龙人”标签的角色造成的伤害+1。',
-    天洪:'当你使用普通【杀】指定其他角色时，你可以进行判定，若结果为黑色，令其获得一枚“雨”标记。',
+    梦魇:'锁定技，你造成的非属性伤害改为体力流失；每回合限一次，当有角色失去体力后，你摸一张牌。你对拥有“天龙人”标签的角色造成的伤害+1。',
+    天洪:'当你使用【杀】指定其他角色时，你可以进行判定，若结果为黑色，令其获得一枚“雨”标记。',
     暴雨:'锁定技，你免疫火焰伤害，当一名角色受到雷属性伤害后，若其有“雨”标记，所有座次与之相连的含“雨”标记的角色失去1点体力。然后这些角色失去一枚“雨”标记。',
     人妖:'锁定技，你的初始性别视为“人妖”。“人妖”免疫所有与性别有关的效果，也无法触发这些效果。当你改变性别时，你摸一张牌。',
     激素:'出牌阶段开始时，你从“人妖”“男”“女”中选择一个作为自己的性别。每回合限一次，当你受到其他角色造成的伤害或对其他角色造成伤害时，你可以进行一次判定。若对方为男性，判定为红色则将其性别改为“女”，为黑色则再判定一次。若第二次判定为红色，将牌堆、弃牌堆或场上的一张【女装】置入其装备区。若为黑色，其获得一枚“炼”标记。若对方为女性且判定为黑色，则将其性别改为“男”。',
@@ -152,7 +152,7 @@ const ZhuLu = (() => {
     忍术:'当判定牌生效时，你亮出牌堆顶最上方一张牌，然后你可以选择是否用此牌替换判定结果；当有角色的任意一个阶段被跳过时，你摸一张牌。',
     书室:'出牌阶段限一次，你可以令一名其他角色摸一张牌，然后翻开牌堆顶的一张牌，用此牌与其拼点。若你赢，你可以令其翻面。若你没赢，将翻开的牌正面朝上置于角色牌上，称为“书”。当你受到火焰伤害时，你弃置角色牌上的一张“书”，所有翻面的角色可以各自复原其角色牌。',
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于角色牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
-    镜世: '锁定技，游戏开始时，你令所有角色获得“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。',
+    镜世: '锁定技，游戏开始时，你令所有角色获得“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。当拥有“镜”标记的角色受到伤害时，其失去“镜”标记。每名其他角色每局限一次，当其因此失去“镜”标记后，你摸一张牌。当你失去“镜”标记后，你摸一张牌，然后你可以弃置一张牌，重新获得“镜”标记。',
     反射: '每轮限一次，当场上的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以弃置一张牌，令该牌或该技能对拥有“镜”标记的角色无效。当场上的角色使用指定单目标的手牌或发动指定单目标的技能时，若指定的对象拥有“镜”标记，你可以弃置一张牌，将目标修改为另一名拥有“镜”标记的角色。',
     镜镜: '出牌阶段限一次，你可以弃置一张牌，令一名没有“镜”标记的角色获得“镜”标记。',
     烹刑: '当你使用的牌与角色牌上的“烹”花色或点数相同时，你受到一点火焰伤害，并将该“烹”置入弃牌堆。每回合每名角色限一次，若你因此受到火焰伤害，你可以选择一名其他角色，令其回复一点体力或摸一张牌。若其含“赤鞘九侠”特征，则你也获得相同效果。',
@@ -4937,11 +4937,6 @@ const ZhuLu = (() => {
       if (n>0 && !options.transferred) yield* this.indignation(source,p);
       // 【义愤】的反击可能触发【托志】，让原目标在伤害结算中途进入休整。
       if (!this.canTakeDamage(p)) return false;
-      if (convertToLoss && p.skills.includes('梦魇')) {
-        commitSourceBonus();
-        yield* this.loseHp(p,n,'梦魇',{nightmareOwner:p.id});
-        return false;
-      }
       if (element==='火' && p.skills.includes('暴雨')) {
         yield this.event(p.name+' 因【暴雨】免疫火焰伤害',p,null,{kind:'status',label:'免疫',skill:'暴雨'});
         return false;
@@ -5107,7 +5102,24 @@ const ZhuLu = (() => {
       if (p.fortress.length) yield* this.trimFortress(p);
       if (shattered && !this.winner) {
         for (const owner of this.living) {
-          if (owner.alive && !this.winner && owner.skills.includes('镜世')) yield* this.drawCards(owner,1,'镜世');
+          if (!owner.alive || this.winner || !owner.skills.includes('镜世')) continue;
+          if (owner!==p) {
+            // 每局按持有者分别记录。再次受伤仍会碎镜。
+            owner.mirrorDrawn ??= new Set();
+            if (owner.mirrorDrawn.has(p.id)) continue;
+            owner.mirrorDrawn.add(p.id);
+          }
+          yield* this.drawCards(owner,1,'镜世');
+          if (owner===p && p.alive && !this.winner && !p.mirror && p.skills.includes('镜世')) {
+            const pool=[...p.hand,...p.gear];
+            const cost=yield* this.choose(p,'镜世','你可以弃置一张牌，重新获得“镜”标记。',pool,mirrorCost(this,p),true);
+            if (!cost) continue;
+            yield* this.drop(p,[cost],{message:p.name+' 因【镜世】弃置一张牌'});
+            if (p.alive && !this.winner && !p.mirror) {
+              p.mirror=true;
+              yield this.event(p.name+' 因【镜世】重新获得“镜”标记',p,null,{kind:'status',label:'镜'});
+            }
+          }
         }
       }
       if (n>0 && p.alive && !this.winner && element==='火' && p.skills.includes('书室')) yield* this.burnBooks(p);
@@ -5696,7 +5708,7 @@ const ZhuLu = (() => {
       for (const t of targets) {
         if (!p.alive || this.winner || !p.skills.includes('天洪')) break;
         if (t===p || !t.alive || t.resting) continue;
-        const prompt='你用普通【杀】指定了'+t.name+'。是否判定？若为黑色，其获得一枚“雨”标记。';
+        const prompt='你用【杀】指定了'+t.name+'。是否判定？若为黑色，其获得一枚“雨”标记。';
         if (!(yield* this.confirm(p,'天洪',prompt,threat(this,p,t)>0))) continue;
         if (!(yield* this.judge(p,'天洪',c=>black(c.suit),null,t)) || !t.alive || this.winner) continue;
         t.rainMarks++;
@@ -5724,7 +5736,7 @@ const ZhuLu = (() => {
       if (name === '攻' && has(p,'朱雀羽扇') &&
           (yield* this.confirm(p,'朱雀羽扇','将本次普通【杀】转为火【杀】？'))) name = '炎攻';
       // Target designation precedes 求援, defensive skills and all responses, even on a miss.
-      if (name==='攻' && p.skills.includes('天洪')) yield* this.skyFlood(p,targets);
+      if (cards[name]?.attack && p.skills.includes('天洪')) yield* this.skyFlood(p,targets);
       if (p.skills.includes('暗水')) {
         for (const t of targets) {
           if (!t.alive || t.darkWaterSkills || !t.tags.includes('能力者')) continue;
@@ -7088,7 +7100,7 @@ const ZhuLu = (() => {
     if (g.roomTarget(p,t) || (slash && p.skills.includes('暗水') && t.tags.includes('能力者')) ||
         (p.skills.includes('坦克') && g.distance(p,t)>baseRange(p))) return false;
     const nature=g.damageElement(p,element,slash);
-    if (nature==='普通' && (p.skills.includes('梦魇') || t.skills.includes('梦魇'))) return false;
+    if (nature==='普通' && p.skills.includes('梦魇')) return false;
     return (nature==='火' && t.skills.includes('暴雨')) || growthImmune(t,p,nature,slash) || (nature!=='普通' && shellImmune(t)) ||
       rubberImmune(t,p,nature,slash);
   }

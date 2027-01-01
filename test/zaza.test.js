@@ -32,7 +32,7 @@ function run(stream,answer=()=>null) {
   return prompts;
 }
 
-test('梦魇双向转化非属性伤害，护甲和白银狮子不抵消，天龙人只精确匹配',()=>{
+test('梦魇只转化造成的非属性伤害，受到伤害时护甲有效，天龙人只精确匹配',()=>{
   const [g,p,a,b]=table();
   a.tags=['天龙人'];
   a.hp=a.max=6;
@@ -44,10 +44,14 @@ test('梦魇双向转化非属性伤害，护甲和白银狮子不抵消，天�
   run(g.damage(a,p));
   assert.deepEqual([a.hp,a.armor,p.hand.length],[2,2,1]);
   run(g.damage(b,p,1,'普通',{slash:'刺攻'}));
-  run(g.damage(p,b,2));
-  assert.deepEqual([b.hp,p.hp,p.armor,p.hand.length],[3,2,2,1]);
   assert.equal(g.hurtThisTurn.size,0);
   assert.equal(g.dealtThisTurn.size,0);
+  run(g.damage(p,b,2));
+  assert.deepEqual([b.hp,p.hp,p.armor,p.hand.length],[3,4,0,1]);
+  assert.ok(g.hurtThisTurn.has(p) && g.dealtThisTurn.has(b));
+  g.resetTurn();
+  run(g.damage(p,b));
+  assert.deepEqual([p.hp,p.hand.length,p.nightmareDrawn],[3,1,false]);
 });
 
 test('梦魇每回合只摸一次，自己和他人失去体力共用次数，进入他人回合刷新',()=>{
@@ -98,14 +102,14 @@ test('天洪逐目标选择，在闪避前判定，可叠加，红色和放弃�
   assert.equal(a.hand.length,0);
 });
 
-test('天洪不响应火杀、雷杀、刺杀和朱雀羽扇转化的火杀',()=>{
+test('天洪响应火杀、雷杀、刺杀及朱雀羽扇转化的火杀，雷杀当次即触发暴雨',()=>{
   for (const name of ['炎攻','雷攻','刺攻','攻']) {
     const [g,p,t]=table();
     if (name==='攻') p.gear=[card('朱雀羽扇')];
-    const prompts=run(g.attackTargets(p,[t],name,1,card(name)),r=>r.title==='朱雀羽扇' ? '发动' : null);
-    assert.ok(!prompts.some(r=>r.title==='天洪'));
-    assert.equal(t.rainMarks,0);
-    assert.equal(p.hand.length,Number(name==='刺攻'));
+    const prompts=run(g.attackTargets(p,[t],name,1,card(name)),r=>['朱雀羽扇','天洪'].includes(r.title) ? '发动' : null);
+    assert.equal(prompts.filter(r=>r.title==='天洪').length,1);
+    assert.deepEqual([t.hp,t.rainMarks],name==='雷攻'?[2,0]:[3,1]);
+    assert.equal(p.hand.length,Number(name==='刺攻'||name==='雷攻'));
   }
 });
 
@@ -190,7 +194,7 @@ test('梦魇特效使用转化者座位，天龙人增伤只给实际命中的�
     {kind:'draw',count:1,skill:'梦魇'}
   ]);
   assert.deepEqual([...g.damage(p,b)].map(e=>e.cue),[
-    {kind:'loss',amount:1,skill:'梦魇',nightmareOwner:p.id}
+    {kind:'loss',amount:1}
   ]);
   a.linked=b.linked=true;
   a.armor=2;
