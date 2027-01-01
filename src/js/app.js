@@ -49,7 +49,7 @@
     const version = portraitVersions[file];
     if (!version) return portrait;
     const preview = 'assets/previews/'+file.replace(/\.[^.]+$/,'.webp');
-    return (full ? portrait : preview)+'?v='+version;
+    return full ? portrait+'?v='+version : preview+'?v='+HeroProfiles.previewSpec(file,version).version;
   }
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
   const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;

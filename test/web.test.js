@@ -114,10 +114,11 @@ test('卡片预览图与当前原画同步，首页和图鉴起始形态有内�
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const versions=JSON.parse(html.match(/id="portrait-versions">([^<]+)/)[1]);
   const css=fs.readFileSync(path.join(root,'src/css/previews.css'),'utf8');
-  const {portraitFor,previewPacks}=require('../src/js/hero-profiles');
+  const {portraitFor,previewPacks,previewSpec}=require('../src/js/hero-profiles');
   const heroes=require('../src/js/game').generals.concat(previewPacks.flatMap(pack=>pack.heroes));
   const primary=new Set(heroes.filter(h=>h.portrait).map(h=>path.basename(portraitFor(h))));
-  for (const [file,version] of Object.entries(versions)) {
+  for (const [file,original] of Object.entries(versions)) {
+    const {version}=previewSpec(file,original);
     const name=path.parse(file).name+'.webp';
     const preview=fs.readFileSync(path.join(root,'assets/previews',name));
     assert.equal(preview.toString('ascii',8,12),'WEBP',file);
@@ -127,6 +128,24 @@ test('卡片预览图与当前原画同步，首页和图鉴起始形态有内�
   }
   const voyage=html.match(/src="assets\/voyage\.webp\?v=([a-f0-9]+)"/)[1];
   assert.ok(css.includes(`/* voyage ${voyage} */`));
+});
+
+test('图鉴近景静图在裁切后仍有至少 512 像素宽，编码升级会刷新预览缓存',()=>{
+  const {previewSpec}=require('../src/js/hero-profiles');
+  const scales={
+    'moria.jpg':1,'zombie.jpg':1,'laffitte.jpg':1.65,'cavendish.jpg':1.5*1.022,'hakuba.jpg':1.35*1.022,
+    'tot_musica.png':1.62,'tot_musica_2.png':1.2,'tot_musica_3.png':1.16,'uta.png':1.08
+  };
+  for (const [file,scale] of Object.entries(scales)) {
+    const spec=previewSpec(file,'original');
+    assert.notEqual(spec.version,'original',file);
+    const bytes=fs.readFileSync(path.join(__dirname,'../assets/previews',path.parse(file).name+'.webp'));
+    assert.equal(bytes.toString('ascii',12,16),'VP8 ',file);
+    const width=bytes.readUInt16LE(26)&0x3fff;
+    assert.equal(width,spec.width,file);
+    assert.ok(width/scale>=512,file);
+  }
+  assert.equal(previewSpec('sengoku.jpg','original').version,'original');
 });
 
 function checkPortraitLoop(bytes,name,width,height) {

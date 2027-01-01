@@ -16,7 +16,7 @@ function updatePreviews(portraits,voyageVersion) {
   const style = path.join(root,'src/css/previews.css');
   const previous = fs.existsSync(style) ? fs.readFileSync(style,'utf8') : '';
   const lines = new Map(previous.split('\n').map(line=>[line.split(' */')[0],line]));
-  const {portraitFor,previewPacks} = require('../src/js/hero-profiles');
+  const {portraitFor,previewPacks,previewSpec} = require('../src/js/hero-profiles');
   const roster = require('../src/js/game').generals.concat(previewPacks.flatMap(p=>p.heroes));
   const primary = new Set(roster.filter(h=>h.portrait).map(h=>path.basename(portraitFor(h))));
   fs.mkdirSync(folder,{recursive:true});
@@ -24,7 +24,8 @@ function updatePreviews(portraits,voyageVersion) {
   const home = '/* voyage '+voyageVersion;
   css.push(lines.get(home) || home+' */ #lobby{--voyage-preview:url(data:image/webp;base64,'+
     webp(path.join(root,'assets/voyage.webp'),192,56).toString('base64')+')}');
-  for (const [file,version] of Object.entries(portraits)) {
+  for (const [file,original] of Object.entries(portraits)) {
+    const {width,quality,version} = previewSpec(file,original);
     const src = path.join(root,'assets/generals',file);
     const name = path.parse(file).name+'.webp';
     const dest = path.join(folder,name);
@@ -33,7 +34,7 @@ function updatePreviews(portraits,voyageVersion) {
       css.push(lines.get(key));
       continue;
     }
-    fs.writeFileSync(dest,webp(src,360,84));
+    fs.writeFileSync(dest,webp(src,width,quality));
     let line = key+' */';
     if (primary.has(file)) {
       const url = 'assets/previews/'+name+'?v='+version;

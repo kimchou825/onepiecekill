@@ -182,6 +182,19 @@ const HeroProfiles = (() => {
     return name==='安普里奥·伊万科夫' ? form || gender : rumble || form;
   }
 
+  // 静图按卡面实际可见区域保留 512 像素宽，补偿 CSS 取景和动图对齐的缩放。
+  const previewScale = {
+    moria:1, zombie:1, cavendish:1.5*1.022, hakuba:1.35*1.022,
+    tot_musica:1.62, tot_musica_2:1.2, tot_musica_3:1.16, uta:1.08, laffitte:1.65
+  };
+  function previewSpec(file,version) {
+    const scale = previewScale[file.replace(/\.[^.]+$/,'')];
+    if (!scale) return {width:360,quality:84,version};
+    const width = Math.ceil(512*scale), quality = 90;
+    // 取景或编码参数变化时只刷新预览，原画和动图仍可用原缓存。
+    return {width,quality,version:version+'-'+width+'-'+quality};
+  }
+
   function portraitFor(hero) {
     const {name,portrait,form,skills,darkWaterSkills,tankSkills}=hero;
     if (sulongBase[name]) {
@@ -230,7 +243,7 @@ const HeroProfiles = (() => {
   }
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
-  return {haki,previewPacks,libraryPackNames,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,portraitForms,sulongBase,transformationFor,skillEffectFor,
+  return {haki,previewPacks,libraryPackNames,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,previewSpec,portraitForms,sulongBase,transformationFor,skillEffectFor,
     hakiFor,portraitForm,portraitLoopKey,formsFor,initialHpFor,matchesLibraryProfile};
 })();
 
