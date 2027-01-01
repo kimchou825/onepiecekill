@@ -1980,6 +1980,28 @@ button.match-loop-frame > img,
 #art-view[data-portrait="托特姆吉卡·第二阶段"] img { object-position:50% 37.5%; }
 /* 卡文迪许和白马的动图比原画近 2.2%。 */
 .match-loop-frame > img:not([data-still]) { scale:1.022; }
+/* 长立绘按形态取近景。列表与详情共用取景，点开大图仍可看全身。 */
+.art-choice[data-preview="拉斐特"] > img,
+.zoom-art > img[data-loop="拉斐特"] {
+  transform:scale(2); transform-origin:51% 23%;
+}
+.art-choice[data-preview="卡文迪许"] > img,
+.zoom-art > img[data-loop="卡文迪许"] {
+  transform:scale(1.85); transform-origin:55% 13%;
+}
+.zoom-art > img[data-loop="白马"] {
+  transform:scale(1.65); transform-origin:52% 27%;
+}
+.art-choice[data-preview="托特姆吉卡"] > img,
+.zoom-art > img[data-loop="托特姆吉卡"] {
+  transform:scale(2.2); transform-origin:50% 29%;
+}
+.zoom-art > img[data-loop="托特姆吉卡·第二阶段"] {
+  transform:scale(1.38); transform-origin:50% 6%;
+}
+.zoom-art > img[data-loop="托特姆吉卡·第三阶段"] {
+  transform:scale(1.62); transform-origin:50% 50%;
+}
 #art-view button {
   position:absolute; right:8px; top:8px; display:grid; place-items:center;
   background:#1c1712cf; color:white; width:36px; height:36px; border-radius:50%;
