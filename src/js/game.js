@@ -43,7 +43,7 @@ const ZhuLu = (() => {
     桃色:'锁定技，当其他角色的性别由“男”变为“女”时，其弃置一张牌。由“女”变为“男”时，你摸一张牌。若此时你的性别为“人妖”，则效果翻倍。',
     试炼:'锁定技，当一名其他男性角色的“炼”标记数等于场上女性角色数时，其获得技能“月步”和“见闻色”“武装色”标签，并免疫性别转化效果。若不再满足条件，则上述效果消失。',
     月步:'锁定技，你计算与其他角色的距离-1，其他角色计算与你的距离+1。',
-    契约:'锁定技，当你死亡时，取消之，并将体力回复至上限。',
+    契约:'锁定技，当你濒死时，除非伤害来源拥有霸王色霸气，否则你回复所有体力。',
     恶梦:'出牌阶段，你可以弃置一张手牌，令一名有“广播”标记的其他角色失去“广播”标记和技能“广播”。若如此做，其从牌堆或弃牌堆中获得一张【毒】。',
     革职:'锁定技，当你成为其他角色使用牌的唯一目标时，此牌结算后，若当前为其出牌阶段，其结束此阶段。然后其获得“广播”标记和技能“广播”，摸X张牌，本回合手牌上限+X。（X为场上存活的“政”势力角色数+1）当场上除你以外的所有角色均有“广播”标记时，你失去“契约”和“革职”。',
     牛鬼:'锁定技，出牌阶段你可以重铸【毒】，你免疫【毒】的负面效果。你于弃牌阶段外因弃置而失去的牌均视为【毒】（死亡后失效）。',
@@ -4125,6 +4125,12 @@ const ZhuLu = (() => {
       yield this.event(p.name+' 失去除【森森】以外的所有技能',p,null,{kind:'status',label:'森森'});
     }
     *dying(p, source) {
+      // 无来源的伤害和体力流失也会触发契约，直接死亡不进入这里。
+      if (p.alive && p.hp<=0 && !this.winner && p.skills.includes('契约') && !hasConquerorHaki(source?.name)) {
+        yield* this.heal(p,p,p.name+' 发动【契约】，体力回复至上限',null,
+          {kind:'recover',skill:'契约',label:'契约'},p.max-p.hp);
+        if (!p.alive || p.hp>0 || this.winner) return;
+      }
       if (p.alive && p.hp<=0 && !this.winner && p.skills.includes('森森') && !p.used.has('森森') &&
           (yield* this.confirm(p,'森森','你进入濒死状态，可将体力回复至上限，然后失去其他所有技能。是否发动？'))) {
         yield* this.forest(p);
@@ -4265,20 +4271,12 @@ const ZhuLu = (() => {
     // Direct death (隐居) and failed rescues share cleanup, death order and victory rules.
     *die(p,source) {
       if (!p.alive || this.winner) return;
-      // Cancel death itself, including direct death. Never expose a role or award a kill.
-      if (p.skills.includes('契约')) {
-        const text=p.name+' 发动【契约】，取消死亡，体力回复至上限';
-        const cue={kind:'recover',skill:'契约',label:'契约'};
-        if (p.hp<p.max) yield* this.heal(p,p,text,null,cue,p.max-p.hp);
-        else yield this.event(text,p,null,cue);
-        return;
-      }
       if (yield* this.offerImmortality(p)) return;
       if (p.skills.includes('灵魂') && (yield* this.offerSoul(p))) return;
       p.resting = false;
       p.entrusted = false;
       p.alive = false;
-      // 契约 cancels death before this point. Only a real death restores the faces.
+      // Only a real death restores the faces.
       for (const [card,original] of this.poisoned) {
         if (original.owner!==p) continue;
         card.name=original.name;
@@ -7857,7 +7855,6 @@ const ZhuLu = (() => {
       if (p.skills.includes('八岐') && orochiTakeHit(p,other,request.need,request)) return null;
       const friendly = threat(g,p,other) < 0;
       if ((request.escort || request.need === '药') && !friendly) return null;
-      if (request.need==='药' && other.skills.includes('契约')) return null;
       if (request.borrowed && (friendly || g.claimableWeapons(p,p).every(c=>loss(g,p,p,c)<0))) return null;
       if (request.forced && request.need==='攻') {
         options=options.filter(c=>effectiveFollowUp(g,p,other,c,request.flurry));
@@ -7938,7 +7935,7 @@ const ZhuLu = (() => {
   // A rebel can break the lord's revival by reaching the last unmarked opponent.
   // Use only visible support, never hidden identities or illegal extra targets.
   function spreadBroadcast(g,p,action) {
-    if (p.role!=='反' || !action?.card || action.mode || action.targets?.length!==1 ||
+    if (p.role!=='反' || hasConquerorHaki(p.name) || !action?.card || action.mode || action.targets?.length!==1 ||
         action.targets[0]!==g.lord || !p.skills.includes('广播') ||
         !g.lord.skills.includes('契约') || !g.lord.skills.includes('革职') ||
         !['攻','雷攻','炎攻','刺攻','单挑','火计','索贡'].includes(action.card.name)) return action;

@@ -50,19 +50,22 @@ test('萨坦圣开放选用，广播为衍生技，契约和男爵交易各自�
   assert.ok(pool.includes('交易') && pool.includes('广播') && !pool.includes('契约'));
 });
 
-test('契约在求救失败后取消死亡并回满，可重复，保留牌和状态，不判胜或触发击杀',()=>{
+test('非霸王色来源令萨坦圣濒死时，契约在求救前回满，可重复，保留牌和状态，不判胜或触发击杀',()=>{
   const [g,p,q]=table('主');
+  q.name='佩德洛';
   q.skills=['吞食'];
   const hand=card(),gear=card('诸葛连弩'),delay=card('围城');
-  p.hand=[hand];
+  const peach=card('药');
+  p.hand=[hand,peach];
   p.gear=[gear];
   p.delays=[delay];
   p.faceDown=p.linked=p.broadcast=true;
   for (let i=0;i<2;i++) {
-    run(g.damage(p,q,5));
+    const cues=run(g.damage(p,q,5),r=>assert.fail('契约应先于求救结算：'+r.type));
+    assert.equal(cues.filter(c=>c.skill==='契约' && c.kind==='recover').length,1);
     assert.ok(p.alive && p.faceDown && p.linked && p.broadcast);
     assert.deepEqual([p.hp,p.max,p.deathOrder,p.killedBy,g.winner],[4,4,undefined,undefined,null]);
-    assert.deepEqual([p.hand,p.gear,p.delays],[[hand],[gear],[delay]]);
+    assert.deepEqual([p.hand,p.gear,p.delays],[[hand,peach],[gear],[delay]]);
     assert.deepEqual(q.skills,['吞食']);
     assert.equal(q.devourRound,undefined);
   }
@@ -72,7 +75,43 @@ test('契约在求救失败后取消死亡并回满，可重复，保留牌和�
   assert.equal(g.winner,'反');
 });
 
-test('男爵可单独重现契约，取消死亡后仍会因暴食失去它',()=>{
+test('无来源伤害和体力流失均触发契约，直接死亡跳过濒死',()=>{
+  const [g,p]=table('主');
+  g.active=p;
+  for (const stream of [g.damage(p,null,5,'雷'),g.loseHp(p,5,'测试')]) {
+    const cues=run(stream);
+    assert.ok(cues.some(c=>c.skill==='契约'));
+    assert.ok(p.alive && p.hp===p.max);
+  }
+  run(g.die(p,null));
+  assert.ok(!p.alive);
+});
+
+test('霸王色来源阻止本次契约，求救失败后正常记录击杀',()=>{
+  const [g,p,q]=table('主');
+  q.name='噩梦路飞';
+  const cues=run(g.damage(p,q,p.hp));
+  assert.ok(!cues.some(c=>c.skill==='契约'));
+  assert.ok(!p.alive);
+  assert.equal(p.killedBy,q.id);
+  assert.equal(g.winner,'反');
+});
+
+test('霸王色来源令船长濒死时忠臣人机会用桃救援，后续契约仍能触发',()=>{
+  const [g,p,q]=table('主');
+  const ally=g.players.find(t=>t.role==='忠');
+  const peach=card('药');
+  q.name='蒙奇·D·路飞【五档】';
+  ally.hand=[peach];
+  g.phase='判定';
+  run(g.damage(p,q,p.hp),r=>bot(g,r));
+  assert.ok(p.alive && p.hp===1 && g.discard.includes(peach));
+  assert.ok(p.skills.includes('契约'));
+  run(g.damage(p,ally,1));
+  assert.equal(p.hp,p.max);
+});
+
+test('男爵可单独重现契约，濒死回满后仍会因暴食失去它',()=>{
   const [g,p]=table('忠','巴伦大男爵&莉莉康乃馨');
   const pool=g.reproductionPool();
   assert.ok(pool.includes('契约') && !pool.includes('交易'));
@@ -209,16 +248,17 @@ test('借刀令回合外角色对萨坦圣使用杀，仅该角色遭革职，�
   assert.deepEqual([q.hand.length,q.gear,t.hand.length,g.handLimit(q)],[2,[weapon],2,4]);
 });
 
-test('判定阶段用桃救回萨坦圣也触发革职，不会结束阶段或回合，自救不触发',()=>{
+test('判定阶段因霸王色来源濒死，用桃救回萨坦圣也触发革职，不会结束阶段或回合，自救不触发',()=>{
   for (const self of [false,true]) {
-    const [g,p,q]=table();
+    const [g,p,q,source]=table();
+    source.name='战国';
     const rescuer=self?p:q;
     g.active=rescuer;
     g.phase='判定';
     const peach=card('药');
     rescuer.hand=[peach];
     p.hp=1;
-    run(g.loseHp(p,1,'测试'),r=>r.type==='reply'?peach:null);
+    run(g.damage(p,source,1),r=>r.type==='reply'?peach:null);
     assert.ok(g.discard.includes(peach));
     assert.equal(p.hp,1);
     assert.equal(rescuer.skills.includes('广播'),!self);
@@ -510,7 +550,7 @@ test('牛鬼回合外弃装备仍结算失去装备效果，转成的毒可由�
   assert.ok(!g.discard.includes(armor));
 });
 
-test('洗牌、转手、契约取消死亡和失去契约都保留转毒，真正死亡才还原各区实体牌',()=>{
+test('洗牌、转手、契约回满体力和失去契约都保留转毒，真正死亡才还原各区实体牌',()=>{
   const [g,p,q]=table();
   const a={...card('酒'),gift:true},b=card('攻'),c=card('药'),d=card('毒');
   p.hand=[a,b,c,d];
@@ -573,6 +613,9 @@ test('持有广播的反贼人机在只缺一枚标记或手牌达到十张时�
   q.hand.pop();
   for (const x of g.players) if (x!==p && x!==t) x.broadcast=true;
   assert.equal(target(),t);
+  q.name='噩梦路飞';
+  assert.equal(target(),p,'有霸王色时无需绕开船长来破除契约');
+  q.name='宾兹';
   t.support=-4;
   assert.equal(target(),p);
 });

@@ -367,7 +367,7 @@ test('试炼要求数量恰好相等，伊万自己变性、女性真正阵亡�
   run(g.changeGender(p,'女'));
   assert.ok(m.trialPassed && !other.trialPassed);
   f.skills=['契约'];
-  run(g.die(f,null));
+  run(g.loseHp(f,f.hp,'测试'));
   assert.ok(f.alive && m.trialPassed && !other.trialPassed);
   f.skills=[];
   run(g.die(f,null));

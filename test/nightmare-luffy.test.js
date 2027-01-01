@@ -54,12 +54,13 @@ test('百影按其他角色实际弃置的手牌计数，一次跨多档只回�
   }
 });
 
-test('阵亡手牌与上限分别计影，不重复计算弃牌阶段死亡和被取消的死亡',()=>{
+test('阵亡手牌与上限分别计影，契约救回不计影，弃牌阶段阵亡不重复计算',()=>{
   const [g,p,a,b]=table('主');
   g.phase='弃牌';
   a.skills=['契约'];
   a.hand=[card()];
-  run(g.die(a,p));
+  run(g.loseHp(a,a.hp,'测试'));
+  assert.ok(a.alive && a.hp===a.max);
   assert.equal(p.shadowMarks,1);
   b.gear=[card('白银狮子')];
   b.delays=[card('围城')];
