@@ -780,9 +780,14 @@ test('恐怖三桅帆船的地点标签与海贼团归属分开',()=>{
   assert.match(fix.items[0].text,/莫利亚海贼团.*恐怖三桅帆船海贼团/);
 });
 
-test('所有角色和衍生技共用技能表，描述统一称角色',()=>{
+test('所有角色和衍生技共用技能表，保留镜世原句，其余描述统一称角色',()=>{
   const {skills,generals}=require('../src/js/game');
-  for (const [name,text] of Object.entries(skills)) assert.doesNotMatch(text,/玩家/,name);
+  const mirrorPhrase='每名其他玩家限一次';
+  assert.ok(skills.镜世.includes(mirrorPhrase));
+  for (const [name,text] of Object.entries(skills)) {
+    const rest=name==='镜世' ? text.replace(mirrorPhrase,'') : text;
+    assert.doesNotMatch(rest,/玩家/,name);
+  }
   for (const h of generals) {
     for (const name of [...h.skills,...(h.derived || [])]) {
       assert.ok(skills[name],h.name+' · '+name);
