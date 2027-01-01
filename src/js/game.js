@@ -8046,8 +8046,11 @@ const ZhuLu = (() => {
         const stored=options.filter(c=>p.gold.includes(c));
         if (stored.length && (request.need==='酒' || (request.need==='药' && other===p)))
           return goldWineCost(g,p,stored);
-        // Keep the original refusal checks for rescues, counters and forced attacks.
-        if (stored.length && g.active!==p)
+        // If another hit could force a rescue, answer from hand first and
+        // retain the option to turn any gold into wine or save the captain.
+        const reserve=p.hp<=2 || (p.role==='忠' && g.lord.hp<=1 &&
+          p.gold.some(c=>g.canRescue(p,c,g.lord)));
+        if (stored.length && g.active!==p && (!reserve || request.rescue))
           options=stored.concat(options.filter(c=>!p.gold.includes(c)));
       }
       if ((request.escort || request.need === '药') && !friendly) return null;
@@ -8546,7 +8549,7 @@ const ZhuLu = (() => {
         // A stored wine cannot fund a stored Slash. Pair one hand play with
         // one gold play, then let the usual planner recheck the board.
         if (def.attack && !stored && goldWine && (ignoresSlashArmor(p) ||
-            !g.visibleEffect(targets[0],'白银狮子',p))) score+=1.5;
+            !g.visibleEffect(targets[0],'白银狮子',p))) score+=.5;
         if (stored) {
           if (name==='酒' && !plan.healing) continue; // Chosen only with a specific follow-up below.
           // Drawing in the play phase just creates more gold. Use a stockpile
@@ -8554,7 +8557,7 @@ const ZhuLu = (() => {
           if (p.gold.length>=3 && ['整军','分粮'].includes(name)) score=1;
           if (name==='火计' && !p.hand.length) continue;
           if (def.attack && g.hasWine(p)) score+=2;
-          score+=.1;
+          if (def.attack || name==='药') score+=.1;
         }
       }
       // 同类牌先用不计次的，再用普通牌。杀与酒之间仍按原有价值比较。

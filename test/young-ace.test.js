@@ -258,3 +258,27 @@ test('少年艾斯能用存金无懈保护船长，仍然拒绝救援明确的�
   assert.equal(reply('驳令',g.lord,[...p.hand,counter]),counter);
   assert.equal(reply('药',enemy,[peach]),null);
 });
+
+test('少年艾斯低体力时先打手牌闪，留存金救命；只剩金时照常响应',()=>{
+  const [g,p,t]=table();
+  g.active=t;
+  const hand=card('闪'),stored=card('闪');
+  p.hand=[hand];p.gold=[stored,card('毒')];p.hp=1;
+  assert.equal(run(g.reply(p,'闪','',t),r=>bot(g,r)),hand);
+  assert.equal(p.goldUsed,false);
+  assert.equal(run(g.reply(p,'闪','',t),r=>bot(g,r)),stored);
+});
+
+test('船长剩一点体力时，忠臣少年艾斯优先留住能用金救人的机会',()=>{
+  const [g,p]=table(),t=g.players.find(q=>q!==p && q!==g.lord);
+  g.active=t;g.lord.hp=1;
+  const hand=card('闪'),peach=card('药');
+  p.hand=[hand];p.gold=[card('闪'),peach];
+  assert.equal(run(g.reply(p,'闪','',t),r=>bot(g,r)),hand);
+  assert.equal(p.goldUsed,false);
+  g.lord.hp=0;
+  run(g.dying(g.lord,t),r=>bot(g,r));
+  assert.equal(g.lord.hp,1);
+  assert.equal(p.goldUsed,true);
+  assert.ok(!p.gold.includes(peach));
+});
