@@ -23,7 +23,7 @@ const HeroProfiles = (() => {
     '卡文迪许':'见武', '白马':'见武',
     '托特姆吉卡':'', '乌塔':'', '拉斐特':'', '赞高':'',
 
-    '乌索普【东海】':'', '千年龙':'', '娜美【新世界】':'',
+    '乌索普【东海】':'', '千年龙':'', '娜美【新世界】':'', '宙斯':'', '河松':'见武',
 
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
@@ -67,7 +67,9 @@ const HeroProfiles = (() => {
     {name:'破壳新生',after:'噩梦降临',heroes:[
       {name:'乌索普【东海】', faction:'贼', gender:'男', tags:[]},
       {name:'千年龙', faction:'民', gender:'无性别', tags:[]},
-      {name:'娜美【新世界】', faction:'贼', gender:'女', tags:[]}
+      {name:'娜美【新世界】', faction:'贼', gender:'女', tags:[]},
+      {name:'宙斯', faction:'贼', gender:'男', tags:[]},
+      {name:'河松', faction:'民', gender:'男', tags:[]}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
       {name:'摩根斯', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
