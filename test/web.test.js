@@ -589,7 +589,8 @@ test('噩梦降临开放萨坦圣、伊万科夫、哗哗和噩梦路飞，图�
   const hero=generals.find(h=>h.name===name);
   assert.equal(hero.pack,'噩梦降临');
   assert.equal(hero.portrait,'assets/generals/saturn.jpg');
-  assert.ok(matchesLibraryProfile(hero,{tag:'深海契约',faction:'政',ability:'特',haki:'见霸',hp:'3'}));
+  assert.ok(!matchesLibraryProfile(hero,{tag:'深海契约'}));
+  assert.ok(matchesLibraryProfile(hero,{tag:'深深海契约',faction:'政',ability:'特',haki:'见霸',hp:'3'}));
   assert.equal(packs[packs.indexOf('生命游行')+1],hero.pack);
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   assert.deepEqual(generals.filter(h=>h.pack===hero.pack).map(h=>h.name),[name,'安普里奥·伊万科夫','哗哗【MMA】','噩梦路飞']);
@@ -730,6 +731,8 @@ test('麒麟戈姆圣归入幻，XXX的MMA仅作为衍生角色展示，不算�
   assert.ok(hero.keywords.includes('幻·'+name));
   assert.equal(hero.alias,'梦境具现人');
   assert.deepEqual(hero.tags,['神之骑士团','天龙人','人类','深海契约','能力者']);
+  assert.ok(matchesLibraryProfile(hero,{tag:'深海契约'}));
+  assert.ok(!matchesLibraryProfile(hero,{tag:'深深海契约'}));
   assert.ok(matchesLibraryProfile(hero,{faction:'幻',gender:'男',hp:'3',ability:'特',tag:'神之骑士团',haki:'见',form:'single'}));
   assert.equal(haki[name],'见');
   assert.deepEqual(formsFor(name),[]);

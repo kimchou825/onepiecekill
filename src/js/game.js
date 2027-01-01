@@ -499,7 +499,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'杰伊戈路西亚·萨坦圣', alias:'科学防卫武神', portrait:'assets/generals/saturn.jpg',
     pack:'噩梦降临', faction:'政', baseHp:3, gender:'男', ability:'特',
-    tags:['五老星','天龙人','深海契约','人类','能力者'],
+    tags:['五老星','天龙人','深深海契约','人类','能力者'],
     skills:['契约','恶梦','革职','牛鬼'], derived:['广播']
   });
   generals.push({

@@ -42,7 +42,7 @@ test('萨坦圣开放选用，广播为衍生技，契约和男爵交易各自�
   const [g,p]=table();
   assert.deepEqual([p.name,p.pack,p.alias,p.faction,p.gender,p.ability,p.hp,p.max],
     [saturn,'噩梦降临','科学防卫武神','政','男','特',3,3]);
-  assert.deepEqual(p.tags,['五老星','天龙人','深海契约','人类','能力者']);
+  assert.deepEqual(p.tags,['五老星','天龙人','深深海契约','人类','能力者']);
   assert.deepEqual(p.skills,['契约','恶梦','革职','牛鬼']);
   assert.deepEqual(p.derived,['广播']);
   assert.ok(!p.broadcast);
