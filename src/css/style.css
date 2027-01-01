@@ -1975,32 +1975,43 @@ button.match-loop-frame > img,
 .zoom-art > img:is([data-loop="托特姆吉卡"],[data-loop^="托特姆吉卡·"]) {
   position:absolute; top:0; left:50%; translate:-50% 0; width:auto; height:100%; aspect-ratio:3/4;
 }
-/* 第二阶段的帽顶较高，和视频一样裁掉上方 120、下方 200 像素。 */
-.zoom-art > img[data-loop="托特姆吉卡·第二阶段"],
-#art-view[data-portrait="托特姆吉卡·第二阶段"] img { object-position:50% 37.5%; }
 /* 卡文迪许和白马的动图比原画近 2.2%。 */
 .match-loop-frame > img:not([data-still]) { scale:1.022; }
-/* 长立绘按形态取近景。列表与详情共用取景，点开大图仍可看全身。 */
+/* 列表、详情（含动图）和放大框按形态共用同一个 3:4 取景。 */
 .art-choice[data-preview="拉斐特"] > img,
-.zoom-art > img[data-loop="拉斐特"] {
-  transform:scale(2); transform-origin:51% 23%;
+.zoom-art > img[data-loop="拉斐特"],
+#art-view[data-portrait="拉斐特"] img {
+  transform:scale(1.65); transform-origin:51% 23%;
 }
 .art-choice[data-preview="卡文迪许"] > img,
-.zoom-art > img[data-loop="卡文迪许"] {
-  transform:scale(1.85); transform-origin:55% 13%;
+.zoom-art > img[data-loop="卡文迪许"],
+#art-view[data-portrait="卡文迪许"] img {
+  transform:scale(1.5); transform-origin:55% 10%;
 }
-.zoom-art > img[data-loop="白马"] {
-  transform:scale(1.65); transform-origin:52% 27%;
+.zoom-art > img[data-loop="白马"],
+#art-view[data-portrait="白马"] img {
+  transform:scale(1.35); transform-origin:52% 40%;
 }
+.art-choice[data-preview="乌塔"] > img,
+.zoom-art > img[data-loop="乌塔"],
+#art-view[data-portrait="乌塔"] img {
+  transform:scale(1.08); transform-origin:50% 18%;
+}
+/* 托特姆吉卡以第三阶段的头部占宽为准，保留两侧琴键和胸前骷髅。 */
 .art-choice[data-preview="托特姆吉卡"] > img,
-.zoom-art > img[data-loop="托特姆吉卡"] {
-  transform:scale(2.2); transform-origin:50% 29%;
+.zoom-art > img[data-loop="托特姆吉卡"],
+#art-view[data-portrait="托特姆吉卡"] img {
+  transform:scale(1.62); transform-origin:50% 26%;
 }
-.zoom-art > img[data-loop="托特姆吉卡·第二阶段"] {
-  transform:scale(1.38); transform-origin:50% 6%;
+.zoom-art > img[data-loop="托特姆吉卡·第二阶段"],
+#art-view[data-portrait="托特姆吉卡·第二阶段"] img {
+  /* 帽顶较高，和视频一样裁掉上方 120、下方 200 像素。 */
+  object-position:50% 37.5%;
+  transform:scale(1.2); transform-origin:50% top;
 }
-.zoom-art > img[data-loop="托特姆吉卡·第三阶段"] {
-  transform:scale(1.62); transform-origin:50% 50%;
+.zoom-art > img[data-loop="托特姆吉卡·第三阶段"],
+#art-view[data-portrait="托特姆吉卡·第三阶段"] img {
+  transform:scale(1.16); transform-origin:50% 90%;
 }
 #art-view button {
   position:absolute; right:8px; top:8px; display:grid; place-items:center;
