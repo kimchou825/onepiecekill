@@ -183,3 +183,78 @@ test('人机可用存牌转酒，再用手牌出杀',()=>{
   run(g.play(p,action.card,[],action.mode));
   assert.equal(bot(g,{type:'play',p}).card,p.hand[0]);
 });
+
+test('少年艾斯不会在酒和唯一的杀同为存金时先喝掉本回合次数',()=>{
+  const [g,p,t]=table();
+  t.support=-3;
+  const slash=card('攻');
+  p.gold=[card('酒'),slash];
+  const action=bot(g,{type:'play',p});
+  assert.equal(action.card,slash);
+  assert.deepEqual(action.targets,[t]);
+  run(g.play(p,slash,action.targets),r=>bot(g,r));
+  assert.equal(t.hp,t.max-1);
+  assert.equal(p.goldUsed,true);
+});
+
+test('存金有杀时可以先喝手牌酒，存金多时优先打出酒杀而非继续存牌',()=>{
+  const [g,p,t]=table();
+  t.support=-3;
+  const wine=card('酒'),slash=card('攻');
+  p.hand=[wine];
+  p.gold=[card('整军'),card('闪'),slash];
+  assert.equal(bot(g,{type:'play',p}).card,wine);
+  run(g.play(p,wine,[]));
+  assert.equal(bot(g,{type:'play',p}).card,slash);
+});
+
+test('少年艾斯回合外优先用金响应，下一回合可再用金自救并保留桃',()=>{
+  const [g,p,t]=table();
+  g.active=t;
+  const dodge=card('闪'),saved=card('闪'),poison=card('毒'),peach=card('药');
+  p.gold=[saved,poison,peach]; p.hand=[dodge];
+  assert.equal(run(g.reply(p,'闪','',t),r=>bot(g,r)),saved);
+  assert.deepEqual(playable(p),[dodge]);
+  g.resetTurn();
+  p.hp=0;
+  run(g.dying(p,t),r=>bot(g,r));
+  assert.equal(p.hp,1);
+  assert.deepEqual(p.gold,[peach]);
+  assert.deepEqual(p.hand,[dodge]);
+});
+
+test('忠臣少年艾斯在三人残局能用金攻击曾帮过船长的最后一名对手',()=>{
+  const [g,p]=table();
+  const t=g.players.find(q=>q!==g.lord && q!==p);
+  t.support=5;
+  for (const q of g.players) if (q!==p && q!==g.lord) q.support=5;
+  p.gold=[card('攻')];
+  assert.equal(bot(g,{type:'play',p}),null);
+  for (const q of g.players) q.alive=[g.lord,p,t].includes(q);
+  assert.deepEqual(bot(g,{type:'play',p}).targets,[t]);
+});
+
+test('少年艾斯手里有杀时用多余的金喝酒，面对白银狮子保留转酒机会',()=>{
+  const [g,p,t]=table();
+  t.support=-3;
+  const wine=card('酒'),slash=card('攻');
+  p.hand=[slash];
+  p.gold=[card('攻'),wine,card('整军')];
+  assert.equal(bot(g,{type:'play',p}).card,wine);
+  t.gear=[card('白银狮子')];
+  const direct=bot(g,{type:'play',p});
+  assert.equal(direct.card.name,'攻');
+  assert.equal(direct.mode,undefined);
+});
+
+test('少年艾斯能用存金无懈保护船长，仍然拒绝救援明确的对手',()=>{
+  const [g,p]=table(),enemy=g.players.find(t=>t!==p && t!==g.lord);
+  g.active=enemy;
+  enemy.support=-4;
+  const counter=card('驳令'),peach=card('药');
+  p.gold=[counter,peach];
+  p.hand=[card('驳令')];
+  const reply=(need,other,options)=>bot(g,{p,type:'reply',need,other,options,trick:'围城',cancelled:false});
+  assert.equal(reply('驳令',g.lord,[...p.hand,counter]),counter);
+  assert.equal(reply('药',enemy,[peach]),null);
+});

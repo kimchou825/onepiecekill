@@ -2062,8 +2062,10 @@ const ZhuLu = (() => {
       if (!p.skills.includes('变形')) return;
       const options=forms.filter(name=>name!==p.form);
       const reach=!opening && p.hand.length>=3 && p.hand.some(attack) &&
-        this.living.some(t=>threat(this,p,t)>0 && this.distance(p,t)===range(p)+1);
-      const preferred=!opening && p.hp<=2 ? '兽类' : reach ? '人兽' : '人类';
+        this.living.some(t=>threat(this,p,t)>0 && this.distance(p,t,[])===range(p)+1 && !this.unlimitedReach(p,t));
+      // The opening form lasts until our first turn. Take shelter before the first draw.
+      const preferred=opening ? (p===this.lord ? '人类' : '兽类') :
+        p.hp<=2 ? '兽类' : reach ? '人兽' : '人类';
       const best=options.includes(preferred) ? preferred : null;
       const timing=opening ? '游戏开始' : '你的回合开始前';
       const reason=p.form ? '当前为【'+p.form+'】，可变换形态或保留。' : '可选择获得一种基础形态。';
@@ -6947,6 +6949,9 @@ const ZhuLu = (() => {
       return 2+(goal==='反' ? -1 : 1)*q.support*.35;
     }
     if (q === g.lord) return -10;
+    // A loyal young Ace and the captain cannot still be playing against a third ally.
+    // Public support can be misleading after a long run of shared draws.
+    if (p.role==='忠' && p.skills.includes('存金') && g.living.length===3) return 6;
     // Helping the captain once is positive evidence even before an attack is seen.
     if (q.support>=2) return -q.support;
     const suspect = g.living.some(t => t !== p && t.support < -1);
@@ -7391,15 +7396,46 @@ const ZhuLu = (() => {
   function rumbleChoice(g,p,pool) {
     // Monster immediately redraws the top card. Keep equipment in play.
     if (p.rumbleCount===2 && p.skills.includes('怪物')) return cheap(g,p,p.hand.length ? p.hand : pool);
-    const attackReady=p.hand.some(attack) && g.attacks<limit(p);
-    const gain=c=>{
-      const skill=g.rumbleResult(p,c);
-      const benefit={重量:4,跳跃:attackReady?5:1,毛皮:7,腕力:attackReady?7:2,头脑:attackReady?6:2,
-        鹿角:6,脚力:p.hand.length>p.hp+1?6:3}[skill];
-      // A face-down placement can safely get rid of poison.
-      return benefit-(c.name==='毒' ? -3 : value(g,p,c));
-    };
-    return pool.slice().sort((a,b)=>gain(b)-gain(a))[0];
+    // Evaluate the attack that will still exist AFTER placing the card and losing the base form.
+    const attacks=[];
+    if (g.canAttackAgain(p)) for (const c of p.hand) {
+      const mode=g.fanMode(p,c), name=g.playName(p,c,mode);
+      if (!cards[name].attack) continue;
+      for (const t of effectiveTargets(g.plan(p,c,mode,{door:true}))) {
+        if (threat(g,p,t)<=0 || immuneToHit(g,p,t,cards[name].attack,name)) continue;
+        const near=g.unlimitedReach(p,t) || g.distance(p,t,[])<=range(p);
+        attacks.push({c,t,near});
+      }
+    }
+    const neighbors=g.neighbors(p).filter(t=>g.distance(p,t,[])===1);
+    const attacking=new Set(attacks.map(a=>a.c));
+    const spare=pool.filter(x=>value(g,p,x)<6 && !attacking.has(x));
+    let best=null, high=0;
+    for (const c of pool) {
+      const skill=g.rumbleResult(p,c), poison=c.name==='毒';
+      const cost=poison ? -3 : value(g,p,c);
+      if (cost>=6 || (p.gear.includes(c) && cost>0) ||
+          ['整军','解毒','夺粮','拆营'].includes(c.name)) continue;
+      if (attacking.size===1 && attacking.has(c)) continue;
+      const shots=attacks.filter(a=>a.c!==c && (a.near || skill==='跳跃'));
+      // Fire at the captain before surrendering the reach of 兽类 or 人兽.
+      if (p.role==='反' && attacks.some(a=>a.t===g.lord && g.inAttackRange(p,g.lord)) &&
+          !shots.some(a=>a.t===g.lord)) continue;
+      const punch=shots.some(({t})=>!g.visibleEffect(t,'白银狮子',p) || ignoresSlashArmor(p));
+      const jump=shots.some(a=>!a.near && (a.t===g.lord || !attacks.some(b=>b.near && b.c!==c)));
+      const left=spare.length-Number(spare.includes(c));
+      let benefit=0;
+      if (skill==='毛皮') benefit=p.hp<=2 ? 9 : 6;
+      if (skill==='脚力' && (p.form!=='兽类' || p.hand.length>p.hp+1)) benefit=4;
+      if (skill==='跳跃' && jump) benefit=8;
+      if (skill==='腕力' && punch) benefit=8;
+      if (skill==='头脑' && shots.length) benefit=5;
+      if (skill==='鹿角' && left && neighbors.some(t=>threat(g,p,t)>0 && (t.hand.length || t.gear.length))) benefit=6;
+      if (skill==='重量' && left>=2 && neighbors.length &&
+          (!preferHealing(g,p,neighbors) || neighbors.some(t=>t.hp<t.max && threat(g,p,t)<0))) benefit=5;
+      if (benefit-cost>high) { high=benefit-cost; best=c; }
+    }
+    return best;
   }
 
   function monsterMassWorthwhile(g,p) {
@@ -7424,17 +7460,23 @@ const ZhuLu = (() => {
     if (!def.attack && name!=='单挑') return false;
     const t=play.targets[0];
     // Both the form's distance bonus and Jump disappear on transformation.
-    if (def.attack && !g.mirrorReach(p,t) && g.distance(p,t,[])>range(p)) return false;
+    if (def.attack && !g.unlimitedReach(p,t) && g.distance(p,t,[])>range(p)) return false;
     const shields=def.attack && ignoresSlashArmor(p) ? [] : g.visibleGears(t,'防具',p);
     if (shields.some(c=>c.name==='白银狮子')) return false;
     const base=1+p.inspired+(def.attack ? g.wineBonus(p) : 0)+
       shields.filter(c=>def.attack==='火' && c.name==='藤甲' || name==='单挑' && c.name==='引蜂衣').length;
-    const finish=t.hp===base+1 && t.hand.length<=2;
+    const health=t.hp+t.armor;
+    const finish=health===base+1 && t.hand.length<=2;
     if (finish && (t===g.lord || !t.hand.length)) return true;
-    if (p.hp<=2 || fresh<2 || t.hp<=base) return false;
+    if (p.hp<=2 || health<=base) return false;
+    // Cash in a charged attack before the turn ends. Don't wait for another
+    // perfect hand when the captain is exposed or the target is threatening ours.
+    if (def.attack && t.hand.length<=2 && (g.hasWine(p) || t===g.lord ||
+        (p.role==='忠' && t.support<0 && g.lord.hp<=2 && threatensNext(g,p,t,g.lord)))) return true;
+    if (fresh<2) return false;
     const repeat=has(p,'诸葛连弩') && playable(p).some(c=>c!==play.card &&
       cards[g.playName(p,c)].attack && effectiveTargets(g.plan(p,c,g.fanMode(p,c))).includes(t));
-    return finish || repeat || (t===g.lord && t.hand.length<=1);
+    return finish || repeat || (t===g.lord && t.hand.length<=1) || (fresh>=3 && !t.hand.length);
   }
 
   const cookingDamage = p => has(p,'藤甲') ? 2 : 1;
@@ -7957,6 +7999,27 @@ const ZhuLu = (() => {
     return !p.stormTurn && p.skills.includes('暴走') && p.skills.includes('百影') &&
       p.hand.includes(c.timeCost || c) && point(c.timeCost || c)>=p.shadowMarks;
   }
+  // Gold pays for one action per turn. A spent hand card, unlike gold, could
+  // have paid for 侠盗. Save the versatile cards for later turns.
+  function goldWineCost(g,p,pool) {
+    const cost=c=>{
+      if (c.name==='毒') return -1;
+      if (c.name==='酒') return 0;
+      if (['整军','夺粮','拆营','解毒','驳令'].includes(c.name)) return 5;
+      return value(g,p,c);
+    };
+    return pool.slice().sort((a,b)=>cost(a)-cost(b))[0];
+  }
+
+  function spareGoldWine(g,p) {
+    if (!goldAvailable(p) || g.wineAsPeach(p) || p.drank || g.hasWine(p) || !g.canTarget(p,p)) return null;
+    const spare=p.gold.filter(c=>c.name==='毒' || value(g,p,c)<=3);
+    const card=goldWineCost(g,p,spare);
+    if (!card) return null;
+    const mode=card.name==='酒' ? undefined : '存金';
+    return g.plan(p,card,mode).reason ? null : {card,targets:[],mode};
+  }
+
   function bot(g, request) {
     const { p, type, other } = request;
     let {options}=request;
@@ -7979,6 +8042,14 @@ const ZhuLu = (() => {
       if (p.skills.includes('八岐') && p.hp*2>13 && replyIsUse(request.need,request) && !request.borrowed) return null;
       if (p.skills.includes('八岐') && orochiTakeHit(p,other,request.need,request)) return null;
       const friendly = threat(g,p,other) < 0;
+      if (goldAvailable(p)) {
+        const stored=options.filter(c=>p.gold.includes(c));
+        if (stored.length && (request.need==='酒' || (request.need==='药' && other===p)))
+          return goldWineCost(g,p,stored);
+        // Keep the original refusal checks for rescues, counters and forced attacks.
+        if (stored.length && g.active!==p)
+          options=stored.concat(options.filter(c=>!p.gold.includes(c)));
+      }
       if ((request.escort || request.need === '药') && !friendly) return null;
       if (request.borrowed && (friendly || g.claimableWeapons(p,p).every(c=>loss(g,p,p,c)<0))) return null;
       if (request.forced && request.need==='攻') {
@@ -8142,7 +8213,7 @@ const ZhuLu = (() => {
         if (skill==='蓝波') {
           if (p.rumbleCount===2 && p.skills.includes('怪物')) continue; // Evaluate against the actual next play below.
           const cost=rumbleChoice(g,p,[...p.hand,...p.gear.filter(c=>!virtualCopy(c))]);
-          if (cost.name!=='毒' && value(g,p,cost)>=6) continue;
+          if (!cost) continue;
         } else {
           const costs=[...p.hand,...p.gear].sort(byCost(g,p)).slice(0,skill==='重量' ? 2 : 1);
           if (costs.some(c=>c.name==='毒' || value(g,p,c)>=6)) continue;
@@ -8246,6 +8317,7 @@ const ZhuLu = (() => {
     let best = null, high = 0;
     const enemy = g.living.filter(enemies).sort((a,b) => threat(g,p,b)-threat(g,p,a))[0];
     const available = playable(p);
+    const goldWine=spareGoldWine(g,p);
     const endgame=spyEndgame(g,p);
     const holdAid=holdCaptainAid(g,p);
     const orderUses=p.skills.includes('花童') || p.skills.includes('花魁') || p.skills.includes('手术');
@@ -8469,6 +8541,22 @@ const ZhuLu = (() => {
         }
         if (name==='酒' && p.hp<=2 && !available.some(c=>c!==card && g.canSelfRescue(p,c))) continue;
       }
+      if (score && goldAvailable(p)) {
+        const stored=p.gold.includes(card);
+        // A stored wine cannot fund a stored Slash. Pair one hand play with
+        // one gold play, then let the usual planner recheck the board.
+        if (def.attack && !stored && goldWine && (ignoresSlashArmor(p) ||
+            !g.visibleEffect(targets[0],'白银狮子',p))) score+=1.5;
+        if (stored) {
+          if (name==='酒' && !plan.healing) continue; // Chosen only with a specific follow-up below.
+          // Drawing in the play phase just creates more gold. Use a stockpile
+          // for immediate impact rather than indefinitely reinvesting it.
+          if (p.gold.length>=3 && ['整军','分粮'].includes(name)) score=1;
+          if (name==='火计' && !p.hand.length) continue;
+          if (def.attack && g.hasWine(p)) score+=2;
+          score+=.1;
+        }
+      }
       // 同类牌先用不计次的，再用普通牌。杀与酒之间仍按原有价值比较。
       if (orderUses && score>0 && (def.attack || (name==='酒' && !plan.healing))) {
         const key=def.attack ? 'slash' : 'wine', previous=ordered[key];
@@ -8489,12 +8577,8 @@ const ZhuLu = (() => {
       const dose=doctorDose(g,p,available,best);
       if (dose) return dose;
     }
-    if (best && goldAvailable(p) && !g.wineAsPeach(p) && !p.drank && !g.hasWine(p) && !p.gold.includes(best.card) &&
-        cards[g.playName(p,best.card,best.mode)].attack && g.canTarget(p,p)) {
-      const spare=p.gold.filter(c=>c.name!=='酒' && (c.name==='毒' || value(g,p,c)<=3));
-      const card=spare.find(c=>c.name==='毒') || cheap(g,p,spare);
-      if (card) return {card,targets:[],mode:'存金'};
-    }
+    if (best && goldWine && !p.gold.includes(best.card) && cards[g.playName(p,best.card,best.mode)].attack &&
+        (ignoresSlashArmor(p) || !g.visibleEffect(best.targets[0],'白银狮子',p))) return goldWine;
     if (best && g.wineSkill(p) && !g.wineAsPeach(p) && !p.drank && !g.hasWine(p) && g.canTarget(p,p) &&
         cards[g.playName(p,best.card,best.mode)].attack && (!best.mode || best.mode==='朱雀羽扇')) {
       const spare=p.hand.filter(c=>g.canBartend(p,c) && spareForWine(g,p,c,best));

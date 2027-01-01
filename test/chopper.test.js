@@ -698,3 +698,46 @@ test('变形同步种族，不屈按当前人类标签结算，蓝波和怪物�
     check(['动物','人类'],0);
   }
 });
+
+test('乔巴开局在行动前以兽类防身，轮到自己再切换摸牌形态',()=>{
+  const g=setup('反'),p=g.active;
+  run(g.changeForm(p,true),r=>bot(g,r));
+  assert.equal(p.form,'兽类');
+  run(g.changeForm(p),r=>bot(g,r));
+  assert.equal(p.form,'人类');
+});
+
+test('乔巴不把唯一的杀当腕力代价，也不为无法支付的鹿角压掉手牌',()=>{
+  const g=setup(),p=g.active;
+  p.hand=[card('7','攻')];
+  assert.equal(bot(g,{type:'play',p}).card,p.hand[0]);
+  p.hand=[card('J','酒')];
+  assert.equal(bot(g,{type:'play',p}),null);
+});
+
+test('蓝波先算失去兽类的距离，保留能杀船长的机会',()=>{
+  const g=setup('反'),p=g.active;
+  run(g.changeForm(p),()=> '兽类');
+  p.hand=[card('7','攻'),card('5','毒')];
+  const action=bot(g,{type:'play',p});
+  assert.equal(action.card,p.hand[0]);
+  assert.deepEqual(action.targets,[g.lord]);
+});
+
+test('蓝波可以用跳跃把保留的杀打向原本够不到的船长',()=>{
+  const g=setup('反'),p=g.active;
+  p.hand=[card('7','攻'),card('3','毒')];
+  assert.equal(bot(g,{type:'play',p}).skill,'蓝波');
+  run(g.activate(p,'蓝波',p),r=>bot(g,r));
+  assert.equal(p.rumble,'跳跃');
+  assert.deepEqual(bot(g,{type:'play',p}).targets,[g.lord]);
+});
+
+test('第三次蓝波把护甲计入斩杀线，只有可以补足伤害时才冒险',()=>{
+  const g=setup('反'),p=g.active,t=g.lord;
+  p.rumbleCount=2;p.hp=2;p.gear=[card('2','青釭剑')];
+  p.hand=[card('7','攻')];t.hp=1;t.armor=1;
+  assert.equal(bot(g,{type:'play',p}).skill,'蓝波');
+  t.armor=0;
+  assert.equal(bot(g,{type:'play',p}).card,p.hand[0]);
+});
