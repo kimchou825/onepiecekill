@@ -72,7 +72,8 @@ const HeroProfiles = (() => {
       {name:'摩根斯', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
         tags:['世界经济新闻社','记者','人类','能力者']},
       {name:'斯潘达姆', alias:'CP9司令长官', faction:'政', baseHp:4, gender:'男', ability:'斩', tags:['CP','人类']},
-      {name:'山治【阿拉巴斯坦】', gender:'男', tags:[]}
+      {name:'山治【阿拉巴斯坦】', alias:'黑足', faction:'贼', baseHp:4, gender:'男', ability:'打',
+        tags:['草帽一伙','阿拉巴斯坦','人类']}
     ]}
   ];
 

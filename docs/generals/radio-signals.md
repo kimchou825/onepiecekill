@@ -8,7 +8,7 @@
 | --- | --- | ---: | --- |
 | [摩根斯](#morgans) | 民 | 3 | 知 |
 | [斯潘达姆](#spandam) | 政 | 4 | 斩 |
-| [山治【阿拉巴斯坦】](#sanji-alabasta) |  |  |  |
+| [山治【阿拉巴斯坦】](#sanji-alabasta) | 贼 | 4 | 打 |
 
 <a id="morgans"></a>
 
@@ -30,7 +30,9 @@ CP9司令长官 · 男 · CP / 人类 · 立绘暂无
 
 ## 山治【阿拉巴斯坦】
 
-男 · 立绘暂无
+黑足 · 男 · 草帽一伙 / 阿拉巴斯坦 / 人类 · 立绘暂无
+
+[《生命卡》0005 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/14-（201809初始套装%2B1张追加卡）.txt#L733-L762)记载山治的通称为「黑足」，在草帽一伙担任厨师。该卡列出的见闻色和武装色对应 21 岁的山治，阿拉巴斯坦篇暂不标注霸气。
 
 ---
 

@@ -715,15 +715,16 @@ test('幻与电波讯号的预告角色资料独立于对局和战绩名单',()=
   assert.deepEqual(morgans.tags,['世界经济新闻社','记者','人类','能力者']);
   assert.deepEqual([spandam.alias,spandam.faction,spandam.baseHp,spandam.gender,spandam.ability],['CP9司令长官','政',4,'男','斩']);
   assert.deepEqual(spandam.tags,['CP','人类']);
+  assert.deepEqual([sanji.alias,sanji.faction,sanji.baseHp,sanji.gender,sanji.ability],['黑足','贼',4,'男','打']);
+  assert.deepEqual(sanji.tags,['草帽一伙','阿拉巴斯坦','人类']);
   for (const [pack,names] of [[phantom,['利莫西弗·麒麟戈姆圣']],[signal,signalNames]]) {
     for (const name of names) {
       const hero=pack.heroes.find(h=>h.name===name);
       assert.ok(hero,name);
-      if (pack===phantom) assert.ok(hero.keywords.includes('幻·'+name));
-      if (hero!==morgans && hero!==spandam) {
+      if (pack===phantom) {
+        assert.ok(hero.keywords.includes('幻·'+name));
         assert.deepEqual(hero.tags,[]);
-        assert.equal(hero.gender,hero===sanji ? '男' : undefined);
-        for (const key of ['alias','faction','baseHp','ability']) assert.equal(hero[key],undefined);
+        for (const key of ['alias','faction','baseHp','gender','ability']) assert.equal(hero[key],undefined);
       }
       assert.equal(haki[name],'');
       for (const key of ['portrait','rarity','skills']) assert.equal(hero[key],undefined);
