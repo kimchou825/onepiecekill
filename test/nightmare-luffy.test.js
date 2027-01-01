@@ -33,24 +33,25 @@ function run(it,answer=()=>null) {
 }
 function awaken(g,p) { run(g.changeShadows(p,99,'百影')); }
 
-test('百影按其他角色实际弃置的手牌计数，一次跨多档只回复一点，船长额外加一',()=>{
+test('百影按所有角色实际弃置的手牌双倍计数，一次跨多档只回复一点，船长额外加一',()=>{
   for (const role of ['主','反']) {
     const [g,p,q]=table(role);
     const base=role==='主'?2:1;
     assert.deepEqual([p.shadowMarks,p.hp,p.max],[1,base,base]);
     q.hand=[card()];
     run(g.drop(q,q.hand.slice()));
+    assert.equal(p.shadowMarks,3);
     g.phase='弃牌';
     p.hand=[card()];
     run(g.drop(p,p.hand.slice()));
-    assert.equal(p.shadowMarks,1);
+    assert.equal(p.shadowMarks,5);
     q.gear=[card('青龙偃月刀')];
-    q.hand=Array.from({length:9},()=>card());
+    q.hand=Array.from({length:2},()=>card());
     run(g.drop(q,[...q.hand,...q.gear]));
-    assert.deepEqual([p.shadowMarks,p.max],[10,base]);
+    assert.deepEqual([p.shadowMarks,p.max],[9,base]);
     q.hand=Array.from({length:11},()=>card());
     run(g.drop(q,q.hand.slice()));
-    assert.deepEqual([p.shadowMarks,p.hp,p.max],[21,base+1,base+2]);
+    assert.deepEqual([p.shadowMarks,p.hp,p.max],[31,base+1,base+3]);
   }
 });
 
@@ -66,7 +67,23 @@ test('阵亡手牌与上限分别计影，契约救回不计影，弃牌阶段�
   b.delays=[card('围城')];
   b.hand=[card(),card(),card()];
   run(g.die(b,null));
-  assert.equal(p.shadowMarks,8);
+  assert.deepEqual([p.shadowMarks,p.hp,p.max],[11,3,3]);
+});
+
+test('百影只计弃置手牌，起手、摸牌、用牌和存书不加影，安全弃毒照常加影',()=>{
+  const fresh=new Game({general,role:'反',random:()=>.42}).players[0];
+  assert.deepEqual([fresh.hand.length,fresh.shadowMarks,fresh.armor],[4,1,0]);
+  const [g,p,q]=table();
+  run(g.drawCards(p,3));
+  run(g.drop(p,[p.hand[0]],{asUse:true}));
+  run(g.drop(p,[p.hand[0]],{asBook:true}));
+  assert.equal(p.shadowMarks,1);
+  q.hp=3;
+  const poison=card('毒'), cure=card('解毒');
+  q.hand=[poison,cure];
+  run(g.play(q,cure,[q]),r=>r.options?.includes(poison)?poison:null);
+  assert.ok(g.discard.includes(poison));
+  assert.equal(p.shadowMarks,3);
 });
 
 test('念力禁止使用、转移及传入延时锦囊，仍可判定；灌体觉醒后开放判定区',()=>{
@@ -113,9 +130,10 @@ test('暴走按手牌点数结算使用、响应与打出，弃牌、重铸及�
   run(g.reply(p,'攻','决斗',a),e=>e.options[0]);
   assert.equal(p.shadowMarks,74);
   run(g.play(p,p.hand[0],[]));
+  assert.deepEqual([p.shadowMarks,p.hand.length],[74,2]);
   run(g.drop(p,p.hand.slice()));
   run(g.judge(p,'女装'));
-  assert.equal(p.shadowMarks,74);
+  assert.equal(p.shadowMarks,78);
 });
 
 test('剑师用最终判定牌为刺杀，保留距离，正常检查次数但不计次，弃牌堆不重复',()=>{
@@ -170,6 +188,7 @@ test('暴风原回合摸至上限后完整插入一回合，仅额外回合保�
   const turns=run(g.turn(p),e=>{
     if (e.type==='play') {
       plays.push([p.stormTurn,p.hand.length,g.attacks]);
+      if (p.stormTurn && plays.length===3) assert.equal(p.shadowMarks,1);
       if (p.stormTurn && plays.length===2) {
         run(g.changeShadows(p,-99,'暴走'));
         return {card:p.hand[0],targets:[]};
@@ -180,8 +199,9 @@ test('暴风原回合摸至上限后完整插入一回合，仅额外回合保�
   });
   assert.deepEqual(plays.slice(0,2),[[false,2,0],[true,12,0]]);
   assert.equal(turns.filter(e=>e.title==='暴风').length,1);
-  assert.deepEqual([p.used.has('暴风'),p.stormTurn,p.shadowMarks,p.alive,g.round],[true,false,1,true,1]);
-  run(g.changeShadows(p,-1,'暴走'));
+  // 暴风保护至 1 影；手牌上限随之降为 1，弃置其余 10 张再加 20 影。
+  assert.deepEqual([p.used.has('暴风'),p.stormTurn,p.shadowMarks,p.alive,g.round],[true,false,21,true,1]);
+  run(g.changeShadows(p,-21,'暴走'));
   assert.ok(!p.alive);
 });
 

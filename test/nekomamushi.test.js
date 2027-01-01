@@ -147,7 +147,7 @@ test('月神先于猫笑，额外出牌阶段沿用猫笑无视防具，月神�
   });
   assert.equal(p.catLaugh,true);
   g.extraPlay=true;
-  g.pile.push(...['雷攻','刺攻','炎攻','攻','闪'].map(n=>card(n)));
+  g.pile.push(...['雷攻','刺攻','炎攻','攻'].map(n=>card(n)));
   run(g.playPhase(p),r=>r.type==='multi'?[far]:null);
   assert.deepEqual([far.hp,g.attacks,p.hp,p.max,p.faceDown,p.skills],[2,0,1,4,true,['猫笑']]);
   assert.equal(p.catLaugh,true);

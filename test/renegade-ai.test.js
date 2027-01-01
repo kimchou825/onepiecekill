@@ -25,7 +25,10 @@ function table(seats=3) {
 }
 
 test('内奸四人局看护甲、公开行动和收尾机会，不依赖隐藏身份',()=>{
-  const {lord,a,b,play}=table(4);
+  const {g,lord,a,b,play}=table(4);
+  // 明置三反一忠阵亡。主忠仍有两人，船长脱险后优先压制忠臣。
+  g.players.filter(t=>!t.alive).forEach((t,i)=>{ t.role=i===0?'忠':'反'; });
+  a.role='忠';b.role='反';
   a.support=4;
   b.support=-4;
   lord.hp=2;
@@ -35,6 +38,9 @@ test('内奸四人局看护甲、公开行动和收尾机会，不依赖隐藏�
   lord.armor=1;
   assert.equal(play('单挑').targets[0],a);
   b.hp=1;
+  assert.equal(play('单挑').targets[0],a);
+  // 同样倾向于忠臣时，优先收掉残血目标。
+  b.support=4;
   assert.equal(play('单挑').targets[0],b);
 });
 

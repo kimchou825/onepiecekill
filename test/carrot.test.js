@@ -139,7 +139,7 @@ test('月神连续命中同一目标，有护甲时龟龟全部免疫，普通�
 
 test('月神依序强制使用普通杀、雷杀，各自选目标，不计次数、距离、手牌或方天画戟',()=>{
   const [g,p,q,r,s,t]=transformed();
-  const top=['炎攻','攻','刺攻','雷攻','药'].map(n=>card(n));
+  const top=['炎攻','攻','刺攻','雷攻','攻'].map(n=>card(n));
   g.pile=top.slice().reverse();
   g.negative=p;
   p.hand=[card('药')];
@@ -149,7 +149,7 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   run(g.playPhase(p),req=>{
     if (req.cue?.kind==='moon') {
       reveals++;
-      assert.deepEqual(req.cue,{kind:'moon',count:5,cards:top});
+      assert.deepEqual(req.cue,{kind:'moon',count:4,cards:top.slice(0,4)});
       g.attacks=1; // 即使次数已满，翻出的杀也须依次使用。
     }
     if (req.type==='multi') {
@@ -167,13 +167,14 @@ test('月神依序强制使用普通杀、雷杀，各自选目标，不计次�
   assert.equal(reveals,1);
   assert.deepEqual(used,[top[1],top[3]]);
   assert.deepEqual([q.hp,r.hp,s.hp,t.hp,p.fatigue,p.hand.length,g.attacks],[4,3,3,3,1,1,1]);
-  assert.equal(g.discard.length,6);
-  assert.ok(top.every(c=>g.discard.includes(c)));
+  assert.equal(g.discard.length,5);
+  assert.ok(top.slice(0,4).every(c=>g.discard.includes(c)));
+  assert.equal(g.pile.at(-1),top[4]);
   assert.deepEqual(g.skillTargets(p,'月神'),[]);
   g.extraPlay=true;
   g.pile=Array.from({length:6},()=>card());
   run(g.playPhase(p),r=>{if (r.cue?.kind==='moon') reveals++;});
-  assert.deepEqual([reveals,p.fatigue,g.pile.length],[2,2,1]);
+  assert.deepEqual([reveals,p.fatigue,g.pile.length],[2,2,2]);
   assert.deepEqual(g.skillTargets(p,'月神'),[]);
   p.hand=[card('攻')];
   const attack=g.play(p,p.hand[0],[q]).next().value.cue;
@@ -256,7 +257,7 @@ test('月神人机只剩友方时优先指定免疫雷伤者，寂静不公开�
   g.silence={owner:r,group:[p,q,r]};
   const thunder=card('雷攻');
   g.pile.push(thunder);
-  const revealed=g.pile.slice(-5);
+  const revealed=g.pile.slice(-4);
   run(g.playPhase(p),req=>{
     if (req.type==='multi') assert.deepEqual(req.suggested,[q]);
     return req.type==='play' ? null : bot(g,req);
@@ -264,7 +265,7 @@ test('月神人机只剩友方时优先指定免疫雷伤者，寂静不公开�
   assert.deepEqual([q.hp,r.hp,p.fatigue],[4,4,1]);
   assert.deepEqual(q.hand,[thunder]);
   assert.ok(!g.discard.includes(thunder));
-  assert.ok(revealed.slice(0,4).every(c=>g.discard.includes(c)));
+  assert.ok(revealed.slice(0,3).every(c=>g.discard.includes(c)));
   assert.ok(revealed.every(c=>g.isHidden(c,g.players[4])));
 });
 
@@ -324,7 +325,8 @@ test('瞭望人机优先查看能打到的敌人，只依据看过且仍在手�
   assert.equal(peek.skill,'瞭望');
   assert.equal(peek.target,q);
   run(g.activate(p,peek.skill,peek.target));
-  other.support=.4;
+  // 两人均已显露忠臣倾向，不走身份未知时的胜率比较。
+  q.support=2;other.support=2.4;
   const attack=()=>bot(g,{type:'play',p}).targets[0];
   assert.equal(attack(),q);
   q.hand.push(card('攻'));
@@ -367,5 +369,5 @@ test('跳过出牌阶段或锁定技失效时月神不翻牌、不加疲，恢�
   assert.deepEqual([g.pile.length,p.fatigue],[before,0]);
   g.restoreTurnSkills();
   run(g.playPhase(p));
-  assert.deepEqual([g.pile.length,p.fatigue],[before-5,1]);
+  assert.deepEqual([g.pile.length,p.fatigue],[before-4,1]);
 });

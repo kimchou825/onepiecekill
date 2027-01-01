@@ -29,7 +29,7 @@ const ZhuLu = (() => {
   };
   const restNote = '\n※休整状态：在你的下个回合开始前，你无法使用或打出手牌，你不会成为其他角色使用的手牌或技能的目标。';
   const skills = {
-    百影:'锁定技。\n①你初始拥有1枚“影”标记。你的体力上限等于“影”标记数的十分之一（向上取整）。当你的体力上限因“影”标记数变化而增加时，你回复1点体力。\n②当其他角色于弃牌阶段或因阵亡弃置手牌时，你获得等量的“影”标记。当其他角色阵亡后，你获得等同于其体力上限数量的“影”标记。\n③若你没有“影”标记，你死亡。',
+    百影:'锁定技。\n①你初始拥有1个“影”标记，你的体力上限等于你拥有“影”标记的十分之一（向上取整），当你的体力上限因“影”标记的变化而增加时，你回复一点体力。\n②当有角色弃置手牌时，你获得两倍数量的“影”标记；当有其他角色阵亡后，你获得对应其生命上限数量的“影”标记。\n③若你没有“影”标记，你死亡。',
     念力:'锁定技，你没有判定区。',
     灌体:'觉醒技，当你的“影”标记数首次达到或超过100时，你回复所有体力，失去技能“念力”，获得技能“暴风”“剑师”“暴走”。',
     暴风:'限定技，弃牌阶段结束后，你可以将手牌摸至体力上限，然后获得一个额外回合。此额外回合内，你的“影”标记数不会小于1。',
@@ -76,7 +76,7 @@ const ZhuLu = (() => {
     犬斩:'每回合限一次，当你造成伤害后，若该目标在你的攻击范围内，你可以弃置两张牌，视为对其使用一张雷【杀】，此雷【杀】无视目标的防具。',
     猫笑:'出牌阶段限一次，你可以弃置两张牌。若如此做，你可以摸一张牌，然后本回合你使用的【杀】无视防具且没有次数限制。',
     月狮:'觉醒技，回合开始时，你可以进行一次判定，若结果为“♠”或“♣”，则你增加一点体力上限并回复一点体力，获得技能“月神”，“月力”，然后你失去技能“月狮”。',
-    月神:'锁定技，出牌阶段开始时，你翻开牌堆顶的5张牌，并依次使用其中的普通【杀】和雷【杀】。这些【杀】无距离和次数限制，且不计入使用次数。',
+    月神:'锁定技，出牌阶段开始时，你翻开牌堆顶的4张牌，并使用其中的普通【杀】或雷【杀】，且此【杀】无距离和次数限制且不计入使用次数。',
     月力:'锁定技，每当你使用一次“月神”后，你获得一枚“疲”标记，当“疲”标记数量为3时，你失去一点体力和一点体力上限并翻面，然后失去所有包含“月”字的技能。',
     附身:'觉醒技，出牌阶段开始时，若你的体力值为1，你回复1点体力，减少1点体力上限，获得技能“狂死”和“黑炭家”标签，失去技能“卧薪”。',
     卧薪:'锁定技，出牌阶段开始时，你失去一点体力并摸两张牌，然后本回合你的手牌上限+2。',
@@ -2437,10 +2437,10 @@ const ZhuLu = (() => {
       p.max++;
       return '增加 1 点体力上限';
     }
-    *collectShadows(other,count) {
+    *collectShadows(count) {
       if (count<=0) return;
       for (const p of this.living) {
-        if (p!==other && p.skills.includes('百影')) yield* this.changeShadows(p,count,'百影');
+        if (p.skills.includes('百影')) yield* this.changeShadows(p,count,'百影');
       }
     }
     *changeShadows(p,delta,skill) {
@@ -2506,9 +2506,9 @@ const ZhuLu = (() => {
 
     *moonVolley(p) {
       this.phaseUsed.add('月神');
-      // Reserve all five before resolving the first Slash or any nested draws.
+      // Reserve all four before resolving the first Slash or any nested draws.
       const pool=[];
-      while (pool.length<5) {
+      while (pool.length<4) {
         const c=this.top();
         if (!c) break;
         if (this.quietPlay) this.conceal(c);
@@ -4306,8 +4306,8 @@ const ZhuLu = (() => {
       // Resolve the victim's skill before checking what the killer still owns.
       if (p.skills.includes('筹款')) yield* this.charity(p,source);
       // Hand cleanup and death are separate 百影 triggers. Equipment and stored cards do not count.
-      yield* this.collectShadows(p,hand.length);
-      yield* this.collectShadows(p,p.max);
+      yield* this.collectShadows(2*hand.length);
+      yield* this.collectShadows(p.max);
       if (source?.alive && source!==p && source.skills.includes('吞食')) yield* this.devour(source,p);
       yield* this.checkTrial();
       yield* this.afterDiscard(fallen);
@@ -5328,7 +5328,7 @@ const ZhuLu = (() => {
       const destination=asUse || asBook ? this.discard : this.discardPileFor(actor);
       const moved=[];
       const lostHand=list.some(c=>p.hand.includes(c));
-      const shadowCount=this.phase==='弃牌' && !asUse && !asBook ? list.filter(c=>p.hand.includes(c)).length : 0;
+      const discardedHand=!asUse && !asBook ? list.filter(c=>p.hand.includes(c)).length : 0;
       const equipment = list.filter(c => p.gear.includes(c)).map(c=>[c,c.name]);
       const hidden = this.quietPlay || this.hasSilence(p);
       const poison = hidden || asBook ? 0 : list.filter(c => this.handPoison(p,c)).length;
@@ -5363,7 +5363,7 @@ const ZhuLu = (() => {
       }
       if (converted) Object.assign(notice.cue,{venomOwner:p.id,venomCount:converted});
       if (destination===this.removed && list.some(c=>!virtualCopy(c))) this.record(actor.name+' 发动【穿越】，将弃置的牌移出本局。');
-      if (shadowCount) yield* this.collectShadows(p,shadowCount);
+      if (discardedHand) yield* this.collectShadows(2*discardedHand);
       if (destination===this.discard) yield* this.afterDiscard(moved,operator);
       if (lostHand) yield* this.offerFreedom(p);
       for (const [c,name] of equipment) yield* this.lostGear(p,c,operator,name);
@@ -5988,6 +5988,7 @@ const ZhuLu = (() => {
           const c = yield* this.choose(q,name,'可安全弃一张毒。',poisons,poisons[0],true);
           if (c) {
             yield* this.discardCards([remove(q.hand,c)],q);
+            yield* this.collectShadows(2);
             yield* this.offerFreedom(q);
             yield this.event(`${q.name} 安全弃置「${cardLabel(c)}」`,q,c);
           }
@@ -6819,6 +6820,106 @@ const ZhuLu = (() => {
     return deniesOpponent && advantage>0 ? '女' : '人妖';
   }
 
+  // 1b3dac5 的 80,000 局模拟，按角色名查忠臣、反贼胜率（%）。
+  // 不读取对方的隐藏身份。新角色暂用全场均值，同分沿用原有选牌判断。
+  const attackRates = new Map([
+    ['全体',{忠:29.600000,反:67.035000}],
+    ['夏洛特·布蕾',{忠:32.441820,反:73.159269}],
+    ['蒙奇·D·路飞',{忠:29.628355,反:70.336879}],
+    ['加洛特【月狮】',{忠:33.940455,反:72.181628}],
+    ['哗哗【MMA】',{忠:28.079835,反:67.558299}],
+    ['猫蝮蛇【月狮】',{忠:32.647908,反:72.786214}],
+    ['蒙奇·D·路飞【顶上战争】',{忠:36.535764,反:68.642582}],
+    ['荒牧',{忠:26.909477,反:67.678695}],
+    ['犬岚【月狮】',{忠:32.074127,反:71.445972}],
+    ['唐吉诃德·罗西南迪',{忠:35.676061,反:67.460455}],
+    ['蒙布朗·诺兰度',{忠:26.636332,反:66.018226}],
+    ['狂死郎',{忠:33.077994,反:71.237222}],
+    ['雷藏',{忠:32.446809,反:67.269565}],
+    ['佩罗娜',{忠:31.063063,反:68.405546}],
+    ['马歇尔·D·蒂奇',{忠:29.641577,反:68.622945}],
+    ['战国',{忠:28.847530,反:68.020394}],
+    ['安普里奥·伊万科夫',{忠:29.725881,反:67.635521}],
+    ['布鲁克【灵魂之王】',{忠:28.073770,反:67.290367}],
+    ['杰伊戈路西亚·萨坦圣',{忠:24.912034,反:66.963973}],
+    ['蒙奇·D·卡普',{忠:33.073786,反:70.923240}],
+    ['特拉法尔加·罗',{忠:37.761041,反:66.071116}],
+    ['文斯莫克·索拉',{忠:29.227557,反:66.002820}],
+    ['贝克慕斯【月狮】',{忠:28.299365,反:67.854610}],
+    ['田中先生',{忠:30.014124,反:66.836645}],
+    ['偎取',{忠:30.645737,反:69.592920}],
+    ['牛鬼丸',{忠:31.527917,反:68.023973}],
+    ['艾斯【少年】',{忠:29.804618,反:64.961726}],
+    ['巴伦大男爵&莉莉康乃馨',{忠:29.986150,反:67.469027}],
+    ['光月御田',{忠:37.003797,反:69.206516}],
+    ['户子',{忠:30.447330,反:69.701673}],
+    ['福禄寿',{忠:27.151387,反:64.768622}],
+    ['布鲁诺',{忠:26.560847,反:66.778110}],
+    ['佩德洛',{忠:37.708333,反:73.169877}],
+    ['萨博',{忠:29.968783,反:67.344391}],
+    ['贝尔梅尔',{忠:33.137526,反:66.907362}],
+    ['波特卡斯·D·露玖',{忠:27.641445,反:68.161121}],
+    ['布鲁克',{忠:24.236984,反:64.815776}],
+    ['贝波【月狮】',{忠:28.383067,反:68.992385}],
+    ['小紫',{忠:27.275923,反:67.369323}],
+    ['光月时',{忠:29.266573,反:67.899071}],
+    ['霜月康家',{忠:27.196805,反:68.154552}],
+    ['日奈',{忠:30.697834,反:65.519106}],
+    ['乙姬',{忠:27.766252,反:63.479345}],
+    ['黑炭大蛇',{忠:27.370615,反:65.732572}],
+    ['蒙奇·D·路飞【五档】',{忠:25.699659,反:64.512749}],
+    ['卡利·达旦',{忠:26.711362,反:64.379256}],
+    ['希鲁鲁克',{忠:31.010693,反:66.164748}],
+    ['宾兹',{忠:32.205779,反:63.239930}],
+    ['斯库亚德',{忠:30.042766,反:65.856147}],
+    ['夏洛特·蒙多尔',{忠:27.243816,反:62.138123}],
+    ['赛尼奥尔·皮克',{忠:27.904528,反:67.580872}],
+    ['卡彭·贝基',{忠:28.087509,反:65.262076}],
+    ['托尼·托尼·乔巴',{忠:26.039162,反:61.804697}],
+    ['波特卡斯·D·艾斯',{忠:28.924469,反:66.398570}],
+    ['费舍尔·泰格',{忠:29.457105,反:64.983224}],
+    ['爱德华·纽盖特',{忠:30.523358,反:71.763109}],
+    ['噩梦路飞',{忠:9.819298,反:41.240175}],
+  ]);
+
+  function balanceSide(g) {
+    let pro=3, rebel=4;
+    for (const t of g.players) {
+      if (t.alive) continue;
+      const shown=t.deathRole || t.role;
+      if (shown==='反') rebel--;
+      if (shown==='忠') pro--;
+    }
+    if (g.lord.hp+g.lord.armor<=2 && rebel>0) return '反';
+    return rebel>pro ? '反' : pro>rebel ? '忠' : null;
+  }
+
+  // First use public signals. With no reliable signal, compare the intended
+  // opponent's role win rates, keeping original seat numbers after deaths.
+  function attackOrder(g,p,targets,base) {
+    if (targets.length<2) return targets;
+    const goal=p.role==='内' ? balanceSide(g) : p.role==='反' ? '忠' : '反';
+    const average=attackRates.get('全体');
+    const rate=t=>{
+      const wr=attackRates.get(t.name) || average;
+      return goal ? wr[goal] : (wr.反/average.反 + wr.忠/average.忠)/2;
+    };
+    const group=t=>{
+      if (t===g.lord) return p.role==='反' ? 5 : -1;
+      const inferred=t.support>=2 ? '忠' : t.support<=-1.6 ? '反' : null;
+      if (inferred) return !goal || inferred===goal ? 4 : 0;
+      const seat=(t.id-g.lord.id+g.players.length)%g.players.length+1;
+      if (p===g.lord && (seat===7 || seat===8)) return 3;
+      return 2;
+    };
+    return targets.sort((a,b)=>{
+      const rank=group(a), other=group(b);
+      if (rank!==other) return other-rank;
+      if (rank===2 || rank===3) return rate(b)-rate(a) || base(b)-base(a);
+      return base(b)-base(a);
+    });
+  }
+
   function threat(g,p,q) {
     if (p === q) return -10;
     if (g.guards.length && g.guards.some(({owner,target})=>target===g.lord && q===owner) && ['反','内'].includes(p.role)) return 9;
@@ -6827,13 +6928,9 @@ const ZhuLu = (() => {
       const seats=g.living.length;
       if (q===g.lord) return seats===2 ? 10 : -6;
       if (seats===3) return 6;
-      if (seats===4) {
-        // Protect a fragile captain. Otherwise break up a likely captain/loyalist pair first.
-        const danger=g.lord.hp+g.lord.armor<=2;
-        const exposed=q.hp+q.armor===1 && q.hand.length<=1;
-        return 3+(danger ? -0.25 : 0.25)*q.support+(exposed ? 2 : 0);
-      }
-      return 1-q.support/3;
+      const goal=balanceSide(g);
+      if (!goal) return 2+Math.abs(q.support)*.3;
+      return 2+(goal==='反' ? -1 : 1)*q.support*.35;
     }
     if (q === g.lord) return -10;
     // Helping the captain once is positive evidence even before an attack is seen.
@@ -7141,7 +7238,7 @@ const ZhuLu = (() => {
     const immune=t=>plan.blocked?.has(t) || immuneToHit(g,p,t,cards[name].attack,name);
     const enemies=sorted.filter(t=>threat(g,p,t)>0 && !immune(t));
     // A compulsory Slash with no hostile target can safely hit an immune seat.
-    return enemies.length ? enemies.slice(0,plan.max) : [sorted.find(immune) || sorted[0]];
+    return enemies.length ? attackOrder(g,p,enemies,score).slice(0,plan.max) : [sorted.find(immune) || sorted[0]];
   }
 
   function takeCards(g,request) {
@@ -8246,6 +8343,7 @@ const ZhuLu = (() => {
       const candidates = name === '解毒' || name === '药' || name === '酒'
         ? plan.targets.filter(t => threat(g,p,t)<0).sort((a,b) => a.hp-b.hp)
         : plan.targets.filter(viable).sort((a,b) => priority(b)-priority(a));
+      if (element) attackOrder(g,p,candidates,priority);
       // 罗有另一张可攻击普通目标的杀时，先单独对 Room 用杀，给后手保留次数。
       if (def.attack && plan.max===1 && g.roomTarget(p,g.room) && candidates.includes(g.room)) {
         const followUp=available.some(c=>{
