@@ -363,17 +363,14 @@ nav button:hover, .toolbar button:hover, .toolbar button[aria-pressed="true"] { 
   flex:none; width:16.5cqw; height:16.5cqw; border-radius:50%; stroke:none;
   box-shadow:0 0 0 1px #321c0e,0 1px 2px #160c0788;
 }
-.ability-seal text {
-  text-anchor:middle; font-family:var(--serif); font-weight:700;
-  fill:#fff8d8; stroke:#261605; stroke-width:1.6; paint-order:stroke;
-}
 .ability-seal .strike { --ink:#821f19; color:#ffb58d; }
 .ability-seal .slash { --ink:#103e76; color:#a7e1ff; }
 .ability-seal .shoot { --ink:#704009; color:#ffde60; }
 .ability-seal .special { --ink:#542374; color:#ebc2ff; }
 .ability-seal .knowledge { --ink:#075047; color:#99ffdc; }
 .ability-seal :is(circle,path)[class] { fill:var(--ink); }
-.ability-seal use { fill:none; stroke:currentColor; opacity:.32; }
+.ability-seal use:not(.glyph) { fill:none; stroke:currentColor; opacity:.32; }
+.ability-seal .glyph { fill:#fff8d8; stroke:#261605; stroke-width:60; paint-order:stroke; }
 .ability-key { display:flex; flex-wrap:wrap; gap:8px; }
 .ability-key .ability-seal { width:34px; height:34px; }
 .has-portrait .gear-strip {

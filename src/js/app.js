@@ -510,14 +510,17 @@
     const types=ability.split('/');
     const [first,second]=types.map(type=>abilityIcons[type]);
     if (!first) return '';
-    const imprint=(type,center,size)=>`
-      <use href="#ability-${abilityIcons[type]}" class="${abilityIcons[type]}" x="${center-size/2}" y="${center-size/2}" width="${size}" height="${size}"/>
-      <text x="${center}" y="${center}" dy=".36em" font-size="${size}">${type}</text>`;
+    const imprint=(icon,center,size)=>{
+      const box=`x="${center-size/2}" y="${center-size/2}" width="${size}" height="${size}"`;
+      return `<use href="#ability-${icon}" class="${icon}" ${box}/>
+        <use href="#glyph-${icon}" class="glyph" ${box}/>`;
+    };
     const face=second ? `
       <path class="${first}" d="M7 33A18.385 18.385 0 0 1 33 7Z"/>
       <path d="M7 33 33 7" stroke="#ffdf92" stroke-width="1.4"/>
-      ${imprint(types[0],13,17)}${imprint(types[1],27,17)}` : imprint(types[0],20,27);
+      ${imprint(first,13.5,16)}${imprint(second,26.5,16)}` : imprint(first,20,27);
     const seal=`<svg class="ability-seal" viewBox="0 0 40 40" role="img" aria-label="能力 · ${ability}">
+      <title>${ability}</title>
       <circle class="${second || first}" cx="20" cy="20" r="18.5"/>${face}
       <circle cx="20" cy="20" r="18.5" fill="none" stroke="url(#gold)" stroke-width="2.5"/>
     </svg>`;

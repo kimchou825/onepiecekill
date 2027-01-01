@@ -22,6 +22,9 @@ test('首页元素 ID 唯一，体力勾玉和生命归还的备用图标互不�
     ids.add(id);
   }
   assert.ok(ids.has('vitality') && ids.has('life-return'));
+  for (const icon of ['strike','slash','shoot','special','knowledge']) {
+    assert.ok(ids.has('ability-'+icon) && ids.has('glyph-'+icon),'能力圆章缺少底纹或字形 '+icon);
+  }
 });
 
 test('毛笔字体覆盖全部印刷牌名，不让个别字回退到系统字体', () => {
