@@ -121,6 +121,20 @@ test('生命归还跨回合保留，打出、弃置和重铸均不消耗，使�
   assert.ok(!q.lockedSeal);
 });
 
+test('封锁技只说明限制效果，生命归还仍只令其中的锁定技失效',()=>{
+  const [g,,q]=table();
+  const {skills}=require('../src/js/game');
+  q.skills=['寂静','元帅','消极','大佛','仁义','不眠'];
+  assert.match(skills.寂静,/^封锁技，出牌阶段开始前，你可以/);
+  assert.match(skills.元帅,/^领袖技，封锁技，/);
+  assert.match(skills.消极,/^封锁技，/);
+  for (const name of ['大佛','仁义']) assert.match(skills[name],/^锁定技，封锁技，/);
+  assert.match(skills.不眠,/^锁定技，你无法成为/);
+  run(g.sealLockedSkills([q]));
+  assert.deepEqual(q.skills,['寂静','元帅','消极']);
+  assert.deepEqual(q.sealedSkills,['大佛','仁义','不眠']);
+});
+
 test('修改版令万箭齐发的各目标锁定技失效，即使手持无懈可击或闪也不能响应，回合结束即恢复',()=>{
   const [g,p,...others]=table();
   use(g,p,life);

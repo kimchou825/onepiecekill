@@ -910,8 +910,8 @@
     if (step.type === 'take') return [cardName(step.name),'请选择目标区域的牌'];
     if (step.type === 'discard') return ['弃牌阶段',`请选择 ${step.count} 张手牌弃置（已选 ${selected.length} 张）`];
     const label = game.extraPlay ? '额外出牌' : '出牌阶段';
-    if (!selected.length && me.resting) return ['休整','下回合开始前不能使用或打出手牌'];
-    if (!selected.length && game.negative===me) return ['消极','此阶段不能使用或打出手牌'];
+    if (!selected.length && me.resting) return ['休整','下回合开始前无法使用或打出手牌'];
+    if (!selected.length && game.negative===me) return ['消极','此阶段无法使用或打出手牌'];
     if (!selected.length && me.rumble==='怪物') return ['怪物','回合结束时先失去 1 点体力，再按上限 0 弃牌'];
     if (!selected.length && me.poisonMarks && me.skills.includes('残生')) return [label,`毒 × ${me.poisonMarks} · 伤害 +1，弃牌阶段结束失去 ${me.poisonMarks} 点体力，再移去一枚“毒”`];
     if (!selected.length && game.ransomDue && game.ransomCount>1) return ['赎女 ×'+game.ransomCount,
@@ -1214,7 +1214,7 @@
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
   function skillInline(text) {
-    return text.replace(/(?:普通|属性|火|雷|刺)【杀】|【[^【】\n]+】|限定技|锁定技|觉醒技|领袖技|船长技|转换技|隐匿技|使命技/g,
+    return text.replace(/(?:普通|属性|火|雷|刺)【杀】|【[^【】\n]+】|限定技|锁定技|封锁技|觉醒技|领袖技|船长技|转换技|隐匿技|使命技/g,
       token => `<strong class="${token.includes('【') ? 'skill-card' : 'skill-type'}">${token}</strong>`);
   }
   function skillText(name,hero) {
@@ -1945,7 +1945,7 @@
       ${p.darkWaterSkills ? '<p>暗水 · 所有角色技能失效，直到本回合结束。</p>' : ''}
       ${p.dodgeConversion ? '<p>'+skillInline('自陨 · 所有【桃】和【酒】均视为【闪】，包括木牛流马存牌。')+'</p>' : ''}
       ${game.hasSilence(p) ? '<p>静 · 出牌阶段只能指定带「静」的角色。暗置的牌仅同组可见，装备和弃牌也保留暗置。</p>' : ''}
-      ${game.negative===p ? '<p>消极 · 此出牌阶段不能使用或打出手牌。</p>' : ''}
+      ${game.negative===p ? '<p>消极 · 此出牌阶段无法使用或打出手牌。</p>' : ''}
       ${p.ghostIndex!=null ? '<p>炸弹 · 本回合暂时失去【幽灵】。</p>' : ''}
       ${partners.length ? '<p>供金 · 本回合不能与'+partners.join('、')+'互相用牌、赠予或通过【信鸽】送牌。</p>' : ''}
       ${protectors.length ? '<p>藏孤 · 只有该角色本人'+(protectors.length===1 ? '和'+protectors[0].name : '')+'使用的牌能以该角色为目标。</p>' : ''}
@@ -2091,8 +2091,9 @@
           '这些角色各失去 1 点体力，然后各失去一枚“雨”。每回合首次有角色实际失去体力后，哗哗因【梦魇】摸一张牌。同一回合内多人失去体力也只摸一张。')}
         ${topic('休整',
           '【灵魂】【托志】可令角色进入休整。进入休整时先复原角色牌，弃置判定区里的所有牌、翻回正面并解除横置。',
-          '休整期间，你仍算存活，保留装备，照常计算距离。你不能使用或打出手牌，也不受任何伤害，包括连环伤害。',
-          '其他角色不能用牌（包括【木牛流马】的存牌）或技能指定你为目标，也不能把【木牛流马】转交给你。',
+          '在你的下个回合开始前，你无法使用或打出手牌，也不会成为其他角色使用的手牌或技能的目标。',
+          '休整期间，你仍算存活，保留装备，照常计算距离。你不受任何伤害，包括连环伤害。',
+          '其他角色也无法用其他区域的牌（包括【木牛流马】的存牌）指定你为目标，或将【木牛流马】转交给你。',
           '下次轮到你时，先结束休整并结算相应技能。若此时角色牌仍背面朝上，再翻回正面并跳过该回合。')}
       `],
       ['距离装备', `
@@ -2130,6 +2131,7 @@
           '<b>领袖技、船长技</b>　只有本局船长能发动。出牌阶段可点发光的技能，再按提示选择目标。',
           '<b>限定技</b>　每个限定技通常每局只能发动一次。偎取的【筹款】可以恢复一个已用限定技的一次使用机会。',
           '<b>锁定技</b>　系统自动处理触发条件，写有“可以”的部分仍由你选择。',
+          '封锁技　限制其他角色使用牌、打出牌、选择目标或响应的技能。是否自动发动、是否仅船长可用，仍按技能的其他标注和原文判断。',
           '技能时机中的“出牌阶段”默认指自己的出牌阶段。“出牌阶段限一次”在每个出牌阶段各有一次机会，额外出牌阶段也能再用。“每回合限一次”在同一回合内不重置。')}
         ${topic('哪些牌可以选',
           '“手牌”只指手牌区。“一名角色的牌”包括手牌和装备。“一名角色区域内的牌”还包括判定区的牌。',
@@ -2341,9 +2343,9 @@
     const rubberHint = inHand && c.name==='攻' && me.skills.includes('橡胶') ? '<span>橡胶 · 这张普通【杀】不计入手牌上限。</span>' : '';
     const poisonHint = el.hasAttribute('data-poisoned') ? '<span>牛鬼 · 此牌视为【毒】，发动者阵亡后恢复原牌。</span>' : '';
     const hint = el.closest('#hand') && buddhaHint(c);
-    const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前不能使用或打出此手牌。</span>' :
+    const restriction = inHand && me.resting && me.hand.includes(c) ? '<span>休整 · 下回合开始前无法使用或打出此手牌。</span>' :
       hint==='大佛' ? '<span>大佛 · 使用此牌时，此牌无法被响应并令你摸一张牌。</span>' :
-      hint==='禁用' ? '<span>大佛 · 本回合不能使用或打出此手牌，可以弃置。</span>' : '';
+      hint==='禁用' ? '<span>大佛 · 本回合无法使用或打出此手牌，可以弃置。</span>' : '';
     const suitHint = inHand && game.suit(me,c)!==c.suit ? ' · 失感视为♥' : '';
     const gear = cards[c.name].slot;
     const label = gear ? ' · '+slotLabel(gear) : '';
