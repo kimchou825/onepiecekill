@@ -51,8 +51,6 @@ const HeroProfiles = (() => {
       {name:'利莫西弗·麒麟戈姆圣', tags:[], keywords:['幻·利莫西弗·麒麟戈姆圣']}
     ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
-      {name:'噩梦路飞', portrait:'assets/generals/nightmare_luffy.jpg', alias:'草帽小子', faction:'贼', baseHp:1, gender:'男', ability:'特',
-        tags:['草帽一伙','恐怖三桅帆船','人类','能力者'], keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船']},
       {name:'月光·莫利亚', portrait:'assets/generals/moria.jpg', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
         tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
       {...cavendish, name:'卡文迪许', portrait:'assets/generals/cavendish.jpg', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish','白马']},

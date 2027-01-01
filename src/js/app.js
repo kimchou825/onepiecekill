@@ -466,6 +466,8 @@
     if (p.gender && (original==='人妖' || original!==p.gender)) effects.unshift(p.gender);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
     const items=effects.map(text=>({text,kind:'skill'}));
+    if (p.shadowMarks) items.push({text:'影'+p.shadowMarks,kind:'skill'});
+    if (p.stormTurn) items.push({text:'暴风',kind:'skill'});
     if (p.rainMarks) items.push({text:'雨'+p.rainMarks,kind:'skill rain-mark'});
     for (const [pile,label] of Object.entries(pileMarks)) {
       const count=p[pile].length;
@@ -1260,6 +1262,7 @@
       ${name==='文书' && h.writingUsed ? '<small>本回合已转化</small>' : ''}
       ${name==='文书' && h===game?.active && game.phaseUsed.has(name) ? '<small>本阶段已放书</small>' : ''}
       ${name === '残生' && h.poisonMarks ? `<small>「毒」× ${h.poisonMarks} · 伤害 +1 · 弃牌阶段结束失去 ${h.poisonMarks} 点体力，再移去一枚“毒”</small>` : ''}
+      ${name==='百影' && h.id!==undefined ? '<small>「影」× '+h.shadowMarks+' · 体力上限 '+h.max+(h.stormTurn?' · 暴风保护中':'')+'</small>' : ''}
       ${name === '隐居' && h.id!==undefined ? `<small>「隐」× ${h.hiddenMarks} · 超过 ${h.max} 个时直接死亡</small>` : ''}
       ${name === '藏子' && h.timeMarks ? `<small>「时」× ${h.timeMarks}</small>` : ''}
       ${name==='夺果' && h===game?.active && game.phase==='出牌' && game.fruitTarget ? '<small>本阶段已对'+tableText(game.fruitTarget.name)+'发动</small>' : ''}
@@ -1270,6 +1273,7 @@
     // 获得的技能可来自多个角色，按当前拥有的来源展示尚未获得的衍生技。
     const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死',革职:'广播',试炼:'月步'};
     const groups=listed.filter(name=>sources[name]).map(name=>[name,[sources[name]]]);
+    if (listed.includes('灌体') && !h.used?.has('灌体')) groups.push(['灌体',['暴风','剑师','暴走']]);
     const moon=listed.filter(name=>(name==='护主' || name==='月狮') && !h.used?.has(name));
     if (moon.length) groups.push([moon.join('与'),['月神','月力']]);
     const forms=listed.filter(name=>name==='变形' || name==='蓝波');
@@ -1954,7 +1958,7 @@
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一张【杀】伤害 +'+game.wineBonus(p))+'</p>' : ''}
       ${p.inspired ? '<p>鼓舞 · 本回合下一次造成的伤害 +'+p.inspired+'</p>' : ''}
       <h3>判定区${p.delays.length>1?' · 按判定顺序':''}</h3>
-      ${judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${virtualCopy(c) || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}${game.hasBud(c) ? ' · 芽' : ''}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
+      ${p.skills.includes('念力') ? '<p>念力 · 无判定区</p>' : judgmentOrder(p).map(c => game.isHidden(c) ? '<p>暗牌</p>' : `<p data-inspect="${virtualCopy(c) || c.timeCost || c.delayCost ? c.name : c.id}" data-virtual="${c.delaySkill ? c.delaySkill : c.timeCost ? '时间' : virtualCopy(c) ? c.pack : ''}"><b>${game.concealed.has(c) ? '暗置 · ' : ''}${cardName(c.name)}　${c.suit}${c.rank}${game.hasBud(c) ? ' · 芽' : ''}</b>　${cards[c.name].text}</p>`).join('') || '<p>暂无牌</p>'}
     `);
   }
   function cardPrints(prints) {
@@ -2078,6 +2082,10 @@
           '横置角色受到属性伤害时解除横置，伤害传导给其他横置角色。火焰伤害、雷电伤害和【黑枪】转化的伤害都能传导，普通伤害和体力流失不会传导。')}
         ${topic('护甲与体力流失',
           '每点护甲能抵消 1 点伤害造成的体力扣减。即使全部抵消，仍算受到伤害，属性伤害仍能传导。直接失去体力时不消耗护甲，也不触发受伤效果。')}
+        ${topic('影与灌体',
+          '噩梦路飞初始有1枚“影”。其他角色于弃牌阶段或因阵亡弃置手牌时，每张给他1枚“影”。其他角色阵亡后，再按其体力上限获得“影”。体力上限等于“影”数除以10向上取整，船长额外加1。',
+          '【念力】令他没有判定区。首次达到或超过100枚“影”时，【灌体】令他回满体力，失去【念力】，获得【暴风】【剑师】【暴走】。“影”无上限，耗尽时直接死亡。',
+          '【暴走】按使用或打出的手牌点数扣除“影”。【剑师】消耗10枚“影”，使用判定牌不再扣“影”。【暴风】提供一个完整的额外回合，仅在这个额外回合里至少保留1枚“影”。')}
         ${topic('雨与暴雨',
           '【天洪】在普通【杀】指定目标时判定。带“雨”的角色受到雷电伤害后，【暴雨】从其座位沿两侧扩展，遇到没有“雨”的存活角色就停下。首尾相连，包含受雷击者，每人只算一次。',
           '这些角色各失去 1 点体力，然后各失去一枚“雨”。每回合首次有角色实际失去体力后，哗哗因【梦魇】摸一张牌。同一回合内多人失去体力也只摸一张。')}
