@@ -4,6 +4,7 @@
 
 ## 版本与下载
 
+- **v3.2**　[噩梦降临三名新角色](releases/v3.2.md#新角色) · [角色调整](releases/v3.2.md#角色调整) · [人机与梯度榜](releases/v3.2.md#人机与梯度榜) · [对局演出与图鉴](releases/v3.2.md#对局演出与图鉴) · [预告角色](releases/v3.2.md#预告角色) · [离线下载](releases/v3.2.md#离线游玩)
 - **v3.1**　[萨坦圣](releases/v3.1.md#新角色) · [角色调整](releases/v3.1.md#角色调整) · [人机与梯度榜](releases/v3.1.md#人机与梯度榜) · [对局演出与图鉴](releases/v3.1.md#对局演出与图鉴) · [预告角色](releases/v3.1.md#预告角色) · [离线下载](releases/v3.1.md#离线游玩)
 - **v3.0**　[偎取与男爵](releases/v3.0.md#新角色) · [角色调整](releases/v3.0.md#角色调整) · [规则与人机](releases/v3.0.md#规则与人机) · [图鉴与预告](releases/v3.0.md#图鉴与预告) · [离线下载](releases/v3.0.md#离线游玩)
 - **v2.6**　[荒牧和宾兹](releases/v2.6.md#永恒青绿新增两名角色) · [角色调整](releases/v2.6.md#角色调整) · [图鉴与梯度榜](releases/v2.6.md#图鉴与梯度榜) · [规则与人机](releases/v2.6.md#规则与人机) · [Bug 修复](releases/v2.6.md#bug-修复) · [立绘与对局动效](releases/v2.6.md#立绘与对局动效) · [名称与预告](releases/v2.6.md#名称与预告) · [离线下载](releases/v2.6.md#离线游玩)

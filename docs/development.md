@@ -80,10 +80,10 @@ node scripts/build.js
 
 默认在当前目录生成 `沧海争锋.html`，内含脚本、样式、字体和内置插图。也可以用 `node scripts/build.js ./game.html` 指定输出路径。在断网状态下单独打开生成的 HTML，即可检查首页、图鉴和对局。离线版只显示个人战绩。
 
-v3.1 的全部动图内嵌后，HTML 约 369 MiB，超过 GitHub 仓库的单文件上限。制作正式版 ZIP 时，用下列命令将动图复制到 HTML 旁的 `assets/animations` 和 `assets/table-loops` 目录。请使用空的输出目录，打包和移动时保留这两个目录。
+全部动图内嵌后，HTML 超过 GitHub 仓库的单文件上限。制作正式版 ZIP 时，用下列命令将动图复制到 HTML 旁的 `assets/animations` 和 `assets/table-loops` 目录。请使用空的输出目录，打包和移动时保留这两个目录。
 
 ```bash
-node scripts/build.js --external-loops ./offline/onepiecekill-v3.1.html
+node scripts/build.js --external-loops ./offline/onepiecekill-v3.2.html
 ```
 
 断网检查图鉴详情和八人牌桌时，确认两处均能播放动态立绘。默认命令仍可生成包含所有动图的单文件。

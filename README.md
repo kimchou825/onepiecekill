@@ -1,34 +1,26 @@
 # 沧海争锋 · 八人身份场
 
-**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v3.1 更新公告](docs/releases/v3.1.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
+**[在线试玩](https://kimchou825.github.io/onepiecekill/)** · [v3.2 更新公告](docs/releases/v3.2.md) · [离线游玩](#离线游玩) · [对局指南](docs/play.md) · [角色图鉴](docs/generals/README.md) · [战绩与计分](docs/stats.md) · [开发指南](docs/development.md)
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。网页版收录 **12 个扩展包、56 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。v3.2 收录 **12 个扩展包、56 名可选角色和 15 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
-[![v3.1 实战画面中，一号位船长杰伊戈路西亚·萨坦圣手持 6 张牌，选中梅花 8 普通【杀】，金色虚线指向五号位蒙奇·D·路飞【五档】，手中的【毒】可重铸](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
+[![v3.2 实战画面中，一号位船长噩梦路飞有 2 点体力、1 点护甲、1 枚“影”和 6 张手牌，选中黑桃 4 雷【杀】，蓝色虚线指向同有“镜”标记的五号位哗哗【MMA】](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
-## 网页版新增噩梦路飞、哗哗【MMA】和伊万科夫
+## v3.2 新内容
 
 [噩梦路飞](docs/generals/nightmare.md#nightmare-luffy)开局有 1 点护甲和 1 枚“影”。场上任何角色每弃置一张手牌，他获得 2 枚“影”。其他角色阵亡后，他还会获得等同于其体力上限的“影”。首次达到 100 枚或更多时，他回复所有体力并觉醒。此后每次使用或打出手牌都要消耗“影”，可用【暴风】争取一个至少保留 1 枚“影”的额外回合。
 
-[哗哗【MMA】](docs/generals/nightmare.md#huahua-mma)可以用普通【杀】给目标留下“雨”，再用雷【杀】触发【暴雨】。受雷击者和两侧连续带“雨”的角色各失去 1 点体力。每个回合首次有角色失去体力时，哗哗因【梦魇】摸一张牌。
+[哗哗【MMA】](docs/generals/nightmare.md#huahua-mma)使用任意一种【杀】指定其他角色时都可以判定，判黑就给目标一枚“雨”。如果使用的是雷【杀】且随后造成雷电伤害，刚放上的“雨”就能触发【暴雨】。受雷击者和两侧连续带“雨”的角色各失去 1 点体力。每个回合首次有角色失去体力时，哗哗因【梦魇】摸一张牌。
 
 [安普里奥·伊万科夫](docs/generals/nightmare.md#ivankov)已在「噩梦降临」开放选用。每次改变自己的性别时，伊万科夫摸一张牌。处于「人妖」形态时，【桃色】的摸牌或弃牌效果翻倍。若场上没有女性，除伊万科夫外，没有“炼”标记的男性都能通过【试炼】。伊万科夫一旦变为女性，这些角色就会失去【试炼】提供的加成。[查看形态与判定规则](docs/play.md#伊万科夫的三种形态)
 
-网页版的[最新梯度榜](docs/tier-report.md)已收录全部 56 名可选角色。本期模拟 80,000 局。[人机选敌](docs/play.md#人机如何判断敌友)已取消历史胜率加权，根据本局公开信息判断威胁。
+[最新梯度榜](docs/tier-report.md)已收录全部 56 名可选角色。本期模拟 80,000 局。[人机选敌](docs/play.md#人机如何判断敌友)已取消历史胜率加权，根据本局公开信息判断威胁。
 
-## v3.1 新内容
+**实战提示**　封面中，噩梦路飞没有装备武器，却能用雷【杀】指定相隔四个座次的哗哗。布蕾开局发动【镜世】，两人都有“镜”标记，使用牌时没有距离限制。[看懂这局牌桌](docs/play.md#查看牌桌)
 
-[杰伊戈路西亚·萨坦圣](docs/generals/nightmare.md#saturn)是「噩梦降临」首位可选角色。想单独对他出【杀】，最好先把其他牌用完。这张【杀】结算后，【革职】会结束你的出牌阶段。你会获得“广播”标记和【广播】技能，摸牌并临时提高手牌上限。
-
-萨坦圣濒死时，【契约】会让他在求救前回满体力。拥有霸王色霸气的角色对他造成致命伤害时，【契约】不触发。拿到【广播】后，用牌单独指定一个没有标记的目标，能让其摸牌、获得【毒】和标记。等其他存活角色都有标记，萨坦圣就会同时失去【契约】和【革职】。
-
-- **角色调整**　[御田](docs/generals/phantom.md#oden)先放“烹”再摸牌，[乙姬](docs/generals/burning-life.md#otohime)可用【共处】分享【闪电】，[狂死郎](docs/generals/life-parade.md#kyoshiro)和五名月狮角色改在出牌阶段开始时结算相关技能。男爵的摸牌技能更名为【交易】。
-- **动态立绘**　牌桌八席错开加载轻量动图，图鉴打开详情后播放动态卡面。想节省流量，可在首页右上角关闭「动态立绘」。
-- **[v3.1 梯度榜](https://github.com/kimchou825/onepiecekill/blob/v3.1/docs/tier-report.md)**　按 80,000 局人机对战更新 53 名角色的综合和四身份梯度。萨坦圣首次参评，综合 T1.5、船长 T0.5。可与 [v3.0 的 52 人榜](https://github.com/kimchou825/onepiecekill/blob/v3.0/docs/tier-report.md)对照。
-
-[查看 v3.1 完整公告](docs/releases/v3.1.md) · [下载 v3.1 离线包](https://github.com/kimchou825/onepiecekill/archive/74ff864e417d686b77cef9a9cf0a91bbfbe53d40.zip) · [查看 v3.0 历史公告](docs/releases/v3.0.md)
+[查看 v3.2 完整公告](docs/releases/v3.2.md) · [下载 v3.2 离线包](https://github.com/kimchou825/onepiecekill/archive/9f1460f926661ee5d7775249f7a09c206994cbae.zip) · [查看 v3.1 历史公告](docs/releases/v3.1.md)
 
 ## 第一局怎么玩
 
@@ -67,10 +59,11 @@
 
 ## 离线游玩
 
-下载下表中的 ZIP，完整解压后用浏览器打开对应的 HTML 文件。**v3.1 请保留 HTML 旁的 `assets` 文件夹**，动态立绘从里面读取。静态插画、字体和脚本已内嵌。GitHub 发布页底部的 Source code 是源码包。
+下载下表中的 ZIP，完整解压后用浏览器打开对应的 HTML 文件。**从 v3.1 起，请保留 HTML 旁的 `assets` 文件夹**，动态立绘从里面读取。静态插画、字体和脚本已内嵌。GitHub 发布页底部的 Source code 是源码包。
 
 | 正式版公告 | 离线包 | 打开文件 | 可选角色 |
 | --- | --- | --- | ---: |
+| [v3.2](https://github.com/kimchou825/onepiecekill/releases/tag/v3.2) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/9f1460f926661ee5d7775249f7a09c206994cbae.zip) | `onepiecekill-v3.2.html` | 56 |
 | [v3.1](https://github.com/kimchou825/onepiecekill/releases/tag/v3.1) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/74ff864e417d686b77cef9a9cf0a91bbfbe53d40.zip) | `onepiecekill-v3.1.html` | 53 |
 | [v3.0](https://github.com/kimchou825/onepiecekill/releases/tag/v3.0) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/af72177fb9ee28f9150c071d428f425d59410c76.zip) | `onepiecekill-v3.0.html` | 52 |
 | [v2.6](https://github.com/kimchou825/onepiecekill/releases/tag/v2.6) | [下载 ZIP](https://github.com/kimchou825/onepiecekill/archive/e4540dbae6bc385707250dab6eb123cf64558793.zip) | `onepiecekill-v2.6.html` | 50 |
