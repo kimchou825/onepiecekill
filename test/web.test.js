@@ -701,11 +701,32 @@ test('破壳新生紧接噩梦降临，乌索普【东海】、千年龙和娜�
   }
 });
 
-test('幻与电波讯号的预告角色资料独立于对局和战绩名单',()=>{
+test('麒麟戈姆圣归入幻，XXX的MMA仅作为衍生角色展示，不算切换形态',()=>{
+  const {generals}=require('../src/js/game');
+  const {previewPacks,derivedHeroes,formsFor,matchesLibraryProfile,haki}=require('../src/js/hero-profiles');
+  const {active}=require('../src/data/generals.json');
+  const name='利莫西弗·麒麟戈姆圣';
+  const hero=previewPacks.find(p=>p.name==='幻').heroes.find(h=>h.name===name);
+  assert.ok(hero.keywords.includes('幻·'+name));
+  assert.equal(hero.alias,'梦境具现人');
+  assert.deepEqual(hero.tags,['神之骑士团','天龙人','人类','深海契约','能力者']);
+  assert.ok(matchesLibraryProfile(hero,{faction:'幻',gender:'男',hp:'3',ability:'特',tag:'神之骑士团',haki:'见',form:'single'}));
+  assert.equal(haki[name],'见');
+  assert.deepEqual(formsFor(name),[]);
+  assert.deepEqual(derivedHeroes[name],[{name:'XXX的MMA',faction:'政',baseHp:1,ability:'特',tags:['怪物']}]);
+  const [mma]=derivedHeroes[name];
+  assert.equal(haki[mma.name],'');
+  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===mma.name)));
+  for (const h of [hero,mma]) {
+    for (const key of ['portrait','rarity','skills']) assert.equal(h[key],undefined);
+    assert.ok(!generals.some(g=>g.name===h.name) && !active.includes(h.name));
+  }
+});
+
+test('电波讯号的预告角色资料独立于对局和战绩名单',()=>{
   const {generals}=require('../src/js/game');
   const {previewPacks,haki}=require('../src/js/hero-profiles');
   const {active}=require('../src/data/generals.json');
-  const phantom=previewPacks.find(p=>p.name==='幻');
   const signal=previewPacks.find(p=>p.name==='电波讯号');
   const signalNames=['摩根斯','斯潘达姆','山治【阿拉巴斯坦】'];
   assert.equal(signal.after,'永恒青绿');
@@ -717,19 +738,10 @@ test('幻与电波讯号的预告角色资料独立于对局和战绩名单',()=
   assert.deepEqual(spandam.tags,['CP','人类']);
   assert.deepEqual([sanji.alias,sanji.faction,sanji.baseHp,sanji.gender,sanji.ability],['黑足','贼',4,'男','打']);
   assert.deepEqual(sanji.tags,['草帽一伙','阿拉巴斯坦','人类']);
-  for (const [pack,names] of [[phantom,['利莫西弗·麒麟戈姆圣']],[signal,signalNames]]) {
-    for (const name of names) {
-      const hero=pack.heroes.find(h=>h.name===name);
-      assert.ok(hero,name);
-      if (pack===phantom) {
-        assert.ok(hero.keywords.includes('幻·'+name));
-        assert.deepEqual(hero.tags,[]);
-        for (const key of ['alias','faction','baseHp','gender','ability']) assert.equal(hero[key],undefined);
-      }
-      assert.equal(haki[name],'');
-      for (const key of ['portrait','rarity','skills']) assert.equal(hero[key],undefined);
-      assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
-    }
+  for (const hero of signal.heroes) {
+    assert.equal(haki[hero.name],'');
+    for (const key of ['portrait','rarity','skills']) assert.equal(hero[key],undefined);
+    assert.ok(!generals.some(h=>h.name===hero.name) && !active.includes(hero.name));
   }
 });
 

@@ -15,9 +15,10 @@ test('图鉴筛选项省略或留空时保留所有可选和预告角色',()=>{
 });
 
 test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别分开',()=>{
-  const examples={男:'托尼·托尼·乔巴',女:'乌塔',人妖:'安普里奥·伊万科夫',无性别:'托特姆吉卡',unknown:'利莫西弗·麒麟戈姆圣'};
+  const examples={男:'利莫西弗·麒麟戈姆圣',女:'乌塔',人妖:'安普里奥·伊万科夫',无性别:'托特姆吉卡',unknown:'未标性别样例'};
+  const heroes=library.concat({name:examples.unknown,tags:[]});
   for (const gender of Object.keys(examples)) {
-    const selected=names({gender});
+    const selected=heroes.filter(h=>matchesLibraryProfile(h,{gender})).map(h=>h.name);
     for (const [expected,name] of Object.entries(examples)) assert.equal(selected.includes(name),gender===expected,name);
   }
 });

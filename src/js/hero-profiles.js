@@ -4,7 +4,7 @@
 const HeroProfiles = (() => {
   // 按剧情时期和形态核对角色拥有的霸气，无须在该形态下实际使用。空串表示暂未确认。
   const haki = {
-    '光月御田':'见武霸', '马歇尔·D·蒂奇':'见武', '偎取':'见武', '利莫西弗·麒麟戈姆圣':'',
+    '光月御田':'见武霸', '马歇尔·D·蒂奇':'见武', '偎取':'见武', '利莫西弗·麒麟戈姆圣':'见', 'XXX的MMA':'',
 
     '唐吉诃德·罗西南迪':'', '文斯莫克·索拉':'', '佩德洛':'见武',
     '波特卡斯·D·露玖':'', '贝尔梅尔':'', '希鲁鲁克':'', '乙姬':'见',
@@ -48,7 +48,8 @@ const HeroProfiles = (() => {
   // A partially released pack lists its playable heroes first, then its previews.
   const previewPacks = [
     {name:'幻',heroes:[
-      {name:'利莫西弗·麒麟戈姆圣', tags:[], keywords:['幻·利莫西弗·麒麟戈姆圣']}
+      {name:'利莫西弗·麒麟戈姆圣', alias:'梦境具现人', faction:'幻', baseHp:3, gender:'男', ability:'特',
+        tags:['神之骑士团','天龙人','人类','深海契约','能力者'], keywords:['幻·利莫西弗·麒麟戈姆圣']}
     ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
       {name:'月光·莫利亚', portrait:'assets/generals/moria.jpg', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
@@ -90,6 +91,9 @@ const HeroProfiles = (() => {
 
   // 衍生角色仅供所属角色的图鉴详情使用，不进入扩展包或选将名单。
   const derivedHeroes = {
+    '利莫西弗·麒麟戈姆圣': [
+      {name:'XXX的MMA', faction:'政', baseHp:1, ability:'特', tags:['怪物']}
+    ],
     '月光·莫利亚': [
       {name:'僵尸', portrait:'assets/generals/zombie.jpg', faction:'贼', baseHp:4, ability:'特', tags:['僵尸']}
     ],
