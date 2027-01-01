@@ -782,7 +782,7 @@ test('恐怖三桅帆船的地点标签与海贼团归属分开',()=>{
 
 test('所有角色和衍生技共用技能表，保留镜世原句，其余描述统一称角色',()=>{
   const {skills,generals}=require('../src/js/game');
-  const mirrorPhrase='每名其他玩家限一次';
+  const mirrorPhrase='每局游戏每名其他玩家限一次';
   assert.ok(skills.镜世.includes(mirrorPhrase));
   for (const [name,text] of Object.entries(skills)) {
     const rest=name==='镜世' ? text.replace(mirrorPhrase,'') : text;
