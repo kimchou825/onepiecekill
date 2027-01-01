@@ -6820,68 +6820,6 @@ const ZhuLu = (() => {
     return deniesOpponent && advantage>0 ? '女' : '人妖';
   }
 
-  // 1b3dac5 的 80,000 局模拟，按角色名查忠臣、反贼胜率（%）。
-  // 不读取对方的隐藏身份。新角色暂用全场均值，同分沿用原有选牌判断。
-  const attackRates = new Map([
-    ['全体',{忠:29.600000,反:67.035000}],
-    ['夏洛特·布蕾',{忠:32.441820,反:73.159269}],
-    ['蒙奇·D·路飞',{忠:29.628355,反:70.336879}],
-    ['加洛特【月狮】',{忠:33.940455,反:72.181628}],
-    ['哗哗【MMA】',{忠:28.079835,反:67.558299}],
-    ['猫蝮蛇【月狮】',{忠:32.647908,反:72.786214}],
-    ['蒙奇·D·路飞【顶上战争】',{忠:36.535764,反:68.642582}],
-    ['荒牧',{忠:26.909477,反:67.678695}],
-    ['犬岚【月狮】',{忠:32.074127,反:71.445972}],
-    ['唐吉诃德·罗西南迪',{忠:35.676061,反:67.460455}],
-    ['蒙布朗·诺兰度',{忠:26.636332,反:66.018226}],
-    ['狂死郎',{忠:33.077994,反:71.237222}],
-    ['雷藏',{忠:32.446809,反:67.269565}],
-    ['佩罗娜',{忠:31.063063,反:68.405546}],
-    ['马歇尔·D·蒂奇',{忠:29.641577,反:68.622945}],
-    ['战国',{忠:28.847530,反:68.020394}],
-    ['安普里奥·伊万科夫',{忠:29.725881,反:67.635521}],
-    ['布鲁克【灵魂之王】',{忠:28.073770,反:67.290367}],
-    ['杰伊戈路西亚·萨坦圣',{忠:24.912034,反:66.963973}],
-    ['蒙奇·D·卡普',{忠:33.073786,反:70.923240}],
-    ['特拉法尔加·罗',{忠:37.761041,反:66.071116}],
-    ['文斯莫克·索拉',{忠:29.227557,反:66.002820}],
-    ['贝克慕斯【月狮】',{忠:28.299365,反:67.854610}],
-    ['田中先生',{忠:30.014124,反:66.836645}],
-    ['偎取',{忠:30.645737,反:69.592920}],
-    ['牛鬼丸',{忠:31.527917,反:68.023973}],
-    ['艾斯【少年】',{忠:29.804618,反:64.961726}],
-    ['巴伦大男爵&莉莉康乃馨',{忠:29.986150,反:67.469027}],
-    ['光月御田',{忠:37.003797,反:69.206516}],
-    ['户子',{忠:30.447330,反:69.701673}],
-    ['福禄寿',{忠:27.151387,反:64.768622}],
-    ['布鲁诺',{忠:26.560847,反:66.778110}],
-    ['佩德洛',{忠:37.708333,反:73.169877}],
-    ['萨博',{忠:29.968783,反:67.344391}],
-    ['贝尔梅尔',{忠:33.137526,反:66.907362}],
-    ['波特卡斯·D·露玖',{忠:27.641445,反:68.161121}],
-    ['布鲁克',{忠:24.236984,反:64.815776}],
-    ['贝波【月狮】',{忠:28.383067,反:68.992385}],
-    ['小紫',{忠:27.275923,反:67.369323}],
-    ['光月时',{忠:29.266573,反:67.899071}],
-    ['霜月康家',{忠:27.196805,反:68.154552}],
-    ['日奈',{忠:30.697834,反:65.519106}],
-    ['乙姬',{忠:27.766252,反:63.479345}],
-    ['黑炭大蛇',{忠:27.370615,反:65.732572}],
-    ['蒙奇·D·路飞【五档】',{忠:25.699659,反:64.512749}],
-    ['卡利·达旦',{忠:26.711362,反:64.379256}],
-    ['希鲁鲁克',{忠:31.010693,反:66.164748}],
-    ['宾兹',{忠:32.205779,反:63.239930}],
-    ['斯库亚德',{忠:30.042766,反:65.856147}],
-    ['夏洛特·蒙多尔',{忠:27.243816,反:62.138123}],
-    ['赛尼奥尔·皮克',{忠:27.904528,反:67.580872}],
-    ['卡彭·贝基',{忠:28.087509,反:65.262076}],
-    ['托尼·托尼·乔巴',{忠:26.039162,反:61.804697}],
-    ['波特卡斯·D·艾斯',{忠:28.924469,反:66.398570}],
-    ['费舍尔·泰格',{忠:29.457105,反:64.983224}],
-    ['爱德华·纽盖特',{忠:30.523358,反:71.763109}],
-    ['噩梦路飞',{忠:9.819298,反:41.240175}],
-  ]);
-
   function balanceSide(g) {
     let pro=3, rebel=4;
     for (const t of g.players) {
@@ -6894,16 +6832,62 @@ const ZhuLu = (() => {
     return rebel>pro ? '反' : pro>rebel ? '忠' : null;
   }
 
-  // First use public signals. With no reliable signal, compare the intended
-  // opponent's role win rates, keeping original seat numbers after deaths.
-  function attackOrder(g,p,targets,base) {
+  // Only estimate a counterattack from the equipment visible to this bot.
+  function threatensNext(g,viewer,t,ally) {
+    if (t.faceDown || t.resting || !ally.alive || ally.resting || t===ally) return false;
+    if (t.skills.includes('月神') || g.unlimitedReach(t,ally)) return true;
+    if (t.gear.some(c=>g.isHidden(c,viewer)) || ally.gear.some(c=>g.isHidden(c,viewer))) return false;
+    return g.inAttackRange(t,ally);
+  }
+
+  function publicPressure(g,p,t) {
+    let score=0;
+    for (const c of t.gear) {
+      if (g.isHidden(c,p)) continue;
+      if (cards[c.name].slot==='武器') score+=Math.max(0,gearPower(t,c))*.09;
+      else if (cards[c.name].slot==='进攻船') score+=.2;
+    }
+    if (t.skills.includes('月神')) score+=t.fatigue===2 ? .85 : 1;
+    if (t.skills.includes('百影')) {
+      score+=Math.min(1,t.shadowMarks/100);
+      if (t.skills.includes('灌体') && !t.used.has('灌体') && t.shadowMarks>=90) score+=.9;
+    }
+    if (t.skills.includes('炸弹')) score+=Math.min(2,t.spirits)*.25;
+    if (t.skills.includes('魂汲') && t.soulMarks) score+=.25;
+    return t.faceDown ? score*.25 : score;
+  }
+
+  // A low health total is a finishing opportunity only with evidence of hostility.
+  // Hidden hands can still supply a response, so this is an estimate.
+  function attackValue(g,p,t,name,power,hostile) {
+    const slash=cards[name].attack;
+    const nature=g.damageElement(p,slash || (name==='火计' ? '火' : '普通'),slash && name);
+    const direct=nature==='普通' && p.skills.includes('梦魇');
+    const health=t.hp+(direct ? 0 : t.armor);
+    const finish=hostile && health<=power && !t.skills.includes('契约');
+    let value=threat(g,p,t)+publicPressure(g,p,t);
+    if (slash) value+=electricBonus(g,p,t,name)-lookoutPenalty(g,p,t);
+    value+=Math.min(3,Math.max(0,4-health))*(hostile ? .35 : .05);
+    value-=Math.min(t.hand.length,5)*(hostile ? .10 : .04);
+    if (finish) value+=t.hand.length ? 2 : 3;
+    if (!direct && !finish) {
+      if (t.skills.includes('幽灵')) value-=1;
+      if (t.skills.includes('逃亡') && g.active!==t && !p.faceDown) value-=1.25;
+      if (t.skills.includes('镜世') && t.mirror) value-=.55;
+      if (t.skills.includes('感化')) value-=.65;
+    }
+    if (hostile) {
+      const ally=p.role==='忠' ? g.lord : p;
+      if (threatensNext(g,p,t,ally)) value+=ally.hp+ally.armor<=1 ? 2.5 : .45;
+    }
+    return value;
+  }
+
+  // Allegiance and fixed seats take precedence. Shuffle close options only within
+  // their group, using the match RNG outside the comparator for reproducible play.
+  function attackOrder(g,p,targets,name,max,power,bonus) {
     if (targets.length<2) return targets;
     const goal=p.role==='内' ? balanceSide(g) : p.role==='反' ? '忠' : '反';
-    const average=attackRates.get('全体');
-    const rate=t=>{
-      const wr=attackRates.get(t.name) || average;
-      return goal ? wr[goal] : (wr.反/average.反 + wr.忠/average.忠)/2;
-    };
     const group=t=>{
       if (t===g.lord) return p.role==='反' ? 5 : -1;
       const inferred=t.support>=2 ? '忠' : t.support<=-1.6 ? '反' : null;
@@ -6912,12 +6896,23 @@ const ZhuLu = (() => {
       if (p===g.lord && (seat===7 || seat===8)) return 3;
       return 2;
     };
-    return targets.sort((a,b)=>{
-      const rank=group(a), other=group(b);
-      if (rank!==other) return other-rank;
-      if (rank===2 || rank===3) return rate(b)-rate(a) || base(b)-base(a);
-      return base(b)-base(a);
-    });
+    const ranked=targets.map(t=>{
+      const rank=group(t);
+      const score=attackValue(g,p,t,name,power,rank>=4)+(bonus ? bonus(t) : 0);
+      return {t,rank,score};
+    }).sort((a,b)=>b.rank-a.rank || b.score-a.score);
+    // Only a tie across the last available slot can change who gets hit.
+    if (max>0 && max<ranked.length) {
+      let start=0;
+      while (start<max) {
+        let end=start+1;
+        while (end<ranked.length && ranked[end].rank===ranked[start].rank &&
+          ranked[start].score-ranked[end].score<=.35) end++;
+        if (end>max) ranked.splice(start,end-start,...shuffle(ranked.slice(start,end),g.random));
+        start=end;
+      }
+    }
+    return ranked.map(entry=>entry.t);
   }
 
   function threat(g,p,q) {
@@ -7216,7 +7211,7 @@ const ZhuLu = (() => {
 
   function electricBonus(g,p,t,name) {
     const rain=rainBonus(g,p,t,name);
-    if (!t.linked || !p.skills.includes('电气')) return rain;
+    if (!t.linked) return rain;
     const element=cards[name].attack;
     if (g.damageElement(p,element,name)==='普通') return 0;
     const others=g.living.filter(q=>q!==t && q.linked && !q.skills.includes('屹立') &&
@@ -7238,7 +7233,7 @@ const ZhuLu = (() => {
     const immune=t=>plan.blocked?.has(t) || immuneToHit(g,p,t,cards[name].attack,name);
     const enemies=sorted.filter(t=>threat(g,p,t)>0 && !immune(t));
     // A compulsory Slash with no hostile target can safely hit an immune seat.
-    return enemies.length ? attackOrder(g,p,enemies,score).slice(0,plan.max) : [sorted.find(immune) || sorted[0]];
+    return enemies.length ? attackOrder(g,p,enemies,name,plan.max,1+g.wineBonus(p)).slice(0,plan.max) : [sorted.find(immune) || sorted[0]];
   }
 
   function takeCards(g,request) {
@@ -8325,8 +8320,8 @@ const ZhuLu = (() => {
       }
       const bonusTarget=orochi && (def.attack || name==='单挑' || name==='火计');
       if (name==='易装' && ![...p.hand,...p.gear].some(c=>c!==card && canSpareForBloom(g,p,c))) continue;
-      const priority = t => threat(g,p,t) + (def.attack ? electricBonus(g,p,t,name)-lookoutPenalty(g,p,t) : 0) + (4-t.hp) * 0.45 - t.hand.length * 0.1 +
-        (bonusTarget && lustBonus(p,t) && !g.visibleEffect(t,'白银狮子',p) ? 2 : 0);
+      const extra=t=>bonusTarget && lustBonus(p,t) && !g.visibleEffect(t,'白银狮子',p) ? 2 : 0;
+      const priority=t=>threat(g,p,t)+(4-t.hp)*.45-t.hand.length*.1+extra(t);
       if (['拆营','夺粮','互市'].includes(name)) {
         const choice=removalTarget(g,p,plan.targets,name==='互市' ? 2 : 1);
         if (choice) {
@@ -8340,10 +8335,13 @@ const ZhuLu = (() => {
       }
       const element=def.attack || (name==='火计' ? '火' : name==='单挑' ? '普通' : null);
       const viable=t=>enemies(t) && !plan.blocked?.has(t) && !immuneToHit(g,p,t,element,def.attack && name);
-      const candidates = name === '解毒' || name === '药' || name === '酒'
-        ? plan.targets.filter(t => threat(g,p,t)<0).sort((a,b) => a.hp-b.hp)
-        : plan.targets.filter(viable).sort((a,b) => priority(b)-priority(a));
-      if (element) attackOrder(g,p,candidates,priority);
+      const healing=['解毒','药','酒'].includes(name);
+      const candidates=healing
+        ? plan.targets.filter(t=>threat(g,p,t)<0).sort((a,b)=>a.hp-b.hp)
+        : element
+          ? attackOrder(g,p,plan.targets.filter(viable),name,plan.max,
+              def.attack ? 1+g.wineBonus(p)+Number(!mode && g.nativeFire(p,card)) : 1,extra)
+          : plan.targets.filter(viable).sort((a,b)=>priority(b)-priority(a));
       // 罗有另一张可攻击普通目标的杀时，先单独对 Room 用杀，给后手保留次数。
       if (def.attack && plan.max===1 && g.roomTarget(p,g.room) && candidates.includes(g.room)) {
         const followUp=available.some(c=>{
