@@ -572,6 +572,7 @@ const ZhuLu = (() => {
   const attack = c => cards[c.name].attack;
   // Borrowed Sword requests a separate Slash. The trick itself deals no damage.
   const damageTricks = new Set(['单挑','箭雨','伏兵','火计','索贡','落雷']);
+  const beneficialTricks = new Set(['休整','整军','解毒','易装','生命归还']);
   const attackCue = (p,targets,name,context,mode) => ({
     kind: 'attack', source: p.id, targets: targets.map(t => t.id), name,
     ...((name==='炎攻' || name==='攻') && p.skills.includes('火拳') ? {fireFist:'normal'} : {}),
@@ -3810,6 +3811,10 @@ const ZhuLu = (() => {
     *cancel(name, target, delay, actor=this.active, skipped=null) {
       const hidden = viewer => this.isHidden(delay,viewer) || this.quietFor(viewer);
       const label = viewer => hidden(viewer) ? '暗牌' : '「'+cardName(name)+'」';
+      // 全桌共用的敌友判断只采纳公开且利害明确的锦囊。拆牌可能替人解乐，五谷也可能只剩毒。
+      const beneficial = beneficialTricks.has(name);
+      const publicIntent = !this.quietPlay && !this.concealed.has(delay) &&
+        (beneficial || damageTricks.has(name) || name==='围城' || name==='断粮');
       let cancelled = false;
       // Two 再生 owners can pass the same counter back and forth in one chain.
       const counters=new Map();
@@ -3833,6 +3838,8 @@ const ZhuLu = (() => {
               counters.get(p).add(answer.timeCost || answer);
             }
             cancelled = !cancelled;
+            // 每张无懈分别表态。恢复有益效果或阻止有害效果，都是在帮原目标。
+            if (publicIntent && !this.concealed.has(answer)) this.signal(p,target,beneficial!==cancelled);
             answered = !context.unanswerable;
             break;
           }
@@ -8530,7 +8537,7 @@ const ZhuLu = (() => {
         const canHelp=impact.some(n=>n<0) && (
           (request.actor && (threat(g,p,request.actor)<0)===friendly) ||
           (!other.hand.length && impact.every(n=>n<=0)));
-        const beneficial = canHelp || ['休整','整军','解毒','易装','生命归还'].includes(request.trick) ||
+        const beneficial = canHelp || beneficialTricks.has(request.trick) ||
           (request.trick === '连营' && other.linked);
         const fatalChain=request.trick==='火计' && request.actor && other.linked &&
           !immuneToHit(g,request.actor,other,'火') && g.living.some(q=>q!==other && q.linked &&

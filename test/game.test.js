@@ -3009,6 +3009,58 @@ test('借刀杀人第二人可以是使用者，遵守静、藏及船只距离�
   assert.equal(q.gear[0],weapon);
 });
 
+test('船长记住四次无懈的方向，优先杀阻挠摸牌的角色，避开帮自己恢复无中生有的八号位',()=>{
+  const lineup=['牛鬼丸','唐吉诃德·罗西南迪','蒙布朗·诺兰度','贝尔梅尔','希鲁鲁克','乙姬','费舍尔·泰格','斯库亚德']
+    .map((general,i)=>({general,role:'主反反忠内反反忠'[i]}));
+  const g=new Game({lineup,human:0,random:()=>.4});
+  const [lord,first,second,,,,,helper]=g.players;
+  g.phase='出牌';
+  g.phaseUsed.add('蒙士'); // 只考察牛鬼丸自己出杀，排除借队友出杀的选项。
+  const draw=card('整军');
+  lord.hand=[draw,card('攻')];
+  for (const p of [lord,first,second,helper]) p.hand.push(card('驳令'));
+  g.pile=[card('闪'),card('闪'),card('闪')];
+  const answers=[];
+  exhaust(g.play(lord,draw,[]),req=>{
+    const choice=bot(g,req);
+    if (req.need==='驳令' && choice) answers.push(req.p.name);
+    return choice;
+  });
+  assert.deepEqual(answers,[first.name,lord.name,second.name,helper.name]);
+  assert.equal(lord.hand.length,3);
+  const play=()=>bot(g,{type:'play',p:lord});
+  const slash=play();
+  assert.equal(slash.card.name,'攻');
+  assert.equal(slash.targets[0].name,first.name);
+  assert.deepEqual([first.support,second.support,helper.support],[-3,-3,3]);
+  // 隐藏身份互换不改变判断。唯一能打到的人刚帮过船长时，留杀。
+  [helper.role,first.role]=[first.role,helper.role];
+  assert.equal(play().targets[0].name,first.name);
+  first.gear=[card('战象')];
+  assert.equal(play(),null);
+});
+
+test('抵消对船长的伤害锦囊属于保护，反无懈恢复伤害属于敌对',()=>{
+  const g=setup(),[lord,helper,opponent]=g.players;
+  helper.hand=[card('驳令')];
+  opponent.hand=[card('驳令')];
+  assert.equal(exhaust(g.cancel('箭雨',lord),reply),false);
+  assert.deepEqual([helper.support,opponent.support],[3,-3]);
+});
+
+test('无懈不根据寂静暗牌、暗置判定牌或收益不明的锦囊推断阵营',()=>{
+  const g=setup(),[lord,helper]=g.players;
+  const delay=card('围城');
+  g.concealed.set(delay,[helper]);
+  for (const [name,c] of [['围城',delay],['拆营'],['整军']]) {
+    g.phase='出牌';
+    if (name==='整军') g.silence={owner:helper,group:[lord,helper]};
+    helper.hand=[card('驳令')];
+    assert.equal(exhaust(g.cancel(name,lord,c),reply),true);
+    assert.equal(helper.support,0);
+  }
+});
+
 test('跳过其他人仅影响本人的无懈与反无懈，其他角色照常逐人抵消，下一张同名锦囊重新询问',()=>{
   const g=setup(),[p,q,r,s]=g.players;
   const counter=card('驳令'), other=card('驳令');
