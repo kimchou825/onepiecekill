@@ -11,7 +11,7 @@ test('图鉴筛选项省略或留空时保留所有可选和预告角色',()=>{
   const all=library.map(h=>h.name).sort();
   assert.deepEqual(names(),all);
   assert.deepEqual(names({}),all);
-  assert.deepEqual(names({gender:'',hp:'',form:''}),all);
+  assert.deepEqual(names({gender:'',hp:'',form:'',excludeTag:''}),all);
 });
 
 test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别分开',()=>{
@@ -68,7 +68,7 @@ test('性别、体力和形态可与原筛选项组合，须同时满足全部�
   assert.deepEqual(names({...filters,haki:'霸'}),[]);
   assert.ok(names({gender:'男',hp:'4',form:'single'}).includes('巴伦大男爵&莉莉康乃馨'));
   assert.deepEqual(names({gender:'无性别',hp:'unknown'}),[]);
-  assert.deepEqual(names({gender:'无性别',hp:'4',tag:'东海',ability:'知'}),['龙爷']);
+  assert.deepEqual(names({gender:'男',hp:'4',tag:'东海',ability:'知'}),['龙爷']);
   assert.deepEqual(names({gender:'男',hp:'3',tag:'西罗布村',ability:'射'}),['乌索普【东海】']);
 });
 
@@ -85,6 +85,16 @@ test('偎取的衍生牌对应牌库中的六张生命归还，不作为独立�
   assert.match(cards[name].modifiedText,/所有目标的锁定技失效，直到该回合结束/);
   assert.ok(!formsFor('偎取').includes(name));
   assert.ok(!names().includes(name));
+});
+
+test('不含按完整标签排除，支持与标签、性别、能力组合，跳过资料待补的角色',()=>{
+  const filters={excludeTag:'人类'};
+  const matches=names(filters);
+  for (const h of generals) assert.equal(matches.includes(h.name),!h.tags.includes('人类'),h.name);
+  assert.ok(!matches.includes('娜美【新世界】'));
+  assert.deepEqual(names({...filters,tag:'东海',gender:'男',ability:'知'}),['龙爷']);
+  assert.deepEqual(names({...filters,tag:'人类'}),[]);
+  assert.ok(names({tag:'鱼人岛',excludeTag:'鱼人'}).includes('乙姬'));
 });
 
 test('组合筛选保留多能力、标签和霸气原有匹配规则',()=>{

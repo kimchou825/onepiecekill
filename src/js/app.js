@@ -2970,9 +2970,9 @@
     }
     const heroes = [...libraryHeroes.values()];
     const tags = [...new Set(heroes.flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
-    const selector = (id,label,options)=>`
+    const selector = (id,label,options,empty="全部"+label,ariaLabel=label)=>`
       <label class="shelf-filter">
-        <select id="${id}-filter" name="${id}" aria-label="${label}"><option value="">全部${label}</option>${options}</select>
+        <select id="${id}-filter" name="${id}" aria-label="${ariaLabel}"><option value="">${empty}</option>${options}</select>
         <span aria-hidden="true">${label}${icon('chevron')}</span>
       </label>`;
     const options = values=>values.map(value=>`<option>${value}</option>`).join('');
@@ -2988,6 +2988,7 @@
       ${selector('faction','势力',options(Object.keys(faction)))}
       ${selector('ability','能力',options(Object.keys(abilityIcons)))}
       ${selector('tag','标签',options(tags))}
+      ${selector('excludeTag','不含',`<optgroup label="不含">${options(tags)}</optgroup>`,'不排除标签','不含标签')}
       ${selector('haki','霸气',`
         ${Object.entries(hakiTypes).map(([mark,type])=>`<option value="${mark}">${type.name}</option>`).join('')}
         <option value="见武霸">三色齐全</option>

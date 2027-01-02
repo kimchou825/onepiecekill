@@ -742,7 +742,7 @@ test('破壳新生紧接噩梦降临，七名角色仅供图鉴查看，河松�
   const {generals}=require('../src/js/game');
   const {active}=require('../src/data/generals.json');
   assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction,h.gender]),[
-    ['乌索普【东海】','民','男'],['龙爷','民','无性别'],['娜美【新世界】','贼','女'],
+    ['乌索普【东海】','民','男'],['龙爷','民','男'],['娜美【新世界】','贼','女'],
     ['宙斯','贼','男'],['河松','民','男'],['X·德雷克','军','男'],['夏洛特·克力架','贼','男']
   ]);
   assert.deepEqual(pack.heroes.slice(0,2).map(h=>[h.alias,h.baseHp,h.ability,h.tags]),[

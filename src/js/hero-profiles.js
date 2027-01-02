@@ -64,7 +64,7 @@ const HeroProfiles = (() => {
     {name:'破壳新生',after:'噩梦降临',heroes:[
       {name:'乌索普【东海】', alias:'乌索普船长', faction:'民', baseHp:3, gender:'男', ability:'射',
         tags:['西罗布村','乌索普海贼团','人类','东海']},
-      {name:'龙爷', alias:'千年龙', faction:'民', baseHp:4, gender:'无性别', ability:'知',
+      {name:'龙爷', alias:'千年龙', faction:'民', baseHp:4, gender:'男', ability:'知',
         tags:['动物','东海','军舰岛']},
       {name:'娜美【新世界】', faction:'贼', gender:'女', tags:[]},
       {name:'宙斯', faction:'贼', gender:'男', tags:[]},
@@ -158,10 +158,12 @@ const HeroProfiles = (() => {
     return !power || marks.includes(power);
   }
 
-  function matchesLibraryProfile(h,{faction,ability,tag,haki:power,gender,hp,form}={}) {
+  function matchesLibraryProfile(h,{faction,ability,tag,excludeTag,haki:power,gender,hp,form}={}) {
     if (faction && h.faction!==faction) return false;
     if (ability && !h.ability?.split('/').includes(ability)) return false;
     if (tag && !h.tags.includes(tag)) return false;
+    // 空标签表示预告资料待补，无法确认是否排除了指定标签。
+    if (excludeTag && (!h.tags.length || h.tags.includes(excludeTag))) return false;
     if (!matchesHaki(haki[h.name] || '',power)) return false;
     if (gender && gender!==(h.gender || 'unknown')) return false;
     if (hp?.startsWith('max:')) {
