@@ -2926,10 +2926,6 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   writing-mode:vertical-rl; font-size:clamp(10px,8cqw,13px);
   line-height:1.2; box-shadow:0 1px 4px #0007;
 }
-/* 赞高的飞环在右上方，预告横排留出飞环和手势。 */
-@media (min-width:561px) {
-  .pack-preview .art-choice[data-preview="赞高"] strong { writing-mode:horizontal-tb; padding:2px 4px; }
-}
 .missing-art {
   position:absolute; inset:5px; display:flex; flex-direction:column;
   justify-content:center; align-items:center; gap:7cqw;
