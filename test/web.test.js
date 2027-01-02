@@ -137,7 +137,7 @@ test('图鉴近景静图在裁切后仍有至少 512 像素宽，编码升级会
   const {previewSpec}=require('../src/js/hero-profiles');
   const scales={
     'nightmare_luffy.png':1,'jango.png':1,
-    'moria.jpg':1,'zombie.jpg':1,'laffitte.jpg':1.65,'cavendish.jpg':1.5*1.022,'hakuba.jpg':1.35*1.022,
+    'moria.jpg':1,'zombie.jpg':1,'laffitte.jpg':1.65,'cavendish.png':1,'hakuba.png':1,
     'tot_musica.png':1.62,'tot_musica_2.png':1.2,'tot_musica_3.png':1.16,'uta.png':1.08,'morgans.png':1
   };
   for (const [file,scale] of Object.entries(scales)) {
@@ -457,11 +457,11 @@ test('哗哗【MMA】开放选用后保留雨之神立绘和图鉴资料',()=>{
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
 });
 
-test('噩梦路飞的新静图不会被旧挥拳动图覆盖',()=>{
+test('噩梦路飞、卡文迪许和白马的新版静图不会被旧动图覆盖',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   for (const id of ['portrait-loops','table-loops']) {
     const loops=JSON.parse(html.match(new RegExp('id="'+id+'">([^<]+)'))[1]);
-    assert.equal(loops['噩梦路飞'],undefined,id);
+    for (const name of ['噩梦路飞','卡文迪许','白马']) assert.equal(loops[name],undefined,id+' '+name);
   }
 });
 
@@ -496,8 +496,8 @@ test('噩梦降临开放卡文迪许，白马作为另一人格不能单独选�
   assert.ok(!generals.some(h=>h.name==='白马'));
   assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name==='白马')));
   assert.equal(hakuba.name,'白马');
-  assert.equal(owner.portrait,'assets/generals/cavendish.jpg');
-  assert.equal(hakuba.portrait,'assets/generals/hakuba.jpg');
+  assert.equal(owner.portrait,'assets/generals/cavendish.png');
+  assert.equal(hakuba.portrait,'assets/generals/hakuba.png');
   assert.deepEqual([owner.alias,owner.baseHp],['海贼贵公子',3]);
   assert.deepEqual([hakuba.alias,hakuba.baseHp],['隆美尔的镰鼬',4]);
   for (const h of [owner,hakuba]) {

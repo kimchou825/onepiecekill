@@ -542,7 +542,7 @@ const ZhuLu = (() => {
   });
   const { hasConquerorHaki, derivedHeroes, cavendish } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
   const prince={
-    ...cavendish, name:'卡文迪许', portrait:'assets/generals/cavendish.jpg', alias:'海贼贵公子',
+    ...cavendish, name:'卡文迪许', portrait:'assets/generals/cavendish.png', alias:'海贼贵公子',
     pack:'噩梦降临', baseHp:3, keywords:['Cavendish','白马'], skills:['白马','公子','圆桌'],
     derived:['俊美','屠戮','极剑']
   };

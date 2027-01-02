@@ -42,7 +42,6 @@ const HeroProfiles = (() => {
   };
 
   const cavendish = {
-    matchLoopFrame:true,
     faction:'贼', gender:'男', ability:'斩', tags:['德雷斯罗萨','俊美海贼团','超新星','草帽大船团','人类']
   };
 
@@ -100,7 +99,7 @@ const HeroProfiles = (() => {
       {name:'僵尸', portrait:'assets/generals/zombie.jpg', faction:'贼', baseHp:3, ability:'特', tags:['僵尸']}
     ],
     '卡文迪许': [
-      {...cavendish, name:'白马', portrait:'assets/generals/hakuba.jpg', alias:'隆美尔的镰鼬', baseHp:4, isForm:true}
+      {...cavendish, name:'白马', portrait:'assets/generals/hakuba.png', alias:'隆美尔的镰鼬', baseHp:4, isForm:true}
     ]
   };
 
@@ -184,7 +183,7 @@ const HeroProfiles = (() => {
 
   // 静图按卡面实际可见区域保留 512 像素宽，补偿 CSS 取景和动图对齐的缩放。
   const previewScale = {
-    nightmare_luffy:1, jango:1, moria:1, zombie:1, cavendish:1.5*1.022, hakuba:1.35*1.022,
+    nightmare_luffy:1, jango:1, moria:1, zombie:1, cavendish:1, hakuba:1,
     tot_musica:1.62, tot_musica_2:1.2, tot_musica_3:1.16, uta:1.08, laffitte:1.65, morgans:1
   };
   function previewSpec(file,version) {
