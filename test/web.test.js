@@ -457,11 +457,15 @@ test('哗哗【MMA】开放选用后保留雨之神立绘和图鉴资料',()=>{
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
 });
 
-test('噩梦降临其余新版静图在图鉴和牌桌都不会被旧动图覆盖',()=>{
+test('噩梦降临已批准循环动图接入图鉴和牌桌，赞高仍用静态立绘',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   for (const id of ['portrait-loops','table-loops']) {
     const loops=JSON.parse(html.match(new RegExp('id="'+id+'">([^<]+)'))[1]);
-    for (const name of ['月光·莫利亚','僵尸','卡文迪许','白马']) assert.equal(loops[name],undefined,id+' '+name);
+    for (const [name,key] of [['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie'],['卡文迪许','cavendish'],['白马','hakuba']]) {
+      const folder=id==='portrait-loops'?'animations':'table-loops';
+      assert.equal(loops[name]?.split('?')[0],'assets/'+folder+'/'+key+'.webp',id+' '+name);
+    }
+    assert.equal(loops['赞高'],undefined,id+' 赞高');
   }
 });
 
