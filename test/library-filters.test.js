@@ -96,7 +96,7 @@ test('可选、预告和衍生角色均至少有一个图鉴能识别的种族',
 
 test('种族与普通标签分列，双种族可分别选中，种族可与标签和排除条件组合',()=>{
   const {races,tags}=libraryTagGroups(library);
-  assert.deepEqual(races,['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','长腿族','空岛人','动物','植物','霍米兹','MMA','魔王']);
+  assert.deepEqual(races,['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','长腿族','空岛人','机器人','动物','植物','霍米兹','MMA','魔王']);
   assert.ok(tags.includes('鱼人岛') && tags.includes('天龙人'));
   assert.ok(!tags.some(tag=>races.includes(tag)));
   assert.deepEqual(new Set([...races,...tags]),new Set(library.flatMap(h=>h.tags)));
@@ -107,7 +107,9 @@ test('种族与普通标签分列，双种族可分别选中，种族可与标�
   assert.deepEqual(names({race:'动物',tag:'东海',excludeTag:'能力者'}),['龙爷']);
   assert.deepEqual(names({race:'鱼人'}),['河松','费舍尔·泰格'].sort());
   assert.deepEqual(names({race:'霍米兹'}),['宙斯','普罗米修斯']);
-  assert.deepEqual(names({race:'空岛人'}),['艾尼路【月球】']);
+  assert.deepEqual(names({race:'空岛人'}),['乌尔基','艾尼路【月球】']);
+  assert.deepEqual(names({race:'机器人',excludeTag:'人类'}),['释迦']);
+  assert.ok(names({race:'人类',haki:'霸'}).includes('索隆'));
   assert.ok(names({race:'动物'}).includes('帕帕古'));
   assert.deepEqual(names({race:'人鱼'}),['乙姬','夏莉夫人']);
   assert.deepEqual(names({race:'巴卡尼亚族'}),['巴索罗缪·大熊']);

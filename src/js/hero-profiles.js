@@ -44,7 +44,9 @@ const HeroProfiles = (() => {
 
     '夏莉夫人':'', '巴兹尔·霍金斯':'见武', '夏洛特·卡塔库栗':'见武霸',
 
-    '贝加庞克':'', '加林圣':'', '艾尼路【月球】':'见', '普罗米修斯':'', '藤虎':'见武', '帕帕古':''
+    '贝加庞克':'', '加林圣':'', '艾尼路【月球】':'见', '普罗米修斯':'', '藤虎':'见武', '帕帕古':'',
+
+    '索隆':'见武霸', '释迦':'', '乌尔基':''
   };
 
   const cavendish = {
@@ -106,6 +108,11 @@ const HeroProfiles = (() => {
       {name:'普罗米修斯', faction:'贼', gender:'男', tags:['霍米兹']},
       {name:'藤虎', faction:'军', gender:'男', tags:['人类']},
       {name:'帕帕古', faction:'民', gender:'男', tags:['动物']}
+    ]},
+    {name:'娑婆世界',after:'宛如星辰',heroes:[
+      {name:'索隆', faction:'贼', gender:'男', tags:['人类'], keywords:['罗罗诺亚·索隆']},
+      {name:'释迦', faction:'政', gender:'男', tags:['机器人']},
+      {name:'乌尔基', faction:'贼', gender:'男', tags:['空岛人']}
     ]}
   ];
 
@@ -187,7 +194,7 @@ const HeroProfiles = (() => {
   }
 
   // 只拆分图鉴选项，技能判定和多种族角色仍共用原始标签。
-  const raceTags = ['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','长腿族','空岛人','动物','植物','霍米兹','MMA','魔王','怪物','僵尸'];
+  const raceTags = ['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','长腿族','空岛人','机器人','动物','植物','霍米兹','MMA','魔王','怪物','僵尸'];
   function libraryTagGroups(heroes) {
     const all = new Set(heroes.flatMap(h=>h.tags));
     const races = raceTags.filter(race=>all.has(race));
