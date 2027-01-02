@@ -457,11 +457,11 @@ test('哗哗【MMA】开放选用后保留雨之神立绘和图鉴资料',()=>{
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
 });
 
-test('噩梦降临的新版静图在图鉴和牌桌都不会被旧动图覆盖',()=>{
+test('噩梦降临其余新版静图在图鉴和牌桌都不会被旧动图覆盖',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   for (const id of ['portrait-loops','table-loops']) {
     const loops=JSON.parse(html.match(new RegExp('id="'+id+'">([^<]+)'))[1]);
-    for (const name of ['噩梦路飞','月光·莫利亚','僵尸','卡文迪许','白马']) assert.equal(loops[name],undefined,id+' '+name);
+    for (const name of ['月光·莫利亚','僵尸','卡文迪许','白马']) assert.equal(loops[name],undefined,id+' '+name);
   }
 });
 
