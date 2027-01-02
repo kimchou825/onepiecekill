@@ -67,6 +67,29 @@ test('影切由受伤者判定，限同花色手牌或装备，放弃和不匹�
   assert.equal(g.pile.length,count);
   assert.equal(m.shadows.length,1);
 });
+test('影切弃牌在战报中只显示一次，寂静组外的战报和回放均不透露牌面',()=>{
+  for (const view of ['公开','组内','组外']) {
+    const [g,viewer,t,other]=table();
+    const m=view==='组外'?other:viewer;
+    g.active=m;
+    m.skills=['影切'];
+    if (view!=='公开') g.silence={owner:t,group:[m,t]};
+    const poison={id:39,name:'毒',suit:'♠',rank:'10',gift:true};
+    m.hand=[poison];
+    g.pile.push({...card('拆营','♠'),rank:'Q'});
+    const events=run(g.cutShadow(m,t),r=>r.options[0]);
+    const rows=g.log.filter(e=>e.text.includes('发动【影切】'));
+    assert.equal(rows.length,1);
+    const [row]=rows;
+    const hidden=view==='组外';
+    assert.equal(row.text,row.summary+' · '+(hidden?'暗牌':'♠10 毒 · 赠'));
+    assert.doesNotMatch(row.summary,/♠|毒|赠/);
+    assert.deepEqual(row.discardIds,[hidden?null:poison.id]);
+    assert.equal(events.find(e=>e.cue?.skill==='影切').text,row.summary);
+    assert.equal(m.hp,view==='公开'?3:4);
+    assert.equal(g.discard.filter(c=>c===poison).length,1);
+  }
+});
 test('失影跨回合封锁其他锁定技，保留主动技，打伤莫利亚时收回未使用的影子',()=>{
   const [g,m,t]=table();
   t.skills=['橡胶','重现'];

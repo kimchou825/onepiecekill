@@ -43,6 +43,7 @@ function versionAssets(html,{updatePreviews=false}={}) {
   // Keep wording and animation-only builds in the same stats cohort.
   const digest = rules.digest('hex').slice(0,12);
   const rulesVersion = ({
+    '088761b38500':'f965580c6208', // 【影切】仅修复弃牌显示
     '58f6c05955f7':'fec124e3e96f', // 【附身】【试炼】仅修改描述
     '4a3152f10151':'fec124e3e96f', // 僵尸的性别由图鉴和对局共用，结算不变
     '1673d0a0e472':'b2a98ff539ef', // 月光·莫利亚和僵尸换用 PNG 静态立绘

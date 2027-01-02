@@ -4480,7 +4480,7 @@ const ZhuLu = (() => {
       const cost=yield* this.choose(holder,'影切','可弃置一张'+suit+'牌，夺走'+owner.name+'的影子。',pool,
         threat(this,holder,owner)>0 ? pool[0] : null,true);
       if (!cost) return;
-      yield* this.drop(holder,[cost],{message:holder.name+' 发动【影切】，弃置'+cardLabel(cost),skill:'影切'});
+      yield* this.drop(holder,[cost],{message:holder.name+' 发动【影切】，弃置一张牌',skill:'影切'});
       if (!owner.alive || !holder.alive || this.winner || owner.lostShadow) return;
       const shadow={holder,owner,name:owner.name,skills:ownedSkills(owner).filter(s=>s!=='失影' && s!=='僵尸')};
       (holder.shadows ??= []).push(shadow);
