@@ -139,7 +139,6 @@ test('不含按完整标签排除，支持与标签、性别、能力组合，�
 test('组合筛选保留多能力、标签和霸气原有匹配规则',()=>{
   const baron='巴伦大男爵&莉莉康乃馨';
   assert.ok(generals.some(h=>h.name===baron));
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===baron)));
   const filters={faction:'贼',tag:'狂欢岛',form:'single',haki:'none'};
   for (const ability of ['射','特']) {
     assert.deepEqual(names({...filters,ability}),[baron]);

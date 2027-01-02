@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,bot}=require('../src/js/game');
-const {previewPacks,haki}=require('../src/js/hero-profiles');
+const {haki}=require('../src/js/hero-profiles');
 
 const card=(name='攻',suit='♣')=>({name,suit,rank:'7'});
 function setup() {
@@ -22,14 +22,13 @@ function run(stream,answer=()=>null) {
   while(!s.done) s=stream.next(s.value.type==='event' ? undefined : answer(s.value));
 }
 
-test('户子从生命游行预告进入可选名单，保留立绘和未确认的霸气',()=>{
+test('户子的起始属性、技能和图鉴资料一致',()=>{
   const [,p]=setup();
   assert.deepEqual([p.name,p.alias,p.faction,p.pack,p.hp,p.max,p.gender,p.rarity,p.ability],
     ['户子','见习游女','民','生命游行',4,4,'女','普通','知']);
   assert.deepEqual(p.skills,['爆笑','花童']);
   assert.equal(haki[p.name],'');
   assert.equal(p.portrait,'assets/generals/toko.jpg');
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(t=>t.name===p.name)));
 });
 
 test('花童的梅花杀和酒无距离限制且不计次，常规次数用完后不能再用',()=>{

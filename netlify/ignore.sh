@@ -5,26 +5,18 @@ if [ -z "$CACHED_COMMIT_REF" ] || [ -z "$COMMIT_REF" ] || [ "$CACHED_COMMIT_REF"
   exit 1
 fi
 
-# A cached deployment may still use the old root-level modules. Only ignore
-# their import path change when comparing across the directory move.
-previous_dir=src/js/
-set --
-if git cat-file -e "$CACHED_COMMIT_REF:game.js" 2>/dev/null; then
-  previous_dir=
-  set -- -I "^import (game|stats) from '([.][.]/)+(src/js/)?(game|stats)[.]js';$"
-fi
-git diff --exit-code "$@" "$CACHED_COMMIT_REF" "$COMMIT_REF" -- \
+git diff --exit-code "$CACHED_COMMIT_REF" "$COMMIT_REF" -- \
   netlify/ ':(exclude)netlify/ignore.sh' netlify.toml package.json package-lock.json >/dev/null || exit 1
 
 # The roster comes from GitHub at runtime. Check identity distribution, former names,
 # totals and validSeats. Compare those inputs without running code from either revision
 # or requiring Node before Netlify has installed the build environment.
 report_inputs() {
-  git show "$1:${2}game.js" | awk '
+  git show "$1:src/js/game.js" | awk '
     /^  const identities = / { print; ids++ }
     END { if (ids != 1) exit 1 }
   ' || return 1
-  git show "$1:${2}stats.js" | awk '
+  git show "$1:src/js/stats.js" | awk '
     /^  const roles = / { print; roles++ }
     /^  const scored = / { print; scored++ }
     /^  const renamed = / { mapping=1 }
@@ -38,6 +30,6 @@ report_inputs() {
 }
 
 git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- src/js/game.js src/js/stats.js && exit 0
-previous=$(report_inputs "$CACHED_COMMIT_REF" "$previous_dir") || exit 1
-current=$(report_inputs "$COMMIT_REF" src/js/) || exit 1
+previous=$(report_inputs "$CACHED_COMMIT_REF") || exit 1
+current=$(report_inputs "$COMMIT_REF") || exit 1
 [ "$previous" = "$current" ]

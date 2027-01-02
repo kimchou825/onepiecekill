@@ -1,10 +1,10 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game}=require('../src/js/game');
+const {Game,generals}=require('../src/js/game');
 const {previewPacks}=require('../src/js/hero-profiles');
 
-const totMusica=previewPacks.flatMap(pack=>pack.heroes).find(h=>h.name==='托特姆吉卡');
+const totMusica=generals.concat(previewPacks.flatMap(pack=>pack.heroes)).find(h=>h.name==='托特姆吉卡');
 const card=name=>({name,suit:'♠',rank:'7'});
 function table(general) {
   const g=new Game({general,role:'主',random:()=>.42});

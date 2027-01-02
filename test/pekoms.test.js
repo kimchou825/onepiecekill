@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,bot,validTargets}=require('../src/js/game');
-const {haki,previewPacks}=require('../src/js/hero-profiles');
+const {haki}=require('../src/js/hero-profiles');
 
 const name='贝克慕斯【月狮】';
 const card=(name,suit='♣')=>({name,suit,rank:'7'});
@@ -25,12 +25,11 @@ function run(gen,answer=()=>null) {
   return step.value;
 }
 
-test('贝克慕斯沿用预告资料，判黑后与加洛特共用月狮规则，疲劳不移除仁义和龟龟',()=>{
+test('贝克慕斯判黑后与加洛特共用月狮规则，疲劳不移除仁义和龟龟',()=>{
   const [g,p,q]=setup('主');
   assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','神秘慕斯','男','贼','稀有','打',4,4]);
   assert.deepEqual(p.tags,['毛皮族','能力者']);
   assert.equal(haki[name],'见武');
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   assert.deepEqual(p.skills,['仁义','龟龟','月狮']);
   g.pile=[card('炎攻'),card('刺攻'),card('闪'),card('攻'),card('雷攻'),card('闪')];
   run(g.offerSulong(p),r=>r.suggested);

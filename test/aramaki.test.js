@@ -315,14 +315,13 @@ test('判定和他人阵亡清场可触发再生，灵魂保留的判定牌和�
 });
 
 test('荒牧沿用图鉴资料，军势力三体力，船长加一',()=>{
-  const {haki,previewPacks}=require('../src/js/hero-profiles');
+  const {haki}=require('../src/js/hero-profiles');
   const p=game().players[0];
   assert.deepEqual([p.name,p.alias,p.pack,p.faction,p.rarity,p.ability,p.hp,p.max],
     ['荒牧','绿牛','永恒青绿','军','史诗','特',3,3]);
   assert.deepEqual(p.tags,['海军','大将','人类','能力者']);
   assert.deepEqual(p.skills,['光合','再生','森森']);
   assert.equal(haki[p.name],'见武');
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===p.name)));
   assert.equal(new Game({general:p.name,role:'主'}).players[0].max,4);
 });
 

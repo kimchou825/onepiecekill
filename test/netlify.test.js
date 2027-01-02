@@ -27,15 +27,10 @@ test('战绩后台只随校验输入或服务变化部署', t => {
     });
     assert.equal(run.status,expected,run.stderr || before+' → '+after);
   }
-  save('game.js',game);
-  save('stats.js',stats);
-  save('netlify/repository.mjs',"import game from '../game.js';\nimport stats from '../stats.js';\n");
-  const legacy = commit();
   fs.mkdirSync(path.join(cwd,'src/js'),{recursive:true});
-  git('mv','game.js','stats.js','src/js/');
-  save('netlify/repository.mjs',"import game from '../src/js/game.js';\nimport stats from '../src/js/stats.js';\n");
+  save('src/js/game.js',game);
+  save('src/js/stats.js',stats);
   const base = commit();
-  check(legacy,base,0);
   check('',base,1);
   check(base,base,1);
   save('src/js/game.js',game.replace('baseHp:3','baseHp:4'));
@@ -47,7 +42,6 @@ test('战绩后台只随校验输入或服务变化部署', t => {
   save('src/js/game.js',game.replace(require('../src/js/game').generals[0].name,'新名字'));
   const renamed = commit();
   check(base,renamed,0);
-  check(legacy,renamed,0);
   fs.mkdirSync(path.join(cwd,'src/data'));
   save('src/data/generals.json','{"active":["新角色"],"retired":[]}');
   save('src/js/game.js',game+"\n  generals.push({\n    name:'新角色', skills:[]\n  });\n");
@@ -69,7 +63,6 @@ test('战绩后台只随校验输入或服务变化部署', t => {
   save('netlify/handler.mjs','// changed backend');
   const changed = commit();
   check(base,changed,1);
-  check(legacy,changed,1);
 });
 
 test('发布脚本同步游戏名单，保留旧名并在角色回归时移出旧名列表',async()=>{

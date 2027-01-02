@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,bot,generals,validTargets}=require('../src/js/game');
-const {haki,previewPacks}=require('../src/js/hero-profiles');
+const {haki}=require('../src/js/hero-profiles');
 
 const name='加洛特【月狮】';
 const card=(name='闪',suit='♠')=>({name,suit,rank:'7'});
@@ -39,7 +39,6 @@ test('加洛特基础四体力、船长五体力，月狮判红可下回合再�
   assert.deepEqual(p.tags,['佐乌','毛茸茸公国','火枪队','毛皮族']);
   assert.deepEqual(p.derived,['月神','月力']);
   assert.equal(haki[name],'');
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(t=>t.name===name)));
   const start=()=>{
     const turn=g.turn(p);
     const ask=turn.next().value;

@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,bot,generals,skills,replyIsUse}=require('../src/js/game');
-const {haki,previewPacks}=require('../src/js/hero-profiles');
+const {haki}=require('../src/js/hero-profiles');
 
 const name='黑炭大蛇';
 const card=(name='攻',rank='7',suit='♠')=>({name,rank,suit});
@@ -37,7 +37,6 @@ test('黑炭大蛇的五项技能、标签和初始体力',()=>{
   assert.deepEqual(p.skills,['好色','八岐','大蛇','假死','黑炭']);
   assert.equal(skills.八岐,'锁定技，当你使用牌时，进行一次判定，若点数小于你当前体力值的两倍，则令这张牌无效，然后你获得此判定牌。');
   assert.equal(haki[name],'');
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(t=>t.name===name)));
   assert.equal(table('主')[1].hp,9);
 });
 

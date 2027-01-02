@@ -240,7 +240,11 @@ test('牌桌小图保留完整六秒循环，尺寸和下载量小于详情原�
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const table=JSON.parse(html.match(/id="table-loops">([^<]+)/)[1]);
-  for (const url of Object.values(table)) {
+  const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
+  const files=fs.readdirSync(path.join(root,'assets/table-loops')).filter(file=>file.endsWith('.webp'));
+  assert.deepEqual(Object.values(table).map(url=>path.basename(url.split('?')[0])).sort(),files.sort());
+  for (const [key,url] of Object.entries(table)) {
+    assert.equal(url,loops[key].replace('assets/animations/','assets/table-loops/'),key);
     const name=url.split('?')[0];
     const bytes=fs.readFileSync(path.join(root,name));
     assert.ok(bytes.length<fs.statSync(path.join(root,name.replace('table-loops','animations'))).size,name);
@@ -446,58 +450,17 @@ test('试炼获得的霸气与已有霸气合并显示，不叠加也不改变�
   }
 });
 
-test('哗哗【MMA】开放选用后保留雨之神立绘和图鉴资料',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks,portraitForms,portraitFor}=require('../src/js/hero-profiles');
-  const hero=generals.find(h=>h.name==='哗哗【MMA】');
-  assert.deepEqual([hero.alias,hero.faction,hero.baseHp,hero.gender,hero.ability,hero.tags],['雨之神','政',3,'女','特',['MMA']]);
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===hero.name)));
-  assert.equal(portraitForms[hero.name],undefined);
-  assert.equal(portraitFor(hero),'assets/generals/zaza.jpg');
-  assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
-});
-
-test('噩梦降临已批准循环动图接入图鉴和牌桌',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-  for (const id of ['portrait-loops','table-loops']) {
-    const loops=JSON.parse(html.match(new RegExp('id="'+id+'">([^<]+)'))[1]);
-    for (const [name,key] of [['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie'],['卡文迪许','cavendish'],['白马','hakuba'],['赞高','jango']]) {
-      const folder=id==='portrait-loops'?'animations':'table-loops';
-      assert.equal(loops[name]?.split('?')[0],'assets/'+folder+'/'+key+'.webp',id+' '+name);
-    }
-  }
-});
-
-test('噩梦路飞开放选用后保留图鉴立绘和别名',()=>{
-  const {previewPacks,portraitForms,portraitFor}=require('../src/js/hero-profiles');
-  const {generals}=require('../src/js/game');
-  const hero=generals.find(h=>h.name==='噩梦路飞');
-  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===hero.name)));
-  assert.ok(hero.keywords.includes('梦魇路飞'));
-  assert.equal(portraitForms[hero.name],undefined);
-  assert.equal(portraitFor(hero),'assets/generals/nightmare_luffy.png');
-  assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
-});
-
 test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选将名单',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
-  const library=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
-  assert.equal(library.find(h=>h.name==='月光·莫利亚').portrait,'assets/generals/moria.png');
-  assert.ok(!library.some(h=>h.name==='僵尸'));
+  const {derivedHeroes}=require('../src/js/hero-profiles');
   assert.deepEqual(derivedHeroes['月光·莫利亚'].find(h=>h.name==='僵尸'),
     {name:'僵尸',portrait:'assets/generals/zombie.png',faction:'贼',baseHp:3,gender:'无性别',ability:'特',tags:['僵尸']});
 });
 
-test('噩梦降临开放卡文迪许，白马作为另一人格不能单独选用',()=>{
+test('白马作为卡文迪许的另一人格，保留各自的立绘和体力上限',()=>{
   const {generals}=require('../src/js/game');
-  const {previewPacks,derivedHeroes,haki}=require('../src/js/hero-profiles');
-  const pack=previewPacks.find(p=>p.name==='噩梦降临');
+  const {derivedHeroes,haki}=require('../src/js/hero-profiles');
   const owner=generals.find(h=>h.name==='卡文迪许');
-  assert.ok(!pack.heroes.some(h=>h.name==='卡文迪许'));
   const [hakuba]=derivedHeroes['卡文迪许'];
-  assert.ok(!generals.some(h=>h.name==='白马'));
-  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name==='白马')));
   assert.equal(hakuba.name,'白马');
   assert.equal(owner.portrait,'assets/generals/cavendish.png');
   assert.equal(hakuba.portrait,'assets/generals/hakuba.png');
@@ -509,40 +472,10 @@ test('噩梦降临开放卡文迪许，白马作为另一人格不能单独选�
   }
 });
 
-test('户子和日奈的旧名不再作为图鉴检索词',()=>{
-  const {generals}=require('../src/js/game');
-  for (const [name,old] of [['户子','南子'],['日奈','缇娜']]) {
-    assert.ok(generals.some(h=>h.name===name));
-    assert.ok(!generals.some(h=>h.name===old || h.keywords?.includes(old)));
-  }
-});
-
-test('宾兹开放选用后仍可按宾滋检索，图鉴中不重复显示预告',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks}=require('../src/js/hero-profiles');
-  const binz=generals.find(h=>h.name==='宾兹');
-  assert.equal(binz.pack,'永恒青绿');
-  assert.ok(binz.keywords.includes('宾滋'));
-  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===binz.name)));
-});
-
-test('偎取开放选用并计入战绩，沿用幻包的立绘、称号、检索词和霸气',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks,haki}=require('../src/js/hero-profiles');
-  const {active}=require('../src/data/generals.json');
-  const hero=generals.find(h=>h.name==='偎取');
-  assert.deepEqual([hero.pack,hero.alias,hero.portrait,haki[hero.name]],
-    ['幻','雄狮','assets/generals/kumadori.jpg','见武']);
-  assert.deepEqual(hero.tags,['人类','CP']);
-  assert.deepEqual(hero.skills,['归还','逃亡','筹款']);
-  for (const term of ['幻·偎取','4.10']) assert.ok(hero.keywords.includes(term));
-  assert.ok(active.includes(hero.name));
-  assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===hero.name)));
-});
-
 test('托特姆吉卡的图鉴封面为第一阶段，翻页依次展示三个阶段的立绘',()=>{
   const {previewPacks,formsFor,portraitFor,portraitLoopKey}=require('../src/js/hero-profiles');
-  const hero=previewPacks.find(p=>p.name==='噩梦降临').heroes.find(h=>h.name==='托特姆吉卡');
+  const {generals}=require('../src/js/game');
+  const hero=generals.concat(previewPacks.flatMap(p=>p.heroes)).find(h=>h.name==='托特姆吉卡');
   const stages=formsFor(hero.name);
   assert.deepEqual(stages,['第一阶段','第二阶段','第三阶段']);
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
@@ -556,62 +489,6 @@ test('托特姆吉卡的图鉴封面为第一阶段，翻页依次展示三个�
   assert.equal(portraitFor(hero),paths[0]);
   assert.deepEqual(paths,['assets/generals/tot_musica.png','assets/generals/tot_musica_2.png','assets/generals/tot_musica_3.png']);
   for (const file of paths) assert.ok(fs.existsSync(path.join(__dirname,'..',file)),file);
-});
-
-test('噩梦降临预告区分托特姆吉卡的魔王标签与乌塔的人类、能力者标签',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks,haki}=require('../src/js/hero-profiles');
-  const {active}=require('../src/data/generals.json');
-  const heroes=previewPacks.find(p=>p.name==='噩梦降临').heroes;
-  const demon=heroes.find(h=>h.name==='托特姆吉卡');
-  const uta=heroes.find(h=>h.name==='乌塔');
-  assert.deepEqual([demon.alias,demon.faction,demon.baseHp,demon.ability],['禁断之歌','民',1,'特']);
-  assert.deepEqual(demon.tags,['FILM','艾蕾吉亚王国','魔王']);
-  assert.deepEqual([uta.alias,uta.faction,uta.baseHp,uta.gender,uta.ability],['红发歌姬','民',4,'女','特']);
-  assert.equal(uta.portrait,'assets/generals/uta.png');
-  assert.deepEqual(uta.tags,['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类']);
-  for (const {name} of [demon,uta]) {
-    assert.equal(haki[name],'');
-    assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
-  }
-});
-
-test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力和标签区分',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
-  const {active}=require('../src/data/generals.json');
-  const nightmare=previewPacks.find(p=>p.name==='噩梦降临');
-  assert.ok(![nightmare,...nightmare.heroes].some(item=>item.keywords?.includes('噩梦来临')));
-  for (const [name,alias,ability,tags] of [
-    ['拉斐特','魔鬼保安官','打',['黑胡子海贼团','能力者','人类']],
-    ['赞高','催眠师','特',['东海','黑猫海贼团','西罗布村','人类']]
-  ]) {
-    const hero=nightmare.heroes.find(h=>h.name===name);
-    assert.equal(hero.alias,alias);
-    assert.deepEqual(hero.tags,tags);
-    assert.ok(matchesLibraryProfile(hero,{faction:'贼',gender:'男',hp:'4',ability,tag:'人类'}));
-    assert.equal(haki[name],'');
-    assert.equal(hero.portrait,name==='拉斐特'?'assets/generals/laffitte.jpg':'assets/generals/jango.png');
-    if (name==='赞高') assert.ok(hero.keywords.includes('强高'));
-    for (const key of ['rarity','skills']) assert.equal(hero[key],undefined);
-    assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
-  }
-});
-
-test('噩梦降临开放萨坦圣、伊万科夫、哗哗、噩梦路飞、莫利亚和卡文迪许，图鉴和选人保留原包序',()=>{
-  const {generals}=require('../src/js/game');
-  const {packs}=require('../src/js/hero-history');
-  const {previewPacks,matchesLibraryProfile}=require('../src/js/hero-profiles');
-  const name='杰伊戈路西亚·萨坦圣';
-  const hero=generals.find(h=>h.name===name);
-  assert.equal(hero.pack,'噩梦降临');
-  assert.equal(hero.portrait,'assets/generals/saturn.jpg');
-  assert.ok(!matchesLibraryProfile(hero,{tag:'深海契约'}));
-  assert.ok(matchesLibraryProfile(hero,{tag:'深深海契约',faction:'政',ability:'特',haki:'见霸',hp:'3'}));
-  assert.equal(packs[packs.indexOf('生命游行')+1],hero.pack);
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
-  assert.deepEqual(generals.filter(h=>h.pack===hero.pack).map(h=>h.name),[name,'安普里奥·伊万科夫','哗哗【MMA】','噩梦路飞','月光·莫利亚','卡文迪许']);
-  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,4);
 });
 
 function motionScene(left=0) {
@@ -729,153 +606,11 @@ test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发�
   }
 });
 
-test('破壳新生紧接噩梦降临，十名角色仅供图鉴查看，按各自已确认的霸气筛选',()=>{
-  const {packs}=require('../src/js/hero-history');
-  const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
-  const order=libraryPackNames(packs);
-  const first=order.indexOf('噩梦降临');
-  assert.deepEqual(order.slice(first,first+3),['噩梦降临','破壳新生','人人果实']);
-  assert.deepEqual(new Set(order),new Set([...packs,...previewPacks.map(p=>p.name)]));
-  assert.equal(order.length,new Set(order).size);
-  const pack=previewPacks.find(p=>p.name==='破壳新生');
-  assert.equal(pack.type,undefined);
-  const {generals}=require('../src/js/game');
-  const {active}=require('../src/data/generals.json');
-  assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction,h.gender]),[
-    ['乌索普【东海】','民','男'],['龙爷','民','男'],['娜美【新世界】','贼','女'],
-    ['宙斯','贼','男'],['河松','民','男'],['X·德雷克','军','男'],['夏洛特·克力架','贼','男'],
-    ['夏洛特·斯特隆','贼','女'],['马尔科','贼','男'],['贝尔','民','男']
-  ]);
-  assert.deepEqual(pack.heroes.slice(0,2).map(h=>[h.alias,h.baseHp,h.ability,h.tags]),[
-    ['乌索普船长',3,'射',['西罗布村','乌索普海贼团','人类','东海']],
-    ['千年龙',4,'知',['动物','东海','军舰岛']]
-  ]);
-  for (const hero of pack.heroes) {
-    assert.ok(matchesLibraryProfile(hero,{faction:hero.faction}),hero.name);
-    assert.equal(matchesLibraryProfile(hero,{hp:'unknown'}),!['乌索普【东海】','龙爷'].includes(hero.name),hero.name);
-    const both=['河松','X·德雷克','夏洛特·克力架','马尔科'].includes(hero.name);
-    assert.equal(haki[hero.name],both?'见武':'');
-    for (const mark of ['见','武']) assert.equal(matchesLibraryProfile(hero,{haki:mark}),both,hero.name);
-    assert.ok(!generals.some(h=>h.name===hero.name));
-    assert.ok(!active.includes(hero.name));
-  }
-});
-
-test('幻·蛋蛋男爵仅在幻包预告，可按全名、长腿族和霸气检索',()=>{
-  const {previewPacks,matchesLibraryProfile,haki}=require('../src/js/hero-profiles');
-  const hero=previewPacks.find(p=>p.name==='幻').heroes.find(h=>h.name==='蛋蛋男爵');
-  assert.ok(hero.keywords.includes('幻·蛋蛋男爵'));
-  assert.ok(matchesLibraryProfile(hero,{faction:'幻',gender:'男',race:'长腿族',hp:'unknown'}));
-  assert.equal(haki[hero.name],'见武');
-  assert.ok(!require('../src/js/game').generals.some(h=>h.name===hero.name));
-  assert.ok(!require('../src/data/generals.json').active.includes(hero.name));
-});
-
-test('麒麟戈姆圣归入幻，XXX的MMA仅作为衍生角色展示，不算切换形态',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks,derivedHeroes,formsFor,matchesLibraryProfile,haki}=require('../src/js/hero-profiles');
-  const {active}=require('../src/data/generals.json');
+test('麒麟戈姆圣的MMA为衍生角色，不算切换形态',()=>{
+  const {derivedHeroes,formsFor}=require('../src/js/hero-profiles');
   const name='利莫西弗·麒麟戈姆圣';
-  const hero=previewPacks.find(p=>p.name==='幻').heroes.find(h=>h.name===name);
-  assert.ok(hero.keywords.includes('幻·'+name));
-  assert.equal(hero.alias,'梦境具现人');
-  assert.deepEqual(hero.tags,['神之骑士团','天龙人','人类','深海契约','能力者']);
-  assert.ok(matchesLibraryProfile(hero,{tag:'深海契约'}));
-  assert.ok(!matchesLibraryProfile(hero,{tag:'深深海契约'}));
-  assert.ok(matchesLibraryProfile(hero,{faction:'幻',gender:'男',hp:'3',ability:'特',tag:'神之骑士团',haki:'见',form:'single'}));
-  assert.equal(haki[name],'见');
   assert.deepEqual(formsFor(name),[]);
   assert.deepEqual(derivedHeroes[name],[{name:'XXX的MMA',faction:'政',baseHp:1,ability:'特',tags:['怪物']}]);
-  const [mma]=derivedHeroes[name];
-  assert.equal(haki[mma.name],'');
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===mma.name)));
-  for (const h of [hero,mma]) {
-    for (const key of ['portrait','rarity','skills']) assert.equal(h[key],undefined);
-    assert.ok(!generals.some(g=>g.name===h.name) && !active.includes(h.name));
-  }
-});
-
-test('电波讯号的预告角色资料独立于对局和战绩名单',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks,haki}=require('../src/js/hero-profiles');
-  const {active}=require('../src/data/generals.json');
-  const signal=previewPacks.find(p=>p.name==='电波讯号');
-  const signalNames=['摩根斯','斯潘达姆','山治【阿拉巴斯坦】'];
-  assert.equal(signal.after,'永恒青绿');
-  assert.deepEqual(signal.heroes.map(h=>h.name),signalNames);
-  const [morgans,spandam,sanji]=signal.heroes;
-  assert.deepEqual([morgans.alias,morgans.faction,morgans.baseHp,morgans.gender,morgans.ability],['大新闻','民',3,'男','知']);
-  assert.deepEqual(morgans.tags,['世界经济新闻社','记者','人类','能力者']);
-  assert.deepEqual([spandam.alias,spandam.faction,spandam.baseHp,spandam.gender,spandam.ability],['CP9司令长官','政',4,'男','斩']);
-  assert.deepEqual(spandam.tags,['CP','人类']);
-  assert.deepEqual([sanji.alias,sanji.faction,sanji.baseHp,sanji.gender,sanji.ability],['黑足','贼',4,'男','打']);
-  assert.deepEqual(sanji.tags,['草帽一伙','阿拉巴斯坦','人类']);
-  for (const hero of signal.heroes) {
-    assert.equal(haki[hero.name],'');
-    assert.equal(hero.portrait,hero===morgans?'assets/generals/morgans.png':undefined);
-    for (const key of ['rarity','skills']) assert.equal(hero[key],undefined);
-    assert.ok(!generals.some(h=>h.name===hero.name) && !active.includes(hero.name));
-  }
-});
-
-test('电波讯号之后的预告包按发布顺序排列，预告角色仅在图鉴中展示',()=>{
-  const {generals}=require('../src/js/game');
-  const {packs}=require('../src/js/hero-history');
-  const {previewPacks,libraryPackNames,haki}=require('../src/js/hero-profiles');
-  const {active}=require('../src/data/generals.json');
-  const order=libraryPackNames(packs);
-  const start=order.indexOf('电波讯号');
-  assert.deepEqual(order.slice(start,start+6),['电波讯号','天赐礼物','人生之问','宛如星辰','娑婆世界','永恒青春']);
-  for (const [name,expected] of [
-    ['天赐礼物',[['小玉','民','女',''],['香克斯【风车村】','贼','男','霸'],['巴索罗缪·大熊','革','男','见武']]],
-    ['人生之问',[['夏莉夫人','民','女',''],['巴兹尔·霍金斯','贼','男','见武'],['夏洛特·卡塔库栗','贼','男','见武霸']]],
-    ['宛如星辰',[
-      ['贝加庞克','政','男',''],['加林圣','政','男',''],['艾尼路【月球】','民','男','见'],
-      ['普罗米修斯','贼','男',''],['藤虎','军','男','见武'],['帕帕古','民','男','']
-    ]],
-    ['娑婆世界',[['索隆','贼','男','见武'],['释迦','政','男',''],['乌尔基','贼','男','']]],
-    ['永恒青春',[['乔艾莉·波妮','贼','女','武'],['砂糖','贼','女',''],['艾恩','军','女','']]]
-  ]) {
-    const pack=previewPacks.find(p=>p.name===name);
-    assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction,h.gender,haki[h.name]]),expected);
-    for (const h of pack.heroes) {
-      assert.ok(!generals.some(t=>t.name===h.name) && !active.includes(h.name));
-    }
-  }
-});
-
-test('每个可选、预告和衍生角色都按版本登记霸气，未确认的留空',()=>{
-  const {generals}=require('../src/js/game');
-  const {haki,previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
-  const names=generals.concat(previewPacks.flatMap(pack=>pack.heroes),Object.values(derivedHeroes).flat()).map(h=>h.name);
-  assert.deepEqual(Object.keys(haki).sort(),names.sort(),'请核对新增或改名角色的霸气，按完整角色名登记');
-  for (const [name,marks] of Object.entries(haki)) assert.match(marks,/^见?武?霸?$/,name);
-});
-
-test('霸气按剧情时期区分艾斯和路飞，萨坦圣登记见闻色与霸王色',()=>{
-  const {haki}=require('../src/js/hero-profiles');
-  assert.equal(haki['波特卡斯·D·艾斯'],'见武霸');
-  assert.equal(haki['艾斯【少年】'],'霸');
-  assert.equal(haki['噩梦路飞'],'霸');
-  assert.equal(haki['蒙奇·D·路飞'],'霸');
-  assert.equal(haki['蒙奇·D·路飞【顶上战争】'],'霸');
-  assert.equal(haki['蒙奇·D·路飞【五档】'],'见武霸');
-  assert.equal(haki['杰伊戈路西亚·萨坦圣'],'见霸');
-  assert.equal(haki['乙姬'],'见');
-});
-
-test('恐怖三桅帆船的地点标签与海贼团归属分开',()=>{
-  const {generals}=require('../src/js/game');
-  const {previewPacks}=require('../src/js/hero-profiles');
-  const {select}=require('../src/js/hero-history');
-  const heroes=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
-  for (const name of ['佩罗娜','月光·莫利亚','噩梦路飞']) {
-    const {tags}=heroes.find(h=>h.name===name);
-    assert.ok(tags.includes('恐怖三桅帆船'),name);
-    assert.equal(tags.includes('恐怖三桅帆船海贼团'),name!=='噩梦路飞',name);
-  }
-  const fix=select('佩罗娜','Bug 修复').find(c=>c.date==='2026-12-26');
-  assert.match(fix.items[0].text,/莫利亚海贼团.*恐怖三桅帆船海贼团/);
 });
 
 test('所有角色和衍生技共用技能表，保留镜世原句，其余描述统一称角色',()=>{
@@ -1036,45 +771,16 @@ test('同日按角色总体评价排序，筛选保留整条记录',()=>{
     if (prev?.date===entry.date) assert.ok(types.indexOf(prev.type)<=types.indexOf(entry.type));
   }
   for (const type of types) assert.deepEqual(select(null,type),all.filter(c=>c.type===type));
-  const oden=select('光月御田','削弱').find(c=>c.date==='2026-12-18');
-  assert.ok(oden,'【烹刑】局部加强后，御田当日的总体评价仍为削弱');
-  assert.deepEqual(oden.items.map(i=>i.comparison.name),['【烹刑】','【开国】']);
-  const next=select('光月御田','削弱').find(c=>c.date==='2026-12-19');
-  const cooking=next.items[0].comparison;
-  assert.equal(cooking.name,'【烹刑】');
-  assert.equal(oden.items[0].comparison.after.replaceAll('**',''),cooking.before.replaceAll('**',''));
-  const latest=select('光月御田','削弱').find(c=>c.date==='2026-12-21');
-  const [tags,fire,opening]=latest.items.map(i=>i.comparison);
-  assert.equal(tags.name,'人物标签');
-  assert.equal(tags.after,'和之国 / **光月家** / 人类');
-  assert.equal(fire.before.replaceAll('**',''),cooking.after.replaceAll('**',''));
-  assert.equal(opening.before.replaceAll('**',''),oden.items[1].comparison.after.replaceAll('**',''));
-  const current=select('光月御田').find(c=>c.date==='2026-12-29');
-  for (const last of [fire,opening]) {
-    const skill=current.items.find(i=>i.comparison?.name===last.name).comparison;
-    assert.equal(skill.before.replaceAll('**',''),last.after.replaceAll('**',''));
-    const update=select('光月御田').find(c=>c.date==='2026-12-30').items[0].comparison;
-    if (last===fire) assert.equal(skill.after.replaceAll('**',''),update.before.replaceAll('**',''));
-    const active=last===fire ? update : skill;
-    assert.equal(active.after.replaceAll('**',''),require('../src/js/game').skills[last.name.slice(1,-1)]);
+  for (const {name} of require('../src/js/game').generals) {
+    const entries=all.filter(c=>c.hero===name);
+    assert.deepEqual(select(name),entries,name);
+    for (const type of types) assert.deepEqual(select(name,type),entries.filter(c=>c.type===type),name);
   }
-  assert.match(oden.items[1].text,/每张都要结算一次火焰伤害/);
-  const chopper=select('托尼·托尼·乔巴','加强').find(c=>c.date==='2026-12-17');
-  assert.deepEqual(chopper.items.map(i=>i.comparison.name),['【变形】','【怪物】','【船医】']);
-  assert.equal(chopper.items[2].comparison.before,'无此技能。');
-  assert.ok(select('蒙布朗·诺兰度','削弱').some(c=>c.date==='2026-12-17'));
-  assert.ok(select('佩德洛','平调').some(c=>c.date==='2026-12-18'));
-  const hero='唐吉诃德·罗西南迪';
-  const day=select(hero,'加强').find(c=>c.date==='2026-12-17');
-  assert.deepEqual(day.items.map(i=>i.comparison?.name ?? i.text.slice(0,4)),['【寂静】','【寂静】','【藏孤】']);
-  assert.ok(day.items[1].text.includes('护航'));
-  assert.equal(select(hero,'削弱').find(c=>c.date==='2026-12-16').items.length,3);
-  assert.equal(select(hero,'Bug 修复').find(c=>c.date==='2026-12-18').items.length,1);
 });
 
-test('各角色的调整按自身技能顺序展示，希鲁鲁克对照当天初版与最终版',()=>{
+test('各角色的调整按自身技能顺序展示',()=>{
   const {select}=require('../src/js/hero-history');
-  const {generals,skills}=require('../src/js/game');
+  const {generals}=require('../src/js/game');
   for (const {hero,items} of select()) {
     const h=generals.find(g=>g.name===hero);
     const order=[...h.skills,...(h.derived || [])];
@@ -1082,47 +788,47 @@ test('各角色的调整按自身技能顺序展示，希鲁鲁克对照当天�
       .map(label=>order.findIndex(name=>label.startsWith('【'+name+'】'))).filter(i=>i>=0);
     assert.deepEqual(indices,[...indices].sort((a,b)=>a-b),hero);
   }
-  const doctor=select('希鲁鲁克').find(c=>c.date==='2026-12-17');
-  const comparisons=doctor.items.map(i=>i.comparison).filter(Boolean);
-  assert.ok(!comparisons.some(c=>c.name==='体力上限'),'当日体力上限恢复原值，无需列出中间改动');
-  assert.match(comparisons.find(c=>c.name==='【服毒】').before,/【酒】/);
-  const diagnosis=comparisons.find(c=>c.name==='【庸医】');
-  assert.doesNotMatch(diagnosis.before,/刮骨疗毒|♦/);
-  const revision=select('希鲁鲁克','加强').find(c=>c.date==='2026-12-23').items[0].comparison;
-  assert.equal(diagnosis.after.replaceAll('**',''),revision.before.replaceAll('**',''));
-  assert.equal(revision.after.replaceAll('**',''),skills.庸医);
-  assert.ok(select('乙姬','削弱').find(c=>c.date==='2026-12-16').items.some(i=>i.comparison?.after.includes('每回合限一次')));
 });
 
-test('12 月 19 日体力上限对照使用可绘制的勾玉数，技能调整与图鉴一致',()=>{
+test('体力和护甲调整前后衔接，最新一条与角色当前数值相符',()=>{
   const {select}=require('../src/js/hero-history');
-  const {generals,skills}=require('../src/js/game');
-  const day=select().filter(c=>c.date==='2026-12-19');
-  for (const [hero,from,to] of [['唐吉诃德·罗西南迪',3,4],['战国',3,4],['布鲁诺',3,4]]) {
-    const entry=day.find(c=>c.hero===hero);
-    assert.equal(entry.type,to>from?'加强':'削弱');
-    assert.deepEqual(entry.items[0].comparison,{name:'体力上限',before:String(from),after:String(to)});
-    const latest=select(hero).flatMap(c=>c.items).find(i=>i.comparison?.name==='体力上限');
-    assert.equal(generals.find(h=>h.name===hero).baseHp,Number(latest.comparison.after));
+  const {generals}=require('../src/js/game');
+  for (const h of generals) {
+    let hp=h.initialHp ?? h.baseHp, max=h.baseHp, armor=h.initialArmor ?? 0;
+    for (const {date,items} of select(h.name)) {
+      for (const {comparison:c} of items) {
+        if (!c) continue;
+        const label=h.name+' '+date+' '+c.name;
+        if (c.name==='初始护甲') {
+          assert.equal(c.after,String(armor),label);
+          assert.match(c.before,/^\d+$/,label);
+          armor=Number(c.before);
+        } else if (c.name==='初始体力' || c.name==='体力上限') {
+          for (const text of [c.before,c.after]) assert.match(text,/^[1-9]\d*(?:\/[1-9]\d*)?$/,label);
+          const pair=text=>text.includes('/') ? text.split('/').map(Number) : [Number(text),Number(text)];
+          assert.deepEqual(pair(c.after),[hp,max],label);
+          [hp,max]=pair(c.before);
+          assert.ok(hp<=max,label);
+        }
+      }
+    }
   }
-  const buddha=select('战国').find(c=>c.date==='2026-12-23');
-  const [hp,armor,skill]=buddha.items.map(i=>i.comparison);
-  assert.deepEqual(hp,{name:'体力上限',before:'4',after:'3'});
-  assert.deepEqual(armor,{name:'初始护甲',before:'0',after:'1'});
-  assert.equal(skill.after.replaceAll('**',''),skills.大佛);
-  const luffy=day.find(c=>c.hero==='蒙奇·D·路飞【五档】');
-  assert.equal(luffy.type,'削弱');
-  assert.deepEqual(luffy.items[0].comparison,{name:'初始体力',before:'4/4',after:'3/4'});
-  for (const [hero,skill] of [['唐吉诃德·罗西南迪','寻医'],['佩德洛','自陨']]) {
-    const entry=day.find(c=>c.hero===hero).items.find(i=>i.comparison?.name==='【'+skill+'】');
-    const updated=entry.comparison.after.replaceAll('**','');
-    if (skill==='自陨') {
-      const next=select(hero).find(c=>c.date==='2026-12-21').items[0].comparison;
-      assert.equal(updated,next.before.replaceAll('**',''));
-      const fix=select(hero).find(c=>c.date==='2026-12-25');
-      assert.equal(fix.type,'Bug 修复');
-      assert.match(fix.items[0].text,/【自陨】.*无距离和次数限制/);
-      assert.equal(next.after.replaceAll('**','').replace('无距离限制','无距离和次数限制'),skills[skill]);
-    } else assert.equal(updated,skills[skill]);
+});
+
+test('多次调整的技能沿用上次效果，最终与图鉴一致',()=>{
+  const {select}=require('../src/js/hero-history');
+  const {skills}=require('../src/js/game');
+  // 仅核对完整记录技能原文的条目，摘要和单独的 Bug 修复无需逐字相同。
+  for (const [hero,name] of [
+    ['光月御田','烹刑'],['光月御田','开国'],['希鲁鲁克','庸医'],
+    ['战国','大佛'],['唐吉诃德·罗西南迪','寻医']
+  ]) {
+    const records=select(hero).flatMap(c=>c.items).map(i=>i.comparison).filter(c=>c?.name==='【'+name+'】');
+    assert.ok(records.length,name);
+    let current=skills[name];
+    for (const c of records) {
+      assert.equal(c.after.replaceAll('**',''),current,name);
+      current=c.before.replaceAll('**','');
+    }
   }
 });

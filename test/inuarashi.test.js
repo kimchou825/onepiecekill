@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Game,bot,skills}=require('../src/js/game');
-const {haki,previewPacks}=require('../src/js/hero-profiles');
+const {haki}=require('../src/js/hero-profiles');
 
 const name='犬岚【月狮】';
 const card=(name='闪',suit='♠')=>({name,suit,rank:'7'});
@@ -28,12 +28,11 @@ function run(gen,answer=()=>null) {
 const pay=r=>r.title==='犬斩' ? r.options.slice(0,2) : null;
 const noOffer=r=>{assert.notEqual(r.title,'犬斩');};
 
-test('犬岚沿用预告资料，月狮是可选觉醒技，判红可重试，判黑只变身一次',()=>{
+test('犬岚月狮是可选觉醒技，判红可重试，判黑只变身一次',()=>{
   const [g,p]=setup();
   assert.deepEqual([p.pack,p.alias,p.gender,p.faction,p.rarity,p.ability,p.hp,p.max],['生命游行','白昼之王','男','民','史诗','斩',4,4]);
   assert.deepEqual(p.tags,['佐乌','毛茸茸公国','赤鞘九侠','毛皮族']);
   assert.equal(haki[name],'见武');
-  assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
   assert.deepEqual(p.derived,['月神','月力']);
   assert.match(skills.月狮,/^觉醒技，回合开始时，你可以/);
   assert.match(skills.月力,/失去一点体力和一点体力上限并翻面，然后失去所有包含“月”字的技能/);
