@@ -7391,9 +7391,9 @@ const ZhuLu = (() => {
       return 2+(goal==='反' ? -1 : 1)*q.support*.35;
     }
     if (q === g.lord) return -10;
-    // A loyal young Ace and the captain cannot still be playing against a third ally.
-    // Public support can be misleading after a long run of shared draws.
-    if (p.role==='忠' && p.skills.includes('存金') && g.living.length===3) return 6;
+    // With only the captain, a loyalist and one opponent left, past support
+    // cannot make the opponent an ally. Zombies do not occupy identity seats.
+    if (p.role==='忠' && g.players.filter(t=>t.alive).length===3) return 6;
     // Helping the captain once is positive evidence even before an attack is seen.
     if (q.support>=2) return -q.support;
     const suspect = g.living.some(t => t !== p && t.support < -1);

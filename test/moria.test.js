@@ -263,6 +263,16 @@ function add(g,dead,target,skills=[]) {
   (g.lord.shadows??=[]).push({holder:g.lord,name:'测试',skills});
   return summon(g,dead,target);
 }
+test('船长的僵尸在场不影响忠臣识别最后一名对手',()=>{
+  const [g,m,p,dead,enemy]=table();
+  add(g,dead,enemy);
+  p.role='忠';
+  enemy.role='内';
+  enemy.support=5;
+  for (const t of g.players) t.alive=[m,p,enemy].includes(t);
+  assert.equal(g.living.length,4);
+  assert.equal(act(g,p,'单挑')?.targets[0],enemy);
+});
 test('失影时优先对夺影者造成伤害，取回已投入僵尸的影子',()=>{
   const [g,m,p,dead,enemy,captain]=table();
   cut(g,p);

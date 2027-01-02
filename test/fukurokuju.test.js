@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Game,generals}=require('../src/js/game');
+const {Game,generals,bot}=require('../src/js/game');
 
 const card=(name='闪',suit='♦',rank='7')=>({name,suit,rank});
 function setup(role='忠') {
@@ -30,6 +30,21 @@ test('福禄寿进入囚徒困境，船长体力上限加一',()=>{
     assert.deepEqual(p.tags,['百兽海贼团','御庭番众','和之国','人类']);
     assert.deepEqual(p.skills,['垂击','禁锢','假投','愚忠','御庭']);
   }
+});
+
+test('忠臣福禄寿在三人残局会攻击曾持续帮助船长的对手',()=>{
+  const [g,p]=setup();
+  const opponent=g.players.find(t=>t.role==='内');
+  const ally=g.players.find(t=>t!==p && t.role==='忠');
+  for (const t of g.players) t.alive=[g.lord,p,opponent,ally].includes(t);
+  opponent.support=ally.support=5;
+  p.hand=[card('炎攻')];
+  const play=()=>bot(g,{type:'play',p});
+  assert.equal(play(),null);
+  ally.alive=false;
+  assert.equal(play()?.targets[0],opponent);
+  opponent.role='反';
+  assert.equal(play()?.targets[0],opponent);
 });
 
 test('禁锢只在杀确实造成伤害后发动，普通伤害、闪避、受保护的目标均不询问',()=>{
