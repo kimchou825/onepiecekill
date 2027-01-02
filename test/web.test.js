@@ -136,6 +136,7 @@ test('卡片预览图与当前原画同步，首页和图鉴起始形态有内�
 test('图鉴近景静图在裁切后仍有至少 512 像素宽，编码升级会刷新预览缓存',()=>{
   const {previewSpec}=require('../src/js/hero-profiles');
   const scales={
+    'nightmare_luffy.png':1,'jango.png':1,
     'moria.jpg':1,'zombie.jpg':1,'laffitte.jpg':1.65,'cavendish.jpg':1.5*1.022,'hakuba.jpg':1.35*1.022,
     'tot_musica.png':1.62,'tot_musica_2.png':1.2,'tot_musica_3.png':1.16,'uta.png':1.08,'morgans.png':1
   };
@@ -178,7 +179,7 @@ test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
-  for (const [name,key] of [['光月御田','oden'],['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie'],['乌塔','uta'],['拉斐特','laffitte'],['摩根斯','morgans']]) {
+  for (const [name,key] of [['光月御田','oden'],['月光·莫利亚','moria'],['僵尸','zombie'],['乌塔','uta'],['拉斐特','laffitte'],['摩根斯','morgans']]) {
     assert.ok(loops[name]?.startsWith('assets/animations/'+key+'.webp?'),name);
   }
   const {previewPacks,derivedHeroes,formsFor,portraitFor,portraitLoopKey}=require('../src/js/hero-profiles');
@@ -456,6 +457,14 @@ test('哗哗【MMA】开放选用后保留雨之神立绘和图鉴资料',()=>{
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
 });
 
+test('噩梦路飞的新静图不会被旧挥拳动图覆盖',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  for (const id of ['portrait-loops','table-loops']) {
+    const loops=JSON.parse(html.match(new RegExp('id="'+id+'">([^<]+)'))[1]);
+    assert.equal(loops['噩梦路飞'],undefined,id);
+  }
+});
+
 test('噩梦路飞开放选用后保留图鉴立绘和别名',()=>{
   const {previewPacks,portraitForms,portraitFor}=require('../src/js/hero-profiles');
   const {generals}=require('../src/js/game');
@@ -463,7 +472,7 @@ test('噩梦路飞开放选用后保留图鉴立绘和别名',()=>{
   assert.ok(!previewPacks.some(p=>p.heroes.some(h=>h.name===hero.name)));
   assert.ok(hero.keywords.includes('梦魇路飞'));
   assert.equal(portraitForms[hero.name],undefined);
-  assert.equal(portraitFor(hero),'assets/generals/nightmare_luffy.jpg');
+  assert.equal(portraitFor(hero),'assets/generals/nightmare_luffy.png');
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
 });
 
@@ -579,7 +588,8 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
     assert.deepEqual(hero.tags,tags);
     assert.ok(matchesLibraryProfile(hero,{faction:'贼',gender:'男',hp:'4',ability,tag:'人类'}));
     assert.equal(haki[name],'');
-    assert.equal(hero.portrait,name==='拉斐特'?'assets/generals/laffitte.jpg':undefined);
+    assert.equal(hero.portrait,name==='拉斐特'?'assets/generals/laffitte.jpg':'assets/generals/jango.png');
+    if (name==='赞高') assert.ok(hero.keywords.includes('强高'));
     for (const key of ['rarity','skills']) assert.equal(hero[key],undefined);
     assert.ok(!generals.some(h=>h.name===name) && !active.includes(name));
   }

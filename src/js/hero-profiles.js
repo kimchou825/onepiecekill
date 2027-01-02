@@ -58,8 +58,8 @@ const HeroProfiles = (() => {
         tags:['FILM','原红发海贼团','艾蕾吉亚王国','音乐岛','能力者','人类'], keywords:['Uta']},
       {name:'拉斐特', portrait:'assets/generals/laffitte.jpg', alias:'魔鬼保安官', faction:'贼', baseHp:4, gender:'男', ability:'打',
         tags:['黑胡子海贼团','能力者','人类']},
-      {name:'赞高', alias:'催眠师', faction:'贼', baseHp:4, gender:'男', ability:'特',
-        tags:['东海','黑猫海贼团','西罗布村','人类']}
+      {name:'赞高', portrait:'assets/generals/jango.png', alias:'催眠师', faction:'贼', baseHp:4, gender:'男', ability:'特',
+        tags:['东海','黑猫海贼团','西罗布村','人类'], keywords:['强高','Jango']}
     ]},
     {name:'破壳新生',after:'噩梦降临',heroes:[
       {name:'乌索普【东海】', faction:'贼', gender:'男', tags:[]},
@@ -181,7 +181,7 @@ const HeroProfiles = (() => {
 
   // 静图按卡面实际可见区域保留 512 像素宽，补偿 CSS 取景和动图对齐的缩放。
   const previewScale = {
-    moria:1, zombie:1, cavendish:1.5*1.022, hakuba:1.35*1.022,
+    nightmare_luffy:1, jango:1, moria:1, zombie:1, cavendish:1.5*1.022, hakuba:1.35*1.022,
     tot_musica:1.62, tot_musica_2:1.2, tot_musica_3:1.16, uta:1.08, laffitte:1.65, morgans:1
   };
   function previewSpec(file,version) {

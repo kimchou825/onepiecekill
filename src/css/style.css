@@ -1972,6 +1972,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
 }
 /* 避开摩根斯按住稿纸的手指。 */
 .zoom-art > img[data-loop="摩根斯"] + svg { top:2px; bottom:auto; }
+/* 噩梦路飞抓住奥兹的头发，右下角是奥兹的脸。 */
+.zoom-art > img[alt="噩梦路飞插画"] + svg { inset:2px auto auto 2px; }
 .zoom-art:hover svg { background:#80341e; }
 #art-view { width:fit-content; max-width:94vw; max-height:94dvh; cursor:zoom-out; overflow:hidden; }
 #art-view::backdrop { background:#010807e3; }
@@ -2935,6 +2937,10 @@ dialog:has(.share-actions, .share-cards) { max-height:94dvh; }
   position:absolute; top:5px; right:5px; padding:4px 2px;
   writing-mode:vertical-rl; font-size:clamp(10px,8cqw,13px);
   line-height:1.2; box-shadow:0 1px 4px #0007;
+}
+/* 赞高的飞环在右上方，预告横排留出飞环和手势。 */
+@media (min-width:561px) {
+  .pack-preview .art-choice[data-preview="赞高"] strong { writing-mode:horizontal-tb; padding:2px 4px; }
 }
 .missing-art {
   position:absolute; inset:5px; display:flex; flex-direction:column;

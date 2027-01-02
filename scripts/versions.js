@@ -62,7 +62,8 @@ function versionAssets(html,{updatePreviews=false}={}) {
     '36583679381d':'f804714a635e', // 希鲁鲁克、蒙多尔和小紫的动画事件
     '0e2f311c7d24':'604a2d8ef311', // 五档路飞和佩罗娜的动画事件
     '41417857ff5c':'5943f4a8c428', // 封锁技分类与休整说明
-    '5b5b29592a31':'ccd12f765283'  // 统一出牌阶段每回合限一次的措辞
+    '5b5b29592a31':'ccd12f765283', // 统一出牌阶段每回合限一次的措辞
+    '729a1b9ed267':'41524e6b051b'  // 噩梦路飞静态立绘改用 PNG
   })[digest] || digest;
   html = html.replace(/name="rules-version" content="[^"]*"/, `name="rules-version" content="${rulesVersion}"`);
   return html.replace(localAsset, (_, prefix, file) => {

@@ -223,7 +223,7 @@
 
 ## 噩梦路飞
 
-草帽小子 · 男 · 草帽一伙 / 恐怖三桅帆船 / 人类 / 能力者 · [查看插画](../../assets/generals/nightmare_luffy.jpg)
+草帽小子 · 男 · 草帽一伙 / 恐怖三桅帆船 / 人类 / 能力者 · [查看插画](../../assets/generals/nightmare_luffy.png)
 
 **霸气 · 霸**　噩梦路飞借助 100 人的影子变身，保留路飞自身的霸王色资质。图鉴按该形态拥有的霸气标注。此时尚未确认他掌握见闻色或武装色。
 
@@ -477,7 +477,7 @@
 
 ## 赞高
 
-催眠师 · 男 · 东海 / 黑猫海贼团 / 西罗布村 / 人类 · 立绘暂无
+催眠师 · 男 · 东海 / 黑猫海贼团 / 西罗布村 / 人类 · [查看插画](../../assets/generals/jango.png)
 
 图鉴采用西罗布村篇的赞高。[《生命卡》0066 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/3-（201810东海的猛者们+超新星集结）.txt#L162-L191)记载他出身东海，接替克洛成为黑猫海贼团船长，后来才加入海军。
 
