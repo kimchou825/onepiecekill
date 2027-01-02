@@ -246,7 +246,7 @@ const ZhuLu = (() => {
   generals.push({
     name:'贝尔梅尔', alias:'橘子守护', portrait:'assets/generals/bellemere.jpg',
     pack:'燃烧生命', faction:'民', baseHp:4, gender:'女',
-    tags:['人类','东海'], ability:'知', rarity:'普通', skills:['橘园','赎女']
+    tags:['人类','东海','可可亚西村'], ability:'知', rarity:'普通', skills:['橘园','赎女']
   });
   generals.push({
     name:'希鲁鲁克', alias:'庸医', portrait:'assets/generals/hiriluk.jpg',

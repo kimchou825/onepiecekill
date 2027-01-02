@@ -43,6 +43,7 @@ function versionAssets(html,{updatePreviews=false}={}) {
   // Keep wording and animation-only builds in the same stats cohort.
   const digest = rules.digest('hex').slice(0,12);
   const rulesVersion = ({
+    'a97e983a73db':'41524e6b051b', // 贝尔梅尔补齐可可亚西村标签，现有角色的假投匹配结果不变
     '36cf0c861c8c':'28006d7feb81', // 萨坦圣标签更正为「深深海契约」，不改变技能结算
     'd0f67c5c665d':'57d504a59e9d', // Skill descriptions use 角色
     '73d091f483bc':'816648b5c5c5', // 【电气】 wording

@@ -2652,7 +2652,7 @@ test('贝尔梅尔随燃烧生命入局，赎女仅自己出牌阶段可用且�
   const g=orangeGame(),[p,q]=g.players;
   assert.deepEqual([p.alias,p.pack,p.faction,p.baseHp,p.gender,p.ability,p.rarity],
     ['橘子守护','燃烧生命','民',4,'女','知','普通']);
-  assert.deepEqual(p.tags,['人类','东海']);
+  assert.deepEqual(p.tags,['人类','东海','可可亚西村']);
   assert.deepEqual(p.skills,['橘园','赎女']);
   assert.equal(p.portrait,'assets/generals/bellemere.jpg');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname,'..',p.portrait)));

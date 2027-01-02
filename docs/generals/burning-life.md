@@ -149,7 +149,7 @@
 
 ## 贝尔梅尔
 
-橘子守护 · 女 · 普通 · 人类 / 东海 · [查看插画](../../assets/generals/bellemere.jpg)
+橘子守护 · 女 · 普通 · 人类 / 东海 / 可可亚西村 · [查看插画](../../assets/generals/bellemere.jpg)
 
 ### 橘园
 
