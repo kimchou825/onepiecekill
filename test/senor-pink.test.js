@@ -108,9 +108,9 @@ test('女性被桃或永生救回均不触发硬汉，后续阵亡才触发',()=
   assert.equal(p.toughCount,0);
   r.skills=['永生'];
   run(g,g.damage(q,p,1),req=>req.options[0]);
-  assert.equal(q.hp,3);
+  assert.equal(q.hp,q.max);
   assert.equal(p.toughCount,0);
-  run(g,g.damage(q,p,3));
+  run(g,g.damage(q,p,q.hp));
   assert.equal(q.alive,false);
   assert.equal(p.toughCount,1);
 });

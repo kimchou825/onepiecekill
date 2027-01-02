@@ -27,6 +27,7 @@ const ZhuLu = (() => {
     range:3,
     text:'当你使用【杀】时，你可以丢弃一张武器牌或两张手牌，令此【杀】伤害+1。若如此做，响应此【杀】需要两张【闪】。'
   };
+  const reviveNote = '\n※复活：复原角色牌，恢复所有体力并摸3张牌。';
   const restNote = '\n※休整状态：在你的下个回合开始前，你无法使用或打出手牌，你不会成为其他角色使用的手牌或技能的目标。';
   const skills = {
     白马:'锁定技，你的回合开始时，若你存在控制效果，复原你的角色牌，并作为白马登场。',
@@ -132,14 +133,14 @@ const ZhuLu = (() => {
     硬汉:'锁定技，本局游戏每有一名女性角色阵亡时，你加一点体力上限并回复一点体力，然后本局游戏受到的伤害+1，你造成的伤害+1。',
     手术:'游戏开始时，你拥有一枚“Room”标记，回合开始时，你可以将“Room”标记转移给其他任意一名角色。你对拥有“Room”标记的角色使用牌无距离限制且不计入使用次数。当你对其造成伤害时，其防止此伤害并获得等同于伤害值的“屠”标记。你的回合结束时，拥有“屠”标记且不拥有“Room”标记的角色失去一点体力，并弃置一枚“屠”标记。',
     屠宰:'锁定技，每当有角色失去体力时，你摸一张牌。',
-    永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复原角色牌。恢复体力至3并摸3张牌。然后你获得技能【屠心】。',
+    永生:'限定技，当有一名其他角色死亡前，你可以弃置所有手牌，然后令其复活。然后你获得技能【屠心】。' + reviveNote,
     心脏:'领袖技，出牌阶段限一次，你可以弃置一张红桃牌，然后令含有“心脏海贼团”特征的其他一名角色回复一点生命值。',
     屠心:'锁定技，你的回合开始时，所有拥有“屠”标记的角色失去X点体力，然后你死亡（X为其屠标记的数量）。',
     坚城:'出牌阶段限一次，你可以将一张手牌中的非装备牌正面朝上置于角色牌上，你可以将这些牌如手牌般使用或打出。（角色牌上的牌上限为体力值的一半，向上取整）。',
     头目:'锁定技，你的武器区没有装备数量限制，你的武器的攻击范围-1。',
     坦克:'锁定技，你的攻击范围增加X，当你对距离大于Y的角色造成伤害时，令其所有锁定技无效。（X为你角色牌上牌的数量，Y为你原本的攻击距离）。',
     匪帮:'领袖技，若场上存在其他“火焰坦克海贼团”特征的角色，你造成的伤害视为火焰伤害，若场上存在“火焰坦克海贼团”特征的角色大于等于2，则你角色牌上牌的上限+Z。（Z为拥有“火焰坦克海贼团”特征角色的数量-1）',
-    黄泉:'限定技，锁定技，当你进入濒死状态时，你回复一点体力并增加一点体力上限，然后你将手牌摸至3张并获得“出窍”。',
+    黄泉:'限定技，锁定技，当你死亡时，你增加一点体力上限，然后你复活并获得“出窍”。' + reviveNote,
     魂汲:'锁定技，当你使用或打出红色手牌时，你获得一枚“魄”标记。当你造成伤害时，若你有“魄”标记，你可以进行一次判定。若结果为黑色，你可以消耗一枚“魄”标记并选择一项：',
     出窍:'锁定技，当你使用或打出黑色牌时，你获得一枚“出窍”标记。当你使用或打出红色手牌时，你失去一枚“出窍”标记。其他角色计算与你的距离+X。（X为你的“出窍”标记数，可以为负数）',
     灵魂:'锁定技，游戏开始时，你将牌堆最上方一张牌置于你的角色牌上，称为“魂”。当你死亡时，可以进行一次判定，并将判定牌置于你的角色牌上，也称为“魂”。若没有与此“魂”花色相同的其他“魂”，你扣除一点体力上限，并将体力恢复至一点，然后弃置所有手牌，并进入休整状态。当你的休整状态结束时，你摸X张牌。（X为“魂”的数量）' + restNote,
@@ -1289,11 +1290,21 @@ const ZhuLu = (() => {
       }
       return false;
     }
+    *revive(target,source,skill) {
+      yield* this.restore(target,source);
+      if (!target.alive || this.winner) return;
+      const text=target.name+' 因【'+skill+'】复活，体力恢复至 '+target.max+' 点';
+      if (target.hp<target.max) {
+        yield* this.heal(target,source,text,null,{kind:'recover',skill},target.max-target.hp);
+      } else {
+        // 直接死亡时可能仍是满体力。
+        yield this.event(text,target,null,{kind:'status',skill,label:'复活'});
+      }
+      if (target.alive && !this.winner) yield* this.drawCards(target,3,skill);
+    }
     *grantImmortality(p,target) {
-      const hp=Math.min(3,target.max);
       const cost=p.hand.length ? '弃置全部 '+p.hand.length+' 张手牌，' : '你没有手牌，可直接发动。';
-      const prompt=target.name+'即将死亡。'+cost+'令其复原、恢复至 '+hp+
-        ' 点体力并摸 3 张牌。你将获得【屠心】，下个回合开始时结算所有「屠」后死亡。';
+      const prompt=target.name+'即将死亡。'+cost+'令其复活，复原角色牌、恢复所有体力并摸 3 张牌。你将获得【屠心】，下个回合开始时结算所有「屠」后死亡。';
       const recommend=p.role!=='主' && p.role!=='内' && threat(this,p,target)<0 &&
         (target===this.lord || p.hp<=1 || (p.role==='反' && this.lord.slaughterMarks>=this.lord.hp));
       if (!(yield* this.confirm(p,'永生',prompt,recommend))) return false;
@@ -1302,9 +1313,7 @@ const ZhuLu = (() => {
       if (p.hand.length) yield* this.drop(p,p.hand.slice(),{message:p.name+' 发动【永生】，弃置所有手牌'});
       else yield this.event(p.name+' 发动【永生】',p);
       if (!target.alive || this.winner) return true;
-      yield* this.restore(target,p);
-      if (target.hp<hp) yield* this.heal(target,p,target.name+' 因【永生】恢复至 '+hp+' 点体力',null,{kind:'recover'},hp-target.hp);
-      if (target.alive && !this.winner) yield* this.drawCards(target,3,'永生');
+      yield* this.revive(target,p,'永生');
       if (p.alive && !this.winner) {
         this.signal(p,target,true);
         this.gainSkill(p,'屠心');
@@ -4329,18 +4338,6 @@ const ZhuLu = (() => {
         yield* this.forest(p);
         if (!p.alive || p.hp>0 || this.winner) return;
       }
-      if (p.alive && p.hp<=0 && !this.winner && p.skills.includes('黄泉') && !p.used.has('黄泉')) {
-        // Reserve the limited skill before drawing, since the gain can trigger another attack.
-        p.used.add('黄泉');
-        yield* this.heal(p,p,p.name+' 发动【黄泉】，回复 1 点体力',null,{kind:'recover',skill:'黄泉'});
-        p.max++;
-        yield this.event(p.name+' 因【黄泉】增加 1 点体力上限',p,null,{kind:'status',label:'上限 +1'});
-        if (p.hand.length<3) yield* this.drawCards(p,3-p.hand.length,'黄泉');
-        if (!p.alive || this.winner) return;
-        this.gainSkill(p,'出窍');
-        yield this.event(p.name+' 获得【出窍】',p,null,{kind:'status',label:'出窍'});
-        if (p.hp>0) return;
-      }
       yield* this.fatherlyLove(p);
       if (!p.alive || p.hp>0 || this.winner) return;
       yield* this.offerProtection(p);
@@ -4551,6 +4548,17 @@ const ZhuLu = (() => {
       if (!p.alive || this.winner) return;
       if (!forced && !p.skills.includes('僵尸')) {
         if (yield* this.offerImmortality(p)) return;
+        if (p.skills.includes('黄泉') && !p.used.has('黄泉')) {
+          // 复活摸牌可能引发新的伤害，先消耗限定技。
+          p.used.add('黄泉');
+          p.max++;
+          yield this.event(p.name+' 发动【黄泉】，增加 1 点体力上限',p,null,{kind:'status',label:'上限 +1'});
+          yield* this.revive(p,p,'黄泉');
+          if (!p.alive || this.winner) return;
+          this.gainSkill(p,'出窍');
+          yield this.event(p.name+' 获得【出窍】',p,null,{kind:'status',label:'出窍'});
+          return;
+        }
         if (p.skills.includes('灵魂') && (yield* this.offerSoul(p))) return;
       }
       p.resting = false;

@@ -238,7 +238,7 @@ test('日奈的羽槛标出转化，黒槛只在横置后指向实际目标，�
   }
 });
 
-test('灵魂之王首次濒死黄泉只播一次，出窍标记和魄各自结算',()=>{
+test('灵魂之王死亡时黄泉只播一次，出窍标记和魄各自结算',()=>{
   const [g,p,q]=table('布鲁克【灵魂之王】');
   p.hp=0;
   assert.equal(events(g.dying(p,q)).filter(e=>e.cue?.skill==='黄泉').length,1);

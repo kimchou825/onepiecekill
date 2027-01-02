@@ -206,7 +206,7 @@ test('筹款只能补一个目前拥有且已使用的限定技，其他限定�
   assert.deepEqual([...t.used],['附身','护主','森森']);
   t.hp=1;
   run(g.damage(t,q));
-  assert.ok(t.used.has('黄泉') && t.alive && t.hp===1);
+  assert.ok(t.used.has('黄泉') && t.alive && t.hp===5 && t.max===5);
 });
 
 test('筹款恢复失去的限定技时不返还次数，恢复后再按已使用处理',()=>{

@@ -174,7 +174,7 @@ test('空手永生在死亡之前救船长，复原清空判定区且保留手�
     return '发动';
   });
   assert.equal(g.winner,null);
-  assert.equal(captain.hp,3);
+  assert.equal(captain.hp,captain.max);
   assert.equal(captain.hand.length,4);
   assert.ok(captain.hand.includes(keep));
   assert.equal(captain.gear.length,1);
@@ -183,7 +183,7 @@ test('空手永生在死亡之前救船长，复原清空判定区且保留手�
   assert.equal(captain.deathOrder,undefined);
   assert.equal(captain.killedBy,undefined);
   assert.ok(p.used.has('永生') && p.skills.includes('屠心'));
-  run(g,g.damage(captain,q,3),()=>assert.fail('不应再次发动'));
+  run(g,g.damage(captain,q,captain.hp),()=>assert.fail('不应再次发动'));
   assert.equal(g.winner,'反');
   assert.ok(!table()[1].skills.includes('屠心'));
 });

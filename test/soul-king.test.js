@@ -29,31 +29,69 @@ function run(stream,answer=()=>null) {
 }
 const first=r=>r.options[0];
 
-test('灵魂之王与鼻歌分列，黄泉首次濒死自动发动，只补到三张',()=>{
+test('灵魂之王与鼻歌分列，黄泉死亡时先加上限，再复原、回满并额外摸三张',()=>{
   assert.ok(generals.some(h=>h.name==='布鲁克' && h.skills.includes('乐师')));
   for (const role of ['忠','主']) {
     const [g,p,q]=table(role);
     assert.deepEqual([p.pack,p.alias,p.ability,p.skills,p.derived],['生命游行','灵魂之王','斩',['黄泉','魂汲'],['出窍']]);
     assert.deepEqual([p.hp,p.max],role==='主'?[5,5]:[4,4]);
+    const max=p.max+1,delay=card('断粮');
+    p.delays=[delay];
+    p.linked=p.faceDown=true;
     p.hand=[card(),card()];
-    run(g.damage(p,q,p.hp),()=>assert.fail('黄泉无需确认'));
-    assert.deepEqual([p.hp,p.max,p.hand.length,p.astral,p.used.has('黄泉')],[1,role==='主'?6:5,3,0,true]);
+    run(g.damage(p,q,p.hp+2),()=>assert.fail('黄泉无需确认'));
+    assert.deepEqual([p.hp,p.max,p.hand.length,p.astral,p.used.has('黄泉')],[max,max,5,0,true]);
     assert.ok(p.skills.includes('出窍'));
-    run(g.loseHp(p,1,'测试'));
+    assert.ok(!p.linked && !p.faceDown && !p.delays.length && g.discard.includes(delay));
+    assert.deepEqual([p.alive,p.deathOrder,p.killedBy,g.winner],[true,undefined,undefined,null]);
+    run(g.loseHp(p,p.hp,'测试'));
     assert.equal(p.alive,false);
   }
   assert.deepEqual(generals.find(h=>h.name===general).skills,['黄泉','魂汲']);
 });
 
-test('黄泉在负体力只回一点，保留超过三张的手牌，再用桃自救获得魄',()=>{
+test('求救成功不消耗黄泉，红桃自救仍获得魄',()=>{
   const [g,p]=table();
+  p.hp=0;
+  p.hand=[card('药')];
+  run(g.dying(p,null),first);
+  assert.deepEqual([p.hp,p.max,p.hand.length,p.soulMarks],[1,4,0,1]);
+  assert.ok(!p.used.has('黄泉') && !p.skills.includes('出窍'));
+});
+
+test('死亡前优先询问永生，获救后保留黄泉，满体力直接死亡时仍可复活',()=>{
+  const [g,p,law]=table();
+  law.skills=['永生'];
   p.hp=-1;
-  p.hand=[card(),card(),card(),card(),card('药')];
   run(g.dying(p,null),r=>{
-    assert.deepEqual([r.need,p.hp,p.max,p.hand.length,p.skills.includes('出窍')],['药',0,5,5,true]);
-    return first(r);
+    assert.equal(r.title,'永生');
+    return '发动';
   });
-  assert.deepEqual([p.hp,p.hand.length,p.soulMarks,p.spirits],[1,4,1,0]);
+  assert.deepEqual([p.hp,p.max,p.hand.length],[4,4,3]);
+  assert.ok(law.skills.includes('屠心') && !p.used.has('黄泉') && !p.skills.includes('出窍'));
+  run(g.die(p,null));
+  assert.deepEqual([p.hp,p.max,p.hand.length],[5,5,6]);
+  assert.ok(p.alive && p.used.has('黄泉') && p.skills.includes('出窍'));
+});
+
+test('黄泉先加上限再复原，摸牌时已回满，摸完才获得出窍',()=>{
+  const [g,p]=table();
+  p.hp=0;
+  p.faceDown=true;
+  const death=g.die(p,null);
+  const snapshot=()=>[p.max,p.faceDown,p.hp,p.hand.length,p.skills.includes('出窍')];
+  const states=[];
+  for (const event of death) {
+    assert.equal(event.type,'event');
+    states.push(snapshot());
+  }
+  assert.deepEqual(states,[
+    [5,true,0,0,false],
+    [5,false,0,0,false],
+    [5,false,5,0,false],
+    [5,false,5,3,false],
+    [5,false,5,3,true]
+  ]);
 });
 
 test('魂汲使用或打出红色手牌都获得魄，消极的灵独立',()=>{
@@ -196,7 +234,7 @@ test('黄泉兼具限定技与锁定技，坦克压制期间不能触发，获�
   run(g.damage(p,bege,4),first);
   assert.deepEqual([p.hp,p.max,p.used.has('黄泉'),p.soulMarks],[1,4,false,0]);
   run(g.loseHp(p,1,'测试'));
-  assert.deepEqual([p.hp,p.max,p.used.has('黄泉')],[1,5,true]);
+  assert.deepEqual([p.hp,p.max,p.used.has('黄泉')],[5,5,true]);
 });
 
 test('出窍时用一张红桃即可救人并获得魄',()=>{
