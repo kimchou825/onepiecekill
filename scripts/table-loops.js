@@ -21,9 +21,11 @@ function encode(source, dest) {
 
 function tableLoops(loops,previous,update) {
   const {generals}=require('../src/js/game');
-  const {formsFor,portraitLoopKey,derivedHeroes}=require('../src/js/hero-profiles');
+  const {formsFor,portraitLoopKey,derivedHeroes,previewPacks}=require('../src/js/hero-profiles');
   const result={};
-  for (const hero of generals.flatMap(h=>[h,...(derivedHeroes[h.name] || [])])) {
+  // 赞高仍是预告角色，牌桌小图与图鉴循环一并接入。
+  const roster=generals.concat(previewPacks.flatMap(pack=>pack.heroes.filter(hero=>hero.name==='赞高')));
+  for (const hero of roster.flatMap(h=>[h,...(derivedHeroes[h.name] || [])])) {
     for (const form of [undefined,...formsFor(hero.name)]) {
       const key=portraitLoopKey({...hero,form});
       if (!loops[key] || result[key]) continue;
