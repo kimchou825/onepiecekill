@@ -1793,6 +1793,9 @@
     $('content').scrollTop=0;
   }
   function showPick() {
+    if (step.title==='影影') {
+      return shadowGallery(step.options.map(name=>libraryHeroes.get(name)),'影影 · 选择一名角色',true);
+    }
     if (step.optional && step.options.length===1 && step.options[0]==='发动') {
       if (skills[step.title]) return askSkill('data-pick="0"');
       return modal(step.title,`<p>${skillInline(tableText(step.reason))}</p>
@@ -1904,29 +1907,43 @@
     if (!holder.shadows?.length) return;
     // 同名影子可以重复取得，按影子逐个展示，优先列出仍可入影的。
     const shadows=holder.shadows.slice().sort((a,b)=>Number(!!a.zombie)-Number(!!b.zombie));
+    shadowGallery(shadows,holder.name+' · 影子');
+  }
+
+  function shadowGallery(shadows,title,picking=false) {
     const available=shadows.filter(s=>!s.zombie).length;
     const portraits=shadows.map(s=>{
+      if (picking) return `<div>${heroChoice(s)}<small>${s.skills.map(name=>'<span>'+name+'</span>').join('、')}</small></div>`;
       const hero=libraryHeroes.get(s.name) || Object.values(derivedHeroes).flat().find(h=>h.name===s.name);
       const status=s.zombie ? '已入影 · '+seatNumber(s.zombie)+'号位' : '可用';
       return `<div>${heroChoice({...hero,name:s.name,skills:s.skills})}<small>${status}</small></div>`;
     });
-    modal(holder.name+' · 影子',`
-      <div class="shadow-gallery">
+    modal(title,`
+      <div class="shadow-gallery${picking ? ' shadow-offers' : ''}">
         <div class="shadow-library">
-          <div class="shadow-count">可用 ${available}　已入影 ${shadows.length-available}</div>
+          ${picking ? '' : `<div class="shadow-count">可用 ${available}　已入影 ${shadows.length-available}</div>`}
           <div class="hero-picker shadow-list">${portraits.join('')}</div>
+          ${picking ? '<button class="primary shadow-confirm" disabled>点选立绘，获得影子</button>' : ''}
         </div>
         <div class="shadow-skills" aria-live="polite" tabindex="0"></div>
-      </div>`);
+      </div>`,picking);
     const details=panel.querySelector('.shadow-skills');
     const buttons=panel.querySelectorAll('.shadow-list button');
+    const confirm=panel.querySelector('.shadow-confirm');
+    // 三选一时只有点选才能改变待确认的角色，鼠标经过其他立绘仅预览。
+    const select=i=>{
+      buttons.forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));
+      if (!picking) return;
+      pendingCard=i;
+      confirm.dataset.pick=i;
+      confirm.textContent='获得「'+shadows[i].name+'」的影子';
+      confirm.disabled=false;
+    };
     let current;
     const preview=i=>{
-      const button=buttons[i];
-      if (current===button) return;
-      current?.setAttribute('aria-pressed','false');
-      current=button;
-      current.setAttribute('aria-pressed','true');
+      if (current===i) return;
+      current=i;
+      if (!picking) select(i);
       const s=shadows[i];
       const source=s.owner ? '影切 · '+seatNumber(s.owner)+'号位' : '影影 · 场外';
       // 技能以取得时保存的副本为准，原主此后可能换形态或失去技能。
@@ -1936,9 +1953,14 @@
     buttons.forEach((button,i)=>{
       button.setAttribute('aria-pressed','false');
       button.onpointerenter=e=>{ if (e.pointerType==='mouse') preview(i); };
-      button.onfocus=button.onclick=()=>preview(i);
+      button.onfocus=()=>preview(i);
+      button.onclick=()=>{
+        preview(i);
+        if (picking) select(i);
+      };
     });
-    preview(0);
+    if (picking && pendingCard!==null) select(pendingCard);
+    preview(picking ? pendingCard ?? 0 : 0);
   }
 
   function showPlayer(p) {
