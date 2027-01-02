@@ -22,7 +22,7 @@ const MatchStats = (() => {
   }
   // Old matches only recorded names and roles. Never infer zeroes for them.
   function seatsFor(game) {
-    return game.players.map(({name,role,score,kills})=>
+    return game.players.map(({name:current,originalName:name=current,role,score,kills})=>
       score===undefined && kills===undefined ? [name,role] : [name,role,score,kills]);
   }
   function validSeats(seats) {

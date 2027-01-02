@@ -11,7 +11,7 @@ const MatchPreload = (() => {
       group.push(url);
     }
     for (const p of players) {
-      if (p.name==='月光·莫利亚') add(forms,portraitSrc(profiles.derivedHeroes[p.name][0]));
+      if (p.name==='月光·莫利亚' || p.name==='卡文迪许') add(forms,portraitSrc(profiles.derivedHeroes[p.name][0]));
       const formURL = form => portraitSrc({...p,form,rumble:null});
       if (profiles.sulongBase[p.name]) {
         if (p === lord && p.skills.includes('月狮')) {

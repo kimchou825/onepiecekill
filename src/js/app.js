@@ -444,6 +444,7 @@
       game.hasMirror(p) && '镜', p.broadcast && '广播', p.hiddenMarks && '隐'+p.hiddenMarks, p.poisonMarks && '毒'+p.poisonMarks, p.timeMarks && '时'+p.timeMarks, game.hasSilence(p) && '静', game.protected(p) && '藏',
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '交易−'+p.contractPenalty].filter(Boolean);
+    if (p.hypnotized) effects.unshift('催眠');
     if (p.lifeReturn) effects.unshift('生命归还');
     if (p.lockedSeal===true) effects.unshift('封锁');
     if (p.lostShadow) effects.unshift('失影');
@@ -1282,6 +1283,7 @@
     // 获得的技能可来自多个角色，按当前拥有的来源展示尚未获得的衍生技。
     const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死',革职:'广播',试炼:'月步',影切:'失影'};
     const groups=listed.filter(name=>sources[name]).map(name=>[name,[sources[name]]]);
+    if (listed.includes('白马')) groups.push(['白马',['俊美','屠戮','极剑']]);
     if (listed.includes('灌体') && !h.used?.has('灌体')) groups.push(['灌体',['暴风','剑师','暴走']]);
     const moon=listed.filter(name=>(name==='护主' || name==='月狮') && !h.used?.has(name));
     if (moon.length) groups.push([moon.join('与'),['月神','月力']]);
@@ -2084,6 +2086,9 @@
           ${['落雷','断粮','围城'].map((key,i)=>`<div class="rule-delay"><span>${['雷','兵','乐'][i]}</span>
             <div><b>${cardName(key)}</b>　${cards[key].text}</div></div>`).join('')}
         </article>
+        ${topic('控制效果',
+          '翻面、判定区有【乐不思蜀】或【兵粮寸断】、横置、进入催眠状态、被封锁技影响，均属于控制效果。单独休整或判定区只有【闪电】不算控制。',
+          '卡文迪许回合开始时若受控制，先复原并切换为白马，本回合正常行动。白马自然翻回正面时切回卡文迪许，仍跳过该回合。')}
         ${topic('复原角色牌',
           '弃置判定区里的所有牌，将背面朝上的角色牌翻回正面，并解除横置。复原不能结束休整。',
           '例如，一名角色正面朝上、未横置，判定区有一张【闪电】。泰格对其发动【解放】，直接弃置【闪电】，无需判定，也不传给下家。该角色算成功复原，泰格摸 1 张牌。')}
@@ -3299,7 +3304,13 @@
       row('hero-rates','chart','胜率','综合与各身份')+
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`;
     const forms=formsFor(h.name);
-    if (h.name==='月光·莫利亚') {
+    if (h.name==='卡文迪许') {
+      const hakuba={...derivedHeroes[h.name][0],skills:h.derived};
+      showCardStack(h.name+' · 双人格',[
+        heroCard(h,stackNav(h.name,'初始人格',0,2,'张牌')+skillSheet(h,true)+footer),
+        heroCard(hakuba,stackNav(hakuba.name,'另一人格',1,2,'张牌')+skillSheet(hakuba),{owner:h})
+      ]);
+    } else if (h.name==='月光·莫利亚') {
       const zombie={...derivedHeroes[h.name][0],skills:['僵尸']};
       showCardStack(h.name+' · 衍生角色',[
         heroCard(h,stackNav(h.name,'角色',0,2,'张牌')+skillSheet(h)+footer),

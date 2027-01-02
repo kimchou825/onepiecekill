@@ -29,6 +29,12 @@ const ZhuLu = (() => {
   };
   const restNote = '\n※休整状态：在你的下个回合开始前，你无法使用或打出手牌，你不会成为其他角色使用的手牌或技能的目标。';
   const skills = {
+    白马:'锁定技，你的回合开始时，若你存在控制效果，复原你的角色牌，并作为白马登场。',
+    公子:'锁定技，当女性角色使用牌指定你为唯一目标时，你摸一张牌。',
+    圆桌:'锁定技，你计算与距离你最远的角色的距离为1。',
+    俊美:'锁定技，回合结束时，你翻面，当你从翻面状态变为正常状态时，复原你的角色牌，并作为卡文迪许登场。',
+    屠戮:'锁定技，如果可以，你的所有指定单目标的非装备牌需要选择第二个目标。',
+    极剑:'锁定技，你的摸牌阶段开始前，摸牌至体力上限。然后将你手牌中所有的普通【杀】变为刺【杀】。',
     影切:'当你对一名角色造成伤害后，你令其进行判定，你可以弃置一张和判定牌花色相同的牌，若如此做，你夺走该角色的影子，被偷走影子的角色获得“失影”标记和技能“失影”（你无法对拥有“失影”标记的角色发动此技能）。',
     入影:'当有一名角色阵亡后，你可以将一个影子塞入他的身体，作为僵尸登场，僵尸默认携带影子主人的技能。',
     影影:'锁定技，当你受到伤害后，你从三个已经开放角色中选择一个获得他的影子（不会是场上的角色），当你死亡后归还所有影子。',
@@ -533,6 +539,13 @@ const ZhuLu = (() => {
     keywords:['月光莫利亚','影影果实','Gecko Moria'],
     skills:['影切','入影','影影','颓萎'], derived:['失影']
   });
+  const { hasConquerorHaki, derivedHeroes, cavendish } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
+  const prince={
+    ...cavendish, name:'卡文迪许', portrait:'assets/generals/cavendish.jpg', alias:'海贼贵公子',
+    pack:'噩梦降临', baseHp:3, keywords:['Cavendish','白马'], skills:['白马','公子','圆桌'],
+    derived:['俊美','屠戮','极剑']
+  };
+  generals.push(prince);
   const skillPool = [...new Set(generals.flatMap(g=>g.skills.concat(g.derived || [])).concat('僵尸'))];
   // A silenced skill is still owned. Temporary changes of form replace skills.
   const isLocked = name => /^((领袖技|限定技)，)?锁定技/.test(skills[name]);
@@ -550,7 +563,6 @@ const ZhuLu = (() => {
   const roundLiberator = p => p.skills.includes('解放');
   const protectedByRest = (actor,target) => actor!==target && target.resting;
   const needsRestoration = p => p.alive && (p.faceDown || p.linked || p.delays.length>0);
-  const { hasConquerorHaki, derivedHeroes } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
   const { cards, deck, allCards } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const equipmentSlots = Object.freeze(['武器','防具','进攻船','防御船','宝具']);
   const isShip = c => ['进攻船','防御船'].includes(cards[c.name].slot);
@@ -630,10 +642,25 @@ const ZhuLu = (() => {
   const slashRefs = {攻:'普通【杀】',炎攻:'火【杀】',雷攻:'雷【杀】',刺攻:'刺【杀】'};
   const cardRef = key => slashRefs[key] || '【'+cardName(key)+'】';
   const cardLabel = c => c.suit + c.rank + ' ' + cardName(c.name) + (c.gift ? ' · 赠' : '');
+  // Track only the original hand. Removing from a temporary choice list is not a transfer.
+  const swordHands=new WeakMap();
+  function leaveHand(list,c) {
+    const mark=swordHands.get(c);
+    if (mark && mark.hand===list) {
+      c.name='攻';
+      if (mark.label===undefined) delete c.label;
+      else c.label=mark.label;
+      swordHands.delete(c);
+    }
+    return c;
+  }
+  function emptyHand(p) {
+    return p.hand.splice(0).map(c=>leaveHand(p.hand,c));
+  }
   function remove(list, card) {
     const index = list.indexOf(card);
     if (index < 0) throw new Error('牌不在指定区域');
-    return list.splice(index,1)[0];
+    return leaveHand(list,list.splice(index,1)[0]);
   }
   function shuffle(list, random) {
     for (let i = list.length - 1; i > 0; --i) {
@@ -685,7 +712,10 @@ const ZhuLu = (() => {
   function createPlayer(hero,role,id) {
     return {
       id, role, ...hero, tags:hero.tags.slice(), used: new Set(), toughCount:0, slaughterMarks:0, broadcast:false, spirits:0, soulMarks:0, fatigue:0, astral:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
-      get acquiredSkills() { return ownedSkills(this).filter(s=>!hero.skills.includes(s)); },
+      get acquiredSkills() {
+        const innate=this.originalName===prince.name && this.personaSkills ? prince.derived : hero.skills;
+        return ownedSkills(this).filter(s=>!innate.includes(s));
+      },
       hp: (hero.initialHp ?? hero.baseHp) + Number(role === '主'),
       armor: hero.initialArmor ?? 0, trialMarks:0, trialPassed:false, rainMarks:0,
       shadowMarks:hero.skills.includes('百影') ? 1 : 0,
@@ -985,10 +1015,16 @@ const ZhuLu = (() => {
       if (targets.length!==1 || !targets[0]?.alive || this.winner) return;
       const t=targets[0];
       const owner=t!==p && t.skills.includes('革职') ? t : null;
-      if (!p.skills.includes('广播') || t.broadcast) return owner;
+      const draw=p.gender==='女' && t.skills.includes('公子');
+      if (!draw && (!p.skills.includes('广播') || t.broadcast)) return owner;
       // On a failed draw run() closes the stack immediately. Until we return,
       // the caller cannot settle a pending Slash, rescue, delay or equipment card.
       try {
+        if (draw) yield* this.drawCards(t,1,'公子',{skill:'公子'});
+        if (!p.skills.includes('广播') || t.broadcast || !t.alive || this.winner) {
+          material=null;
+          return owner;
+        }
         yield* this.drawCards(t,1,'广播');
         if (t.alive && !this.winner) yield* this.gainPoison(t,'广播');
         if (t.alive && !this.winner && !t.broadcast) {
@@ -1176,6 +1212,11 @@ const ZhuLu = (() => {
         (p===claim.target && claim.believers.has(q)));
     }
     distance(p, q, sourceSkills=p.skills) {
+      const d=this.baseDistance(p,q,sourceSkills);
+      if (d<=1 || !sourceSkills.includes('圆桌')) return d;
+      return this.living.some(t=>t!==q && this.baseDistance(p,t,sourceSkills)>d) ? d : 1;
+    }
+    baseDistance(p,q,sourceSkills) {
       if (p === q) return 0;
       if (this.claimFixesDistance(p,q)) return 1;
       const shuttle=sourceSkills.includes('穿梭');
@@ -1985,11 +2026,69 @@ const ZhuLu = (() => {
       p.max = p.hp = 1;
       yield this.event(`${p.name} 的体力上限变为 1，所有桃、酒均视为闪`,p,null,{kind:'status',label:'上限 1'});
     }
+    controlled(p) {
+      // Only actual restrictions count. A lone 闪电 can be restored but is not control.
+      return p.faceDown || p.linked || p.hypnotized || p.delays.some(c=>['围城','断粮'].includes(c.name)) ||
+        this.hasSilence(p) || this.negative===p || (this.active!==p &&
+          (this.marshalBlocks(p) || this.buddhaSeals.some(s=>!s.exempt.includes(p)))) ||
+        this.living.some(t=>t!==p && t.skills.includes('仁义') && this.claimableWeapons(t,p).length>0);
+    }
+    *switchPersona(p,white) {
+      const previous=p.name;
+      const native=p.name===prince.name || p.originalName===prince.name;
+      const next=white ? derivedHeroes[prince.name][0] : prince;
+      if (native) {
+        p.originalName=prince.name;
+        p.name=next.name;
+        p.alias=next.alias;
+        p.portrait=next.portrait;
+        p.baseHp=next.baseHp;
+      }
+      // Only exchange the current personality. Keep outside grants and max-HP modifiers.
+      const old=white ? prince.skills : prince.derived;
+      const fresh=white ? prince.derived : prince.skills;
+      if (white) {
+        p.personaSkills=p.skills.filter(s=>old.includes(s));
+        p.personaExtra=p.skills.filter(s=>fresh.includes(s));
+        p.max++;
+      } else if (p.personaSkills) {
+        p.max=Math.max(1,p.max-1);
+        p.hp=Math.min(p.hp,p.max);
+      }
+      const add=white ? fresh : (p.personaSkills || fresh).concat(p.personaExtra || []);
+      const swap=list=>[...new Set([...add,...list.filter(s=>!old.includes(s))])];
+      p.skills=swap(p.skills);
+      if (p.normalSkills) p.normalSkills=swap(p.normalSkills);
+      if (!white) {
+        delete p.personaSkills;
+        delete p.personaExtra;
+      }
+      yield this.event(previous+' 切换为'+next.name+'人格',p,null,{kind:'status',label:next.name,skill:white?'白马':'俊美'});
+    }
+    *onFaceUp(p) {
+      if (!p.alive || this.winner || p.faceDown || !p.skills.includes('俊美')) return;
+      yield* this.restore(p,p,'俊美');
+      if (p.alive && !this.winner) yield* this.switchPersona(p,false);
+    }
+    *sharpBlade(p) {
+      if (p.hand.length<p.max) yield* this.drawCards(p,p.max-p.hand.length,'极剑');
+      if (!this.turnContinues(p)) return;
+      let count=0;
+      for (const c of p.hand) {
+        if (c.name!=='攻') continue;
+        swordHands.set(c,{hand:p.hand,label:c.label});
+        c.name='刺攻';
+        c.label='刺杀';
+        count++;
+      }
+      yield this.event(p.name+' 发动【极剑】，将'+count+'张普通【杀】变为刺【杀】',p,null,{kind:'status',label:'极剑'});
+    }
     *flipBySkill(t,skill) {
       if (!t.alive || this.winner || (yield* this.protectCrew(t,'翻面'))) return;
       const flip=this.turnOver(t);
       yield this.event(t.name+(flip?' 因【'+skill+'】翻面':' 因【佛陀】免于翻面'),t,null,
         {kind:'status',label:flip?'翻面':'佛陀',flip,...(flip && skill==='书室' ? {skill} : {})});
+      if (flip && !t.faceDown) yield* this.onFaceUp(t);
     }
     turnOver(p) {
       if (p.skills.includes('佛陀')) return false;
@@ -2004,6 +2103,7 @@ const ZhuLu = (() => {
         yield* this.drop(p,p.delays.slice(),{actor,message:`复原 · ${p.name}弃置判定区的 ${p.delays.length} 张牌`});
       }
       yield this.event(p.name+' 复原角色牌',p,null,{kind:'status',label:'复原',flip,...(skill ? {skill} : {})});
+      if (flip) yield* this.onFaceUp(p);
       return true;
     }
 
@@ -2136,6 +2236,7 @@ const ZhuLu = (() => {
         p.max++;
         const flip = !(yield* this.protectCrew(p,'翻面')) && this.turnOver(p);
         yield this.event(p.name+' 触发【怪物】，体力上限 +1'+(flip?'，翻面，本回合继续':''),p,null,{kind:'status',label:result,flip});
+        if (flip && !p.faceDown) yield* this.onFaceUp(p);
         if (p.hand.length < p.max) yield* this.drawCards(p,p.max-p.hand.length);
       } else {
         yield this.event(p.name+' 暂时获得【'+result+'】',p,null,{kind:'status',label:result});
@@ -2946,11 +3047,13 @@ const ZhuLu = (() => {
           yield this.event(p.name+' 本阶段已使用过【酒】，【乐师】无法再使用',p);
           return;
         }
+        const extra=yield* this.slaughter(p,'酒',p);
+        const targets=extra ? [p,extra] : [p];
         p.drank=true;
-        if (this.takeLifeReturn(p)==='改') yield* this.sealLockedSkills([p]);
-        this.addWine(p);
+        if (this.takeLifeReturn(p)==='改') yield* this.sealLockedSkills(targets);
+        for (const t of targets) this.addWine(t);
         const wine={name:'酒',musician:true,rank:'',suit:'',pack:'乐师'};
-        yield this.event(p.name+' 因【乐师】对自己使用「酒」',p,wine,useCue(p,[p]));
+        yield this.event(p.name+' 因【乐师】对自己使用「酒」',p,wine,useCue(p,targets));
       }
     }
 
@@ -3364,8 +3467,12 @@ const ZhuLu = (() => {
         this.signal(p,target,true);
         if (!this.quietFor()) yield this.event(`${p.name} 发动服毒，视为对${target===p?'自己':target.name}使用【桃】`,
           target,null,{kind:'status',label:'桃',skill:'服毒',healer:p.id});
-        dismissal=yield* this.designateCard(p,[target],card);
-        if (target.alive && !this.winner && !(yield* this.avoidCard(target,p,'药'))) yield* this.usePeach(p,target);
+        const extra=yield* this.slaughter(p,'药',target);
+        const targets=extra ? [target,extra] : [target];
+        dismissal=yield* this.designateCard(p,targets,card);
+        for (const t of targets) {
+          if (t.alive && !this.winner && !(yield* this.avoidCard(t,p,'药'))) yield* this.usePeach(p,t);
+        }
         if (!this.winner) yield* this.restore(target,p);
         yield* this.gainPoisonMark(p,'服毒');
       }
@@ -3818,6 +3925,30 @@ const ZhuLu = (() => {
       yield* this.drawCards(p,1);
     }
 
+    // Add a recipient to this use, never a second use. Keep the first target's
+    // range and legality checks, except for the self-only targeting restriction.
+    *slaughter(p,name,first,options,fromHand=false,rescue=false) {
+      if (!p.skills.includes('屠戮') || !first || !p.alive || this.winner) return null;
+      const selfCard=['药','酒','整军','易装','生命归还','落雷'].includes(name);
+      const helpful=['药','酒','整军','易装','生命归还','解毒'].includes(name);
+      const pool=(options || this.living).filter(t=>{
+        if (t===first || !this.canTarget(p,t,name,fromHand)) return false;
+        if (name==='药' || (rescue && name==='酒')) return t.hp<t.max;
+        if (name==='落雷') return !t.delays.some(c=>c.name===name);
+        if (selfCard) return true;
+        if (cards[name].attack && !options)
+          return t!==p && (this.inAttackRange(p,t) || this.unlimitedReach(p,t));
+        return true;
+      });
+      if (!pool.length) return null;
+      const score=t=>name==='连营' ? (t.linked ? -1 : 1)*threat(this,p,t) :
+        (helpful ? -1 : 1)*threat(this,p,t)-t.hp*.2;
+      const best=pool.slice().sort((a,b)=>score(b)-score(a))[0];
+      const extra=yield* this.choose(p,'屠戮',cardRef(name)+'已指定'+first.name+'，请选择第二个目标。',pool,best);
+      yield this.event(p.name+' 发动【屠戮】，追加目标'+extra.name,extra,null,{kind:'status',label:'屠戮',sender:p.id});
+      return extra;
+    }
+
     *coexist(p,name,targets,fromHand=false) {
       if (!p.skills.includes('共处') || !targets.includes(p) || cards[name].kind==='装备') return null;
       // 共处按种族排除混血角色。“鱼人岛”是地域标签。
@@ -3951,7 +4082,7 @@ const ZhuLu = (() => {
         yield this.event(ace.name+' 发动【求援】，将牌的效果转移给'+target.name,target,null,
           {kind:'status',label:'求援',skill:'求援',from:ace.id,to:target.id});
       } else {
-        const hand=ace.hand.splice(0);
+        const hand=emptyHand(ace);
         target.hand.push(...hand);
         yield this.event(ace.name+' 发动【求援】，将 '+hand.length+' 张手牌交给'+target.name+'，并将牌的效果转移给该角色',target,null,
           {...moveCue(ace,target,hand.length),skill:'求援'});
@@ -4229,7 +4360,8 @@ const ZhuLu = (() => {
           this.signal(rescuer,p,true);
           const peach = !context.asWine && (aid.name==='药' || this.wineAsPeach(rescuer));
           const name=peach ? '药' : '酒';
-          const extra = yield* this.coexist(rescuer,name,[p],context.fromHand);
+          const extra = (yield* this.slaughter(rescuer,name,p,null,context.fromHand,true)) ||
+            (yield* this.coexist(rescuer,name,[p],context.fromHand));
           const targets=extra ? [p,extra] : [p];
           const exempt=context.fromHand ? yield* this.reflected(rescuer,name,targets) : [];
           // 共处和反射决定最终指定的目标。
@@ -4348,7 +4480,7 @@ const ZhuLu = (() => {
       if (shadow.skills.includes('试炼')) yield* this.checkTrial();
     }
     *pickShadow(holder) {
-      const excluded=new Set(this.players.map(p=>p.name));
+      const excluded=new Set(this.players.map(p=>p.originalName || p.name));
       const offers=shuffle(generals.filter(h=>!excluded.has(h.name)),this.random).slice(0,3);
       const labels=offers.map(h=>h.name+' · '+h.skills.join('、'));
       const name=yield* this.choose(holder,'影影','选择一名角色，获得其影子。',offers.map(h=>h.name),
@@ -4432,7 +4564,7 @@ const ZhuLu = (() => {
       if (this.hasSilence(p)) for (const c of area(p)) this.conceal(c);
       yield* this.unload(p);
       this.removeEffects(p);
-      const hand = p.hand.splice(0);
+      const hand = emptyHand(p);
       for (const c of [...p.books,...p.fortress,...p.gold]) this.concealed.delete(c);
       const discarded = [...hand,...p.gear.splice(0),...p.delays.splice(0),...p.cooking.splice(0),...p.books.splice(0),...p.souls.splice(0),...p.medicine.splice(0),...p.fortress.splice(0),...p.gold.splice(0)].filter(c=>!virtualCopy(c));
       const fallen=discarded.map(c=>this.physical(c));
@@ -5833,7 +5965,7 @@ const ZhuLu = (() => {
     // 借刀、青龙指定的首目标不能替换。额外目标仍须符合这张杀的选人条件。
     *extraSlashTargets(p,primary,name,context) {
       const targets=[primary];
-      if (context.flurry || !(context.slashLimit>1)) return targets;
+      if (!p.skills.includes('屠戮') && (context.flurry || !(context.slashLimit>1))) return targets;
       const {material,fromHand,mode,slashSuit}=context;
       const enhanced=this.nativeFire(p,material);
       const freeRange=enhanced || mode==='垂击' ||
@@ -5842,12 +5974,15 @@ const ZhuLu = (() => {
       const options=this.living.filter(t=>t!==p && t!==primary && this.canTarget(p,t,name,fromHand) &&
         (freeRange || this.unlimitedReach(p,t) || this.inAttackRange(p,t)));
       if (!options.length) return targets;
+      if (p.skills.includes('屠戮') && (context.flurry || context.slashLimit<=1))
+        return targets.concat(yield* this.slaughter(p,name,primary,options,fromHand));
       const count=Math.min(context.slashLimit-1,options.length);
       const best=options.filter(t=>threat(this,p,t)>0 && (enhanced || !this.slashBlocker(p,t,name,slashSuit,true)))
         .sort((a,b)=>threat(this,p,b)-threat(this,p,a) || a.hp-b.hp).slice(0,count);
       const extra=yield* this.chooseMany(p,context.borrowed?'借刀杀人':'青龙偃月刀',
         `已指定${primary.name}，可为此${cardRef(name)}追加至多 ${count} 名目标。`,
         options,count,best.length ? best : null,true,1);
+      if (!extra.length && p.skills.includes('屠戮')) return targets.concat(yield* this.slaughter(p,name,primary,options,fromHand));
       return targets.concat(extra);
     }
 
@@ -5886,6 +6021,10 @@ const ZhuLu = (() => {
     }
     *attackTargets(p,targets,name,n,card,unanswerable=false,exempt=[],use={}) {
       // Forced and skill-generated attacks enter here directly. A normal play was judged before target effects.
+      if (!use.fromPlay && !use.resolveSlash && targets.length===1 && p.skills.includes('屠戮')) {
+        const extra=yield* this.slaughter(p,name,targets[0]);
+        if (extra) targets=targets.concat(extra);
+      }
       const life=use.resolveSlash ? use.lifeReturn : !use.fromPlay && this.takeLifeReturn(p);
       if (life) unanswerable=true;
       if (!use.fromPlay && (yield* this.yamataFails(p))) {
@@ -6113,7 +6252,7 @@ const ZhuLu = (() => {
           while (!unanswerable && (yield* this.reply(one,'攻',`与${two.name}决斗，需打出一张杀`,two))) {
             [one,two] = [two,one];
           }
-          return yield* this.damage(one,two,1,'普通',{trick:true,redirected:redirected && one===q,soleCard:one===q && name});
+          return yield* this.damage(one,two,1,'普通',{trick:true,redirected:redirected && one===q,soleCard:soleTarget && one===q && name});
         }
         case '拆营': case '夺粮':
           yield* this.take(p,q,name);
@@ -6200,7 +6339,7 @@ const ZhuLu = (() => {
           if (choice === '交出此牌') {
             // Showing a hand card and then giving it is separate from a face-up 赠予.
             yield* this.giveCard(q,p,shown,cardName(name));
-          } else return yield* this.damage(q,p,1,'普通',{trick:true,redirected,soleCard:name});
+          } else return yield* this.damage(q,p,1,'普通',{trick:true,redirected,soleCard:soleTarget && name});
           break;
         }
         default: throw new Error('缺少牌效 '+name);
@@ -6209,8 +6348,8 @@ const ZhuLu = (() => {
 
     // Resolve one use with two recipients. Only the first receives the original.
     // The second card has no id, material, suit, rank, gift flag, buds or cargo.
-    *coexistDelay(p,card,name,extra,reflectable,life,virtual,unanswerable) {
-      const targets=[p,extra];
+    *coexistDelay(p,card,name,extra,reflectable,life,virtual,unanswerable,first=p,skill='共处') {
+      const targets=[first,extra];
       let pending=!virtual;
       try {
         const exempt=reflectable ? yield* this.reflected(p,name,targets,()=>false) : [];
@@ -6219,20 +6358,20 @@ const ZhuLu = (() => {
         for (const t of targets) {
           if (this.winner) return;
           if (!t.alive || exempt.includes(t)) continue;
-          if (t===extra && (!this.canTarget(p,t,name,reflectable) || (yield* this.avoidCard(t,p,name)))) continue;
+          if (t!==p && (!this.canTarget(p,t,name,reflectable) || (yield* this.avoidCard(t,p,name)))) continue;
           if (!t.alive || this.winner) continue;
-          const copy = t===p ? card : {name,coexistCopy:true,rank:'',suit:'',pack:'共处'};
+          const copy = t===first ? card : {name,coexistCopy:true,rank:'',suit:'',pack:skill};
           if (t.delays.some(d=>d.name===name)) continue;
           if (t!==p && ['围城','断粮'].includes(name) && (yield* this.protectCrew(t,name))) continue;
           if (!t.alive || this.winner) continue;
-          if (t===p) pending=false;
-          else this.signal(p,t,false);
+          if (t===first) pending=false;
+          if (t!==p) this.signal(p,t,false);
           if (this.quietPlay) this.conceal(copy);
           if (unanswerable) this.unanswerableDelays.add(copy);
           else this.unanswerableDelays.delete(copy);
           t.delays.push(copy);
           if (t===extra)
-            yield this.event(t.name+' 因【共处】获得虚拟'+(this.quietPlay?'暗牌':cardRef(name)),t,copy,moveCue(p,t));
+            yield this.event(t.name+' 因【'+skill+'】获得虚拟'+(this.quietPlay?'暗牌':cardRef(name)),t,copy,moveCue(p,t));
         }
       } finally {
         if (pending) yield* this.moveToDiscard([this.physical(card)],p);
@@ -6298,8 +6437,22 @@ const ZhuLu = (() => {
       const converted = wine && this.wineAsPeach(p);
       const name = fire ? '炎攻' : converted ? '药' : this.playName(p,card,mode);
       const def = cards[name];
+      const edge=name==='刺攻' && swordHands.has(card);
+      let second,secondVictim;
+      const borrowed=name==='借势';
+      if (p.skills.includes('屠戮') && !def.slot && !def.replyWith && !['休整','分粮'].includes(name) &&
+          mode!=='牛鬼' && (name!=='连营' || q) && (borrowed || targets.length<=1)) {
+        const plan=this.plan(p,card,mode,{moon,fruit:origin});
+        const pool=['药','酒','整军','易装','生命归还','落雷'].includes(name) ? null : plan.targets;
+        second=yield* this.slaughter(p,name,q || p,pool,fromHand);
+        if (second && borrowed) {
+          const choices=plan.victims.get(second);
+          secondVictim=yield* this.choose(p,'屠戮','选择'+second.name+'使用【杀】的目标。',choices,
+            choices.slice().sort((a,b)=>threat(this,p,b)-threat(this,p,a))[0]);
+        }
+      }
       // 按声明时的手牌和目标判断，混选非 Room 目标仍计次。
-      const countUse=(def.attack || name==='酒') && !this.skipsUseCount(p,card,fromHand,targets,origin);
+      const countUse=(def.attack || name==='酒') && !this.skipsUseCount(p,card,fromHand,second ? targets.concat(second) : targets,origin);
       const recast = mode==='牛鬼' || (name==='连营' && !q);
       if ((this.blockedHand(p,material) && !(recast && (p.resting || this.negative===p))) || (name==='药' && this.marshalBlocks(p))) throw new Error('不能使用此牌');
       if (paired) {
@@ -6314,7 +6467,8 @@ const ZhuLu = (() => {
         if (def.attack) this.attacks++;
         else p.drank=true;
       }
-      const uses = q ? `对${targets.map(t => t.name).join('、')}` : '';
+      const named=second ? [q || p,second] : targets;
+      const uses = named.length ? `对${named.map(t => t.name).join('、')}` : '';
       const label = fire ? cardName(card.name)+'（夺果，视为火杀）' :
         name==='炎攻' && card.name!=='炎攻' && p.skills.includes('火拳') ? cardName(card.name)+'（火拳，视为火杀）' :
         goldWine ? cardName(card.name)+'（存金，视为酒）' :
@@ -6327,16 +6481,17 @@ const ZhuLu = (() => {
       // Borrowed Sword's victim is the target of the subsequent attack, not the trick.
       let recipients = def.replyWith || ['分粮','休整'].includes(name) ? this.massTargets(p,name,[],fromHand) :
         name==='借势' ? [q] : !q && ['药','酒','整军','易装','生命归还'].includes(name) ? [p] : targets;
+      if (second) recipients=recipients.concat(second);
       // 仁义 removes a target before reflection and sole-target checks.
       if (def.replyWith && p.skills.includes('仁义')) recipients=yield* this.benevolence(p,name,recipients);
-      const cue=def.attack ? attackCue(p,targets,name) : useCue(p,recipients);
+      const cue=def.attack ? attackCue(p,recipients,name) : useCue(p,recipients);
       if (cue.fireFist && !fire && !virtual && this.nativeFire(p,card.timeCost || card.delayCost || card.swordCost || card)) cue.fireFist='strong';
       if (moon && def.attack) cue.moon=true;
       if (mode==='牛鬼') cue.skill='牛鬼';
       if (card.freedom) cue.skill='自由';
       if (cage && card.name!==name) cue.cage=name;
       if (bartend && this.wineSkill(p)==='酒保') cue.skill='酒保';
-      yield this.event((card.swordCost ? '【剑师】 · ' : moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || virtualCopy(card) ? card.pack+' · ' : '')+announce,q || p,paired ? null : card,cue);
+      yield this.event((card.swordCost ? '【剑师】 · ' : moon ? '【月神】 · ' : card.delaySkill ? '【'+card.delaySkill+'】 · ' : card.timeCost ? '【时间】 · ' : card.skillUse || card.freedom || virtualCopy(card) ? card.pack+' · ' : '')+announce,q || p,paired ? null : edge ? {...card,name,label:'刺杀'} : card,cue);
       if (name==='生命归还') {
         for (const owner of this.living) {
           if (owner.alive && !this.winner && owner.skills.includes('归还')) yield* this.drawCards(owner,1,'归还');
@@ -6346,7 +6501,7 @@ const ZhuLu = (() => {
       if (!virtual && !recast) yield* this.triggerCooking(p,card);
       if ((fire || bartend || card.timeCost || (card.delayCost && fromHand)) && (card.timeCost || material).name==='毒' && !this.concealed.has(card)) yield* this.poison(p,1);
       if (fromHand && !p.hand.length) yield* this.offerFreedom(p);
-      if (this.winner || !p.alive || (q && !q.alive && targets.length===1) || (name==='借势' && targets.some(t=>!t.alive))) {
+      if (this.winner || !p.alive || (!second && ((q && !q.alive && targets.length===1) || (borrowed && targets.some(t=>!t.alive))))) {
         if (!virtual) yield* this.moveToDiscard([this.physical(card)],p);
         return;
       }
@@ -6365,6 +6520,8 @@ const ZhuLu = (() => {
       }
       const buddha=!virtual && (yield* this.applyBuddha(p,card));
       const unanswerable=!!life || buddha;
+      if (def.kind==='延时' && second)
+        return yield* this.coexistDelay(p,card,name,second,reflectable,life,virtual,unanswerable,q || p,'屠戮');
       if (def.kind==='延时' && (!q || q===p) && p.skills.includes('共处')) {
         let extra;
         try {
@@ -6424,7 +6581,7 @@ const ZhuLu = (() => {
       if (def.attack) {
         const n = this.attackPower(p);
         const use={fromPlay:true,material:virtual ? null : this.physical(card),converted:fire};
-        yield* this.attackTargets(p,targets,name,n,card,unanswerable,exempt,use);
+        yield* this.attackTargets(p,resolved,name,n,card,unanswerable,exempt,use);
         return;
       }
       // A failed draw closes the generator immediately. The current non-persistent
@@ -6446,10 +6603,12 @@ const ZhuLu = (() => {
           }
         } else if (['连营','休整','分粮'].includes(name) || def.replyWith) {
           yield* this.mass(p,name,targets,resolved,unanswerable,exempt);
-        } else if (extra) {
+        } else if (extra || second) {
           const skipped = new Set();
           for (const t of resolved) {
-            if (t.alive && !this.winner && !exempt.includes(t)) yield* this.single(p,t,name,null,false,skipped,unanswerable,modified);
+            const victim=borrowed ? (t===second ? secondVictim : targets[1]) : null;
+            if (t.alive && !this.winner && !exempt.includes(t) && (!victim || victim.alive))
+              yield* this.single(p,t,name,victim,false,skipped,unanswerable,modified);
           }
         } else {
           yield* this.single(p,q,name,targets[1],true,null,unanswerable,modified);
@@ -6663,9 +6822,15 @@ const ZhuLu = (() => {
         yield* this.afterSkillLoss(p,lost);
         if (!this.turnContinues(p)) return;
       }
+      if (p.skills.includes('白马') && this.controlled(p)) {
+        yield* this.restore(p,p,'白马');
+        if (!this.turnContinues(p)) return;
+        yield* this.switchPersona(p,true);
+      }
       if (p.faceDown) {
         p.faceDown=false;
         yield this.event('轮到'+p.name+'，因仍为背面朝上，翻回正面并跳过该回合',p,null,{kind:'status',label:'翻回',flip:true});
+        yield* this.onFaceUp(p);
         return;
       }
       if (p.skills.includes('笑颜')) this.smileHp=p.hp;
@@ -6694,6 +6859,8 @@ const ZhuLu = (() => {
           if (p.delays.includes(delay)) yield* this.resolveDelay(p,remove(p.delays,delay));
         }
       }
+      if (!this.turnContinues(p)) return;
+      if (!this.skipDraw && p.skills.includes('极剑')) yield* this.sharpBlade(p);
       if (!this.turnContinues(p)) return;
       this.phase = '摸牌';
       if (this.skipDraw) {
@@ -6752,6 +6919,7 @@ const ZhuLu = (() => {
         yield* this.loseHp(p,1,'屹立');
         if (this.turnContinues(p)) yield* this.drawCards(p,2,'屹立');
       }
+      if (this.turnContinues(p) && p.skills.includes('俊美')) yield* this.flipBySkill(p,'俊美');
     }
 
     *playPhase(p,remaining=0) {
