@@ -1220,7 +1220,7 @@
     schedule();
   }
   function heroTags(h,library=false) {
-    return `<div class="traits">${library ? '' : `<span class="pack-name">【${h.pack}】</span>`}
+    return `<div class="traits">${library || !h.pack ? '' : `<span class="pack-name">【${h.pack}】</span>`}
       ${h.ability ? '<strong>能力 · '+h.ability+'</strong>' : ''}
       ${h.tags.map(tag=>'<span>'+tag+'</span>').join('')}</div>`;
   }
