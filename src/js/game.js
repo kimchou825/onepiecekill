@@ -6054,7 +6054,8 @@ const ZhuLu = (() => {
         if (!this.quietFor()) this.record(p.name+' 因【火拳】无视防具，伤害 +1');
       }
       if (name === '攻' && has(p,'朱雀羽扇') &&
-          (yield* this.confirm(p,'朱雀羽扇','将本次普通【杀】转为火【杀】？'))) name = '炎攻';
+          (yield* this.confirm(p,'朱雀羽扇','将本次普通【杀】转为火【杀】？',
+            !targets.some(t=>burnsAlly(this,p,t,'炎攻') || (shadowRisk(t) && threat(this,p,t)<=0))))) name = '炎攻';
       // Target designation precedes 求援, defensive skills and all responses, even on a miss.
       if (cards[name]?.attack && p.skills.includes('天洪')) yield* this.skyFlood(p,targets);
       if (p.skills.includes('暗水')) {
@@ -7267,6 +7268,37 @@ const ZhuLu = (() => {
     return value;
   }
 
+  // 只看公开的影子归属、存活僵尸与敌友推断。不要把集火加成传给僵尸本身或用于送牌。
+  function shadowRisk(t) {
+    return (t.master && t.skills.includes('僵尸')) || (t.lostShadow && t.skills.includes('失影'));
+  }
+  function fireDeath(g,p,t,slash,spread=false) {
+    if (!shadowRisk(t) || g.roomTarget(p,t) || g.crewProtected(p,t) ||
+        (spread && (t.skills.includes('茂盛') || t.skills.includes('屹立'))) ||
+        (slash && p.skills.includes('暗水') && t.tags.includes('能力者')) ||
+        (p.skills.includes('坦克') && g.distance(p,t)>baseRange(p))) return false;
+    return !immuneToHit(g,p,t,'火',slash);
+  }
+  function burnsAlly(g,p,t,slash) {
+    return t.linked && g.living.some(q=>q!==t && q.linked && fireDeath(g,p,q,slash,true) && threat(g,p,q)<=0);
+  }
+  function shadowPriority(g,p,t,name) {
+    if (!t.zombies && !t.master && !t.lostShadow && !t.linked && p.lostShadow?.holder!==t) return 0;
+    const slash=cards[name].attack && name;
+    const nature=g.damageElement(p,cards[name].attack || (name==='火计' ? '火' : '普通'),slash);
+    if (g.roomTarget(p,t) || (nature==='普通' && p.skills.includes('梦魇'))) return 0;
+    // 取回影子能解除火伤死与封技，无需击杀持有者。
+    if (p.lostShadow?.holder===t && p.skills.includes('失影')) return 9;
+    if (nature==='火' && fireDeath(g,p,t,slash)) return t.master ? 5 : 7;
+    if (nature==='火' && t.linked && g.living.some(q=>q!==t && q.linked &&
+        fireDeath(g,p,q,slash,true) && threat(g,p,q)>0)) return 4;
+    const n=t.zombies?.filter(z=>z.alive).length || 0;
+    if (n) return 2+n*2;
+    // 攻击不到持有者时，击杀对应僵尸也能救回自己或队友。
+    const owner=t.shadow?.owner;
+    return owner?.alive && owner.lostShadow?.zombie===t && threat(g,p,owner)<0 ? 3 : 0;
+  }
+
   // Allegiance and fixed seats take precedence. Shuffle close options only within
   // their group, using the match RNG outside the comparator for reproducible play.
   function attackOrder(g,p,targets,name,max,power,bonus) {
@@ -7282,8 +7314,18 @@ const ZhuLu = (() => {
       return 2;
     };
     const ranked=targets.map(t=>{
-      const rank=group(t);
-      const score=attackValue(g,p,t,name,power,rank>=4)+(bonus ? bonus(t) : 0);
+      let rank=group(t);
+      const focus=shadowPriority(g,p,t,name);
+      // 保留僵尸指令与可致胜的船长补刀，允许失影者优先夺回自己的影子。
+      if (focus && rank>0 && rank<5) {
+        const captain=targets.includes(g.lord) && (p.role==='反' || spyDuel(g,p));
+        const urgent=captain && g.lord.hp+g.lord.armor<=power;
+        const own=p.lostShadow?.holder===t;
+        if (own && !urgent) rank=5.5;
+        else if (rank===4 || focus>=6 || t.master || t.lostShadow) rank=4;
+        else rank=Math.max(rank,3);
+      }
+      const score=attackValue(g,p,t,name,power,rank>=4)+focus+(bonus ? bonus(t) : 0);
       return {t,rank,score};
     }).sort((a,b)=>b.rank-a.rank || b.score-a.score);
     // Only a tie across the last available slot can change who gets hit.
@@ -8458,7 +8500,10 @@ const ZhuLu = (() => {
           (!other.hand.length && impact.every(n=>n<=0)));
         const beneficial = canHelp || ['休整','整军','解毒','易装','生命归还'].includes(request.trick) ||
           (request.trick === '连营' && other.linked);
-        const shouldBlock = friendly !== beneficial;
+        const fatalChain=request.trick==='火计' && request.actor && other.linked &&
+          !immuneToHit(g,request.actor,other,'火') && g.living.some(q=>q!==other && q.linked &&
+            fireDeath(g,request.actor,q,null,true) && threat(g,p,q)<=0);
+        const shouldBlock = !!fatalChain || friendly !== beneficial;
         if (shouldBlock === request.cancelled) return null;
       }
       if (p.skills.includes('出窍') && !request.rescue && !request.forced && options.length>1) {
@@ -8746,7 +8791,8 @@ const ZhuLu = (() => {
           }
         }
       }
-      const mode = g.fanMode(p,card);
+      let mode = g.fanMode(p,card);
+      if (mode && g.living.some(t=>t.linked && enemies(t) && burnsAlly(g,p,t,'炎攻'))) mode=null;
       const plan = g.plan(p,card,mode);
       if (plan.reason) continue;
       const name = g.playName(p,card,mode);
@@ -8808,7 +8854,9 @@ const ZhuLu = (() => {
         continue;
       }
       const element=def.attack || (name==='火计' ? '火' : name==='单挑' ? '普通' : null);
-      const viable=t=>enemies(t) && !plan.blocked?.has(t) && !immuneToHit(g,p,t,element,def.attack && name);
+      const fire=element && g.damageElement(p,element,def.attack && name)==='火';
+      const viable=t=>enemies(t) && !plan.blocked?.has(t) && !immuneToHit(g,p,t,element,def.attack && name) &&
+        !(fire && burnsAlly(g,p,t,def.attack && name));
       const healing=['解毒','药','酒'].includes(name);
       const candidates=healing
         ? plan.targets.filter(t=>threat(g,p,t)<0).sort((a,b)=>a.hp-b.hp)
@@ -8862,7 +8910,10 @@ const ZhuLu = (() => {
           else if (hasAttack()) score=6;
         }
       } else if (name === '连营') {
-        if (!plan.min && !plan.recastOnly && p.skills.includes('电气')) {
+        const save=plan.targets.filter(t=>t.linked && shadowRisk(t) && threat(g,p,t)<=0);
+        if (save.length && !plan.recastOnly) {
+          targets.splice(0,targets.length,...save.slice(0,plan.max));
+        } else if (!plan.min && !plan.recastOnly && p.skills.includes('电气')) {
           targets.push(...electricLinks(g,p,available,candidates));
         } else if (!plan.min && !plan.recastOnly && p.skills.includes('黑枪')) {
           // Keep one legal point of attack in the chain, even if the captain is out of range.
@@ -8880,7 +8931,7 @@ const ZhuLu = (() => {
           targets.push(...candidates.filter(t => !t.linked).slice(0,2));
         }
         if (!targets.length && !canRecast) continue;
-        score = targets.length && p.skills.includes('电气') ? 8 : 6;
+        score = save.length ? 10 : targets.length && p.skills.includes('电气') ? 8 : 6;
       } else if (name==='分粮' && !g.fruitTarget && p.skills.includes('夺果') &&
           p.skills.includes('火拳') && g.canAttackAgain(p) && plan.min===0) {
         // 提前创造夺果③的机会，普通杀触发龙爪时次数可能已经用完。
@@ -8904,6 +8955,11 @@ const ZhuLu = (() => {
       } else {
         score = { 整军: 10, 药: 9, 围城: 2, 断粮: 2,
           解毒: 9, 分粮: 2, 借势: 4, 火计: 5, 索贡: 6, 易装: 1, 落雷: 1 }[name] || 0;
+      }
+      if (element && score>0 && targets.length) {
+        const focus=Math.max(...targets.map(t=>shadowPriority(g,p,t,name)));
+        if (focus && name==='火计' && !p.hand.some(c=>c!==card)) continue;
+        if (focus) score+=Math.min(focus,6)+(def.attack && fire ? 1 : 0);
       }
       if (p.skills.includes('庸医')) {
         // A dying rescue restores to two. Save the last Peach and avoid clearing

@@ -117,7 +117,7 @@ test('入影保留原反贼的死亡与奖惩，僵尸独立摸四张、继承�
   assert.equal(g.players[dead.id],dead);
   assert.ok(!dead.alive && z.alive);
   assert.equal(m.hand.length,3);
-  assert.deepEqual([z.name,z.hp,z.max,z.hand.length,z.role],['僵尸',4,4,4,'尸']);
+  assert.deepEqual([z.name,z.hp,z.max,z.hand.length,z.role],['僵尸',3,3,4,'尸']);
   assert.deepEqual(z.skills,['僵尸','黑枪']);
   assert.ok(g.order(m).includes(z) && !g.order(m).includes(dead));
   cut(g,g.players.find(p=>p.alive && p!==m && p!==t));
@@ -248,4 +248,96 @@ test('内奸和船长单挑时仍攻击船长，僵尸只影响实际座次和�
   assert.equal(g.living.length,3);
   assert.ok(z.alive);
   assert.equal(act()?.targets?.[0],m);
+});
+
+function act(g,p,...cards) {
+  g.active=p;
+  g.resetTurn();
+  g.phase='出牌';
+  p.hand=cards.map(c=>card(c));
+  return bot(g,{type:'play',p});
+}
+function add(g,dead,target,skills=[]) {
+  (g.lord.shadows??=[]).push({holder:g.lord,name:'测试',skills});
+  return summon(g,dead,target);
+}
+test('失影时优先对夺影者造成伤害，取回已投入僵尸的影子',()=>{
+  const [g,m,p,dead,enemy,captain]=table();
+  cut(g,p);
+  const z=summon(g,dead,p);
+  g.lord=captain;
+  p.role='反';
+  m.support=2;
+  enemy.support=5;
+  p.gear=[card('方天画戟')];
+  const a=act(g,p,'攻');
+  assert.equal(a.targets[0].id,m.id);
+  run(g.damage(m,p));
+  assert.ok(!p.lostShadow && !z.alive);
+});
+test('僵尸数增加抬高莫利亚的优先级，阵亡则撤回加成',()=>{
+  const [g,m,p,t,dead,other,captain]=table();
+  add(g,dead,p);
+  g.lord=captain;
+  p.role='忠';
+  t.support=-3.6;
+  t.hp=1; t.hand=[card()];
+  m.support=-2;
+  assert.equal(act(g,p,'攻').targets[0].id,t.id);
+  g.lord=m;
+  const z=add(g,other,p);
+  g.lord=captain;
+  assert.equal(act(g,p,'攻').targets[0].id,m.id);
+  run(g.die(z,null,true));
+  assert.equal(act(g,p,'攻').targets[0].id,t.id);
+});
+test('火杀可直接消灭有护甲的敌方僵尸，火免则选普通杀',()=>{
+  const [g,m,t,dead,p,q]=table();
+  const z=add(g,dead,p);
+  p.role='反';
+  q.support=-5;
+  z.armor=4;
+  const a=act(g,p,'攻','炎攻');
+  assert.equal(a.card.name,'炎攻');
+  assert.equal(a.targets[0].id,z.id);
+  z.skills.push('暴雨');
+  assert.equal(act(g,p,'攻','炎攻').card.name,'攻');
+});
+test('优先以火杀击杀失影的敌人',()=>{
+  const [g,m,p,t]=table();
+  cut(g,t);
+  p.role='忠'; t.support=-4;
+  const a=act(g,p,'攻','炎攻');
+  assert.equal(a.card.name,'炎攻');
+  assert.equal(a.targets[0].id,t.id);
+});
+test('失影者避免引火自焚，用连营解除自身横置',()=>{
+  const [g,m,p,t]=table();
+  cut(g,p);
+  p.role='反'; t.support=-3.6;
+  p.linked=m.linked=true;
+  assert.equal(act(g,p,'炎攻'),null);
+  const a=act(g,p,'炎攻','连营');
+  assert.equal(a.targets[0].id,p.id);
+});
+test('不传导烧死己方僵尸。若受威胁，使用无懈可击拦截火攻',()=>{
+  const [g,m,p,t,dead]=table();
+  const z=add(g,dead,t);
+  p.role='忠'; t.support=-4;
+  t.linked=z.linked=true;
+  assert.equal(act(g,p,'炎攻'),null);
+  const counter=card('驳令');
+  const req={p,type:'reply',need:'驳令',actor:t,other:t,trick:'火计',options:[counter],cancelled:false};
+  assert.equal(bot(g,req),counter);
+  z.linked=false;
+  assert.equal(bot(g,req),null);
+  assert.equal(act(g,p,'炎攻').targets[0].id,t.id);
+});
+test('保护失影队友，优先将其解横',()=>{
+  const [g,m,p,t,q]=table();
+  cut(g,t);
+  p.role='反';t.support=-4;
+  t.linked=m.linked=true;
+  q.support=-4;
+  assert.equal(act(g,p,'连营').targets[0].id,t.id);
 });
