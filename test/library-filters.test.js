@@ -109,7 +109,8 @@ test('种族与普通标签分列，双种族可分别选中，种族可与标�
   assert.deepEqual(names({race:'霍米兹'}),['宙斯','普罗米修斯']);
   assert.deepEqual(names({race:'空岛人'}),['乌尔基','艾尼路【月球】']);
   assert.deepEqual(names({race:'机器人',excludeTag:'人类'}),['释迦']);
-  assert.ok(names({race:'人类',haki:'霸'}).includes('索隆'));
+  for (const haki of ['见','武']) assert.ok(names({race:'人类',haki}).includes('索隆'));
+  assert.ok(!names({haki:'霸'}).includes('索隆'));
   assert.ok(names({race:'动物'}).includes('帕帕古'));
   assert.deepEqual(names({race:'人鱼'}),['乙姬','夏莉夫人']);
   assert.deepEqual(names({race:'巴卡尼亚族'}),['巴索罗缪·大熊']);

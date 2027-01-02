@@ -16,7 +16,7 @@
 
 男 · 人类 · 立绘暂无
 
-**霸气 · 见武霸**　[《生命卡》0002 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/14-（201809初始套装%2B1张追加卡）.txt#L633-L642)记载草帽一伙的剑士罗罗诺亚·索隆掌握见闻色和武装色。漫画第 1010 话中，凯多指出索隆拥有霸王色，第 1033 话进一步展现了他对霸王色的运用。
+**霸气 · 见武**　[《生命卡》0002 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/14-（201809初始套装%2B1张追加卡）.txt#L633-L642)记载草帽一伙的剑士罗罗诺亚·索隆掌握见闻色和武装色。
 
 <a id="shaka"></a>
 
