@@ -70,7 +70,7 @@ const HeroProfiles = (() => {
       {name:'河松', faction:'民', gender:'男', tags:[]}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
-      {name:'摩根斯', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
+      {name:'摩根斯', portrait:'assets/generals/morgans.png', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
         tags:['世界经济新闻社','记者','人类','能力者']},
       {name:'斯潘达姆', alias:'CP9司令长官', faction:'政', baseHp:4, gender:'男', ability:'斩', tags:['CP','人类']},
       {name:'山治【阿拉巴斯坦】', alias:'黑足', faction:'贼', baseHp:4, gender:'男', ability:'打',
@@ -183,7 +183,7 @@ const HeroProfiles = (() => {
   // 静图按卡面实际可见区域保留 512 像素宽，补偿 CSS 取景和动图对齐的缩放。
   const previewScale = {
     moria:1, zombie:1, cavendish:1.5*1.022, hakuba:1.35*1.022,
-    tot_musica:1.62, tot_musica_2:1.2, tot_musica_3:1.16, uta:1.08, laffitte:1.65
+    tot_musica:1.62, tot_musica_2:1.2, tot_musica_3:1.16, uta:1.08, laffitte:1.65, morgans:1
   };
   function previewSpec(file,version) {
     const scale = previewScale[file.replace(/\.[^.]+$/,'')];

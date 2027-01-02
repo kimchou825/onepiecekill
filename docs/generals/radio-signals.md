@@ -14,7 +14,7 @@
 
 ## 摩根斯
 
-大新闻 · 男 · 世界经济新闻社 / 记者 / 人类 / 能力者 · 立绘暂无
+大新闻 · 男 · 世界经济新闻社 / 记者 / 人类 / 能力者 · [查看插画](../../assets/generals/morgans.png)
 
 [《生命卡》1070 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/4-（201908杰尔马66%2B大妈团）.txt#L383-L393)记载摩根斯是世界经济新闻社社长，拥有鸟鸟果实「信天翁」形态。该版霸气栏留空。
 

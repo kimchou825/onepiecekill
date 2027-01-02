@@ -1970,6 +1970,8 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   position:absolute; bottom:2px; right:2px; width:21px; height:21px;
   color:white; background:#101920bd; border-radius:3px; padding:2px;
 }
+/* 避开摩根斯按住稿纸的手指。 */
+.zoom-art > img[data-loop="摩根斯"] + svg { top:2px; bottom:auto; }
 .zoom-art:hover svg { background:#80341e; }
 #art-view { width:fit-content; max-width:94vw; max-height:94dvh; cursor:zoom-out; overflow:hidden; }
 #art-view::backdrop { background:#010807e3; }

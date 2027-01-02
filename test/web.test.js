@@ -137,7 +137,7 @@ test('图鉴近景静图在裁切后仍有至少 512 像素宽，编码升级会
   const {previewSpec}=require('../src/js/hero-profiles');
   const scales={
     'moria.jpg':1,'zombie.jpg':1,'laffitte.jpg':1.65,'cavendish.jpg':1.5*1.022,'hakuba.jpg':1.35*1.022,
-    'tot_musica.png':1.62,'tot_musica_2.png':1.2,'tot_musica_3.png':1.16,'uta.png':1.08
+    'tot_musica.png':1.62,'tot_musica_2.png':1.2,'tot_musica_3.png':1.16,'uta.png':1.08,'morgans.png':1
   };
   for (const [file,scale] of Object.entries(scales)) {
     const spec=previewSpec(file,'original');
@@ -178,7 +178,7 @@ test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
-  for (const [name,key] of [['光月御田','oden'],['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie'],['乌塔','uta'],['拉斐特','laffitte']]) {
+  for (const [name,key] of [['光月御田','oden'],['噩梦路飞','nightmare_luffy'],['月光·莫利亚','moria'],['僵尸','zombie'],['乌塔','uta'],['拉斐特','laffitte'],['摩根斯','morgans']]) {
     assert.ok(loops[name]?.startsWith('assets/animations/'+key+'.webp?'),name);
   }
   const {previewPacks,derivedHeroes,formsFor,portraitFor,portraitLoopKey}=require('../src/js/hero-profiles');
@@ -766,7 +766,8 @@ test('电波讯号的预告角色资料独立于对局和战绩名单',()=>{
   assert.deepEqual(sanji.tags,['草帽一伙','阿拉巴斯坦','人类']);
   for (const hero of signal.heroes) {
     assert.equal(haki[hero.name],'');
-    for (const key of ['portrait','rarity','skills']) assert.equal(hero[key],undefined);
+    assert.equal(hero.portrait,hero===morgans?'assets/generals/morgans.png':undefined);
+    for (const key of ['rarity','skills']) assert.equal(hero[key],undefined);
     assert.ok(!generals.some(h=>h.name===hero.name) && !active.includes(hero.name));
   }
 });
