@@ -448,8 +448,6 @@
     if (p.lifeReturn) effects.unshift('生命归还');
     if (p.lockedSeal===true) effects.unshift('封锁');
     if (p.lostShadow) effects.unshift('失影');
-    const available=p.shadows?.filter(s=>!s.zombie);
-    if (available?.length) effects.push('影子×'+available.length);
     if (p.master?.command?.alive) effects.push('攻'+seatNumber(p.master.command)+'号');
     if (p.enduringBonus) effects.push('卧薪+'+p.enduringBonus);
     if (p.escapeBonus) effects.push('逃亡+'+p.escapeBonus);
@@ -472,6 +470,7 @@
     if (p.gender && p.gender!=='无性别' && (original==='人妖' || original!==p.gender)) effects.unshift(p.gender);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
     const items=effects.map(text=>({text,kind:'skill'}));
+    if (p.shadows?.length) items.push({text:'影子×'+p.shadows.length,kind:'skill shadow-mark'});
     if (p.shadowMarks) items.push({text:'影'+p.shadowMarks,kind:'skill'});
     if (p.stormTurn) items.push({text:'暴风',kind:'skill'});
     if (p.rainMarks) items.push({text:'雨'+p.rainMarks,kind:'skill rain-mark'});
@@ -1901,6 +1900,47 @@
   };
   quickMark.onclose=()=>schedule();
 
+  function showShadows(holder) {
+    if (!holder.shadows?.length) return;
+    // 同名影子可以重复取得，按影子逐个展示，优先列出仍可入影的。
+    const shadows=holder.shadows.slice().sort((a,b)=>Number(!!a.zombie)-Number(!!b.zombie));
+    const available=shadows.filter(s=>!s.zombie).length;
+    const portraits=shadows.map(s=>{
+      const hero=libraryHeroes.get(s.name) || Object.values(derivedHeroes).flat().find(h=>h.name===s.name);
+      const status=s.zombie ? '已入影 · '+seatNumber(s.zombie)+'号位' : '可用';
+      return `<div>${heroChoice({...hero,name:s.name,skills:s.skills})}<small>${status}</small></div>`;
+    });
+    modal(holder.name+' · 影子',`
+      <div class="shadow-gallery">
+        <div class="shadow-library">
+          <div class="shadow-count">可用 ${available}　已入影 ${shadows.length-available}</div>
+          <div class="hero-picker shadow-list">${portraits.join('')}</div>
+        </div>
+        <div class="shadow-skills" aria-live="polite" tabindex="0"></div>
+      </div>`);
+    const details=panel.querySelector('.shadow-skills');
+    const buttons=panel.querySelectorAll('.shadow-list button');
+    let current;
+    const preview=i=>{
+      const button=buttons[i];
+      if (current===button) return;
+      current?.setAttribute('aria-pressed','false');
+      current=button;
+      current.setAttribute('aria-pressed','true');
+      const s=shadows[i];
+      const source=s.owner ? '影切 · '+seatNumber(s.owner)+'号位' : '影影 · 场外';
+      // 技能以取得时保存的副本为准，原主此后可能换形态或失去技能。
+      details.innerHTML=`<h3>${s.name}</h3><small>${source}</small>${skillSheet(s,true) || '<p>无个人技能</p>'}`;
+      details.scrollTop=0;
+    };
+    buttons.forEach((button,i)=>{
+      button.setAttribute('aria-pressed','false');
+      button.onpointerenter=e=>{ if (e.pointerType==='mouse') preview(i); };
+      button.onfocus=button.onclick=()=>preview(i);
+    });
+    preview(0);
+  }
+
   function showPlayer(p) {
     const badges=hakiBadges(p);
     const protectors=[...new Set(game.guards.filter(g=>g.target===p && g.owner.alive).map(g=>g.owner))];
@@ -1923,7 +1963,7 @@
           <h3>${hidden ? '身份未明' : seatRole(p).name}</h3>
           <dl>
             ${p.shadow ? `<dt>影子</dt><dd>${p.shadow.name}</dd><dt>攻击指令</dt><dd>${p.master.command?.alive ? seatNumber(p.master.command)+'号位 · '+p.master.command.name : '目标已离场'}</dd>` : ''}
-            ${p.shadows?.length ? `<dt>影子</dt><dd>${p.shadows.map(s=>s.name+(s.zombie?'（'+seatNumber(s.zombie)+'号位）':'')).join('、')}</dd>` : ''}
+            ${p.shadows?.length ? `<dt>影子</dt><dd><button class="shadow-link" data-shadows="${p.id}" aria-haspopup="dialog">${p.shadows.map(s=>s.name+(s.zombie?'（'+seatNumber(s.zombie)+'号位）':'')).join('、')}${icon('chevron')}</button></dd>` : ''}
             ${p.lostShadow ? `<dt>失影</dt><dd>影子由${p.lostShadow.holder.name}持有</dd>` : ''}
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             ${badges ? '<dt class="haki-label">霸气</dt><dd>'+badges+'</dd>' : ''}
@@ -2379,7 +2419,7 @@
   }
   function seatTipTarget(node) {
     const seat=node?.closest?.('[data-seat]');
-    if (!seat) return null;
+    if (!seat || node.closest('.shadow-mark')) return null;
     const pile=node.closest('[data-pile]')?.dataset.pile;
     return `[data-seat="${seat.dataset.seat}"]`+(pile ? ` [data-pile="${pile}"]` : '');
   }
@@ -2576,6 +2616,7 @@
   gameBoard.addEventListener('click',e=>{
     const seat = e.target.closest('[data-seat]');
     const guess=e.target.closest('[data-guess]');
+    if (seat && e.target.closest('.shadow-mark')) return showShadows(game.seats[seat.dataset.seat]);
     if (seat && guess) return openMark(guess);
     if (seat && seatRequest && e.target.closest('.badge')) showPlayer(game.seats[seat.dataset.seat]);
     else if (seat) selectSeat(game.seats[seat.dataset.seat]);
@@ -2585,6 +2626,7 @@
   artView.onclick = () => artView.close();
   $('content').addEventListener('click',e=>{
     const btn = e.target.closest('button');
+    if (btn?.matches('[data-shadows]')) return showShadows(game.seats[btn.dataset.shadows]);
     if (btn?.matches('[data-writing-kind]')) return filterWriting(btn.dataset.writingKind);
     if (btn?.matches('[data-rumble-info]')) return previewRumble(btn);
     if (btn?.matches('.review-card, .gear-slots button')) return showTip(inspectFace(btn));
