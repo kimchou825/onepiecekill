@@ -137,7 +137,7 @@ test('图鉴近景静图在裁切后仍有至少 512 像素宽，编码升级会
   const {previewSpec}=require('../src/js/hero-profiles');
   const scales={
     'nightmare_luffy.png':1,'jango.png':1,
-    'moria.jpg':1,'zombie.jpg':1,'laffitte.jpg':1.65,'cavendish.png':1,'hakuba.png':1,
+    'moria.png':1,'zombie.png':1,'laffitte.jpg':1.65,'cavendish.png':1,'hakuba.png':1,
     'tot_musica.png':1.62,'tot_musica_2.png':1.2,'tot_musica_3.png':1.16,'uta.png':1.08,'morgans.png':1
   };
   for (const [file,scale] of Object.entries(scales)) {
@@ -179,7 +179,7 @@ test('动态卡面独立更新，约六秒循环，放大仍保留静态原画',
   const root=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const loops=JSON.parse(html.match(/id="portrait-loops">([^<]+)/)[1]);
-  for (const [name,key] of [['光月御田','oden'],['月光·莫利亚','moria'],['僵尸','zombie'],['乌塔','uta'],['拉斐特','laffitte'],['摩根斯','morgans']]) {
+  for (const [name,key] of [['光月御田','oden'],['乌塔','uta'],['拉斐特','laffitte'],['摩根斯','morgans']]) {
     assert.ok(loops[name]?.startsWith('assets/animations/'+key+'.webp?'),name);
   }
   const {previewPacks,derivedHeroes,formsFor,portraitFor,portraitLoopKey}=require('../src/js/hero-profiles');
@@ -457,11 +457,11 @@ test('哗哗【MMA】开放选用后保留雨之神立绘和图鉴资料',()=>{
   assert.ok(fs.existsSync(path.join(__dirname,'..',hero.portrait)),hero.portrait);
 });
 
-test('噩梦路飞、卡文迪许和白马的新版静图不会被旧动图覆盖',()=>{
+test('噩梦降临的新版静图在图鉴和牌桌都不会被旧动图覆盖',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   for (const id of ['portrait-loops','table-loops']) {
     const loops=JSON.parse(html.match(new RegExp('id="'+id+'">([^<]+)'))[1]);
-    for (const name of ['噩梦路飞','卡文迪许','白马']) assert.equal(loops[name],undefined,id+' '+name);
+    for (const name of ['噩梦路飞','月光·莫利亚','僵尸','卡文迪许','白马']) assert.equal(loops[name],undefined,id+' '+name);
   }
 });
 
@@ -480,10 +480,10 @@ test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选
   const {generals}=require('../src/js/game');
   const {previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
   const library=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
-  assert.equal(library.find(h=>h.name==='月光·莫利亚').portrait,'assets/generals/moria.jpg');
+  assert.equal(library.find(h=>h.name==='月光·莫利亚').portrait,'assets/generals/moria.png');
   assert.ok(!library.some(h=>h.name==='僵尸'));
   assert.deepEqual(derivedHeroes['月光·莫利亚'].find(h=>h.name==='僵尸'),
-    {name:'僵尸',portrait:'assets/generals/zombie.jpg',faction:'贼',baseHp:3,ability:'特',tags:['僵尸']});
+    {name:'僵尸',portrait:'assets/generals/zombie.png',faction:'贼',baseHp:3,ability:'特',tags:['僵尸']});
 });
 
 test('噩梦降临开放卡文迪许，白马作为另一人格不能单独选用',()=>{

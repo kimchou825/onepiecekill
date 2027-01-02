@@ -43,6 +43,7 @@ function versionAssets(html,{updatePreviews=false}={}) {
   // Keep wording and animation-only builds in the same stats cohort.
   const digest = rules.digest('hex').slice(0,12);
   const rulesVersion = ({
+    '1673d0a0e472':'b2a98ff539ef', // 月光·莫利亚和僵尸换用 PNG 静态立绘
     '62a37521ceb2':'41524e6b051b', // 卡文迪许和白马换用 PNG 静态立绘
     'a97e983a73db':'41524e6b051b', // 贝尔梅尔补齐可可亚西村标签，现有角色的假投匹配结果不变
     '36cf0c861c8c':'28006d7feb81', // 萨坦圣标签更正为「深深海契约」，不改变技能结算

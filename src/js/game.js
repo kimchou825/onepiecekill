@@ -534,7 +534,7 @@ const ZhuLu = (() => {
     skills:['百影','念力','灌体'], derived:['暴风','剑师','暴走']
   });
   generals.push({
-    name:'月光·莫利亚', alias:'恐怖三桅帆船船长', portrait:'assets/generals/moria.jpg',
+    name:'月光·莫利亚', alias:'恐怖三桅帆船船长', portrait:'assets/generals/moria.png',
     pack:'噩梦降临', faction:'贼', baseHp:3, gender:'男', ability:'特',
     tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'],
     keywords:['月光莫利亚','影影果实','Gecko Moria'],
