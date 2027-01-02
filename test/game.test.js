@@ -4410,9 +4410,9 @@ function burningGame(general,role='主') {
 test('泰格和康家按设定进入燃烧生命，泰格的鱼人标签使其不能成为共处额外目标',()=>{
   const g=burningGame('费舍尔·泰格','忠'),[p,q]=g.players;
   assert.deepEqual([p.alias,p.pack,p.gender,p.baseHp,p.ability,p.faction,p.rarity],
-    ['英雄泰格','燃烧生命','男',4,'打','贼','稀有']);
+    ['英雄泰格','燃烧生命','男',5,'打','贼','稀有']);
   assert.deepEqual(p.tags,['太阳海贼团','鱼人','原天龙人奴隶']);
-  assert.deepEqual(p.skills,['解放','不屈','除烙']);
+  assert.deepEqual(p.skills,['解放','不屈','失爱','除烙']);
   q.skills=['共处'];
   q.tags=['人鱼'];
   assert.equal(exhaust(g.coexist(q,'整军',[q]),req=>{
@@ -4507,6 +4507,77 @@ test('解放在每轮开始可选自己等任意多人，按成功复原人数�
   assert.ok(g.offerLiberation(p).next().done);
 });
 
+test('失爱保留原文，泰格基础5体力，船长额外加1',()=>{
+  const {skills}=require('../src/js/game');
+  assert.equal(skills.失爱,'当你对词条中含“人类”的角色造成伤害时，如果其势力不为民，则你可以失去一点体力，令此伤害+1。');
+  for (const role of '主忠反内') {
+    const t=new Game({general:'费舍尔·泰格',role,random:seeded(72)}).players[0];
+    assert.equal(t.max,role==='主'?6:5);
+    assert.equal(t.hp,t.max);
+  }
+});
+
+test('失爱按目标当前人类标签与势力判断，非致命也可主动选择，且不限次',()=>{
+  const g=burningGame('费舍尔·泰格','忠'),[p,q]=g.players;
+  let offered=0,accept=false;
+  const hit=()=>exhaust(g.damage(q,p),r=>{
+    if (r.title!=='失爱') return null;
+    assert.ok(r.optional);
+    offered++;
+    return accept?'发动':null;
+  });
+  q.hp=q.max=12;
+  q.armor=0;
+  q.tags=['人类'];q.faction='民';hit();
+  q.tags=['鱼人'];q.faction='军';hit();
+  assert.equal(offered,0);
+  q.tags=['动物','人类'];hit();
+  assert.deepEqual([p.hp,q.hp,offered],[5,9,1]);
+  accept=true;
+  hit(); hit();
+  assert.deepEqual([p.hp,q.hp,offered],[3,5,3]);
+});
+
+test('失爱先处理体力流失和濒死救援，传导不重复扣血加伤',()=>{
+  const g=burningGame('费舍尔·泰格','忠'),[p,q,r]=g.players;
+  for (const t of [q,r]) {
+    t.linked=true;
+    t.faction='贼';
+    t.armor=0;
+  }
+  p.hp=1;
+  p.hand=[card('酒')];
+  const order=[];
+  exhaust(g.damage(q,p,1,'雷'),req=>{
+    if (req.title==='失爱') {order.push('发动');return '发动';}
+    if (req.type==='reply' && req.p===p) {
+      assert.deepEqual([p.hp,q.hp,r.hp],[0,4,4]);
+      order.push('自救');
+      return req.options[0];
+    }
+  });
+  assert.deepEqual(order,['发动','自救']);
+  assert.deepEqual([p.hp,q.hp,r.hp],[1,2,2]);
+});
+
+test('失爱人机只对可补刀的敌人发动，考虑护甲、免疫、白银狮子和自身生存',()=>{
+  for (const [hp,armor,self,defense,role,expected] of [
+    [2,0,2,null,'反',true], [1,1,3,null,'反',true],
+    [3,0,5,null,'反',false], [1,0,3,null,'反',false],
+    [2,1,5,null,'反',false], [2,0,1,null,'反',false],
+    [2,0,5,'白银狮子','反',false], [2,0,5,'橡胶','反',false],
+    [2,0,5,null,'忠',false]
+  ]) {
+    const g=burningGame('费舍尔·泰格',role),p=g.players[0],t=g.lord;
+    t.hp=hp;t.armor=armor;t.faction='军';p.hp=self;
+    if (defense==='白银狮子') t.gear=[card(defense)];
+    if (defense==='橡胶') t.skills=[defense];
+    const request=g.damage(t,p,1,'雷').next().value;
+    assert.equal(request.title,'失爱');
+    assert.equal(bot(g,request),expected?'发动':null);
+  }
+});
+
 test('不屈只在濒死有效，跳过人类和转化桃，非人类的桃救负体力，酒自救不加成',()=>{
   const g=burningGame('费舍尔·泰格'), [p,q,r,s]=g.players;
   p.hp=1;
@@ -4536,7 +4607,7 @@ test('除烙两次跳过可分别支付手牌和装备，两个出牌阶段分�
   const cost=card('酒'), gear=card('绝影');
   p.delays=[card('围城'),card('断粮')];
   p.gear=[gear];
-  p.hand=[cost,card('攻'),card('攻'),...Array.from({length:6},()=>card('闪'))];
+  p.hand=[cost,card('攻'),card('攻'),...Array.from({length:p.hp+1},()=>card('闪'))];
   const flow=[];
   exhaust(g.turn(p),req=>{
     if (req.title==='除烙') {

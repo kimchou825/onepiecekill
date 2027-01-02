@@ -195,6 +195,7 @@ const ZhuLu = (() => {
     脚力: '锁定技，别人计算与你的距离+1，本回合你手牌上限+3。',
     解放: '限定技，每轮游戏开始时，你可以选择任意数量的角色，将其角色牌复原，然后你摸X张牌。（X为此法成功复原的角色数）',
     不屈: '锁定技，当你濒死时，词条中含“人类”的角色使用的【桃】对你无效。词条中不含“人类”的角色对你使用【桃】回复量+1。',
+    失爱: '当你对词条中含“人类”的角色造成伤害时，如果其势力不为民，则你可以失去一点体力，令此伤害+1。',
     除烙: '领袖技，当标签含“天龙人奴隶”或“太阳海贼团”的角色跳过一个阶段时，你可以弃置一张牌，令其在本回合额外执行一个出牌阶段。',
     爆笑: '出牌阶段限一次，你可以失去一点体力并摸三张牌，然后弃置一张牌。',
     失感: '锁定技，你所有的花色均视为♥。',
@@ -264,8 +265,8 @@ const ZhuLu = (() => {
   });
   generals.push({
     name:'费舍尔·泰格', alias:'英雄泰格', portrait:'assets/generals/tiger.jpg', highPortrait:true,
-    pack:'燃烧生命', faction:'贼', baseHp:4, gender:'男',
-    tags:['太阳海贼团','鱼人','原天龙人奴隶'], ability:'打', rarity:'稀有', skills:['解放','不屈','除烙']
+    pack:'燃烧生命', faction:'贼', baseHp:5, gender:'男',
+    tags:['太阳海贼团','鱼人','原天龙人奴隶'], ability:'打', rarity:'稀有', skills:['解放','不屈','失爱','除烙']
   });
   generals.push({
     name:'霜月康家', alias:'白舞大名', portrait:'assets/generals/yasuie.jpg',
@@ -5141,6 +5142,19 @@ const ZhuLu = (() => {
       if (n>0 && original && options.slash==='攻' && source?.skills.includes('铁拳')) {
         n++;
         this.record(source.name+' 因【铁拳】令普通【杀】伤害 +1');
+      }
+      if (n>0 && original && source?.alive && source.skills.includes('失爱') &&
+          p.tags.includes('人类') && p.faction!=='民') {
+        // The finisher heuristic is a bot choice, never a restriction on the player.
+        const finish=source.hp>1 && p.hp+p.armor-n===1 && threat(this,source,p)>0 &&
+          (options.ignore || !this.visibleEffect(p,'白银狮子',source)) &&
+          !immuneToHit(this,source,p,element,options.slash) && !(p===this.active && p.skills.includes('笑颜'));
+        if (yield* this.confirm(source,'失爱','失去 1 点体力，令对'+p.name+'的此次伤害 +1。',finish)) {
+          yield* this.loseHp(source,1,'失爱');
+          if (!this.canTakeDamage(p)) return false;
+          n++;
+          yield this.event(source.name+' 因【失爱】令本次伤害 +1',p,null,{kind:'status',label:'伤害 +1',skill:'失爱'});
+        }
       }
       if (n>0 && original && source?.alive && source.skills.includes('奋起')) {
         // Finish nested dying before resuming the original damage, even if its source died.
