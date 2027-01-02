@@ -79,7 +79,7 @@
 
 女 · 人类 / 长腿族 · 立绘暂无
 
-[斯特隆](https://onepiece.fandom.com/wiki/Charlotte_Citron)是夏洛特家族第十五女，和斯慕吉、斯娜蒙是三胞胎。按长腿族与人类混血登记，两种种族均可检索。暂未确认霸气。
+[斯特隆](https://onepiece.fandom.com/wiki/Charlotte_Citron)是夏洛特家族第十五女，和斯慕吉、斯娜蒙是三胞胎。[《生命卡》1049 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/4-（201908杰尔马66%2B大妈团）.txt#L812-L836)记载斯慕吉是长腿族混血，也列出三姐妹同日出生的记录。按长腿族与人类混血登记，两种种族均可检索。暂未确认霸气。
 
 <a id="marco"></a>
 

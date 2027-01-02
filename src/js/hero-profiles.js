@@ -42,7 +42,9 @@ const HeroProfiles = (() => {
 
     '小玉':'', '香克斯【风车村】':'霸', '巴索罗缪·大熊':'见武',
 
-    '夏莉夫人':'', '巴兹尔·霍金斯':'见武', '夏洛特·卡塔库栗':'见武霸'
+    '夏莉夫人':'', '巴兹尔·霍金斯':'见武', '夏洛特·卡塔库栗':'见武霸',
+
+    '贝加庞克':'', '加林圣':'', '艾尼路【月球】':'见', '普罗米修斯':'', '藤虎':'见武', '帕帕古':''
   };
 
   const cavendish = {
@@ -90,12 +92,20 @@ const HeroProfiles = (() => {
     {name:'天赐礼物',after:'电波讯号',heroes:[
       {name:'小玉', faction:'民', gender:'女', tags:['人类']},
       {name:'香克斯【风车村】', faction:'贼', gender:'男', tags:['人类']},
-      {name:'巴索罗缪·大熊', faction:'革', gender:'男', tags:['巴卡尼亚族']}
+      {name:'巴索罗缪·大熊', faction:'革', gender:'男', tags:['人类','巴卡尼亚族']}
     ]},
     {name:'人生之问',after:'天赐礼物',heroes:[
       {name:'夏莉夫人', faction:'民', gender:'女', tags:['人鱼']},
       {name:'巴兹尔·霍金斯', faction:'贼', gender:'男', tags:['人类']},
       {name:'夏洛特·卡塔库栗', faction:'贼', gender:'男', tags:['人类']}
+    ]},
+    {name:'宛如星辰',after:'人生之问',heroes:[
+      {name:'贝加庞克', faction:'政', gender:'男', tags:['人类']},
+      {name:'加林圣', faction:'政', gender:'男', tags:['人类']},
+      {name:'艾尼路【月球】', faction:'民', gender:'男', tags:['空岛人']},
+      {name:'普罗米修斯', faction:'贼', gender:'男', tags:['霍米兹']},
+      {name:'藤虎', faction:'军', gender:'男', tags:['人类']},
+      {name:'帕帕古', faction:'民', gender:'男', tags:['动物']}
     ]}
   ];
 
@@ -177,7 +187,7 @@ const HeroProfiles = (() => {
   }
 
   // 只拆分图鉴选项，技能判定和多种族角色仍共用原始标签。
-  const raceTags = ['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','长腿族','动物','植物','霍米兹','MMA','魔王','怪物','僵尸'];
+  const raceTags = ['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','长腿族','空岛人','动物','植物','霍米兹','MMA','魔王','怪物','僵尸'];
   function libraryTagGroups(heroes) {
     const all = new Set(heroes.flatMap(h=>h.tags));
     const races = raceTags.filter(race=>all.has(race));

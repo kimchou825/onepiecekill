@@ -36,4 +36,4 @@
 
 ---
 
-[返回本包目录](#人生之问) · [上一包 · 天赐礼物](heavenly-gifts.md) · [全部扩展包](README.md#扩展包)
+[返回本包目录](#人生之问) · [上一包 · 天赐礼物](heavenly-gifts.md) · [全部扩展包](README.md#扩展包) · [下一包 · 宛如星辰](like-stars.md)
