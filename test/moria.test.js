@@ -40,11 +40,12 @@ function summon(g,dead,target) {
   assert.equal(z.master,g.lord);
   return z;
 }
-test('莫利亚开放选用且待评，僵尸只在对局中登场',()=>{
+test('莫利亚已上榜，僵尸只在对局中登场',()=>{
   const [g,m]=table();
   assert.deepEqual(m.skills,['影切','入影','影影','颓萎']);
   assert.equal(m.baseHp,3);
-  assert.equal(tierFor(m.name),'待评');
+  assert.notEqual(tierFor(m.name),'待评');
+  assert.equal(tierFor('僵尸'),'待评');
   assert.ok(!generals.some(h=>h.name==='僵尸'));
   assert.equal(g.players.length,8);
 });
