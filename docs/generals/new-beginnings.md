@@ -2,15 +2,17 @@
 
 [角色图鉴](README.md#扩展包) · [对局指南](../play.md) · [文档导航](../README.md)
 
-**5 名即将推出**　暂未开放对局选用。
+**7 名即将推出**　暂未开放对局选用。
 
 | 角色 | 势力 | 基础体力 | 能力 |
 | --- | --- | ---: | --- |
-| [乌索普【东海】](#usopp-east-blue) | 贼 |  |  |
+| [乌索普【东海】](#usopp-east-blue) | 民 |  |  |
 | [千年龙](#millennium-dragon) | 民 |  |  |
 | [娜美【新世界】](#nami-new-world) | 贼 |  |  |
 | [宙斯](#zeus) | 贼 |  |  |
 | [河松](#kawamatsu) | 民 |  |  |
+| [X·德雷克](#x-drake) | 军 |  |  |
+| [夏洛特·克力架](#charlotte-cracker) | 贼 |  |  |
 
 <a id="usopp-east-blue"></a>
 
@@ -45,6 +47,22 @@
 男 · 立绘暂无
 
 **霸气 · 见武**　[河松资料整理](https://onepiece.fandom.com/wiki/Kawamatsu#Haki)引用《生命卡》1385 和漫画第 948 话，分别记录了他的见闻色和武装色。
+
+<a id="x-drake"></a>
+
+## X·德雷克
+
+男 · 立绘暂无
+
+**霸气 · 见武**　[德雷克资料整理](https://onepiece.fandom.com/wiki/X_Drake#Haki)列出见闻色和武装色，见闻色的依据为《生命卡》0515 的后续版本。
+
+<a id="charlotte-cracker"></a>
+
+## 夏洛特·克力架
+
+男 · 立绘暂无
+
+**霸气 · 见武**　[《生命卡》1011 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/4-（201908杰尔马66%2B大妈团）.txt#L743-L754)记录了见闻色和武装色。
 
 ---
 

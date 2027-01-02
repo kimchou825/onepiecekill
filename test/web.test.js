@@ -712,7 +712,7 @@ test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发�
   }
 });
 
-test('破壳新生紧接噩梦降临，五名角色只在图鉴预告，河松标注见闻色和武装色',()=>{
+test('破壳新生紧接噩梦降临，七名角色仅供图鉴查看，河松、德雷克和克力架可按见闻色和武装色筛选',()=>{
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
   const order=libraryPackNames(packs);
@@ -725,12 +725,14 @@ test('破壳新生紧接噩梦降临，五名角色只在图鉴预告，河松�
   const {generals}=require('../src/js/game');
   const {active}=require('../src/data/generals.json');
   assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction,h.gender]),[
-    ['乌索普【东海】','贼','男'],['千年龙','民','无性别'],['娜美【新世界】','贼','女'],
-    ['宙斯','贼','男'],['河松','民','男']
+    ['乌索普【东海】','民','男'],['千年龙','民','无性别'],['娜美【新世界】','贼','女'],
+    ['宙斯','贼','男'],['河松','民','男'],['X·德雷克','军','男'],['夏洛特·克力架','贼','男']
   ]);
   for (const hero of pack.heroes) {
     assert.ok(matchesLibraryProfile(hero,{faction:hero.faction,hp:'unknown'}),hero.name);
-    assert.equal(haki[hero.name],hero.name==='河松'?'见武':'');
+    const both=['河松','X·德雷克','夏洛特·克力架'].includes(hero.name);
+    assert.equal(haki[hero.name],both?'见武':'');
+    for (const mark of ['见','武']) assert.equal(matchesLibraryProfile(hero,{haki:mark}),both,hero.name);
     assert.ok(!generals.some(h=>h.name===hero.name));
     assert.ok(!active.includes(hero.name));
   }

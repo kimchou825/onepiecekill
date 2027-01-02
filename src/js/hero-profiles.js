@@ -24,6 +24,7 @@ const HeroProfiles = (() => {
     '托特姆吉卡':'', '乌塔':'', '拉斐特':'', '赞高':'',
 
     '乌索普【东海】':'', '千年龙':'', '娜美【新世界】':'', '宙斯':'', '河松':'见武',
+    'X·德雷克':'见武', '夏洛特·克力架':'见武',
 
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
@@ -62,11 +63,13 @@ const HeroProfiles = (() => {
         tags:['东海','黑猫海贼团','西罗布村','人类'], keywords:['强高','Jango']}
     ]},
     {name:'破壳新生',after:'噩梦降临',heroes:[
-      {name:'乌索普【东海】', faction:'贼', gender:'男', tags:[]},
+      {name:'乌索普【东海】', faction:'民', gender:'男', tags:[]},
       {name:'千年龙', faction:'民', gender:'无性别', tags:[]},
       {name:'娜美【新世界】', faction:'贼', gender:'女', tags:[]},
       {name:'宙斯', faction:'贼', gender:'男', tags:[]},
-      {name:'河松', faction:'民', gender:'男', tags:[]}
+      {name:'河松', faction:'民', gender:'男', tags:[]},
+      {name:'X·德雷克', faction:'军', gender:'男', tags:[]},
+      {name:'夏洛特·克力架', faction:'贼', gender:'男', tags:[]}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
       {name:'摩根斯', portrait:'assets/generals/morgans.png', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
