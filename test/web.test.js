@@ -742,11 +742,16 @@ test('破壳新生紧接噩梦降临，七名角色仅供图鉴查看，河松�
   const {generals}=require('../src/js/game');
   const {active}=require('../src/data/generals.json');
   assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction,h.gender]),[
-    ['乌索普【东海】','民','男'],['千年龙','民','无性别'],['娜美【新世界】','贼','女'],
+    ['乌索普【东海】','民','男'],['龙爷','民','无性别'],['娜美【新世界】','贼','女'],
     ['宙斯','贼','男'],['河松','民','男'],['X·德雷克','军','男'],['夏洛特·克力架','贼','男']
   ]);
+  assert.deepEqual(pack.heroes.slice(0,2).map(h=>[h.alias,h.baseHp,h.ability,h.tags]),[
+    ['乌索普船长',3,'射',['西罗布村','乌索普海贼团','人类','东海']],
+    ['千年龙',4,'知',['动物','东海','军舰岛']]
+  ]);
   for (const hero of pack.heroes) {
-    assert.ok(matchesLibraryProfile(hero,{faction:hero.faction,hp:'unknown'}),hero.name);
+    assert.ok(matchesLibraryProfile(hero,{faction:hero.faction}),hero.name);
+    assert.equal(matchesLibraryProfile(hero,{hp:'unknown'}),!['乌索普【东海】','龙爷'].includes(hero.name),hero.name);
     const both=['河松','X·德雷克','夏洛特·克力架'].includes(hero.name);
     assert.equal(haki[hero.name],both?'见武':'');
     for (const mark of ['见','武']) assert.equal(matchesLibraryProfile(hero,{haki:mark}),both,hero.name);

@@ -67,7 +67,9 @@ test('性别、体力和形态可与原筛选项组合，须同时满足全部�
   assert.deepEqual(names(filters),['犬岚【月狮】','猫蝮蛇【月狮】']);
   assert.deepEqual(names({...filters,haki:'霸'}),[]);
   assert.ok(names({gender:'男',hp:'4',form:'single'}).includes('巴伦大男爵&莉莉康乃馨'));
-  assert.deepEqual(names({gender:'无性别',hp:'unknown'}),['千年龙']);
+  assert.deepEqual(names({gender:'无性别',hp:'unknown'}),[]);
+  assert.deepEqual(names({gender:'无性别',hp:'4',tag:'东海',ability:'知'}),['龙爷']);
+  assert.deepEqual(names({gender:'男',hp:'3',tag:'西罗布村',ability:'射'}),['乌索普【东海】']);
 });
 
 test('偎取的衍生牌对应牌库中的六张生命归还，不作为独立角色或形态',()=>{
