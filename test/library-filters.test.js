@@ -96,7 +96,7 @@ test('可选、预告和衍生角色均至少有一个图鉴能识别的种族',
 
 test('种族与普通标签分列，双种族可分别选中，种族可与标签和排除条件组合',()=>{
   const {races,tags}=libraryTagGroups(library);
-  assert.deepEqual(races,['人类','鱼人','人鱼','毛皮族','动物','植物','霍米兹','MMA','魔王']);
+  assert.deepEqual(races,['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','动物','植物','霍米兹','MMA','魔王']);
   assert.ok(tags.includes('鱼人岛') && tags.includes('天龙人'));
   assert.ok(!tags.some(tag=>races.includes(tag)));
   assert.deepEqual(new Set([...races,...tags]),new Set(library.flatMap(h=>h.tags)));
@@ -107,7 +107,8 @@ test('种族与普通标签分列，双种族可分别选中，种族可与标�
   assert.deepEqual(names({race:'动物',tag:'东海',excludeTag:'能力者'}),['龙爷']);
   assert.deepEqual(names({race:'鱼人'}),['河松','费舍尔·泰格'].sort());
   assert.deepEqual(names({race:'霍米兹'}),['宙斯']);
-  assert.deepEqual(names({race:'人鱼'}),['乙姬']);
+  assert.deepEqual(names({race:'人鱼'}),['乙姬','夏莉夫人']);
+  assert.deepEqual(names({race:'巴卡尼亚族'}),['巴索罗缪·大熊']);
 });
 
 test('不含按完整标签排除，支持与标签、性别、能力组合，跳过资料待补的角色',()=>{

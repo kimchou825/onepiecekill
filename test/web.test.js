@@ -807,6 +807,26 @@ test('电波讯号的预告角色资料独立于对局和战绩名单',()=>{
   }
 });
 
+test('天赐礼物和人生之问接在电波讯号之后，六名预告角色仅在图鉴中展示',()=>{
+  const {generals}=require('../src/js/game');
+  const {packs}=require('../src/js/hero-history');
+  const {previewPacks,libraryPackNames,haki}=require('../src/js/hero-profiles');
+  const {active}=require('../src/data/generals.json');
+  const order=libraryPackNames(packs);
+  const start=order.indexOf('电波讯号');
+  assert.deepEqual(order.slice(start,start+3),['电波讯号','天赐礼物','人生之问']);
+  for (const [name,expected] of [
+    ['天赐礼物',[['小玉','民','女',''],['香克斯【风车村】','贼','男','霸'],['巴索罗缪·大熊','革','男','见武']]],
+    ['人生之问',[['夏莉夫人','民','女',''],['巴兹尔·霍金斯','贼','男','见武'],['夏洛特·卡塔库栗','贼','男','见武霸']]]
+  ]) {
+    const pack=previewPacks.find(p=>p.name===name);
+    assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction,h.gender,haki[h.name]]),expected);
+    for (const h of pack.heroes) {
+      assert.ok(!generals.some(t=>t.name===h.name) && !active.includes(h.name));
+    }
+  }
+});
+
 test('每个可选、预告和衍生角色都按版本登记霸气，未确认的留空',()=>{
   const {generals}=require('../src/js/game');
   const {haki,previewPacks,derivedHeroes}=require('../src/js/hero-profiles');
