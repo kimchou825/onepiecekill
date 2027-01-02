@@ -42,7 +42,7 @@ test('影切只在同花色弃牌成功后剪断，没入影时影子从持有�
   assert.deepEqual(got.map(({focus,cue})=>[focus.id,cue.label,cue.sender]),[[t.id,'取回影子',m.id],[m.id,'影影',undefined]]);
 });
 
-test('入影缝合原座位，僵尸优先指令只连存活僵尸，僵尸阵亡后从该座归还影子',()=>{
+test('入影从原座位破土，僵尸优先指令只连存活僵尸，僵尸阵亡后从该座归还影子',()=>{
   const [g,m,t,u,v,w]=table();
   steal(g,t);
   const first=run(g.die(u,null),q=>q.title==='僵尸'?v:q.suggested);

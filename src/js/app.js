@@ -228,7 +228,7 @@
       const delay = step.type === 'event' && step.text.includes('阵亡') ? 2400 :
         automated ? (step.text?.length > 24 ? 2300 : 1800) :
         step.cue?.kind==='judge' ? 1650 : ['归还','吞食'].includes(step.cue?.label) ? 1550 :
-        ['重现','暴食','交易'].includes(step.cue?.label) ? 1070 : 810;
+        ['重现','暴食','交易'].includes(step.cue?.label) ? 1070 : TableMotion.entryTime(step) || 810;
       // A null play ends the phase, just like pressing the pass button.
       timer = setTimeout(() => advance(bot(game,step)), delay / speed);
     }
@@ -1115,11 +1115,14 @@
     updateBlock($('auto'),icon('bot') + (auto ? '取消托管' : '托管'));
     $('auto').setAttribute('aria-pressed',auto);
     updateBlock($('speed'),icon('fast') + speed + '×');
+    // 换人时 renderSeatInfo 会替换整张牌。只暂存离场的牌面，不动座位和其他七席。
+    const previous=animate && TableMotion.entryTime(step) ?
+      gameBoard.querySelector(`[data-seat="${step.focus.id}"] .general`) : null;
     renderChoice(false);
     syncPortraits();
     if (hoverTarget && !$('tip').hidden) showSeatTip();
     // 飞牌先读取亮牌区的原位置，最后一张被取走时也能立即收起窗口。
-    try { if (animate) TableMotion.play(step,face,portraitSrc,auto); }
+    try { if (animate) TableMotion.play(step,face,portraitSrc,auto,previous); }
     finally { renderHarvest(); }
   }
 

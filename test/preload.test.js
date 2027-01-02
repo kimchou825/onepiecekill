@@ -33,6 +33,14 @@ test('伊万科夫仅在场时预载男女两张备用立绘，船长优先且�
   assert.deepEqual(other.forms,alternates);
 });
 
+test('白马与僵尸只为当局卡文迪许和莫利亚提前准备，不阻塞开局',()=>{
+  const {opening,firstTurn,forms}=portraits('宾兹','卡文迪许','月光·莫利亚');
+  assert.deepEqual(opening,[]);
+  assert.deepEqual(firstTurn,['assets/generals/hakuba.png?v=1','assets/generals/zombie.png?v=1']);
+  assert.deepEqual(forms,[]);
+  assert.deepEqual(portraits('宾兹').firstTurn,[]);
+});
+
 test('乔巴优先准备开局变形，蓝波、怪物和备用形态稍后载入',()=>{
   const chopper='托尼·托尼·乔巴';
   const human=portraits(chopper);

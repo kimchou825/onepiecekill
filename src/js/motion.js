@@ -1255,19 +1255,81 @@ const TableMotion = (() => {
       {opacity:1,offset:.21},{transform:'scale(1.6)',opacity:0}],heavy?197:135,delay);
   }
 
+  // 只在实际换人时保留上一张牌。借来的技能不换立绘，翻面也另有动作。
+  function entryTime({cue,focus}) {
+    if (reduced.matches || cue?.kind!=='status') return 0;
+    if (cue.label==='入影' && focus?.name==='僵尸') return 1450;
+    if (focus?.name===cue.label && ((cue.label==='白马' && cue.skill==='白马') ||
+        (cue.label==='卡文迪许' && cue.skill==='俊美'))) return 1200;
+    return 0;
+  }
+
+  function entryLayer(kind,at) {
+    const scene=place('entry-layer '+kind,at);
+    scene.style.width=at.w+'px';
+    scene.style.height=at.h+'px';
+    return scene;
+  }
+
+  // 剑锋划开旧牌面的两半，切口里先看见另一双眼睛，再露出整张新牌。
+  function splitPersona(id,previous,white) {
+    const panel=seat(id).querySelector('.general'),at=point(panel);
+    const el=entryLayer('persona-split',at);
+    const strip=document.createElement('div');
+    strip.className='persona-glimpse';
+    strip.style.width=Math.min(at.w*1.56,centeredWidth(at.x)*.98)+'px';
+    strip.style.setProperty('--edge',white?'#73eaff':'#ffc771');
+    const face=panel.querySelector('.portrait img').cloneNode();
+    face.style.translate=white?'-49% -36%':'-62% -25%';
+    strip.append(face);
+    el.append(previous,previous.cloneNode(true),strip);
+    for (const [i,half] of el.querySelectorAll('.general').entries()) {
+      const d=i?1:-1;
+      half.style.clipPath=i?'polygon(0 60%,100% 39%,100% 100%,0 100%)':'polygon(0 0,100% 0,100% 40%,0 61%)';
+      animate(half,[
+        {opacity:1,transform:'none'},
+        {opacity:1,transform:'scale(1.045)',offset:.37,easing:'ease-out'},
+        {opacity:1,transform:`translate(${d*5}%,${d*14}%) scale(1.06)`,offset:.67},
+        {opacity:0,transform:`translate(${d*14}%,${d*41}%) rotate(${d*14}deg) scale(.88)`}
+      ],582);
+    }
+    animate(strip,[
+      {clipPath:'inset(49% 100% 49% 0)',background:'#fff'},
+      {clipPath:'inset(48% 0 48% 0)',background:'#fff',offset:.14,easing:'ease-out'},
+      {clipPath:'inset(0 0 0 0)',background:'#211835',offset:.37},
+      {clipPath:'inset(0 0 0 0)',background:'#211835',offset:.76,easing:'ease-in'},
+      {clipPath:'inset(49% 0 49% 0)',background:'#fff',offset:.94},
+      {clipPath:'inset(50% 0 50% 100%)',background:'#fff'}
+    ],554,124);
+    animate(face,[{opacity:0,transform:'translateX(7%) scale(1.16)'},
+      {opacity:1,transform:'translateX(1%) scale(1.04)',offset:.22},
+      {opacity:1,transform:'translateX(-1%)',offset:.81},
+      {opacity:0,transform:'translateX(-6%) scale(.91)'}],445,203);
+    turning.add(animate(seat(id),[{opacity:0},{opacity:1}],116,492));
+    turning.add(animate(panel,[
+      {transform:'scale(.77)'},
+      {transform:'scale(.95)',offset:.29,easing:'ease-out'},
+      {transform:'scale(1.09)',offset:.56,easing:'ease-in-out'},
+      {transform:'none'}
+    ],530,485));
+    animate(el,[{opacity:1},{opacity:1,offset:.96},{opacity:0}],720).onfinish=()=>el.remove();
+    if (white) swordWind(id,'白马',1,488);
+    else roseFlourish(id,true,375);
+  }
+
   // 玫瑰花瓣从背面绕到前景，边翻卷边散开。切到白马时花瓣让位给向上的剑风。
   const rosePetal=`<path d="M-15-4Q-2-17 13-10Q10-4 16-2Q8 12-10 9Z" fill="#cb163e" stroke="#761239" stroke-width="1.6"/>
     <path d="M-15-4Q-2-17 13-10Q5-10 4-4Q2 3-10 9Z" fill="#ff4462"/>
     <path d="M-14-4Q-4-10 5-10Q-5-8-11 0Z" fill="#ffb7a1"/>`;
-  function roseFlourish(id,returning=false) {
+  function roseFlourish(id,returning=false,delay=0) {
     const el=seatArt(id,'rose-flourish',`
       <g class="ribbon">
         <path d="M30 151C-47 81 184 10 184 83S-20 175 20 84" stroke="url(#fx-gold)" stroke-width="3.4"/>
         <path d="M12 112C43 166 189 94 175 64Q165 22 74 62C161 15 194 53 181 80Q169 111 89 136Q34 151 12 112Z" fill="#ffea9c"/>
       </g>
-      ${Array.from({length:returning?10:7},()=>`<g class="petal">${rosePetal}</g>`).join('')}`,1.42);
+      ${Array.from({length:returning?10:7},()=>`<g class="petal">${rosePetal}</g>`).join('')}`,1.42,delay);
     animate(el.querySelector('.ribbon'),[{transform:'translateY(54px) scale(.24)',opacity:0},
-      {transform:'none',opacity:1,offset:.42},{transform:'translateY(-49px) scale(1.14)',opacity:0}],530);
+      {transform:'none',opacity:1,offset:.42},{transform:'translateY(-49px) scale(1.14)',opacity:0}],530,delay);
     for (const [i,node] of el.querySelectorAll('.petal').entries()) {
       const t=i*2.4;
       const poses=[0,.28,.52,.77,1].map(u=>{
@@ -1276,9 +1338,9 @@ const TableMotion = (() => {
         return {transform:`translate(${x}px,${y}px) rotate(${t+u*5}rad) scale(${.76+depth*.46},${Math.cos(t+u*7)})`,
           opacity:u===0||u===1?0:1,offset:u};
       });
-      animate(node,poses,575,i*20);
+      animate(node,poses,575,delay+i*20);
     }
-    glints(el,[[155,52,1.2],[36,126,1],[110,107,.8]],184);
+    glints(el,[[155,52,1.2],[36,126,1],[110,107,.8]],delay+184);
   }
 
   // 金色护手始终跟着剑柄，剑尖掠过牌心时才出现余光。
@@ -1314,7 +1376,7 @@ const TableMotion = (() => {
     for (const wave of el.querySelectorAll('.squall')) animate(wave,[
       {transform:'scale(.23) rotate(-116deg)',opacity:0},{transform:'scale(1) rotate(-16deg)',opacity:1,offset:.32},
       {transform:'scale(1.06) rotate(18deg)',opacity:.93,offset:.58},{transform:'scale(1.17) rotate(74deg)',opacity:0}
-    ],574);
+    ],574,delay);
     for (const [i,gust] of el.querySelectorAll('.gust').entries()) {
       animate(gust,[{transform:'translate(-62px,30px) rotate(-32deg) scale(.18)',opacity:0},
         {transform:'translate(-22px,14px) rotate(-9deg) scale(.79)',opacity:.98,offset:.25},
@@ -4441,14 +4503,15 @@ const TableMotion = (() => {
   }
 
   // 同一个剪影从脚下揭起、拉长、再收进落点。场外影和寂静中不可见的起点只在本席旁显现。
-  function ferryShade(id,cue) {
-    const cut=cue.label==='失影', sewn=cue.label==='入影', back=cue.label==='取回影子';
+  function ferryShade(id,cue,previous) {
+    const cut=cue.label==='失影', entry=cue.label==='入影', back=cue.label==='取回影子';
     const home=point(seat(id)), peer=cue.sender!=null && cue.sender!==id && seat(cue.sender);
     const {width,height}=layout();
     const radius=Math.min(home.w,126);
     const other=peer ? point(peer) : {x:home.x+(home.x<width/2?1:-1)*radius*.8,
       y:home.y+(home.y<height/2?1:-1)*radius*.62};
-    const a=cut?home:other,b=cut?other:home;
+    const a=cut?home:other,b=cut?other:entry?point(seat(id),.5,.86):home;
+    if (entry) riseFromGrave(id,previous);
     const dx=b.x-a.x,dy=b.y-a.y,side=dx<0?-1:1;
     const bend=Math.hypot(dx,dy)*.27;
     const mx=Math.max(radius*.46,Math.min(width-radius*.46,(a.x+b.x)/2-dy*.16*side));
@@ -4471,7 +4534,7 @@ const TableMotion = (() => {
         <path d="M-14-61L-11-66L8-63M12-27L24-23L33-13" stroke="#977bb4" fill="none"/>
       </g></svg>`;
     // 先在空中停一拍，再加速收身。皮影的下摆反向甩出，取回时重新立起。
-    const duration=cut?739:sewn?479:648, lift=cut ? .34 : .13;
+    const duration=cut?739:entry?347:648, lift=cut ? .34 : .13;
     const frames=Array.from({length:17},(_,i)=>{
       const t=i/16,u=Math.max(0,(t-lift)/(1-lift)),v=1-u;
       const x=2*u*v*(mx-a.x)+u*u*dx,y=2*u*v*(my-a.y)+u*u*dy;
@@ -4484,31 +4547,157 @@ const TableMotion = (() => {
     animate(shade.querySelector('.train'),[{transform:'skewX(42deg)'},{transform:'skewX(0deg)',offset:lift},
       {transform:'skewX(-25deg) scaleY(1.3)',offset:.7},{transform:'skewX(15deg) scaleY(.2)'}],duration);
     if (cut) shearShade(id);
-    if (sewn) stitchShade(id);
-    if (!cut || peer) pulse(cut?cue.sender:id,back?'#ffdf98':'#c999ed',sewn?371:410);
+    if (!entry && (!cut || peer)) pulse(cut?cue.sender:id,back?'#ffdf98':'#c999ed',410);
   }
 
-  // 裂口自上而下合拢，每一针独立穿过裂口，收紧后露出原座位的新立绘。
-  function stitchShade(id) {
-    const seam=Array.from({length:7},(_,i)=>{
-      const y=46+18*i,x=100+Math.sin(i)*4;
-      return `<g transform="translate(${x} ${y}) rotate(${i%2?-17:16})"><g class="stitch">
-        <path d="M-24 0Q0-9 24 0" stroke="#1e122d" stroke-width="9"/>
-        <path d="M-22 0Q0-8 22 0" stroke="#ffdfaa" stroke-width="4"/>
-        <path d="M-21-2L-15-3M14-3L21-2" stroke="#ffffed" stroke-width="2"/></g></g>`;
-    }).join('');
-    const el=seatArt(id,'shade-seam',`
-      <g class="split"><path d="M100 12L84 42L88 44Q54 95 82 132L77 130L100 188L115 153L111 157Q146 98 111 53L118 51Z"
-        fill="#100e21" stroke="#d3b5f5" stroke-width="3"/>
-        <path d="M80 75Q86 116 102 170Q64 115 80 75" fill="#79608e"/></g>
-      <g>${seam}</g>`,1.3);
-    animate(el.querySelector('.split'),[{transform:'scale(0,.02)'},{transform:'scale(.85,1)',offset:.42},
-      {transform:'scale(1.2,1)',offset:.61},{transform:'scale(.04,1)'}],541,137);
-    el.querySelectorAll('.stitch').forEach((thread,i)=>{
-      animate(thread,[{opacity:0,transform:'scaleX(0)'},{opacity:1,transform:'scaleX(1.26)',offset:.44},
-        {opacity:1,transform:'scaleX(.68)'}],127,390+i*37);
-    });
-    glints(el,[[92,68,.6],[107,102,.8],[95,139,.72]],375);
+  // 手背朝向观众。前臂从土里伸出，腕部先压低，再让五指依次翻过土沿扣住。
+  function graveHand() {
+    const fingers=[[-24,-41,-28,.73],[-11,-50,-11,.94],[5,-53,5,1.06],[20,-47,18,.97],[29,-20,48,.78]];
+    return `<g class="wrist" stroke="#251d32" stroke-width="2.5" stroke-linejoin="round">
+      <g class="forearm">
+        <path d="M-18-6L-12 38 -14 76 -8 107H39L31 54 18 1Z" fill="#746472"/>
+        <path d="M-18 9L19 0 22 18 -12 32ZM-12 38L23 14 33 47 -14 70ZM-14 74L32 46 36 63 -11 91Z" fill="#c6b89e"/>
+        <path d="M-11 16L7 9 11 15 -9 24ZM-6 39L16 27 19 39 -7 51ZM-10 58L14 45 5 54ZM-3 72L24 56 3 74Z" fill="#f8eaca" stroke="none"/>
+        <path d="M-12 28L26 24M-12 54L29 34M-9 82L22 65M-4 91L33 74" fill="none" stroke-width="1.7"/>
+        <path d="M7 6L16 35 12 45 25 87 38 101 31 50 19 0Z" fill="#44334e" opacity=".55" stroke="none"/>
+        <path d="M-10 85L35 59 36 76 -10 94Z" fill="#a6928d"/>
+        <path d="M-14 66L-3 85 6 78 8 94 23 72 24 84 37 70 42 109H-12Z" fill="#21182f" stroke="none"/>
+      </g>
+      <g class="palm">
+        <path d="M-18 4L-33-27 -31-45 -23-49 -17-46 -15-57 -5-59 1-52 9-59 17-51 27-53 30-31 39-17 18 6Z" fill="#a7aa8b"/>
+        <path d="M-30-39L-18-17 -6-1 -17 4 -30-27ZM4-7L18-42 14-15 31-30 36-17 16 6Z" fill="#555266" stroke="none"/>
+        <path d="M-19-34L-12-15 -26-39 -17-46ZM-10-48L1-46 -1-16ZM8-48L13-42 5-24Z" fill="#eee6bd" stroke="none"/>
+        <path d="M-26-25Q-6-13 28-36L33-21Q6-4-20-9Z" fill="#d7c8ad"/>
+        <path d="M-25-20Q-1-12 30-30M-17-4L20 2" fill="none" stroke-width="1.6"/>
+        ${fingers.map(([x,y,r,k])=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">
+          <g class="finger">
+            <path d="M-8 3L-10-17 -6-23 -6-40 -2-49 7-56 12-52 8-39 9-22 6-15 8 2" fill="#a9ad8c"/>
+            <path d="M-5-21L-2-39 3-42 0-20 -5-9ZM-5-4L-6-15 -2-17Z" fill="#ede5bf" stroke="none"/>
+            <path d="M3-14L6-35 10-24 6-14 8 3 2 5Z" fill="#555367" stroke="none"/>
+            <path d="M-2-47Q2-54 12-57L9-43 2-41Z" fill="#504652" stroke-width="1.8"/>
+            <path d="M-6-28L8-31M-7-18L6-20M-3-15L3-16" fill="none" stroke-width="1.7"/>
+          </g></g>`).join('')}
+      </g>
+    </g>`;
+  }
+
+  function clawThrough(wrist,index) {
+    const delay=308+index*146;
+    const stretch=index ? .84 : 1;
+    animate(wrist,[
+      {transform:'translate(86px,243px) rotate(14deg) scale(.44,.05)',opacity:0},
+      {transform:'translate(75px,204px) rotate(6deg) scale(.81,.72)',opacity:1,offset:.12,easing:'ease-out'},
+      {transform:`translate(55px,${index?171:153}px) rotate(-6deg) scale(${stretch})`,offset:.29},
+      {transform:'translate(47px,182px) rotate(-13deg) scale(.98)',offset:.44,easing:'ease-in'},
+      {transform:'translate(40px,226px) rotate(-9deg) scale(.94)',opacity:1,offset:.58},
+      {transform:'translate(40px,222px) rotate(-7deg) scale(.98)',opacity:1,offset:.82,easing:'ease-in'},
+      {transform:'translate(10px,230px) rotate(-28deg) scale(.75)',opacity:0}
+    ],849,delay);
+    animate(wrist.querySelector('.forearm'),[
+      {transform:'scaleY(.25)'},{transform:'scaleY(.89)',offset:.29},{transform:'scaleY(.58)',offset:.44},
+      {transform:'scaleY(.1)',offset:.58},{transform:'scaleY(.12)',offset:.82},{transform:'scaleY(.08)'}
+    ],849,delay);
+    animate(wrist.querySelector('.palm'),[
+      {transform:'scaleY(1)'},{transform:'scaleY(1)',offset:.42},
+      {transform:'scaleY(.58)',offset:.59},{transform:'scaleY(.62)'}
+    ],849,delay);
+    for (const [i,finger] of wrist.querySelectorAll('.finger').entries()) {
+      const flex=2-i;
+      animate(finger,[
+        {transform:`rotate(${flex*13}deg) scaleY(.4)`},
+        {transform:`rotate(${-flex*5}deg) scaleY(1)`,offset:.24},
+        {transform:'rotate(0deg) scaleY(.85)',offset:.42},
+        {transform:`rotate(${flex*12}deg) scaleY(-1.86)`,offset:.58},
+        {transform:`rotate(${flex*14}deg) scaleY(-1.55)`,offset:.78},
+        {transform:'rotate(0deg) scaleY(-.45)'}
+      ],795,delay+9*i);
+    }
+  }
+
+  // 裂缝压住正在升起的牌底，手指和碎土在前景。旧牌留在特效层，
+  // 直接用新座位做上升动作，因此中断、改速时也不会残留假牌。
+  function riseFromGrave(id,previous) {
+    const button=seat(id),at=point(button);
+    const el=entryLayer('grave-rise',at);
+    el.innerHTML=`<svg viewBox="0 0 200 270" preserveAspectRatio="none">
+      <g transform="translate(100 232)">
+        <g class="rift">
+          <path d="M-128-10L-88-6 -102-15 -67-11 -59-23 -30-17 -4-27 19-17 58-23 75-9 126-19 98-4 154 2 94 9 110 17 69 13 24 25 2 18 -42 23 -81 12 -146 11 -104 4Z" fill="#0e0d19" stroke="#aa91ba" stroke-width="2"/>
+          <path d="M-114 0L-87-5 -63 0 -43-10 -22-5 6-18 16-7 58-13 46-8 104-2 54 9 -22 15 -17 10 -71 11 -45 6Z" fill="#573e83"/>
+          <path d="M-88 5L-45-1 -51-5 -11-2 20-6 13 0 66-4 90 5 29 11 15 17 -25 11Z" fill="#131022"/>
+          <path d="M-119-8L-102-38 -68-26 -49-17 -82-11ZM68-13L89-31 101-29 117-14 89-9ZM-113 12L-68 4 -35 17 13 9 25 17 55 8 85 8 105-1 113 15 49 25 -13 30 -70 25Z" fill="#534557" stroke="#22172b" stroke-width="3"/>
+          <path d="M-120-8L-103-38 -69-26 -99-29ZM80-18L89-31 102-29 112-18 94-25ZM-112 13L-68 4 -51 11 -67 9ZM-32 18L14 9 -1 17 19 24ZM66 14L102 0 94 10Z" fill="#c6a490"/>
+          <path d="M-61-12L-24-18 -2-28 17-19 62-21 17-15 1-23 -21-12ZM-87 4L-48 9 -61 3 -14 14 -38 13ZM40 13L66 2 100 1 71 5Z" fill="#99fded"/>
+        </g>
+      </g>
+      ${[1,-1].map(d=>`<g transform="translate(${100-d*89} 232) scale(${d} 1)">
+        <g class="grave-smoke">
+          <path d="M12 1C-56-32 14-70 -22-113C16-94-6-55 9-48Q21-39 14-67C54-26-10-27 39 1Z" fill="#60ecf1" opacity=".32"/>
+          <path d="M17-3C-39-14-2-56-13-88C13-51-20-32 17-3M19-16Q21-47 43-53Q27-36 19-16" fill="#b6fbf9" opacity=".7"/>
+        </g>
+      </g>`).join('')}
+      <g transform="translate(200 0) scale(-1 1)">${graveHand()}</g>
+      ${graveHand()}
+      <g class="earth-lip">
+        <path d="M-2 235L26 231 38 234 61 222 77 230 91 224 103 230 129 221 137 229 165 224 176 235 198 232 183 247 106 253 65 247 35 246Z" fill="#342739" stroke="#170e23" stroke-width="2"/>
+        <path d="M22 235L60 223 49 234 73 232 43 241ZM77 234L92 226 103 232 129 223 116 241 97 242ZM145 230L166 225 181 238 142 239Z" fill="#736070"/>
+        <path d="M22 235L60 223 49 231ZM77 234L91 225 98 230ZM96 235L129 223 121 230ZM138 232L166 225 172 231 165 228Z" fill="#dfbda3"/>
+      </g>
+      ${Array.from({length:14},(_,i)=>`<g transform="translate(${i%2?142:58} 226)"><g class="clod">
+        <path d="M-8-4L-1-10 10-6 6 7 -4 9Z" fill="#665265" stroke="#20162b" stroke-width="2"/>
+        <path d="M-8-4L-1-10 10-6 4 0Z" fill="#cba996"/>
+        <path d="M-4 9L4 0 10-6 6 7Z" fill="#332c3f"/>
+      </g></g>`).join('')}
+    </svg>`;
+    if (previous && !previous.isConnected) {
+      el.prepend(previous);
+      animate(previous,[
+        {opacity:.66,transform:'none',clipPath:'inset(0 0 0 0)',offset:.24,easing:'ease-in'},
+        {opacity:.46,transform:'translateY(16%) rotate(5deg) scale(.91)',clipPath:'inset(0 0 26% 0)',offset:.59},
+        {opacity:0,transform:'translateY(73%) rotate(-9deg) scale(.47)',clipPath:'inset(0 0 100% 0)'}
+      ],420);
+    }
+    animate(el.querySelector('.rift'),[
+      {transform:'scale(.01,0)',opacity:0},{transform:'scale(.76,.19)',opacity:1,offset:.14},
+      {transform:'scale(1.08,1.18)',offset:.26},{transform:'scale(.98,.94)',offset:.42},
+      {transform:'scale(1,1)',offset:.72,opacity:1},{transform:'scale(1.14,.54)',offset:.89},
+      {transform:'scale(.18,0)',opacity:0}
+    ],1250,78);
+    for (const [i,smoke] of el.querySelectorAll('.grave-smoke').entries()) {
+      animate(smoke,[{opacity:0,transform:'scale(.2,0)'},
+        {opacity:1,transform:'scale(1,.9)',offset:.44},
+        {opacity:.67,transform:'translate(-9px,-23px) skewX(12deg)',offset:.63},
+        {opacity:0,transform:'translate(4px,-98px) scale(.45,.82)'}
+      ],704,306+i*143);
+    }
+    // 前沿先遮住小臂，手指扣住地面后露出指尖。
+    animate(el.querySelector('.earth-lip'),[{opacity:0},{opacity:1,offset:.2},
+      {opacity:1,offset:.78},{opacity:0}],564,292);
+    // 左手先伸出来，右手稍后跟上。
+    const [right,left]=el.querySelectorAll('.wrist');
+    clawThrough(left,0);
+    clawThrough(right,1);
+    for (const [i,dirt] of el.querySelectorAll('.clod').entries()) {
+      const dx=(i%2?1:-1)*(25+i*7),height=57+i*25%93;
+      animate(dirt,Array.from({length:9},(_,j)=>{
+        const t=j/8;
+        return {transform:`translate(${dx*t}px,${-4*t*(1-t)*height+t*21}px) rotate(${i*31+dx*t*4}deg) scale(${.4+i%4*.21})`,
+          opacity:Math.min(1,t*5,(1-t)*3)};
+      }),356+i%4*51,(i<10?296:681)+(i%2)*146+(i%5)*19);
+    }
+    // 整个过程中点击区域固定不动，牌框的投影和座位标记最后再恢复。
+    turning.add(animate(button,[{boxShadow:'none',offset:0}],160,1190));
+    for (const mark of button.querySelectorAll('.seat-overlays > *')) {
+      turning.add(animate(mark,[{opacity:0},{opacity:1}],127,1220));
+    }
+    turning.add(animate(button.querySelector('.general'),[
+      {transform:'translateY(88%) rotate(-6deg)',clipPath:'inset(0 0 100% 0)',opacity:0,easing:'ease-out'},
+      {transform:'translateY(49%) rotate(4deg)',clipPath:'inset(0 0 62% 0)',opacity:1,offset:.28},
+      {transform:'translateY(46%) rotate(3deg)',clipPath:'inset(0 0 59% 0)',offset:.39,easing:'ease-out'},
+      {transform:'translateY(-4%) rotate(-2deg)',clipPath:'inset(0)',offset:.77,easing:'ease-in-out'},
+      {transform:'none',clipPath:'inset(0)'}
+    ],650,710));
+    animate(el,[{opacity:1},{opacity:1,offset:.93},{opacity:0}],1380).onfinish=()=>el.remove();
   }
 
   // 僵尸的指令汇向优先目标，颓萎则在受保护的席位拉起绷带，或送出回复。
@@ -4619,10 +4808,13 @@ const TableMotion = (() => {
     glints(el,[[113,86,.84],[151,54,.6]],225);
   }
 
-  function play({cue,focus,card},face,portraitSrc,auto) {
+  function play({cue,focus,card},face,portraitSrc,auto,previous) {
     if (!cue) return;
     if (!reduced.matches) {
       if (cue.kind==='status') {
+        if (previous && !previous.isConnected && cue.label!=='入影' && entryTime({cue,focus})) {
+          return splitPersona(focus.id,previous,cue.label==='白马');
+        }
         if (cue.label==='白马' && cue.skill==='白马') return swordWind(focus.id,'白马');
         if (cue.label==='卡文迪许' && cue.skill==='俊美') return roseFlourish(focus.id,true);
         if (cue.label==='极剑') {
@@ -4703,7 +4895,7 @@ const TableMotion = (() => {
       if (cue.mirrorBreak) mirrorBreak(focus.id);
       if (cue.kind==='status') {
         if (cue.shadowAsh) return shadeAsh(focus.id);
-        if (['失影','影影','入影','取回影子'].includes(cue.label)) return ferryShade(focus.id,cue);
+        if (['失影','影影','入影','取回影子'].includes(cue.label)) return ferryShade(focus.id,cue,previous);
         if (cue.label==='颓萎' || (cue.label==='僵尸' && cue.targets?.length)) return crewThread(focus.id,cue);
       }
       if (cue.kind==='recover' && cue.skill==='颓萎') return crewThread(focus.id,cue);
@@ -4860,5 +5052,5 @@ const TableMotion = (() => {
     if (cue.kind === 'use' && card) use(cue,card,face);
     if (cue.kind === 'move') transfer(cue,card,face);
   }
-  return { play:perCue(play), aim:perCue(aim), clear, setSpeed, moonRow, turnMoonCards, venomMark };
+  return { play:perCue(play), aim:perCue(aim), clear, setSpeed, entryTime, moonRow, turnMoonCards, venomMark };
 })();

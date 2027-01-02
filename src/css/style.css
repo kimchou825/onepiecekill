@@ -1242,6 +1242,22 @@ h3 { color: var(--umber); margin: 18px 0 8px; font: 600 17px/1.4 var(--serif); }
   pointer-events: none;
 }
 #effects { z-index: 5; overflow: hidden; contain: layout paint; }
+.entry-layer { position:absolute; translate:-50% -50%; pointer-events:none; }
+.entry-layer .general { position:absolute; inset:0; }
+.grave-rise > .general { opacity:.66; filter:grayscale(.8); }
+.grave-rise > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; stroke:none; }
+.persona-glimpse {
+  position:absolute; left:50%; top:50%; translate:-50% -50%; rotate:-16deg;
+  height:47%; overflow:hidden; background:#17142d;
+  mask-image:linear-gradient(90deg,transparent,#000 12% 88%,transparent);
+}
+.persona-glimpse img { position:absolute; top:50%; left:50%; width:265%; max-width:none; }
+.persona-glimpse::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(90deg,#120e27e6,transparent 23% 77%,#120e27e6);
+  border-block:1px solid #fff;
+  box-shadow:inset 0 3px var(--edge),inset 0 -3px var(--edge),inset 0 0 12px var(--edge);
+}
 [data-attack] { --glint: #ffc356; --seal: #8d2e1c; }
 [data-attack="炎攻"] { --glint: #ff6936; --seal: #b2320d; }
 [data-attack="雷攻"] { --glint: #71caff; --seal: #1d4979; }

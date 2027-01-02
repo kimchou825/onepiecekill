@@ -636,8 +636,22 @@ function motionScene(left=0) {
     document,matchMedia:()=>reduced,HeroProfiles:require('../src/js/hero-profiles'),ZhuLu:require('../src/js/game')
   });
   const play=(name,cue,card)=>motion.play({focus:{name,id:0},cue,card},()=>'');
-  return {nodes,play,seats,reduced};
+  return {nodes,play,seats,reduced,entryTime:motion.entryTime};
 }
+
+test('只在换人结算留出登场时间，借用白马技能、普通翻面和减少动态不延时',()=>{
+  const {entryTime,reduced}=motionScene();
+  const delay=(name,label,skill)=>entryTime({focus:{name},cue:{kind:'status',label,skill}});
+  assert.ok(delay('白马','白马','白马')>=1088);
+  assert.ok(delay('卡文迪许','卡文迪许','俊美')>=1145);
+  assert.ok(delay('僵尸','入影')>=1380);
+  assert.equal(delay('僵尸','白马','白马'),0);
+  assert.equal(delay('白马','翻面','俊美'),0);
+  assert.equal(delay('白马','极剑'),0);
+  reduced.matches=true;
+  assert.equal(delay('白马','白马','白马'),0);
+  assert.equal(delay('僵尸','入影'),0);
+});
 
 test('暴雨扑火只播画面，流失只显示实际数值，减少动态效果时仍提示免疫',()=>{
   const {nodes,play,reduced}=motionScene(128);

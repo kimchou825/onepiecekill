@@ -11,7 +11,8 @@ const MatchPreload = (() => {
       group.push(url);
     }
     for (const p of players) {
-      if (p.name==='月光·莫利亚' || p.name==='卡文迪许') add(forms,portraitSrc(profiles.derivedHeroes[p.name][0]));
+      // 受控或阵亡结算就能在原座换人，动画开始前先准备好下一张牌面。
+      if (p.name==='月光·莫利亚' || p.name==='卡文迪许') add(firstTurn,portraitSrc(profiles.derivedHeroes[p.name][0]));
       const formURL = form => portraitSrc({...p,form,rumble:null});
       if (profiles.sulongBase[p.name]) {
         if (p === lord && p.skills.includes('月狮')) {
