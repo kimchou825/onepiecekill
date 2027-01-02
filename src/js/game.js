@@ -4530,7 +4530,7 @@ const ZhuLu = (() => {
         const best=targets.slice().sort((a,b)=>priority(b)-priority(a))[0];
         master.command=yield* this.choose(master,'僵尸','为所有僵尸指定优先攻击的角色。',targets,best);
         yield this.event(master.name+' 指定所有僵尸优先攻击'+master.command.name,master,null,{kind:'status',label:'僵尸',targets:[master.command.id]});
-        yield* this.drawCards(z,4,'入影');
+        yield* this.drawCards(z,2,'入影');
         if (!this.winner) yield* this.checkTrial();
         break;
       }
