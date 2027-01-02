@@ -483,7 +483,7 @@ test('僵尸只作为月光·莫利亚的衍生角色，不属于扩展包或选
   assert.equal(library.find(h=>h.name==='月光·莫利亚').portrait,'assets/generals/moria.png');
   assert.ok(!library.some(h=>h.name==='僵尸'));
   assert.deepEqual(derivedHeroes['月光·莫利亚'].find(h=>h.name==='僵尸'),
-    {name:'僵尸',portrait:'assets/generals/zombie.png',faction:'贼',baseHp:3,ability:'特',tags:['僵尸']});
+    {name:'僵尸',portrait:'assets/generals/zombie.png',faction:'贼',baseHp:3,gender:'无性别',ability:'特',tags:['僵尸']});
 });
 
 test('噩梦降临开放卡文迪许，白马作为另一人格不能单独选用',()=>{

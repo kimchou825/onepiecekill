@@ -4523,7 +4523,7 @@ const ZhuLu = (() => {
         if (!pick) continue;
         const shadow=pool[labels.indexOf(pick)];
         const hero=derivedHeroes['月光·莫利亚'][0];
-        const z=createPlayer({...hero,gender:'无性别',skills:['僵尸',...shadow.skills]},'尸',dead.id);
+        const z=createPlayer({...hero,skills:['僵尸',...shadow.skills]},'尸',dead.id);
         z.master=master;
         z.shadow=shadow;
         shadow.zombie=z;

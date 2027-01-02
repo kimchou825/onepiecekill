@@ -119,6 +119,7 @@ test('入影保留原反贼的死亡与奖惩，僵尸独立摸两张、继承�
   assert.ok(!dead.alive && z.alive);
   assert.equal(m.hand.length,3);
   assert.deepEqual([z.name,z.hp,z.max,z.hand.length,z.role],['僵尸',3,3,2,'尸']);
+  assert.equal(z.gender,'无性别');
   assert.deepEqual(z.skills,['僵尸','黑枪']);
   assert.ok(g.order(m).includes(z) && !g.order(m).includes(dead));
   cut(g,g.players.find(p=>p.alive && p!==m && p!==t));
