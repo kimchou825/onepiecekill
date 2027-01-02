@@ -4523,7 +4523,8 @@ const ZhuLu = (() => {
         const pool=master.shadows.filter(s=>!s.zombie);
         if (!pool.length) continue;
         const labels=pool.map((s,i)=>(i+1)+' · '+s.name+' · '+s.skills.join('、'));
-        const pick=yield* this.choose(master,'入影',dead.name+'已阵亡。可选择一个影子令僵尸在原座位登场。',labels,labels[0],true);
+        const pick=yield* this.choose(master,'入影',dead.name+'已阵亡。可选择一个影子令僵尸在原座位登场。',
+          labels,labels[0],true,null,{shadowPool:pool});
         if (!pick) continue;
         const shadow=pool[labels.indexOf(pick)];
         const hero=derivedHeroes['月光·莫利亚'][0];

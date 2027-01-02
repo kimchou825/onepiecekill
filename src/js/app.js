@@ -1793,8 +1793,9 @@
     $('content').scrollTop=0;
   }
   function showPick() {
+    if (step.shadowPool) return shadowGallery(step.shadowPool,step.title,step);
     if (step.title==='影影') {
-      return shadowGallery(step.options.map(name=>libraryHeroes.get(name)),'影影 · 选择一名角色',true);
+      return shadowGallery(step.options.map(name=>libraryHeroes.get(name)),'影影 · 选择一名角色',step);
     }
     if (step.optional && step.options.length===1 && step.options[0]==='发动') {
       if (skills[step.title]) return askSkill('data-pick="0"');
@@ -1910,33 +1911,38 @@
     shadowGallery(shadows,holder.name+' · 影子');
   }
 
-  function shadowGallery(shadows,title,picking=false) {
+  function shadowGallery(shadows,title,request) {
+    const picking=!!request, deploying=!!request?.shadowPool;
     const available=shadows.filter(s=>!s.zombie).length;
     const portraits=shadows.map(s=>{
-      if (picking) return `<div>${heroChoice(s)}<small>${s.skills.map(name=>'<span>'+name+'</span>').join('、')}</small></div>`;
       const hero=libraryHeroes.get(s.name) || Object.values(derivedHeroes).flat().find(h=>h.name===s.name);
-      const status=s.zombie ? '已入影 · '+seatNumber(s.zombie)+'号位' : '可用';
+      const status=picking ? s.skills.map(name=>'<span>'+name+'</span>').join('、') || '无个人技能'
+        : s.zombie ? '已入影 · '+seatNumber(s.zombie)+'号位' : '可用';
       return `<div>${heroChoice({...hero,name:s.name,skills:s.skills})}<small>${status}</small></div>`;
     });
     modal(title,`
-      <div class="shadow-gallery${picking ? ' shadow-offers' : ''}">
+      <div class="shadow-gallery${picking ? ' shadow-offers' : ''}${deploying ? ' shadow-deploy' : ''}">
         <div class="shadow-library">
+          ${deploying ? `<div class="shadow-reason">${tableText(request.reason)}</div>` : ''}
           ${picking ? '' : `<div class="shadow-count">可用 ${available}　已入影 ${shadows.length-available}</div>`}
           <div class="hero-picker shadow-list">${portraits.join('')}</div>
-          ${picking ? '<button class="primary shadow-confirm" disabled>点选立绘，获得影子</button>' : ''}
+          ${picking ? `<div class="shadow-actions">
+            ${request.optional ? '<button class="secondary" data-decline>放弃</button>' : ''}
+            <button class="primary shadow-confirm" disabled>${deploying ? '请选择影子' : '点选立绘，获得影子'}</button>
+          </div>` : ''}
         </div>
         <div class="shadow-skills" aria-live="polite" tabindex="0"></div>
       </div>`,picking);
     const details=panel.querySelector('.shadow-skills');
     const buttons=panel.querySelectorAll('.shadow-list button');
     const confirm=panel.querySelector('.shadow-confirm');
-    // 三选一时只有点选才能改变待确认的角色，鼠标经过其他立绘仅预览。
+    // 只有点选才能改变待确认的角色，鼠标经过其他立绘仅预览。
     const select=i=>{
       buttons.forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));
       if (!picking) return;
       pendingCard=i;
       confirm.dataset.pick=i;
-      confirm.textContent='获得「'+shadows[i].name+'」的影子';
+      confirm.textContent=deploying ? '「'+shadows[i].name+'」入影' : '获得「'+shadows[i].name+'」的影子';
       confirm.disabled=false;
     };
     let current;
@@ -1959,7 +1965,10 @@
         if (picking) select(i);
       };
     });
-    if (picking && pendingCard!==null) select(pendingCard);
+    if (picking && pendingCard!==null) {
+      select(pendingCard);
+      buttons[pendingCard].scrollIntoView({block:'nearest'});
+    }
     preview(picking ? pendingCard ?? 0 : 0);
   }
 

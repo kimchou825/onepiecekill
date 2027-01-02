@@ -222,6 +222,27 @@ test('僵尸优先攻击莫利亚指定的合法目标，最后一名反贼阵�
   assert.equal(g.winner,'主忠');
   assert.equal(g.seats[t.id],t);
 });
+test('入影立绘只列可用影子，同名影子按选中位置继承各自的技能',()=>{
+  const [g,m,t,u,v]=table();
+  cut(g,t);
+  const existing=summon(g,u,t);
+  const first={holder:m,name:'户子',skills:['爆笑','花童']};
+  const second={holder:m,name:'户子',skills:['花童']};
+  m.shadows.unshift(first);
+  m.shadows.push(second);
+  run(g.die(v,null),r=>{
+    if (r.title!=='入影') return r.suggested;
+    assert.equal(r.optional,true);
+    assert.equal(r.shadowPool.length,2);
+    assert.equal(r.shadowPool[0],first);
+    assert.equal(r.shadowPool[1],second);
+    return r.options[1];
+  });
+  assert.equal(g.seats[u.id],existing);
+  assert.equal(g.seats[v.id].shadow,second);
+  assert.deepEqual(g.seats[v.id].skills,['僵尸','花童']);
+  assert.ok(!first.zombie);
+});
 test('放弃入影保留影子，复用玩家原座位时原身份和胜负不变',()=>{
   const [g,m,t,u,v]=table();
   cut(g,t);
