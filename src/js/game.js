@@ -7816,7 +7816,7 @@ const ZhuLu = (() => {
     let best=null,high=0;
     for (const c of options) {
       let score=priorities[c.name];
-      if (!score || (c.name==='药' && (p.hp===p.max || g.plan(p,c).min))) continue;
+      if (!score || (c.name==='药' && (p.skills.includes('僵尸') || p.hp===p.max || g.plan(p,c).min))) continue;
       if (cards[c.name].slot && armor(p)) continue;
       if (cards[c.name].target || attack(c)) {
         const t=writingTarget(g,p,c,effectiveTargets(g.plan(p,c)));
@@ -8899,7 +8899,7 @@ const ZhuLu = (() => {
         !(fire && burnsAlly(g,p,t,def.attack && name));
       const healing=['解毒','药','酒'].includes(name);
       const candidates=healing
-        ? plan.targets.filter(t=>threat(g,p,t)<0).sort((a,b)=>a.hp-b.hp)
+        ? plan.targets.filter(t=>threat(g,p,t)<0 && !(plan.healing && t.skills.includes('僵尸'))).sort((a,b)=>a.hp-b.hp)
         : element
           ? attackOrder(g,p,plan.targets.filter(viable),name,plan.max,
               def.attack ? 1+g.wineBonus(p)+Number(!mode && g.nativeFire(p,card)) : 1,extra)
@@ -8916,7 +8916,10 @@ const ZhuLu = (() => {
         if (followUp && (!direct || direct.hp>(1+g.wineBonus(p)))) candidates[0]=g.room;
         else if (direct && g.room.slaughterMarks) candidates[0]=direct;
       }
-      const aid = plan.healing && candidates.length && candidates[0].hp < p.hp;
+      // 僵尸不能自疗。按实际用途判断，保留给鼓舞队友的桃和牌堆耗尽后视为杀的桃。
+      const noSelfHeal = plan.healing && p.skills.includes('僵尸');
+      if (noSelfHeal && !candidates.length) continue;
+      const aid = plan.healing && candidates.length && (noSelfHeal || candidates[0].hp < p.hp);
       const targets = !plan.victims && (plan.min || aid) ? candidates.slice(0,plan.max) : [];
       // A delay on a likely immediate kill is wasted. Prepare for the duel instead.
       if (endgame && g.living.length===3 && ['围城','断粮'].includes(name) &&

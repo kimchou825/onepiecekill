@@ -307,6 +307,31 @@ function add(g,dead,target,skills=[]) {
   (g.lord.shadows??=[]).push({holder:g.lord,name:'测试',skills});
   return summon(g,dead,target);
 }
+test('僵尸人机不对自己用桃，保留救援和桃改作杀的选择',()=>{
+  const [g,m,dead,enemy]=table();
+  const z=add(g,dead,enemy);
+  z.hp=1;
+  assert.equal(act(g,z,'药'),null);
+  assert.equal(act(g,z,'药','攻')?.card.name,'攻');
+  m.hp=0;
+  run(g.dying(m,enemy),r=>bot(g,r));
+  assert.equal(m.hp,1);
+  assert.deepEqual(z.hand.map(c=>c.name),['攻']);
+  g.peachesChanged=true;
+  const action=act(g,z,'药');
+  assert.equal(action?.card.name,'药');
+  assert.equal(action.targets[0],enemy);
+});
+test('僵尸人机不喝视为桃的酒，仍可用桃帮助受伤的鼓舞队友',()=>{
+  const [g,m,dead,enemy]=table();
+  const z=add(g,dead,enemy,['鼓舞']);
+  z.hp=1;
+  assert.equal(act(g,z,'酒'),null);
+  m.hp=2;
+  assert.equal(act(g,m,'药')?.card.name,'药');
+  m.skills.push('鼓舞');
+  assert.deepEqual(act(g,z,'药')?.targets.map(t=>t.id),[m.id]);
+});
 test('船长的僵尸在场不影响忠臣识别最后一名对手',()=>{
   const [g,m,p,dead,enemy]=table();
   add(g,dead,enemy);
