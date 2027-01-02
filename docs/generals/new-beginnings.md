@@ -34,21 +34,23 @@
 
 ## 娜美【新世界】
 
-女 · 立绘暂无
+女 · 人类 · 立绘暂无
 
 <a id="zeus"></a>
 
 ## 宙斯
 
-男 · 立绘暂无
+男 · 霍米兹 · 立绘暂无
 
-[《生命卡》1060 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/4-（201908杰尔马66%2B大妈团）.txt#L873-L881)记载「雷云」宙斯是霍米兹，霸气栏留空。
+[《生命卡》1060 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/4-（201908杰尔马66%2B大妈团）.txt#L873-L881)记载「雷云」宙斯是霍米兹，霸气栏留空。[官方角色资料](https://one-piece.com/character/Zeus)也说明他由大妈直接赋予灵魂。
 
 <a id="kawamatsu"></a>
 
 ## 河松
 
-男 · 立绘暂无
+男 · 鱼人 · 立绘暂无
+
+漫画第 963 话揭示河松是鱼人，图鉴按本体标注。
 
 **霸气 · 见武**　[河松资料整理](https://onepiece.fandom.com/wiki/Kawamatsu#Haki)引用《生命卡》1385 和漫画第 948 话，分别记录了他的见闻色和武装色。
 
@@ -56,7 +58,7 @@
 
 ## X·德雷克
 
-男 · 立绘暂无
+男 · 人类 · 立绘暂无
 
 **霸气 · 见武**　[德雷克资料整理](https://onepiece.fandom.com/wiki/X_Drake#Haki)列出见闻色和武装色，见闻色的依据为《生命卡》0515 的后续版本。
 
@@ -64,7 +66,7 @@
 
 ## 夏洛特·克力架
 
-男 · 立绘暂无
+男 · 人类 · 立绘暂无
 
 **霸气 · 见武**　[《生命卡》1011 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/4-（201908杰尔马66%2B大妈团）.txt#L743-L754)记录了见闻色和武装色。
 

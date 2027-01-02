@@ -66,11 +66,11 @@ const HeroProfiles = (() => {
         tags:['西罗布村','乌索普海贼团','人类','东海']},
       {name:'龙爷', alias:'千年龙', faction:'民', baseHp:4, gender:'男', ability:'知',
         tags:['动物','东海','军舰岛']},
-      {name:'娜美【新世界】', faction:'贼', gender:'女', tags:[]},
-      {name:'宙斯', faction:'贼', gender:'男', tags:[]},
-      {name:'河松', faction:'民', gender:'男', tags:[]},
-      {name:'X·德雷克', faction:'军', gender:'男', tags:[]},
-      {name:'夏洛特·克力架', faction:'贼', gender:'男', tags:[]}
+      {name:'娜美【新世界】', faction:'贼', gender:'女', tags:['人类']},
+      {name:'宙斯', faction:'贼', gender:'男', tags:['霍米兹']},
+      {name:'河松', faction:'民', gender:'男', tags:['鱼人']},
+      {name:'X·德雷克', faction:'军', gender:'男', tags:['人类']},
+      {name:'夏洛特·克力架', faction:'贼', gender:'男', tags:['人类']}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
       {name:'摩根斯', portrait:'assets/generals/morgans.png', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
@@ -159,7 +159,7 @@ const HeroProfiles = (() => {
   }
 
   // 只拆分图鉴选项，技能判定和多种族角色仍共用原始标签。
-  const raceTags = ['人类','鱼人','人鱼','毛皮族','动物','植物','MMA','魔王','怪物','僵尸'];
+  const raceTags = ['人类','鱼人','人鱼','毛皮族','动物','植物','霍米兹','MMA','魔王','怪物','僵尸'];
   function libraryTagGroups(heroes) {
     const all = new Set(heroes.flatMap(h=>h.tags));
     const races = raceTags.filter(race=>all.has(race));
