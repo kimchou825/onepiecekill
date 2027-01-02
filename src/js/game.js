@@ -5113,7 +5113,7 @@ const ZhuLu = (() => {
       yield this.event(source.name+' 因【逃亡】本回合手牌上限 +'+x,source,null,{kind:'status',label:'上限 +'+x});
     }
     // Snapshot the connected seats before a lethal hit changes the living ring.
-    rainGroup(center,routes) {
+    rainTargets(center,routes) {
       const seats=this.order(center);
       const group=new Set([center]);
       // 逐层向两侧延伸，汇合时只记录第一条入射路径。结算仍按座次进行。
@@ -5127,16 +5127,17 @@ const ZhuLu = (() => {
         }
         if (size===group.size) break;
       }
-      return seats.filter(t=>group.has(t));
+      // 雷击者只作为传导起点，消耗一枚“雨”，不额外失去体力。
+      return seats.filter(t=>t!==center && group.has(t));
     }
-    *downpour(group,routes=[]) {
+    *downpour(center,group,routes=[]) {
       for (const owner of this.living) {
         if (!owner.alive || this.winner || !owner.skills.includes('暴雨')) continue;
         const targets=group.filter(t=>t.alive && t.rainMarks);
-        if (!targets.length || !group[0].rainMarks) return;
+        if (!center.rainMarks || (!center.alive && !targets.length)) return;
         const cue={kind:'status',label:'暴雨',skill:'暴雨'};
         if (!this.quietFor()) {
-          cue.origin=group[0].id;
+          cue.origin=center.id;
           cue.targets=targets.map(t=>t.id);
           // 同次雷击可能有多名暴雨持有者。保留雷击时的雨组，连线跳过已阵亡的中间席。
           cue.routes=[];
@@ -5147,10 +5148,12 @@ const ZhuLu = (() => {
             else if (cue.targets.includes(to) && (start===cue.origin || cue.targets.includes(start))) cue.routes.push([start,to]);
           }
         }
-        yield this.event(owner.name+' 发动【暴雨】，'+targets.map(t=>t.name).join('、')+'各失去1点体力',owner,null,cue);
+        const effect=targets.length ? targets.map(t=>t.name).join('、')+'各失去1点体力' : center.name+'移除一枚“雨”';
+        yield this.event(owner.name+' 发动【暴雨】，'+effect,owner,null,cue);
         for (const t of targets) {
           if (t.alive && !this.winner) yield* this.loseHp(t,1,'暴雨');
         }
+        if (center.rainMarks) center.rainMarks--;
         for (const t of targets) {
           if (t.rainMarks) t.rainMarks--;
         }
@@ -5382,7 +5385,7 @@ const ZhuLu = (() => {
       let rain,routes;
       if (n>0 && element==='雷' && p.rainMarks) {
         routes=[];
-        rain=this.rainGroup(p,routes);
+        rain=this.rainTargets(p,routes);
       }
       const link = p.linked && element !== '普通';
       if (link) p.linked = false;
@@ -5421,7 +5424,7 @@ const ZhuLu = (() => {
         if (p.alive && p.skills.includes('影影') && !this.winner) yield* this.pickShadow(p);
         if (p.alive && source?.alive && source.skills.includes('影切') && !p.lostShadow && !this.winner) yield* this.cutShadow(source,p);
       }
-      if (rain && !this.winner) yield* this.downpour(rain,routes);
+      if (rain && !this.winner) yield* this.downpour(p,rain,routes);
       if (n>0 && source?.alive && p.alive && !this.winner && p.skills.includes('幽灵')) {
         source.spirits++;
         yield this.event(source.name+' 因'+p.name+'的【幽灵】获得一枚“灵”',source,null,
@@ -7677,7 +7680,7 @@ const ZhuLu = (() => {
   function rainBonus(g,p,t,name) {
     if (!t.rainMarks || g.damageElement(p,cards[name].attack,name)!=='雷' ||
         !g.living.some(q=>q.skills.includes('暴雨'))) return 0;
-    return g.rainGroup(t).reduce((score,q)=>score+(threat(g,p,q)>0 ? 2 : -3),0);
+    return g.rainTargets(t).reduce((score,q)=>score+(threat(g,p,q)>0 ? 2 : -3),0);
   }
 
   function electricBonus(g,p,t,name) {

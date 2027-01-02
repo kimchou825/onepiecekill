@@ -104,63 +104,80 @@ test('天洪逐目标选择，在闪避前判定，可叠加，红色和放弃�
 
 test('天洪响应火杀、雷杀、刺杀及朱雀羽扇转化的火杀，雷杀当次即触发暴雨',()=>{
   for (const name of ['炎攻','雷攻','刺攻','攻']) {
-    const [g,p,t]=table();
+    const [g,p,t,neighbor]=table();
+    neighbor.rainMarks=1;
     if (name==='攻') p.gear=[card('朱雀羽扇')];
     const prompts=run(g.attackTargets(p,[t],name,1,card(name)),r=>['朱雀羽扇','天洪'].includes(r.title) ? '发动' : null);
     assert.equal(prompts.filter(r=>r.title==='天洪').length,1);
-    assert.deepEqual([t.hp,t.rainMarks],name==='雷攻'?[2,0]:[3,1]);
+    assert.deepEqual([t.hp,t.rainMarks],[3,Number(name!=='雷攻')]);
+    assert.deepEqual([neighbor.hp,neighbor.rainMarks],name==='雷攻'?[3,0]:[4,1]);
     assert.equal(p.hand.length,Number(name==='刺攻'||name==='雷攻'));
   }
 });
 
-test('暴雨从雷击座位向两边连续扩展，隔位不受影响，每人只失去一枚',()=>{
+test('只有受击者带雨时，雷杀只扣原本的1点体力，不触发梦魇摸牌',()=>{
+  const [g,p,t]=table();
+  t.rainMarks=1;
+  run(g.attackTargets(p,[t],'雷攻',1,card('雷攻')));
+  assert.deepEqual([t.hp,t.rainMarks,p.hand.length],[3,0,0]);
+});
+
+test('受雷击者只移除一枚雨，伤害值不变，传导给其他角色的流失仍是1点',()=>{
+  const [g,p,a,b]=table();
+  a.rainMarks=b.rainMarks=2;
+  const events=[...g.damage(a,p,2,'雷')];
+  assert.deepEqual([a.hp,b.hp,a.rainMarks,b.rainMarks],[2,3,1,1]);
+  assert.deepEqual(events.filter(e=>e.cue?.skill==='暴雨' && e.cue.kind==='loss').map(e=>e.focus.id),[b.id]);
+});
+
+test('暴雨从雷击座位向两边连续扩展，只让相连的其他角色失去体力',()=>{
   const [g,p,a,b,c,d,e,f]=table();
   for (const t of [a,b,c,d,f]) t.rainMarks=2;
   run(g.damage(b,p,1,'雷'));
-  assert.deepEqual([a,b,c,d,e,f].map(t=>t.hp),[3,2,3,3,4,4]);
+  assert.deepEqual([a,b,c,d,e,f].map(t=>t.hp),[3,3,3,3,4,4]);
   assert.deepEqual([a,b,c,d,e,f].map(t=>t.rainMarks),[1,1,1,1,0,2]);
   assert.equal(p.hand.length,1);
   run(g.damage(e,p,1,'雷'));
   assert.equal(p.hand.length,1);
 });
 
-test('暴雨按存活座次越过空位、连接首尾，全桌有雨不重复，失去体力含自己',()=>{
+test('暴雨按存活座次越过空位、连接首尾，全桌有雨不重复，哗哗作为邻座也失去体力',()=>{
   const [g,p,a,b,c,d,e,f,h]=table();
   a.alive=false;
   for (const t of [b,p,h,d]) t.rainMarks=1;
   run(g.damage(h,null,1,'雷'));
-  assert.deepEqual([b,p,h,d].map(t=>t.hp),[3,3,2,4]);
+  assert.deepEqual([b,p,h,d].map(t=>t.hp),[3,3,3,4]);
   for (const t of g.living) t.rainMarks=1;
   run(g.damage(e,null,1,'雷'));
   assert.ok(g.living.every(t=>t.rainMarks===0));
-  assert.deepEqual([p,b,c,d,e,f,h].map(t=>t.hp),[2,2,3,3,2,3,1]);
+  assert.deepEqual([p,b,c,d,e,f,h].map(t=>t.hp),[2,2,3,3,3,3,2]);
   assert.equal(p.hand.length,1);
 });
 
-test('暴雨只需一名带雨角色，护甲全挡仍触发，免疫雷电不触发，封锁后不触发',()=>{
-  const [g,p,t]=table();
-  t.rainMarks=2;
+test('暴雨在护甲全挡时仍传给邻座，免疫雷电不触发，封锁后不触发',()=>{
+  const [g,p,t,b]=table();
+  t.rainMarks=b.rainMarks=2;
   t.skills=['橡胶'];
   run(g.damage(t,p,1,'雷'));
   assert.equal(t.rainMarks,2);
   t.skills=[];
   t.armor=3;
   run(g.damage(t,p,1,'雷'));
-  assert.deepEqual([t.hp,t.armor,t.rainMarks,p.hand.length],[3,2,1,1]);
+  assert.deepEqual([t.hp,t.armor,t.rainMarks,b.hp,b.rainMarks,p.hand.length],[4,2,1,3,1,1]);
   run(g.sealLockedSkills([p]));
   assert.deepEqual(p.skills,['天洪']);
   run(g.damage(t,p,1,'雷'));
   run(g.damage(p,null,1,'火'));
-  assert.deepEqual([t.hp,t.armor,t.rainMarks,p.hand.length,p.hp],[3,1,1,1,3]);
+  assert.deepEqual([t.hp,t.armor,t.rainMarks,b.hp,b.rainMarks,p.hand.length,p.hp],[4,1,1,3,1,1,3]);
 });
 
 test('暴雨的流失被船医减至零，仍移除雨，不消耗梦魇的摸牌次数',()=>{
-  const [g,p,t,doctor]=table();
-  t.rainMarks=1;
+  const [g,p,t,b,doctor]=table();
+  t.rainMarks=b.rainMarks=1;
   doctor.skills=['船医'];
   doctor.hand=[card()];
   run(g.damage(t,p,1,'雷'),r=>r.options[0]);
-  assert.deepEqual([t.hp,t.rainMarks,doctor.hand.length,p.hand.length],[3,0,0,0]);
+  assert.deepEqual([t.hp,t.rainMarks,b.hp,b.rainMarks,doctor.hand.length,p.hand.length],[3,0,4,0,0,0]);
   run(g.loseHp(t,1,'毒'));
   assert.equal(p.hand.length,1);
 });
@@ -171,7 +188,7 @@ test('雷电连环逐次触发暴雨，已用完的雨不再触发，失去体�
   a.rainMarks=c.rainMarks=1;
   b.rainMarks=2;
   run(g.damage(a,p,1,'雷'));
-  assert.deepEqual([a.hp,b.hp,c.hp],[2,1,3]);
+  assert.deepEqual([a.hp,b.hp,c.hp],[3,2,3]);
   assert.deepEqual([a.rainMarks,b.rainMarks,c.rainMarks],[0,0,0]);
   assert.equal(p.hand.length,1);
 });
@@ -226,6 +243,7 @@ test('天洪只在判黑后飞向目标，寂静组外看不到判定牌和特�
   assert.equal(hidden.card,null);
   assert.deepEqual(hidden.cue,{kind:'judge',label:'暗牌'});
   assert.deepEqual(rain.cue,{kind:'status',label:'雨 +1',skill:'天洪'});
+  a.rainMarks=1;
   b.hp=b.max=8;
   const events=[...g.damage(b,a),...g.damage(b,a,1,'雷')];
   assert.deepEqual(events.find(e=>e.cue?.label==='暴雨').cue,{kind:'status',label:'暴雨',skill:'暴雨'});
@@ -239,7 +257,7 @@ test('暴雨特效从雷击者双向逐层扩散，跳过空位，在断雨处�
   const wave=()=>[...g.damage(p,null,1,'雷')].find(e=>e.cue?.label==='暴雨').cue;
   const first=wave();
   assert.equal(first.origin,p.id);
-  assert.deepEqual(first.targets,[p.id,b.id,c.id,h.id]);
+  assert.deepEqual(first.targets,[b.id,c.id,h.id]);
   assert.deepEqual(first.routes,[[p.id,b.id],[p.id,h.id],[b.id,c.id]]);
   for (const t of g.living) t.rainMarks=1;
   p.hp=4;
