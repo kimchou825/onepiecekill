@@ -231,3 +231,21 @@ test('僵尸通过假投获得海贼团标签，颓萎不会向自己或其他�
   assert.equal(steps.filter(e=>e.title==='颓萎').length,1);
   assert.deepEqual([z.hp,y.hp,v.hp],[2,2,3]);
 });
+
+test('内奸和船长单挑时仍攻击船长，僵尸只影响实际座次和距离',()=>{
+  const [g,m,spy,dead,other]=table();
+  m.shadows=[{holder:m,name:'测试',skills:[]}];
+  const z=summon(g,dead,spy);
+  spy.role='内';
+  spy.hand=[card('攻')];
+  g.active=spy;
+  g.resetTurn();
+  g.phase='出牌';
+  for (const t of g.players) t.alive=t===spy || t===m || t===other;
+  const act=()=>bot(g,{type:'play',p:spy});
+  assert.notEqual(act()?.targets?.[0],m);
+  other.alive=false;
+  assert.equal(g.living.length,3);
+  assert.ok(z.alive);
+  assert.equal(act()?.targets?.[0],m);
+});

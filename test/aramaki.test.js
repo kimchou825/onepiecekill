@@ -434,3 +434,22 @@ test('失去木牛流马时按操作人回收芽存牌，寂静下不泄露存�
     if (!self) assert.deepEqual(g.log.find(e=>e.summary?.includes('存牌')).discardIds,[null]);
   }
 });
+
+test('决斗中人机不反复打出同一张带芽的杀，下一次决斗可再用，玩家仍能选择',()=>{
+  const slash=card('攻');
+  const [g,p,q]=table(slash);
+  q.skills=['再生'];
+  for (let i=0;i<2;i++) {
+    let replies=0;
+    run(g.single(q,p,'单挑'),r=>{
+      if (r.type==='reply' && r.need==='攻') {
+        assert.ok(++replies<=3);
+        assert.ok(r.options.includes(slash));
+        assert.equal(bot(g,r),replies===3?null:slash);
+      }
+      return bot(g,r);
+    });
+    assert.equal(replies,3);
+    assert.ok(p.hand.includes(slash));
+  }
+});

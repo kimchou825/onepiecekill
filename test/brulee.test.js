@@ -66,7 +66,7 @@ test('流失体力、防止伤害不碎镜，实际伤害与传导分别碎镜�
   q.linked=r.linked=b.linked=true;
   resolve(g.damage(q,p,1,'火'));
   assert.ok(!g.hasMirror(q) && !g.hasMirror(r) && !g.hasMirror(b));
-  assert.equal(b.hand.length,3,'三人均碎镜');
+  assert.equal(b.hand.length,2,'三人均碎镜，只因其他两名角色摸牌');
   assert.ok(g.log.some(e=>e.text.includes('失去「镜」')));
   resolve(g.heal(q));
   assert.ok(!g.hasMirror(q));
@@ -77,15 +77,15 @@ test('布蕾受伤不再给来源补镜，主动发动镜镜后恢复距离特�
   resolve(g.damage(p,q));
   assert.deepEqual(resolve(g.damage(b,p,2)).map(r=>r.title),['镜世']);
   assert.ok(!g.hasMirror(p) && !g.plan(p,card('攻')).targets.includes(r));
-  assert.equal(b.hand.length,2);
+  assert.equal(b.hand.length,1);
   g.active=b;
   resolve(g.activate(b,'镜镜',p),req=>req.options?.[0]);
   assert.ok(g.hasMirror(p) && g.plan(p,card('攻')).targets.includes(r));
-  assert.equal(b.hand.length,1);
+  assert.equal(b.hand.length,0);
   g.round++;
   resolve(g.damage(p,q));
   assert.ok(!g.hasMirror(p));
-  assert.equal(b.hand.length,1);
+  assert.equal(b.hand.length,0);
 });
 
 test('失镜的布蕾仍能保护其他有镜目标，群体和连环伤害都不给来源补镜',()=>{
@@ -93,6 +93,7 @@ test('失镜的布蕾仍能保护其他有镜目标，群体和连环伤害都�
   p.mirror=false;
   resolve(g.damage(b,null));
   resolve(g.loseHp(b,1,'测试'));
+  b.hand=[card('攻')];
   p.hand=[card('箭雨')];
   assert.equal(prompts(resolve(g.play(p,p.hand[0],[]))).length,1);
   assert.equal(b.hp,1);
@@ -103,22 +104,24 @@ test('失镜的布蕾仍能保护其他有镜目标，群体和连环伤害都�
   assert.ok(!g.hasMirror(p) && !g.hasMirror(q));
 });
 
-test('镜世自己每次碎镜摸牌，可弃刚摸的手牌或装备补镜，也可以放弃，不占镜镜',()=>{
+test('镜世自身碎镜不摸牌，可弃手牌或装备补镜，也可以放弃，不占镜镜',()=>{
   const g=table(),[b,p]=g.players;
-  const gear=card('八卦阵');
+  const gear=card('八卦阵'),hand=card('攻'),reserve=card('酒');
   b.gear=[gear];
-  for (const cost of [g.pile.at(-1),gear]) {
+  b.hand=[hand,reserve];
+  const size=g.pile.length;
+  for (const cost of [hand,gear]) {
     resolve(g.damage(b,p),r=>{
-      if(r.title!=='镜世')return null;
-      assert.ok(r.options.includes(cost));
-      assert.equal(b.hand.length,1);
+      if (r.title!=='镜世') return null;
+      assert.ok(r.options.includes(cost) && r.optional);
       return cost;
     });
     assert.ok(g.hasMirror(b) && g.discard.includes(cost));
     assert.ok(!g.phaseUsed.has('镜镜'));
   }
   resolve(g.damage(b,p));
-  assert.equal(b.hand.length,2);
+  assert.deepEqual(b.hand,[reserve]);
+  assert.equal(g.pile.length,size);
   assert.ok(!g.hasMirror(b));
 });
 
@@ -133,18 +136,18 @@ test('每名镜世拥有者各自记录其他角色，跨轮和重新获得技�
   assert.deepEqual([b.hand.length,q.hand.length,p.mirror],[1,1,false]);
 });
 
-test('镜世每名其他角色首次碎镜各摸一张，布蕾自身受伤也摸牌，无镜不再摸牌',()=>{
+test('镜世每名其他角色首次碎镜各摸一张，布蕾自身受伤不摸牌，无镜不再摸牌',()=>{
   const g=table(),[b,p]=g.players;
   resolve(g.damage(b,p,2));
   resolve(g.damage(b,p));
   assert.ok(!b.mirror && !g.hasMirror(b));
-  assert.equal(b.hand.length,1);
+  assert.equal(b.hand.length,0);
   for (const t of g.players.slice(1)) {
     resolve(g.damage(t,b,2));
     resolve(g.damage(t,b));
-    assert.equal(b.hand.length,t.id+1);
+    assert.equal(b.hand.length,t.id);
   }
-  assert.equal(g.log.filter(e=>e.text.includes('因【镜世】 摸')).length,8);
+  assert.equal(g.log.filter(e=>e.text.includes('因【镜世】 摸')).length,7);
 });
 
 test('镜世先结算濒死救援，之后摸牌照常触发摸到毒和回合外开国',()=>{

@@ -225,7 +225,7 @@ test('愚忠按当前势力比较，保留判定牌并触发忍术，假投改�
   p.delays=[delayed];
   run(g.turn(p));
   assert.deepEqual(p.delays,[delayed]);
-  assert.equal(ninja.hand.length,1);
+  assert.equal(ninja.hand.length,2);
   assert.ok(!g.skipPlay);
   const source=[ninja,t].find(x=>x!==g.lord);
   source.faction='军';
@@ -235,7 +235,7 @@ test('愚忠按当前势力比较，保留判定牌并触发忍术，假投改�
   run(g.turn(p));
   assert.equal(p.delays.length,0);
   assert.ok(g.skipPlay);
-  assert.equal(ninja.hand.length,before+1);
+  assert.equal(ninja.hand.length,before+2);
 });
 
 test('福禄寿自己是船长也跳过判定，空判定区照常触发忍术，翻面跳过回合不触发',()=>{
@@ -246,4 +246,32 @@ test('福禄寿自己是船长也跳过判定，空判定区照常触发忍术�
   p.faceDown=true;
   run(g.turn(p));
   assert.equal(q.hand.length,1);
+});
+
+test('愚忠只让非船长跳过弃牌，保留超限手牌，后续正常回合仍需弃牌',()=>{
+  for (const role of ['主','忠','反','内']) {
+    const [g,p]=setup(role);
+    g.lord.faction=p.faction;
+    p.hand=Array.from({length:6},()=>card());
+    const answer=r=>r.type==='discard'?r.p.hand.slice(0,r.count):null;
+    run(g.turn(p),answer);
+    assert.equal(p.hand.length,role==='主'?p.max:8);
+    if (role==='主') continue;
+    g.lord.faction='军';
+    run(g.turn(p),answer);
+    assert.equal(p.hand.length,p.max);
+  }
+});
+
+test('愚忠在异势力跳摸牌或出牌时跳过弃牌，多个阶段被跳过也只跳一次弃牌',()=>{
+  for (const delays of [['围城'],['断粮'],['围城','断粮']]) {
+    const [g,p,ninja]=setup();
+    g.lord.faction='军';
+    ninja.skills=['忍术'];
+    p.delays=delays.map(name=>card(name));
+    p.hand=Array.from({length:6},()=>card());
+    run(g.turn(p));
+    assert.equal(ninja.hand.length,delays.length+1);
+    assert.equal(p.hand.length,delays.includes('断粮')?6:8);
+  }
 });

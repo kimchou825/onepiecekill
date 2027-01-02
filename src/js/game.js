@@ -157,14 +157,14 @@ const ZhuLu = (() => {
     垂击:'每回合限一次，你可以将任意两张手牌当普通【杀】使用，此【杀】没有距离限制。',
     禁锢:'当你使用【杀】造成伤害后，你可以将一张手牌当【乐不思蜀】对该角色使用，若如此做，你将牌堆最上方一张牌置于自己的判定区，视为对自己使用一张【乐不思蜀】。',
     假投:'当你受到伤害后，你可以摸一张牌，然后交给伤害来源一张牌，若如此做，你变更势力与特征与其相同，你对与你势力与特征完全相同的角色造成的伤害+1。',
-    愚忠:'锁定技，若你的势力与船长相同，你跳过判定阶段。',
+    愚忠:'锁定技，若你的势力与船长相同，你跳过判定阶段。若你的身份不是船长，弃牌阶段开始前，若本回合你有阶段被跳过，你跳过此弃牌阶段。',
     御庭:'领袖技，锁定技，当你对特征含有“大蛇”，“御庭番众”的角色使用【桃】时，若你的特征中不含此两项，回复的体力+1。',
     卷卷:'每轮限一次，当有牌进入弃牌堆时，若此时不是你的回合，你可以弃一张牌，然后从弃牌堆中获得此牌。',
     缚身:'锁定技，【兵粮寸断】和【乐不思蜀】对你无效，结束阶段，若你本回合造成过伤害，你可以失去一点体力然后将牌堆最上方的一张牌当作【乐不思蜀】对本回合一名受到过伤害的角色使用。',
     忍术:'当判定牌生效时，你亮出牌堆顶最上方一张牌，然后你可以选择是否用此牌替换判定结果；当有角色的任意一个阶段被跳过时，你摸一张牌。',
     书室:'出牌阶段限一次，你可以令一名其他角色摸一张牌，然后翻开牌堆顶的一张牌，用此牌与其拼点。若你赢，你可以令其翻面。若你没赢，将翻开的牌正面朝上置于角色牌上，称为“书”。当你受到火焰伤害时，你弃置角色牌上的一张“书”，所有翻面的角色可以各自复原其角色牌。',
     文书:'出牌阶段限一次，你可以将至多三张手牌背面向上置于角色牌上，称为“书”，每名角色的回合限一次，你可以移去两张“书”，视为使用或打出一张任意牌名的牌。若该牌的牌名已被“文书”记录，你受到一点火焰伤害。',
-    镜世: '锁定技，游戏开始时，你令所有的角色获得“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。每局游戏每名其他玩家限一次，当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。当你失去“镜”标记时，你摸一张牌，然后你可以弃一张牌以获得一个“镜”标记。',
+    镜世: '锁定技，游戏开始时，你令所有的角色获得“镜”标记。拥有“镜”标记的角色对其他拥有“镜”标记的角色使用牌时，没有距离限制。每局游戏每名其他玩家限一次，当拥有“镜”标记的角色受到伤害时，其失去“镜”标记，然后你摸一张牌。当你失去“镜”标记时，你可以弃一张牌以获得一个“镜”标记。',
     反射: '每轮限一次，当场上的角色使用指定多目标的手牌或发动指定多目标的技能时，你可以弃置一张牌，令该牌或该技能对拥有“镜”标记的角色无效。当场上的角色使用指定单目标的手牌或发动指定单目标的技能时，若指定的对象拥有“镜”标记，你可以弃置一张牌，将目标修改为另一名拥有“镜”标记的角色。',
     镜镜: '出牌阶段限一次，你可以弃置一张牌，令一名没有“镜”标记的角色获得“镜”标记。',
     烹刑: '当你使用的牌与角色牌上的“烹”花色或点数相同时，你受到一点火焰伤害，并将该“烹”置入弃牌堆。每回合每名角色限一次，若你因此受到火焰伤害，你可以选择一名其他角色，令其回复一点体力或摸一张牌。若其含“赤鞘九侠”特征，则你也获得相同效果。',
@@ -5408,9 +5408,8 @@ const ZhuLu = (() => {
             owner.mirrorDrawn ??= new Set();
             if (owner.mirrorDrawn.has(p.id)) continue;
             owner.mirrorDrawn.add(p.id);
-          }
-          yield* this.drawCards(owner,1,'镜世');
-          if (owner===p && p.alive && !this.winner && !p.mirror && p.skills.includes('镜世')) {
+            yield* this.drawCards(owner,1,'镜世');
+          } else if (!p.mirror) {
             const pool=[...p.hand,...p.gear];
             const cost=yield* this.choose(p,'镜世','你可以弃置一张牌，重新获得“镜”标记。',pool,mirrorCost(this,p),true);
             if (!cost) continue;
@@ -6249,7 +6248,13 @@ const ZhuLu = (() => {
           break;
         case '单挑': {
           let [one,two] = [q,p];
-          while (!unanswerable && (yield* this.reply(one,'攻',`与${two.name}决斗，需打出一张杀`,two))) {
+          // Two 再生 holders can reclaim the same physical Slash indefinitely.
+          const played=new Map([[p,new Set()],[q,new Set()]]);
+          while (!unanswerable) {
+            const duelHistory=played.get(one);
+            const answer=yield* this.reply(one,'攻',`与${two.name}决斗，需打出一张杀`,two,{duelHistory});
+            if (!answer) break;
+            if (!answer.writing) duelHistory.add(answer.timeCost || answer);
             [one,two] = [two,one];
           }
           return yield* this.damage(one,two,1,'普通',{trick:true,redirected:redirected && one===q,soleCard:soleTarget && one===q && name});
@@ -6849,7 +6854,8 @@ const ZhuLu = (() => {
       if (!this.turnContinues(p)) return;
       this.phase = '判定';
       let extra=0;
-      if (this.skipsJudgment(p)) {
+      const skippedJudgment=this.skipsJudgment(p);
+      if (skippedJudgment) {
         yield this.event(p.name+' 因【愚忠】跳过判定阶段',p,null,{kind:'status',label:'愚忠'});
         if (yield* this.skippedPhase(p)) extra++;
       } else {
@@ -6894,6 +6900,29 @@ const ZhuLu = (() => {
       }
       if (!this.turnContinues(p)) return;
       this.phase = '弃牌';
+      if (p.role!=='主' && p.skills.includes('愚忠') && (skippedJudgment || this.skipDraw || this.skipPlay)) {
+        yield this.event(p.name+' 因【愚忠】跳过弃牌阶段',p,null,{kind:'status',label:'愚忠'});
+        if ((yield* this.skippedPhase(p)) && this.turnContinues(p)) {
+          this.phase='出牌';
+          this.extraPlay=true;
+          yield* this.playPhase(p,0);
+          this.extraPlay=false;
+        }
+      } else {
+        yield* this.discardPhase(p);
+      }
+      if (!this.turnContinues(p)) return;
+      this.phase = '结束';
+      if (this.turnContinues(p)) yield* this.offerBinding(p);
+      if (this.turnContinues(p)) yield* this.settleSurgery(p);
+      if (this.turnContinues(p) && p.skills.includes('屹立')) {
+        yield* this.loseHp(p,1,'屹立');
+        if (this.turnContinues(p)) yield* this.drawCards(p,2,'屹立');
+      }
+      if (this.turnContinues(p) && p.skills.includes('俊美')) yield* this.flipBySkill(p,'俊美');
+    }
+
+    *discardPhase(p) {
       // 怪物 resolves HP loss and any rescue before the turn's single discard check.
       const monster=p.rumble==='怪物' && !p.darkWaterSkills && !p.lockedSeal;
       if (monster) {
@@ -6912,14 +6941,6 @@ const ZhuLu = (() => {
         yield* this.removePoisonMark(p,'残生');
       }
       yield* this.offerStorm(p);
-      this.phase = '结束';
-      if (this.turnContinues(p)) yield* this.offerBinding(p);
-      if (this.turnContinues(p)) yield* this.settleSurgery(p);
-      if (this.turnContinues(p) && p.skills.includes('屹立')) {
-        yield* this.loseHp(p,1,'屹立');
-        if (this.turnContinues(p)) yield* this.drawCards(p,2,'屹立');
-      }
-      if (this.turnContinues(p) && p.skills.includes('俊美')) yield* this.flipBySkill(p,'俊美');
     }
 
     *playPhase(p,remaining=0) {
@@ -7239,7 +7260,7 @@ const ZhuLu = (() => {
     const goal=p.role==='内' ? balanceSide(g) : p.role==='反' ? '忠' : '反';
     const group=t=>{
       if (p.master?.command===t) return 6;
-      if (t===g.lord) return p.role==='反' ? 5 : -1;
+      if (t===g.lord) return p.role==='反' || spyDuel(g,p) ? 5 : -1;
       const inferred=t.support>=2 ? '忠' : t.support<=-1.6 ? '反' : null;
       if (inferred) return !goal || inferred===goal ? 4 : 0;
       const seat=(t.id-g.lord.id+g.players.length)%g.players.length+1;
@@ -7278,7 +7299,7 @@ const ZhuLu = (() => {
     if (p.role === '反') return q === g.lord ? 10 : 0.7 + q.support;
     if (p.role === '内') {
       const seats=g.living.length;
-      if (q===g.lord) return seats===2 ? 10 : -6;
+      if (q===g.lord) return spyDuel(g,p) ? 10 : -6;
       if (seats===3) return 6;
       const goal=balanceSide(g);
       if (!goal) return 2+Math.abs(q.support)*.3;
@@ -7403,6 +7424,11 @@ const ZhuLu = (() => {
       }
     }
     return score-3*t.poisonMarks;
+  }
+
+  // Zombies take turns and affect range, but never count toward the spy's victory condition.
+  function spyDuel(g,p) {
+    return p.role==='内' && g.players.every(t=>!t.alive || t===p || t===g.lord);
   }
 
   function spyEndgame(g,p) {
@@ -8370,6 +8396,10 @@ const ZhuLu = (() => {
     if (type==='multi' && request.title==='花魁') return oiranDiscard(g,p);
     if (type === 'pick' || type === 'multi') return request.suggested ?? null;
     if (type === 'reply') {
+      if (request.duelHistory?.size) {
+        options=options.filter(c=>!request.duelHistory.has(c.timeCost || c));
+        if (!options.length) return null;
+      }
       if (p.skills.includes('暴走')) {
         options=options.filter(c=>!exhaustsShadows(p,c));
         if (!options.length) return null;
