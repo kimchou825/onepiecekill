@@ -52,8 +52,6 @@ const HeroProfiles = (() => {
         tags:['神之骑士团','天龙人','人类','深海契约','能力者'], keywords:['幻·利莫西弗·麒麟戈姆圣']}
     ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
-      {name:'月光·莫利亚', portrait:'assets/generals/moria.jpg', alias:'恐怖三桅帆船船长', faction:'贼', baseHp:3, gender:'男', ability:'特',
-        tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'], keywords:['月光莫利亚','影影果实','Gecko Moria']},
       {...cavendish, name:'卡文迪许', portrait:'assets/generals/cavendish.jpg', alias:'海贼贵公子', baseHp:3, keywords:['Cavendish','白马']},
       {name:'托特姆吉卡', portrait:'assets/generals/tot_musica.png', formUnit:'阶段', alias:'禁断之歌', faction:'民', baseHp:1, gender:'无性别', ability:'特',
         tags:['FILM','艾蕾吉亚王国','魔王'], keywords:['Tot Musica']},

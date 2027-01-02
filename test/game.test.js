@@ -588,13 +588,13 @@ test('500 局可复现模拟均正常结算，牌的总数与唯一性保持不�
   for (let i=1; i<=500; i++) {
     const g = new Game({ random:seeded(i) });
     wins.add(exhaust(g.run(),request=>bot(g,request)));
-    for (const p of g.players) {
+    for (const p of g.seats) {
       assert.ok(p.gear.every(c=>equipmentSlots.includes(cards[c.name].slot)));
       assert.ok(p.fortress.every(c=>!cards[c.name].slot));
       const limited=p.gear.map(c=>cards[c.name].slot).filter(key=>key!=='武器' || !p.skills.includes('头目'));
       assert.equal(new Set(limited).size,limited.length);
     }
-    const all = [...g.pile, ...g.discard, ...g.removed, ...g.players.flatMap(p=>[...p.hand,...p.gear.filter(c=>!virtualCopy(c)),...p.delays.filter(c=>!virtualCopy(c)),...p.cargo,...p.cooking,...p.books,...p.souls,...p.medicine,...p.fortress,...p.gold])];
+    const all = [...g.pile, ...g.discard, ...g.removed, ...g.seats.flatMap(p=>[...p.hand,...p.gear.filter(c=>!virtualCopy(c)),...p.delays.filter(c=>!virtualCopy(c)),...p.cargo,...p.cooking,...p.books,...p.souls,...p.medicine,...p.fortress,...p.gold])];
     assert.equal(all.length,g.deck.length);
     assert.deepEqual(all.map(c=>c.id).sort((a,b)=>a-b),g.deck.map(c=>c.id));
   }

@@ -29,6 +29,12 @@ const ZhuLu = (() => {
   };
   const restNote = '\n※休整状态：在你的下个回合开始前，你无法使用或打出手牌，你不会成为其他角色使用的手牌或技能的目标。';
   const skills = {
+    影切:'当你对一名角色造成伤害后，你令其进行判定，你可以弃置一张和判定牌花色相同的牌，若如此做，你夺走该角色的影子，被偷走影子的角色获得“失影”标记和技能“失影”（你无法对拥有“失影”标记的角色发动此技能）。',
+    入影:'当有一名角色阵亡后，你可以将一个影子塞入他的身体，作为僵尸登场，僵尸默认携带影子主人的技能。',
+    影影:'锁定技，当你受到伤害后，你从三个已经开放角色中选择一个获得他的影子（不会是场上的角色），当你死亡后归还所有影子。',
+    颓萎:'领袖技，僵尸不会对场上其他含“恐怖三桅帆船海贼团”标签的角色造成伤害。当僵尸触发恢复体力时，你可以选择令场上其他含“恐怖三桅帆船海贼团”标签的角色恢复一点体力。',
+    僵尸:'锁定技：\n①当你加入战场时，莫利亚需选择一名角色，所有僵尸会优先攻击此角色。\n②当你受到火焰伤害后，你死亡。\n③当莫利亚死亡后，你死亡。\n④你无法恢复体力。\n⑤你死亡后，若场上存在你的影子主人，其失去“失影”标记和“失影”技能。',
+    失影:'锁定技：\n①当你受到火焰伤害后，你死亡。\n②你的其他锁定技失效。\n③当你对莫利亚造成伤害后，若其拥有你的影子，你失去“失影”标记和“失影”技能，对应僵尸阵亡。',
     百影:'锁定技。\n①你初始拥有1个“影”标记，你的体力上限等于你拥有“影”标记的十分之一（向上取整），当你的体力上限因“影”标记的变化而增加时，你回复一点体力。\n②当有角色弃置手牌时，你获得两倍数量的“影”标记；当有其他角色阵亡后，你获得对应其生命上限数量的“影”标记。\n③若你没有“影”标记，你死亡。',
     念力:'锁定技，你没有判定区。',
     灌体:'觉醒技，当你的“影”标记数首次达到或超过100时，你回复所有体力，失去技能“念力”，获得技能“暴风”“剑师”“暴走”。',
@@ -520,7 +526,14 @@ const ZhuLu = (() => {
     keywords:['蒙奇·D·路飞【噩梦】','梦魇路飞','蒙奇·D·路飞【梦魇】','恐怖三诡帆船'],
     skills:['百影','念力','灌体'], derived:['暴风','剑师','暴走']
   });
-  const skillPool = [...new Set(generals.flatMap(g=>g.skills.concat(g.derived || [])))];
+  generals.push({
+    name:'月光·莫利亚', alias:'恐怖三桅帆船船长', portrait:'assets/generals/moria.jpg',
+    pack:'噩梦降临', faction:'贼', baseHp:3, gender:'男', ability:'特',
+    tags:['恐怖三桅帆船','恐怖三桅帆船海贼团','王下七武海','人类','能力者'],
+    keywords:['月光莫利亚','影影果实','Gecko Moria'],
+    skills:['影切','入影','影影','颓萎'], derived:['失影']
+  });
+  const skillPool = [...new Set(generals.flatMap(g=>g.skills.concat(g.derived || [])).concat('僵尸'))];
   // A silenced skill is still owned. Temporary changes of form replace skills.
   const isLocked = name => /^((领袖技|限定技)，)?锁定技/.test(skills[name]);
   const ownedSkills = p => {
@@ -537,7 +550,7 @@ const ZhuLu = (() => {
   const roundLiberator = p => p.skills.includes('解放');
   const protectedByRest = (actor,target) => actor!==target && target.resting;
   const needsRestoration = p => p.alive && (p.faceDown || p.linked || p.delays.length>0);
-  const { hasConquerorHaki } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
+  const { hasConquerorHaki, derivedHeroes } = typeof module !== 'undefined' ? require('./hero-profiles') : HeroProfiles;
   const { cards, deck, allCards } = typeof module !== 'undefined' ? require('./deck') : ZhuLuDeck;
   const equipmentSlots = Object.freeze(['武器','防具','进攻船','防御船','宝具']);
   const isShip = c => ['进攻船','防御船'].includes(cards[c.name].slot);
@@ -669,23 +682,29 @@ const ZhuLu = (() => {
     return {seats,names};
   }
 
+  function createPlayer(hero,role,id) {
+    return {
+      id, role, ...hero, tags:hero.tags.slice(), used: new Set(), toughCount:0, slaughterMarks:0, broadcast:false, spirits:0, soulMarks:0, fatigue:0, astral:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
+      get acquiredSkills() { return ownedSkills(this).filter(s=>!hero.skills.includes(s)); },
+      hp: (hero.initialHp ?? hero.baseHp) + Number(role === '主'),
+      armor: hero.initialArmor ?? 0, trialMarks:0, trialPassed:false, rainMarks:0,
+      shadowMarks:hero.skills.includes('百影') ? 1 : 0,
+      max: hero.baseHp + Number(role === '主'),
+      hand: [], gear: [], delays: [], cargo: [], cooking: [], books: [], souls: [], medicine: [], fortress: [], gold: [], writtenNames: new Set(), linked: false, faceDown:false, resting:false, alive: true,
+      // Public evidence of allegiance, positive when helping the lord.
+      support: role === '主' ? 5 : 0
+    };
+  }
+
   class Game {
     constructor({ role = '随机', general = '随机', lineup, human, random = Math.random, forecastHistory } = {}) {
       this.random = random;
       this.forecastHistory = forecastHistory;
       this.mode = lineup ? 'custom' : 'regular';
       const {seats,names} = lineup ? customLineup(lineup,human,random) : randomLineup(role,general,random);
-      this.players = seats.map((role, id) => ({
-        id, role, ...names[id], tags:names[id].tags.slice(), used: new Set(), toughCount:0, slaughterMarks:0, broadcast:false, spirits:0, soulMarks:0, fatigue:0, astral:0, timeMarks:0, poisonMarks:0, hiddenMarks:0,
-        get acquiredSkills() { return ownedSkills(this).filter(s=>!names[id].skills.includes(s)); },
-        hp: (names[id].initialHp ?? names[id].baseHp) + Number(role === '主'),
-        armor: names[id].initialArmor ?? 0, trialMarks:0, trialPassed:false, rainMarks:0,
-        shadowMarks:names[id].skills.includes('百影') ? 1 : 0,
-        max: names[id].baseHp + Number(role === '主'),
-        hand: [], gear: [], delays: [], cargo: [], cooking: [], books: [], souls: [], medicine: [], fortress: [], gold: [], writtenNames: new Set(), linked: false, faceDown:false, resting:false, alive: true,
-        // Public evidence of allegiance, positive when helping the lord.
-        support: role === '主' ? 5 : 0
-      }));
+      // Keep the eight original players for identity, scores and match history.
+      this.players = seats.map((role,id)=>createPlayer(names[id],role,id));
+      this.seats = this.players;
       this.lord = this.players.find(p => p.role === '主');
       this.room=this.players.find(t=>t.skills.includes('手术')) || null;
       this.active = this.lord;
@@ -729,11 +748,12 @@ const ZhuLu = (() => {
       // An inserted attack may have disabled skills while this effect was resolving.
       const key=p.darkWaterSkills ? 'darkWaterSkills' : p.tankSkills ? 'tankSkills' : 'skills';
       if (ownedSkills(p).includes(name)) return false;
-      if (p.lockedSeal && isLocked(name)) p.sealedSkills.push(name);
+      if (this.sealed(p,name)) p.sealedSkills.push(name);
       else if (name==='幽灵' && p.ghostIndex!=null) {
         p[key]=p[key].slice();
         p[key].splice(p.ghostIndex,0,name);
       } else p[key]=p[key].concat(name);
+      if (name==='失影' && !p.lockedSeal) this.setSeal(p,'失影');
       if (name==='幽灵') delete p.ghostIndex;
       if (p.normalSkills && !p.normalSkills.includes(name)) p.normalSkills=p.normalSkills.concat(name);
       if (name==='蓝波') p.rumbleCount ??= 0;
@@ -748,6 +768,7 @@ const ZhuLu = (() => {
     *afterSkillLoss(p,lost) {
       // Remember actual losses even without 执念. Temporary seals never call this hook.
       for (const name of lost) (p.lostSkills ??= new Set()).add(name);
+      if (lost.includes('失影') && p.lockedSeal==='失影') this.setSeal(p,false);
       if (lost.includes('月步') && p.trialGrant) p.trialGrant.skill=false;
       if (lost.includes('试炼')) yield* this.checkTrial();
       if (lost.includes('头目') && p.alive) {
@@ -951,9 +972,9 @@ const ZhuLu = (() => {
     }
 
     *checkBroadcast() {
-      for (const t of this.players) {
+      for (const t of this.seats) {
         if (this.winner || !t.alive || !t.skills.includes('革职')) continue;
-        if (this.players.some(q=>q!==t && q.alive && !q.broadcast)) continue;
+        if (this.seats.some(q=>q!==t && q.alive && !q.broadcast)) continue;
         yield* this.replaceSkills(t,['契约','革职'],[],'革职');
       }
     }
@@ -1049,36 +1070,68 @@ const ZhuLu = (() => {
       if (buff) p.lifeReturn=null;
       return buff;
     }
+    sealed(p,name) {
+      return !!p.lockedSeal && isLocked(name) && !(p.lockedSeal==='失影' && name==='失影');
+    }
+    // A temporary full seal takes precedence. Rebuild from still-owned skills
+    // so neither a real loss nor acquiring a skill during either seal is undone.
+    setSeal(p,kind) {
+      const owned=ownedSkills(p);
+      const all=p.sealOrder ? p.sealOrder.filter(s=>owned.includes(s)).concat(owned.filter(s=>!p.sealOrder.includes(s))) : owned;
+      if (kind) {
+        p.lockedSeal=kind;
+        p.sealOrder=all;
+        p.sealedSkills=all.filter(s=>this.sealed(p,s));
+      } else {
+        delete p.lockedSeal;
+        delete p.sealOrder;
+        delete p.sealedSkills;
+      }
+      const active=all.filter(s=>!this.sealed(p,s));
+      if (p.darkWaterSkills) p.darkWaterSkills=active;
+      if (p.tankSkills) p.tankSkills=active;
+      if (!p.darkWaterSkills) p.skills=p.tankSkills ? active.filter(s=>!isLocked(s)) : active;
+    }
     *sealLockedSkills(targets) {
       for (const p of targets) {
-        if (!p?.alive || p.lockedSeal) continue;
-        const before=ownedSkills(p);
-        p.lockedSeal=true;
-        p.sealOrder=before;
-        p.sealedSkills=before.filter(isLocked);
-        for (const key of ['skills','darkWaterSkills','tankSkills']) {
-          if (p[key]) p[key]=p[key].filter(s=>!isLocked(s));
-        }
+        if (!p?.alive || p.lockedSeal===true) continue;
+        this.setSeal(p,true);
         yield this.event(p.name+' 因【生命归还】锁定技失效，直到本回合结束',p,null,{kind:'status',label:'锁定技失效'});
         if (p.sealedSkills.includes('试炼')) yield* this.checkTrial();
       }
     }
     restoreTurnSkills() {
-      for (const p of this.players) {
+      for (const p of this.seats) {
         if (p.darkWaterSkills) {
           p.skills=p.darkWaterSkills;
           delete p.darkWaterSkills;
         }
-        if (p.lockedSeal) {
-          // Merge only still-owned skills. A genuine loss during the seal is permanent.
-          const now=ownedSkills(p);
-          p.skills=p.sealOrder.filter(s=>now.includes(s)).concat(now.filter(s=>!p.sealOrder.includes(s)));
-          delete p.lockedSeal;
-          delete p.sealOrder;
-          delete p.sealedSkills;
-        }
+        if (p.lockedSeal===true) this.setSeal(p,ownedSkills(p).includes('失影') ? '失影' : false);
         if (p.ghostIndex!=null) this.gainSkill(p,'幽灵');
       }
+    }
+    resetActor(p) {
+      p.contractPenalty=0;
+      p.escapeBonus=0;
+      p.dismissBonus=0;
+      p.enduringBonus=0;
+      p.inspired = 0;
+      p.drank = false;
+      p.oiranUsed=false;
+      p.cookingRecipients=new Set();
+      p.kindnessRange=0;
+      p.hammerUsed = false;
+      p.goldUsed = false;
+      p.reformUsed = false;
+      p.hormoneUsed = false;
+      p.appealUsed = false;
+      p.shipDoctorUsed = false;
+      p.nightmareDrawn = false;
+      p.canineSlashUsed = false;
+      p.catLaugh = false;
+      p.freedomUsed = false;
+      p.writingUsed = false;
+      p.lastHandName = null;
     }
     resetTurn() {
       this.restoreTurnSkills();
@@ -1087,29 +1140,7 @@ const ZhuLu = (() => {
       this.hurtThisTurn=new Set();
       this.dealtThisTurn=new Set();
       this.openDoor=null;
-      for (const p of this.players) {
-        p.contractPenalty=0;
-        p.escapeBonus=0;
-        p.dismissBonus=0;
-        p.enduringBonus=0;
-        p.inspired = 0;
-        p.drank = false;
-        p.oiranUsed=false;
-        p.cookingRecipients=new Set();
-        p.kindnessRange=0;
-        p.hammerUsed = false;
-        p.goldUsed = false;
-        p.reformUsed = false;
-        p.hormoneUsed = false;
-        p.appealUsed = false;
-        p.shipDoctorUsed = false;
-        p.nightmareDrawn = false;
-        p.canineSlashUsed = false;
-        p.catLaugh = false;
-        p.freedomUsed = false;
-        p.writingUsed = false;
-        p.lastHandName = null;
-      }
+      for (const p of this.seats) this.resetActor(p);
       this.attacks = 0;
       this.wineTargets = new Map();
       this.recastCards = new Set();
@@ -1134,10 +1165,10 @@ const ZhuLu = (() => {
       this.extraPlay = false;
       this.ransomCount = 0;
     }
-    get living() { return this.players.filter(p => p.alive); }
+    get living() { return this.seats.filter(p => p.alive); }
     ownTurn(p) { return p===this.active && !['开局','轮开始','结算'].includes(this.phase); }
     order(first) {
-      return [...this.players.slice(first.id), ...this.players.slice(0, first.id)].filter(p => p.alive);
+      return [...this.seats.slice(first.id), ...this.seats.slice(0, first.id)].filter(p => p.alive);
     }
     claimFixesDistance(p,q) {
       const claim = this.activeDeclaration;
@@ -2097,8 +2128,8 @@ const ZhuLu = (() => {
       p.rumbleCount=((p.rumbleCount || 0)+1)%3;
       const next=p.normalSkills.filter(name=>name!=='变形' && name!==p.form);
       if (result!=='怪物' && !next.includes(result)) next.push(result);
-      if (p.lockedSeal) p.sealedSkills=next.filter(isLocked);
-      p.skills=p.lockedSeal ? next.filter(s=>!isLocked(s)) : next;
+      if (p.lockedSeal) p.sealedSkills=next.filter(s=>this.sealed(p,s));
+      p.skills=next.filter(s=>!this.sealed(p,s));
       this.syncFormTags(p);
       if (result==='怪物') {
         p.skills=p.skills.filter(name=>name!=='蓝波' && name!=='船医');
@@ -2209,7 +2240,7 @@ const ZhuLu = (() => {
 
     sharedOwner(giver,skill) { return this.sharedOwners(giver,skill)[0]; }
     sharedOwners(giver,skill) {
-      return this.players.filter(t=>t!==giver && t.alive && !t.resting && t.skills.includes(skill));
+      return this.seats.filter(t=>t!==giver && t.alive && !t.resting && t.skills.includes(skill));
     }
     *takeIn(giver,owner) {
       const limit=Math.min(3,giver.hand.length);
@@ -2359,7 +2390,7 @@ const ZhuLu = (() => {
       const p=this.lord;
       // Update the permanent list even inside temporary skill suppression.
       if (!p.alive || !ownedSkills(p).includes('黑炭')) return [];
-      const protectedByClan=this.players.some(t=>t!==p && t.alive && t.tags.includes('黑炭家'));
+      const protectedByClan=this.seats.some(t=>t!==p && t.alive && t.tags.includes('黑炭家'));
       if (protectedByClan===!!p.clanProtected && !(protectedByClan && ownedSkills(p).some(s=>s==='八岐' || s==='大蛇'))) return [];
       p.clanProtected=protectedByClan;
       if (p.feigning) return [];
@@ -2689,7 +2720,7 @@ const ZhuLu = (() => {
       if (pair && (p===pair.owner || p===pair.ward || p===pair.proxy)) this.entrustment=null;
       if (ownedSkills(p).includes('手术') && !this.living.some(t=>ownedSkills(t).includes('手术'))) {
         this.room=null;
-        for (const t of this.players) t.slaughterMarks=0;
+        for (const t of this.seats) t.slaughterMarks=0;
       } else if (this.room===p) {
         this.room=this.living.find(t=>ownedSkills(t).includes('手术')) || null;
         if (this.room) this.record('「Room」回到'+this.room.name+'身上。');
@@ -2777,8 +2808,8 @@ const ZhuLu = (() => {
       const quiet = this.quietPlay && (source === this.active.id || cue?.kind === 'move' || cue?.reveal);
       if (card && quiet) this.conceal(card);
       if ((card && this.isHidden(card)) || (quiet && this.quietFor() && cue?.kind === 'attack')) {
-        const target = this.players[cue?.targets?.[0]] || focus;
-        const actor = this.players[source] || this.active;
+        const target = this.seats[cue?.targets?.[0]] || focus;
+        const actor = this.seats[source] || this.active;
         text = `${actor.name} · 静 · 暗牌结算` + (target && target !== actor ? ' → '+target.name : '');
         cue = moveCue(actor,target === actor ? null : target);
         card = null;
@@ -3007,7 +3038,7 @@ const ZhuLu = (() => {
         if (!validTargets(this.plan(p,card),targets)) return;
       }
       yield* this.play(p,card,targets);
-      if (!p.gear.includes(card) && !this.players.some(t=>t.delays.includes(card))) this.concealed.delete(card);
+      if (!p.gear.includes(card) && !this.seats.some(t=>t.delays.includes(card))) this.concealed.delete(card);
     }
 
     *offerPoison(p, drawn) {
@@ -3114,7 +3145,7 @@ const ZhuLu = (() => {
         const trick=['锦囊','延时'].includes(cards[c.name]?.kind);
         return p.alive && trick && this.suit(p,c)==='♣' ? '连营' : null;
       }
-      return c.name==='连营' && this.players.some(t=>t.alive && t.skills.includes('羽槛')) ? '攻' : null;
+      return c.name==='连营' && this.seats.some(t=>t.alive && t.skills.includes('羽槛')) ? '攻' : null;
     }
     slashOrDodge(p,c) {
       const cage=this.cageName(p,c);
@@ -3286,6 +3317,17 @@ const ZhuLu = (() => {
 
     *heal(p,source=p,text=p.name+' 回复 1 点体力',card=null,cue={kind:'recover'},amount=1) {
       if (!p.alive || p.hp >= p.max) return;
+      if (p.skills.includes('僵尸')) {
+        const captain=p.master;
+        // 假投 can copy the crew tag. Never route healing back into another
+        // blocked recovery (including the same zombie) and recurse into 颓萎.
+        const crew=this.living.filter(t=>this.crewProtected(p,t) && t.hp<t.max && !t.skills.includes('僵尸'));
+        if (crew.length && (yield* this.confirm(captain,'颓萎','僵尸无法回复体力。是否让'+crew.map(t=>t.name).join('、')+'各回复1点体力？',
+            crew.some(t=>threat(this,captain,t)<0)))) {
+          for (const t of crew) if (!this.winner) yield* this.heal(t,captain,t.name+' 因【颓萎】回复1点体力');
+        }
+        return;
+      }
       const dying=p.hp<=0;
       p.hp = Math.min(p.max,p.hp+amount);
       yield this.event(text,p,card,cue);
@@ -4138,6 +4180,7 @@ const ZhuLu = (() => {
       yield this.event(p.name+' 失去除【森森】以外的所有技能',p,null,{kind:'status',label:'森森'});
     }
     *dying(p, source) {
+      if (p.hp<=0 && p.skills.includes('僵尸')) return yield* this.die(p,source);
       // 无来源的伤害和体力流失也会触发契约，直接死亡不进入这里。
       if (p.alive && p.hp<=0 && !this.winner && p.skills.includes('契约') && !hasConquerorHaki(source?.name)) {
         yield* this.heal(p,p,p.name+' 发动【契约】，体力回复至上限',null,
@@ -4282,11 +4325,91 @@ const ZhuLu = (() => {
       } else yield* this.drawCards(t,2,'筹款',benefit);
     }
 
+    crewProtected(z,t) {
+      return z?.master===this.lord && this.lord.alive && this.lord.skills.includes('颓萎') &&
+        t!==this.lord && t.tags.includes('恐怖三桅帆船海贼团');
+    }
+    *cutShadow(holder,owner) {
+      const card=yield* this.judge(owner,'影切');
+      if (!card || !owner.alive || !holder.alive || this.winner || owner.lostShadow) return;
+      const suit=this.suit(owner,card);
+      const pool=holder.hand.concat(holder.gear).filter(c=>this.suit(holder,c)===suit).sort(byCost(this,holder));
+      if (!pool.length) return;
+      const cost=yield* this.choose(holder,'影切','可弃置一张'+suit+'牌，夺走'+owner.name+'的影子。',pool,
+        threat(this,holder,owner)>0 ? pool[0] : null,true);
+      if (!cost) return;
+      yield* this.drop(holder,[cost],{message:holder.name+' 发动【影切】，弃置'+cardLabel(cost),skill:'影切'});
+      if (!owner.alive || !holder.alive || this.winner || owner.lostShadow) return;
+      const shadow={holder,owner,name:owner.name,skills:ownedSkills(owner).filter(s=>s!=='失影' && s!=='僵尸')};
+      (holder.shadows ??= []).push(shadow);
+      owner.lostShadow=shadow;
+      this.gainSkill(owner,'失影');
+      yield this.event(holder.name+' 夺走'+owner.name+'的影子，后者获得【失影】',owner,null,{kind:'status',label:'失影'});
+      if (shadow.skills.includes('试炼')) yield* this.checkTrial();
+    }
+    *pickShadow(holder) {
+      const excluded=new Set(this.players.map(p=>p.name));
+      const offers=shuffle(generals.filter(h=>!excluded.has(h.name)),this.random).slice(0,3);
+      const labels=offers.map(h=>h.name+' · '+h.skills.join('、'));
+      const name=yield* this.choose(holder,'影影','选择一名角色，获得其影子。',offers.map(h=>h.name),
+        offers[0].name,false,null,{labels});
+      const hero=offers.find(h=>h.name===name);
+      if (!hero) return;
+      (holder.shadows ??= []).push({holder,name,skills:hero.skills.slice()});
+      yield this.event(holder.name+' 发动【影影】，获得'+name+'的影子',holder,null,{kind:'status',label:'影影'});
+    }
+    *giveBack(shadow) {
+      const {owner,holder}=shadow;
+      const i=holder.shadows.indexOf(shadow);
+      if (i<0) return;
+      holder.shadows.splice(i,1);
+      // Compare the token, not just the seat. Old deaths must not break a newer link.
+      if (!owner || owner.lostShadow!==shadow) return;
+      delete owner.lostShadow;
+      yield* this.replaceSkills(owner,['失影']);
+      if (owner.alive) {
+        yield this.event(owner.name+' 取回影子，失去“失影”标记和【失影】',owner,null,{kind:'status',label:'取回影子'});
+        if (owner.skills.includes('试炼')) yield* this.checkTrial();
+        if (owner.skills.includes('革职')) yield* this.checkBroadcast();
+      }
+    }
+    *offerZombie(dead) {
+      for (const master of this.order(this.active)) {
+        if (!master.skills.includes('入影') || !master.shadows?.length) continue;
+        const pool=master.shadows.filter(s=>!s.zombie);
+        if (!pool.length) continue;
+        const labels=pool.map((s,i)=>(i+1)+' · '+s.name+' · '+s.skills.join('、'));
+        const pick=yield* this.choose(master,'入影',dead.name+'已阵亡。可选择一个影子令僵尸在原座位登场。',labels,labels[0],true);
+        if (!pick) continue;
+        const shadow=pool[labels.indexOf(pick)];
+        const hero=derivedHeroes['月光·莫利亚'][0];
+        const z=createPlayer({...hero,gender:'无性别',skills:['僵尸',...shadow.skills]},'尸',dead.id);
+        z.master=master;
+        z.shadow=shadow;
+        shadow.zombie=z;
+        (master.zombies ??= []).push(z);
+        this.resetActor(z);
+        if (this.seats===this.players) this.seats=this.players.slice();
+        this.seats[z.id]=z;
+        yield this.event(master.name+' 发动【入影】，携带'+shadow.name+'影子的僵尸登场',z,null,{kind:'status',label:'入影'});
+        const targets=this.living.filter(t=>t!==z);
+        const priority=t=>this.crewProtected(z,t) ? -20 : threat(this,master,t);
+        const best=targets.slice().sort((a,b)=>priority(b)-priority(a))[0];
+        master.command=yield* this.choose(master,'僵尸','为所有僵尸指定优先攻击的角色。',targets,best);
+        yield this.event(master.name+' 指定所有僵尸优先攻击'+master.command.name,master,null,{kind:'status',label:'僵尸',targets:[master.command.id]});
+        yield* this.drawCards(z,4,'入影');
+        if (!this.winner) yield* this.checkTrial();
+        break;
+      }
+    }
+
     // Direct death (隐居) and failed rescues share cleanup, death order and victory rules.
-    *die(p,source) {
+    *die(p,source,forced=false) {
       if (!p.alive || this.winner) return;
-      if (yield* this.offerImmortality(p)) return;
-      if (p.skills.includes('灵魂') && (yield* this.offerSoul(p))) return;
+      if (!forced && !p.skills.includes('僵尸')) {
+        if (yield* this.offerImmortality(p)) return;
+        if (p.skills.includes('灵魂') && (yield* this.offerSoul(p))) return;
+      }
       p.resting = false;
       p.entrusted = false;
       p.alive = false;
@@ -4302,8 +4425,8 @@ const ZhuLu = (() => {
       // The disguise only affects the public reveal and the killer's reward.
       if (p.skills.includes('伪装')) p.deathRole='内';
       // Capture the final blow before death effects and victory can end the turn.
-      if (source && source !== p) p.killedBy = source.id;
-      p.deathOrder = this.players.length - this.living.length;
+      if (source && source !== p && !source.master) p.killedBy = source.id;
+      if (!p.master) p.deathOrder = this.players.filter(t=>!t.alive).length;
       p.linked = false;
       p.timeMarks = 0;
       if (this.hasSilence(p)) for (const c of area(p)) this.conceal(c);
@@ -4315,7 +4438,7 @@ const ZhuLu = (() => {
       const fallen=discarded.map(c=>this.physical(c));
       this.discard.push(...fallen);
       const cleanup = discarded.length ? `，弃置 ${discarded.length} 张牌` : '';
-      yield this.event(`${p.name} 阵亡，身份为${roles[p.deathRole || p.role].name}${cleanup}`,p,null,
+      yield this.event(p.master ? '僵尸阵亡'+cleanup : `${p.name} 阵亡，身份为${roles[p.deathRole || p.role].name}${cleanup}`,p,null,
         p.deathRole ? {kind:'status',label:'伪装'} : null,discarded);
       // Resolve the victim's skill before checking what the killer still owns.
       if (p.skills.includes('筹款')) yield* this.charity(p,source);
@@ -4336,7 +4459,7 @@ const ZhuLu = (() => {
         }
       }
       if (p!==this.lord && p.tags.includes('火焰坦克海贼团')) yield* this.trimFortress(this.lord);
-      if (p.deathRole && source?.alive) yield* this.discardForSkill(source,'伪装',3);
+      if (!p.master && p.deathRole && source?.alive) yield* this.discardForSkill(source,'伪装',3);
       if (p.skills.includes('藏子')) yield* this.bequeath(p,hand.filter(c=>this.discard.includes(c)));
       if (p.skills.includes('托志')) yield* this.entrust(p);
       // A captain's own failed prediction must finish even if he dies first
@@ -4346,16 +4469,30 @@ const ZhuLu = (() => {
         try { yield* this.checkClaim(p); }
         finally { this.settlingClaim=false; }
       }
+      if (p.master) yield* this.giveBack(p.shadow);
+      if (p.shadows?.length) {
+        for (const shadow of p.shadows.slice()) yield* this.giveBack(shadow);
+      }
+      if (p.zombies) {
+        for (const z of p.zombies) if (z.alive) yield* this.die(z,null,true);
+      }
+      // A summoned unit cannot decide the match during its master's death.
+      if (p.master && !p.master.alive) return;
       if (!this.settlingClaim) {
+        const remaining=this.players.filter(t=>t.alive);
         if (!this.lord.alive) {
-          this.winner = this.living.length === 1 && this.living[0].role === '内' ? '内' : '反';
-        } else if (!this.living.some(q => q.role === '内' || q.role === '反')) {
+          this.winner = remaining.length === 1 && remaining[0].role === '内' ? '内' : '反';
+        } else if (!remaining.some(q => q.role === '内' || q.role === '反')) {
           this.winner = '主忠';
         }
       }
       // The last unmarked seat may have left play without ever receiving a mark.
       if (!this.winner) yield* this.checkBroadcast();
-      if (this.winner || !this.lord.alive || !source?.alive || p.deathRole) return;
+      if (this.winner || !this.lord.alive || p.master) return;
+      if (source?.alive && !p.deathRole) yield* this.killReward(p,source);
+      if (!this.winner) yield* this.offerZombie(p);
+    }
+    *killReward(p,source) {
       if (p.role === '反') {
         this.record(source.name+' 击败反贼，奖励摸牌。');
         yield* this.drawCards(source,3);
@@ -4757,6 +4894,10 @@ const ZhuLu = (() => {
 
     *damage(p, source, n = 1, element = '普通', options = {}) {
       if (!this.canTakeDamage(p)) return false;
+      if (this.crewProtected(source,p)) {
+        yield this.event('【颓萎】令僵尸无法对'+p.name+'造成伤害',p,null,{kind:'status',label:'颓萎'});
+        return false;
+      }
       element=this.damageElement(source,element,options.slash);
       // Each link is a new damage event. Restore the previous target before spreading.
       const distant=n>0 && source?.alive && source!==p && source.skills.includes('坦克') &&
@@ -4850,7 +4991,7 @@ const ZhuLu = (() => {
           const skipped=new Map();
           for (const [from,to] of routes) {
             const start=skipped.get(from) ?? from;
-            if (!this.players[to].alive) skipped.set(to,start);
+            if (!this.seats[to].alive) skipped.set(to,start);
             else if (cue.targets.includes(to) && (start===cue.origin || cue.targets.includes(start))) cue.routes.push([start,to]);
           }
         }
@@ -5099,7 +5240,19 @@ const ZhuLu = (() => {
       if (options.nightmareBonus && !this.quietFor()) Object.assign(cue,{nightmareOwner:source.id,nightmareBonus:true});
       if (options.poisonBonus && !this.quietFor()) Object.assign(cue,{poisoner:source.id,poisonBonus:options.poisonBonus});
       yield this.event(`${p.name} 受到 ${n} 点${element === '普通' ? '' : element==='属性' ? '属性' : element + '属性'}伤害${absorbed?'，护甲抵消 '+absorbed+' 点':''}${shattered?'，失去「镜」':''}`,p,null,cue);
-      if (p.hp <= 0) yield* this.dying(p,source);
+      if (n>0 && element==='火' && (p.skills.includes('僵尸') || p.skills.includes('失影'))) {
+        yield this.event(p.name+' 因【'+(p.skills.includes('僵尸')?'僵尸':'失影')+'】受到火焰伤害后死亡',p);
+        yield* this.die(p,source,!!p.master);
+      } else if (p.hp <= 0) yield* this.dying(p,source);
+      if (n>0 && !this.winner) {
+        if (source?.lostShadow?.holder===p && source.skills.includes('失影')) {
+          const shadow=source.lostShadow;
+          yield* this.giveBack(shadow);
+          if (shadow.zombie?.alive) yield* this.die(shadow.zombie,null,true);
+        }
+        if (p.alive && p.skills.includes('影影') && !this.winner) yield* this.pickShadow(p);
+        if (p.alive && source?.alive && source.skills.includes('影切') && !p.lostShadow && !this.winner) yield* this.cutShadow(source,p);
+      }
       if (rain && !this.winner) yield* this.downpour(rain,routes);
       if (n>0 && source?.alive && p.alive && !this.winner && p.skills.includes('幽灵')) {
         source.spirits++;
@@ -6452,7 +6605,7 @@ const ZhuLu = (() => {
         this.tributePartners.clear();
         this.openDoor=null;
         this.smileHp=null;
-        for (const t of this.players) {
+        for (const t of this.seats) {
           t.inspired=0;
           t.escapeBonus=0;
           t.dismissBonus=0;
@@ -6499,6 +6652,11 @@ const ZhuLu = (() => {
         const lost=p.skills.filter(s=>!p.normalSkills.includes(s));
         p.skills=p.normalSkills;
         p.normalSkills=null;
+        if (p.lockedSeal) {
+          // The restored form already contains every skill, including sealed ones.
+          p.sealedSkills=[];
+          this.setSeal(p,p.lockedSeal);
+        }
         p.rumble=null;
         this.syncFormTags(p);
         yield this.event(p.name+' 的蓝波效果结束',p);
@@ -6692,7 +6850,7 @@ const ZhuLu = (() => {
     }
 
     settleScores() {
-      const survivors = role => this.living.filter(p=>p.role===role).length;
+      const survivors = role => this.players.filter(p=>p.alive && p.role===role).length;
       const loyal = survivors('忠'), rebels = survivors('反');
       for (const p of this.players) {
         const victims = this.players.filter(t=>t.killedBy===p.id);
@@ -6766,7 +6924,9 @@ const ZhuLu = (() => {
           if (p.skills.includes('暴食')) yield* this.gluttony(p);
         }
         for (const liberator of this.living.filter(roundLiberator)) yield* this.offerLiberation(liberator);
-        for (const p of this.order(this.lord)) {
+        // Fetch each occupant when its seat comes up, including mid-round summons.
+        for (let i=0;i<this.seats.length;i++) {
+          const p=this.seats[(this.lord.id+i)%this.seats.length];
           if (!p.alive) continue;
           yield* this.turn(p);
           if (this.winner) break;
@@ -6910,6 +7070,7 @@ const ZhuLu = (() => {
     if (targets.length<2) return targets;
     const goal=p.role==='内' ? balanceSide(g) : p.role==='反' ? '忠' : '反';
     const group=t=>{
+      if (p.master?.command===t) return 6;
       if (t===g.lord) return p.role==='反' ? 5 : -1;
       const inferred=t.support>=2 ? '忠' : t.support<=-1.6 ? '反' : null;
       if (inferred) return !goal || inferred===goal ? 4 : 0;
@@ -6938,6 +7099,13 @@ const ZhuLu = (() => {
 
   function threat(g,p,q) {
     if (p === q) return -10;
+    if (p.master) {
+      if (g.crewProtected(p,q)) return -10;
+      if (p.master.command===q) return 20;
+      if (p.master===q || q.master===p.master) return -10;
+      return threat(g,p.master,q);
+    }
+    if (q.master) return q.master===p ? -10 : threat(g,p,q.master);
     if (g.guards.length && g.guards.some(({owner,target})=>target===g.lord && q===owner) && ['反','内'].includes(p.role)) return 9;
     if (p.role === '反') return q === g.lord ? 10 : 0.7 + q.support;
     if (p.role === '内') {

@@ -584,7 +584,7 @@ test('噩梦降临预告拉斐特和黑猫海贼团时期的赞高，按能力�
   }
 });
 
-test('噩梦降临开放萨坦圣、伊万科夫、哗哗和噩梦路飞，图鉴和选人保留原包序',()=>{
+test('噩梦降临开放萨坦圣、伊万科夫、哗哗、噩梦路飞和莫利亚，图鉴和选人保留原包序',()=>{
   const {generals}=require('../src/js/game');
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,matchesLibraryProfile}=require('../src/js/hero-profiles');
@@ -596,8 +596,8 @@ test('噩梦降临开放萨坦圣、伊万科夫、哗哗和噩梦路飞，图�
   assert.ok(matchesLibraryProfile(hero,{tag:'深深海契约',faction:'政',ability:'特',haki:'见霸',hp:'3'}));
   assert.equal(packs[packs.indexOf('生命游行')+1],hero.pack);
   assert.ok(!previewPacks.some(pack=>pack.heroes.some(h=>h.name===name)));
-  assert.deepEqual(generals.filter(h=>h.pack===hero.pack).map(h=>h.name),[name,'安普里奥·伊万科夫','哗哗【MMA】','噩梦路飞']);
-  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,6);
+  assert.deepEqual(generals.filter(h=>h.pack===hero.pack).map(h=>h.name),[name,'安普里奥·伊万科夫','哗哗【MMA】','噩梦路飞','月光·莫利亚']);
+  assert.equal(previewPacks.find(pack=>pack.name===hero.pack).heroes.length,5);
 });
 
 function motionScene(left=0) {
@@ -891,7 +891,7 @@ test('图鉴问答与扩展包文档一致，按角色及其技能或衍生技�
   }
 });
 
-const pendingTiers=new Set();
+const pendingTiers=new Set(['月光·莫利亚']);
 
 test('图鉴综合与四身份梯度榜分别分档，每名在榜角色均有立绘且只出现一次',()=>{
   const {tiers} = require('../src/js/hero-history');

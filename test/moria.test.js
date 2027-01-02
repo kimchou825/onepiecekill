@@ -1,0 +1,233 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {Game,bot,generals}=require('../src/js/game');
+const {tierFor}=require('../src/js/hero-history');
+
+const card=(name='闪',suit='♥')=>({name,suit,rank:'7'});
+function table() {
+  const g=new Game({role:'主',general:'月光·莫利亚',random:()=>.43});
+  for (const p of g.players) {
+    p.hand=[];
+    p.hp=p.max=4;
+    p.armor=0;
+    if (p.id) p.skills=[];
+  }
+  g.active=g.lord;
+  g.phase='出牌';
+  g.pile=Array.from({length:64},()=>card());
+  return [g,...g.players];
+}
+function run(stream,answer=r=>r.suggested) {
+  let s=stream.next();
+  const events=[];
+  while (!s.done) {
+    const e=s.value;
+    events.push(e);
+    assert.ok(events.length<300);
+    s=stream.next(e.type==='event'?null:answer(e));
+  }
+  return events;
+}
+function cut(g,t) {
+  g.lord.hand.push(card());
+  run(g.damage(t,g.lord),r=>r.title==='影切'?r.options[0]:null);
+  assert.ok(t.lostShadow);
+}
+function summon(g,dead,target) {
+  run(g.die(dead,null),r=>r.title==='僵尸'?target:r.suggested);
+  const z=g.seats[dead.id];
+  assert.equal(z.master,g.lord);
+  return z;
+}
+test('莫利亚开放选用且待评，僵尸只在对局中登场',()=>{
+  const [g,m]=table();
+  assert.deepEqual(m.skills,['影切','入影','影影','颓萎']);
+  assert.equal(m.baseHp,3);
+  assert.equal(tierFor(m.name),'待评');
+  assert.ok(!generals.some(h=>h.name==='僵尸'));
+  assert.equal(g.players.length,8);
+});
+test('影切由受伤者判定，限同花色手牌或装备，放弃和不匹配均不取影',()=>{
+  const [g,m,t]=table();
+  m.hand=[card('闪','♠')];
+  m.gear=[card('青釭剑')];
+  const events=run(g.damage(t,m),r=>{
+    assert.deepEqual(r.options,m.gear);
+    return null;
+  });
+  assert.ok(events.some(e=>e.focus===t && e.cue?.kind==='judge'));
+  assert.ok(!t.lostShadow);
+  run(g.damage(t,m),r=>r.options[0]);
+  assert.ok(t.lostShadow);
+  assert.equal(m.gear.length,0);
+  const count=g.pile.length;
+  run(g.damage(t,m));
+  assert.equal(g.pile.length,count);
+  assert.equal(m.shadows.length,1);
+});
+test('失影跨回合封锁其他锁定技，保留主动技，打伤莫利亚时收回未使用的影子',()=>{
+  const [g,m,t]=table();
+  t.skills=['橡胶','重现'];
+  cut(g,t);
+  g.gainSkill(t,'黑枪');
+  g.resetTurn();
+  assert.deepEqual(t.skills,['重现','失影']);
+  run(g.replaceSkills(t,['黑枪']));
+  run(g.damage(m,t));
+  assert.deepEqual(t.skills,['橡胶','重现']);
+  assert.ok(!t.lostShadow);
+  assert.equal(m.shadows.length,1);
+  assert.ok(!m.shadows[0].owner);
+});
+test('改版生命归还与失影先后叠加，回合结束只解除临时封锁',()=>{
+  for (const first of [true,false]) {
+    const [g,m,t]=table();
+    t.skills=['橡胶','重现'];
+    if (first) run(g.sealLockedSkills([t]));
+    cut(g,t);
+    if (!first) run(g.sealLockedSkills([t]));
+    assert.deepEqual(t.skills,['重现']);
+    g.resetTurn();
+    assert.ok(t.skills.includes('失影') && !t.skills.includes('橡胶'));
+    run(g.damage(m,t));
+    assert.deepEqual(t.skills,['橡胶','重现']);
+  }
+});
+test('影影每次伤害三选一，候选不重复且排除本局八名角色',()=>{
+  const [g,m,t]=table();
+  let choices=0;
+  run(g.damage(m,t,2),r=>{
+    assert.equal(r.title,'影影');
+    assert.equal(new Set(r.options).size,3);
+    assert.ok(r.options.every(n=>!g.players.some(p=>p.name===n)));
+    choices++;
+    return r.options[2];
+  });
+  assert.equal(choices,1);
+  assert.deepEqual(m.shadows[0].skills,generals.find(h=>h.name===m.shadows[0].name).skills);
+});
+test('入影保留原反贼的死亡与奖惩，僵尸独立摸四张、继承技能，阵亡不重复入影和发奖',()=>{
+  const [g,m,t]=table();
+  const dead=g.players.find(p=>p.role==='反' && p!==t);
+  t.skills=['黑枪'];
+  cut(g,t);
+  run(g.die(dead,m));
+  const z=g.seats[dead.id];
+  assert.equal(g.players[dead.id],dead);
+  assert.ok(!dead.alive && z.alive);
+  assert.equal(m.hand.length,3);
+  assert.deepEqual([z.name,z.hp,z.max,z.hand.length,z.role],['僵尸',4,4,4,'尸']);
+  assert.deepEqual(z.skills,['僵尸','黑枪']);
+  assert.ok(g.order(m).includes(z) && !g.order(m).includes(dead));
+  cut(g,g.players.find(p=>p.alive && p!==m && p!==t));
+  run(g.die(z,m));
+  assert.equal(m.hand.length,3);
+  assert.equal(m.zombies.length,1);
+  assert.deepEqual(t.skills,['黑枪']);
+  g.winner='主忠';
+  g.settleScores();
+  assert.equal(m.kills,1);
+});
+test('取影只令对应僵尸阵亡，其他僵尸保留最新攻击指令，莫利亚死亡后全部清理',()=>{
+  const [g,m,t,u,v,a,b,c]=table();
+  cut(g,t);
+  const z=summon(g,a,t);
+  cut(g,u);
+  const y=summon(g,b,v);
+  cut(g,v);
+  const x=summon(g,c,u);
+  assert.equal(z.master.command,u);
+  run(g.damage(m,t));
+  assert.ok(!z.alive && y.alive && x.alive);
+  assert.ok(!t.lostShadow && u.lostShadow && v.lostShadow);
+  run(g.die(m,null));
+  assert.ok(!y.alive && !x.alive && !u.lostShadow && !v.lostShadow);
+  assert.equal(m.shadows.length,0);
+  assert.equal(g.winner,'反');
+});
+test('失影或僵尸受到火焰伤害直接死亡，护甲不抵消伤害后事件，免疫则不触发',()=>{
+  const [g,m,t,u,v]=table();
+  t.skills=['暴雨'];
+  cut(g,t);
+  const z=summon(g,u,t);
+  run(g.damage(z,v,1,'火'));
+  assert.ok(z.alive);
+  t.armor=1;
+  run(g.damage(t,v,1,'火'),()=>null);
+  assert.ok(!t.alive);
+  z.skills=['僵尸'];
+  run(g.damage(z,v,1,'火'));
+  assert.ok(!z.alive && !t.lostShadow);
+});
+test('颓萎仅船长生效，按完整标签防伤，僵尸触发回复时可令其他同团角色各回复一点',()=>{
+  const [g,m,t,u,v,w]=table();
+  cut(g,t);
+  const z=summon(g,u,v);
+  v.tags=w.tags=['恐怖三桅帆船海贼团'];
+  t.tags=['恐怖三桅帆船'];
+  z.hp=v.hp=w.hp=2;
+  run(g.damage(v,z));
+  run(g.damage(t,z));
+  assert.equal(t.hp,2);
+  assert.equal(v.hp,2);
+  run(g.heal(z),()=>null);
+  assert.equal(v.hp,2);
+  run(g.heal(z),r=>r.options[0]);
+  assert.deepEqual([z.hp,v.hp,w.hp,t.hp],[2,3,3,2]);
+  g.lord=w;
+  run(g.damage(v,z));
+  run(g.heal(z));
+  assert.deepEqual([z.hp,v.hp],[2,2]);
+});
+test('僵尸优先攻击莫利亚指定的合法目标，最后一名反贼阵亡立即结束',()=>{
+  const [g,m,t,u,v]=table();
+  cut(g,t);
+  const z=summon(g,u,v);
+  z.hand=[card('攻')];
+  g.active=z;
+  g.resetTurn();
+  g.phase='出牌';
+  const action=bot(g,{type:'play',p:z});
+  assert.equal(action?.targets?.[0],v);
+  for (const p of g.players) p.alive=p===m || p===t;
+  t.role='反';
+  cut(g,t);
+  run(g.die(t,z));
+  assert.equal(g.winner,'主忠');
+  assert.equal(g.seats[t.id],t);
+});
+test('放弃入影保留影子，复用玩家原座位时原身份和胜负不变',()=>{
+  const [g,m,t,u,v]=table();
+  cut(g,t);
+  run(g.die(u,null),()=>null);
+  assert.equal(g.seats[u.id],u);
+  assert.ok(!m.shadows[0].zombie);
+  const z=summon(g,v,t);
+  assert.equal(z.shadow,m.shadows[0]);
+  assert.equal(g.seats.filter(p=>p.master).length,1);
+  assert.equal(g.players.filter(p=>p.master).length,0);
+});
+test('僵尸先阵亡立即归还影子，再次影切不受旧僵尸影响',()=>{
+  const [g,m,t,u,v]=table();
+  cut(g,t);
+  const z=summon(g,u,v);
+  run(g.damage(z,v,1,'火'));
+  assert.ok(!t.lostShadow && !t.skills.includes('失影'));
+  cut(g,t);
+  run(g.giveBack(z.shadow));
+  assert.ok(t.lostShadow && t.skills.includes('失影'));
+  assert.equal(m.shadows.length,1);
+});
+test('僵尸通过假投获得海贼团标签，颓萎不会向自己或其他禁疗僵尸重复传递',()=>{
+  const [g,m,t,u,v,w,a]=table();
+  cut(g,t);
+  const z=summon(g,u,v);
+  cut(g,w);
+  const y=summon(g,a,v);
+  z.tags=y.tags=v.tags=['恐怖三桅帆船海贼团'];
+  z.hp=y.hp=v.hp=2;
+  const steps=run(g.heal(z),r=>r.options[0]);
+  assert.equal(steps.filter(e=>e.title==='颓萎').length,1);
+  assert.deepEqual([z.hp,y.hp,v.hp],[2,2,3]);
+});

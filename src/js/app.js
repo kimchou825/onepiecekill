@@ -52,7 +52,7 @@
     return full ? portrait+'?v='+version : preview+'?v='+HeroProfiles.previewSpec(file,version).version;
   }
   const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
-  const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
+  const badge = (r,editable=false) => `<span class="badge" data-role="${r}" ${editable?'data-guess':''} title="${editable?'点击标记身份':r==='尸' ? '僵尸' : roles[r]?.name || '身份未知'}">${roles[r]?.name[0] || r}</span>`;
   const counts = (n, r) => `<span>${badge(r)}<b>${n}</b></span>`;
   const faction = { 军:'navy', 贼:'raider', 民:'civil', 革:'rebel', 政:'state', 幻:'phantom' };
   let game, me, stream, step, selected, mode, targets, marks, timer;
@@ -323,8 +323,9 @@
   }
 
   const seatNumber = p => (p.id - game.lord.id + game.players.length) % game.players.length + 1;
-  const shownRole = p => game.winner ? p.role : p.deathRole || p.role;
-  const revealed = p => p === me || p === game.lord || !p.alive || !!game.winner;
+  const seatRole = p => p.master ? {name:'僵尸',goal:'听命于'+p.master.name+'，不参与身份胜负。'} : roles[shownRole(p)];
+  const shownRole = p => p.master ? '尸' : game.winner ? p.role : p.deathRole || p.role;
+  const revealed = p => !!p.master || p === me || p === game.lord || !p.alive || !!game.winner;
 
   // Keep both ends of a long name distinguishable even on a small seat.
   const separator = ch => ['·','・',' '].includes(ch);
@@ -444,7 +445,11 @@
       p.kindnessRange && '慈爱'+p.kindnessRange, game.entrustment?.ward===p && '托', game.entrustment?.proxy===p && '付',
       game.treatments.some(t=>t.target===p) && '医', p.contractPenalty && '交易−'+p.contractPenalty].filter(Boolean);
     if (p.lifeReturn) effects.unshift('生命归还');
-    if (p.lockedSeal) effects.unshift('封锁');
+    if (p.lockedSeal===true) effects.unshift('封锁');
+    if (p.lostShadow) effects.unshift('失影');
+    const available=p.shadows?.filter(s=>!s.zombie);
+    if (available?.length) effects.push('影子×'+available.length);
+    if (p.master?.command?.alive) effects.push('攻'+seatNumber(p.master.command)+'号');
     if (p.enduringBonus) effects.push('卧薪+'+p.enduringBonus);
     if (p.escapeBonus) effects.push('逃亡+'+p.escapeBonus);
     if (p.dismissBonus) effects.push('革职+'+p.dismissBonus);
@@ -594,7 +599,7 @@
     const classes = ['seat', 'seat'+p.id, !p.alive && 'dead', active && 'active',
       targetable && 'targetable', targets.includes(p) && 'chosen',
       step.focus === p && !game.winner && 'focus'].filter(Boolean).join(' ');
-    const parent = p===me ? $('mine') : $('opponents');
+    const parent = p.id===me.id ? $('mine') : $('opponents');
     let button = parent.querySelector(`[data-seat="${p.id}"]`);
     if (!button) {
       button = document.createElement('button');
@@ -642,7 +647,7 @@
     updateText(held.lastElementChild,p.hand.length);
     updateAttribute(button,'aria-keyshortcuts',revealed(p) ? null : 'M');
     const indicators=seatMarks(p), delays=delayNames(p);
-    const label = [p.name,p.faction || '无势力',p.ability && '能力'+p.ability,seatNumber(p)+'号位',revealed(p) ? roles[shownRole(p)].name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
+    const label = [p.name,p.faction || '无势力',p.ability && '能力'+p.ability,seatNumber(p)+'号位',revealed(p) ? seatRole(p).name : (marks[p.id]?'推测为'+roles[marks[p.id]].name:'身份未知')+'，按 M 标记身份',
       p.alive ? '体力 '+p.hp+' / '+p.max+armorLabel(p.armor) : '阵亡','手牌 '+p.hand.length,gearSummary(p),
       p.faceDown && '背面朝上',p.linked && '连环',prediction(p),
       ...indicators.map(m=>m.text),...delays].filter(Boolean).join('，');
@@ -1133,7 +1138,7 @@
     const choice = plan();
     gameBoard.classList.toggle('selecting-seats',!!seatRequest || !!choice?.victims);
     let aiming=false;
-    for (const p of game.players) {
+    for (const p of game.seats) {
       if (renderSeat(p,choice,selectionOnly) && p!==me) aiming=true;
     }
     $('opponents').classList.toggle('aiming',aiming);
@@ -1239,14 +1244,15 @@
     const visible=h.darkWaterSkills || h.tankSkills || h.skills;
     const listed=h.sealedSkills?.length ? [...new Set([...visible,...h.sealedSkills])] : visible;
     const life=h.lifeReturn ? `<p class="form-state">生命归还　${lifeHint(h.lifeReturn==='改')}。效果可跨回合保留。</p>` : '';
-    const lock=h.lockedSeal ? '<p class="form-state">生命归还 · 本回合锁定技失效</p>' : '';
+    const lock=h.lockedSeal===true ? '<p class="form-state">生命归还 · 本回合锁定技失效</p>' : '';
     const acquired=h.acquiredSkills || [];
     const rumble=listed.includes('蓝波') && listed.includes('怪物') ? '　蓝波 '+h.rumbleCount+'/3' : '';
     const state=h.id!==undefined && (h.rumble || h.form || listed.includes('变形')) ? `<p class="form-state">当前形态 · ${h.rumble || h.form || '未选择'}${rumble}${h.faceDown?' · 背面朝上':''}</p>` : '';
     const summary=compact && listed.length>6 && acquired.length ? `<p class="form-state">已获得 · ${acquired.join('、')}</p>` : '';
     const current=listed.map(name => `<section class="skill-copy"><b>${name}</b>
       ${!summary && acquired.includes(name) ? '<small>已获得</small>' : ''}
-      ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : h.sealedSkills?.includes(name) ? '<small>生命归还 · 本回合失效</small>' :
+      ${h.darkWaterSkills ? '<small>暗水 · 本回合失效</small>' : h.sealedSkills?.includes(name) ?
+        (h.lockedSeal==='失影' ? '<small>失影 · 锁定技失效</small>' : '<small>生命归还 · 本回合失效</small>') :
         !h.skills.includes(name) ? '<small>坦克 · 本次伤害结算中失效</small>' : ''}
       ${h.used?.has(name) ? '<small>已发动</small>' : ''}
       ${(name === '求援' && h.appealUsed) || (name === '垂击' && h.hammerUsed) || (name === '自由' && h.freedomUsed) || (name === '感化' && h.reformUsed) || (name === '船医' && h.shipDoctorUsed) || (name === '犬斩' && h.canineSlashUsed) ? '<small>本回合已发动</small>' : ''}
@@ -1274,7 +1280,7 @@
     const body=seals+life+lock+state+summary+current;
     if (compact || (!h.derived && !acquired.length)) return body;
     // 获得的技能可来自多个角色，按当前拥有的来源展示尚未获得的衍生技。
-    const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死',革职:'广播',试炼:'月步'};
+    const sources={夺果:'火拳',永生:'屠心',欺君:'故友',悔意:'奋起',黄泉:'出窍',附身:'狂死',革职:'广播',试炼:'月步',影切:'失影'};
     const groups=listed.filter(name=>sources[name]).map(name=>[name,[sources[name]]]);
     if (listed.includes('灌体') && !h.used?.has('灌体')) groups.push(['灌体',['暴风','剑师','暴走']]);
     const moon=listed.filter(name=>(name==='护主' || name==='月狮') && !h.used?.has(name));
@@ -1660,7 +1666,7 @@
   }
   function equippedCaption(c) {
     if (game.isHidden(c)) return '装备区';
-    const owner=game.players.find(t=>t.gear.includes(c));
+    const owner=game.seats.find(t=>t.gear.includes(c));
     return owner && gearName(owner,c)==='秋水' ? '武器 · 秋水' : slotLabel(cards[c.name].slot);
   }
   function cardOption(action,index,card,caption = '') {
@@ -1795,8 +1801,8 @@
     }
     if (step.options[0]?.name && cards[step.options[0].name]) {
       const choices = step.options.map((c,i)=>{
-        const owner = game.players.find(t=>t.delays.includes(c));
-        const caption = step.title==='忍术' ? (i ? '替换判定' : '保留原判定') : c.writing ? writingCaption(c) : owner ? tableText(owner.name) : game.players.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : me.cargo.includes(c) ? '木牛存牌' : '';
+        const owner = game.seats.find(t=>t.delays.includes(c));
+        const caption = step.title==='忍术' ? (i ? '替换判定' : '保留原判定') : c.writing ? writingCaption(c) : owner ? tableText(owner.name) : game.seats.some(t=>t.gear.includes(c)) ? equippedCaption(c) : me.hand.includes(c) ? '手牌' : me.cargo.includes(c) ? '木牛存牌' : '';
         return cardOption('pick',i,c,caption);
       });
       cardDialog(step.title,step.reason,choices,step.optional ? '<button class="skip-card" data-pick="-1">放弃</button>' : '');
@@ -1859,7 +1865,7 @@
       `<button data-mark="${p.id}" data-as="${r}" aria-pressed="${marks[p.id]===r}">${badge(r)}${roles[r]?.name || '清除'}</button>`).join('')}</div>`;
   }
   function setMark({mark,as}) {
-    const p=game.players[mark];
+    const p=game.seats[mark];
     if (!p || revealed(p)) return;
     if (as==='?') delete marks[p.id];
     else marks[p.id]=as;
@@ -1867,7 +1873,7 @@
     renderSeat(p);
   }
   function openMark(anchor) {
-    const p=game.players[anchor.closest('[data-seat]').dataset.seat];
+    const p=game.seats[anchor.closest('[data-seat]').dataset.seat];
     if (revealed(p)) return;
     clearTimeout(timer);
     hideTip();
@@ -1886,7 +1892,7 @@
     if (!btn && e.target!==quickMark) return;
     quickMark.close();
     if (btn?.hasAttribute('data-mark')) setMark(btn.dataset);
-    if (btn?.hasAttribute('data-details')) showPlayer(game.players[btn.dataset.details]);
+    if (btn?.hasAttribute('data-details')) showPlayer(game.seats[btn.dataset.details]);
   };
   quickMark.onclose=()=>schedule();
 
@@ -1909,8 +1915,11 @@
       <div class="profile">
         ${general(p,true)}
         <div class="bio">
-          <h3>${hidden ? '身份未明' : roles[shownRole(p)].name}</h3>
+          <h3>${hidden ? '身份未明' : seatRole(p).name}</h3>
           <dl>
+            ${p.shadow ? `<dt>影子</dt><dd>${p.shadow.name}</dd><dt>攻击指令</dt><dd>${p.master.command?.alive ? seatNumber(p.master.command)+'号位 · '+p.master.command.name : '目标已离场'}</dd>` : ''}
+            ${p.shadows?.length ? `<dt>影子</dt><dd>${p.shadows.map(s=>s.name+(s.zombie?'（'+seatNumber(s.zombie)+'号位）':'')).join('、')}</dd>` : ''}
+            ${p.lostShadow ? `<dt>失影</dt><dd>影子由${p.lostShadow.holder.name}持有</dd>` : ''}
             ${p.alias ? `<dt>别名</dt><dd>${p.alias}</dd>` : ''}
             ${badges ? '<dt class="haki-label">霸气</dt><dd>'+badges+'</dd>' : ''}
             <dt>体力</dt><dd>${Math.max(0,p.hp)} / ${p.max}</dd>
@@ -1955,7 +1964,7 @@
       ${visits ? '<p>寻医 · 还剩 '+visits+' 次。</p>' : ''}
       ${skillSheet(p)}
       ${hidden ? `<h3>推测身份</h3>${markChoices(p)}`
-      : `<p>${roles[shownRole(p)].goal}</p>`}
+      : `<p>${seatRole(p).goal}</p>`}
       ${p===game.active && !game.winner ? '<p>本回合已攻击 '+game.attacks+' / '+(limit(p) === Infinity ? '不限' : limit(p))+' 次</p>' : ''}
       ${game.openDoor===p ? '<p>门门 · 本回合使用手牌无距离限制。</p>' : ''}
       ${game.hasWine(p) ? '<p>'+skillInline('【酒】令本回合下一张【杀】伤害 +'+game.wineBonus(p))+'</p>' : ''}
@@ -2375,7 +2384,7 @@
   function showSeatTip() {
     const el = gameBoard.querySelector(hoverTarget);
     if (panel.open || !el) return hideTip();
-    const p = game.players[el.closest('[data-seat]').dataset.seat];
+    const p = game.seats[el.closest('[data-seat]').dataset.seat];
     if (el.dataset.pile) return placeTip(el,pilePreview(p,el.dataset.pile),true);
     const gear = gearSummary(p);
     const mark = prediction(p);
@@ -2557,8 +2566,8 @@
     const seat = e.target.closest('[data-seat]');
     const guess=e.target.closest('[data-guess]');
     if (seat && guess) return openMark(guess);
-    if (seat && seatRequest && e.target.closest('.badge')) showPlayer(game.players[seat.dataset.seat]);
-    else if (seat) selectSeat(game.players[seat.dataset.seat]);
+    if (seat && seatRequest && e.target.closest('.badge')) showPlayer(game.seats[seat.dataset.seat]);
+    else if (seat) selectSeat(game.seats[seat.dataset.seat]);
     else if (e.target.closest('.table') && !e.target.closest('button') && selected.length) resetChoice();
   });
   const artView = $('art-view');
@@ -2606,7 +2615,7 @@
     if ('cancelSkill' in data) { pendingCard=null; return close(); }
     if (data.skill) {
       panel.close();
-      advance({skill:data.skill,target:game.players[data.recipient]});
+      advance({skill:data.skill,target:game.seats[data.recipient]});
     }
     if ('replay' in data) return showReplay();
     if ('new' in data) showNew();
@@ -3083,7 +3092,7 @@
 
   // 所有详情共用同一张前卡，额外的形态和衍生牌只作为后牌加入。
   function heroCard(h,copy,{owner,nav=''}={}) {
-    const preview=h.preview || !!owner;
+    const preview=h.preview || (!!owner && !copy);
     const note=owner ? owner.name+'的衍生角色。' : h.pack+' · 即将推出';
     return {
       label:h.form || h.name,
@@ -3290,7 +3299,13 @@
       row('hero-rates','chart','胜率','综合与各身份')+
       `<div class="launch hero-launch"><button class="primary" data-select-hero="${h.name}">自定义模式选用</button></div>`;
     const forms=formsFor(h.name);
-    if (derivedCards[h.name]) {
+    if (h.name==='月光·莫利亚') {
+      const zombie={...derivedHeroes[h.name][0],skills:['僵尸']};
+      showCardStack(h.name+' · 衍生角色',[
+        heroCard(h,stackNav(h.name,'角色',0,2,'张牌')+skillSheet(h)+footer),
+        heroCard(zombie,stackNav('衍生角色','源自【入影】',1,2,'张牌')+skillSheet(zombie),{owner:h})
+      ]);
+    } else if (derivedCards[h.name]) {
       showDerivedCard(h,derivedCards[h.name],footer);
     } else if (h.name==='安普里奥·伊万科夫') {
       const cards=forms.map((form,i)=>formCard({...h,form,gender:form},'',i,forms.length,'激素'));
