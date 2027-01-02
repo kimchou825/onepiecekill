@@ -587,3 +587,53 @@ test('寂静组外的百影仍吸收但不指向来源，暗置火杀不泄露�
   assert.equal(cue.shadowFrom,undefined);
   assert.ok(!events(g.play(p,p.hand[0],[q])).some(e=>e.cue?.fireFist));
 });
+
+test('泰格只对实际复原的座位断链，原有翻面与摸牌次数保留',()=>{
+  const [g,p,q,r,s]=table('费舍尔·泰格');
+  q.faceDown=true;
+  r.linked=true;
+  const list=events(g.offerLiberation(p),()=>[q,r,s]);
+  const restored=list.filter(e=>e.cue?.skill==='解放');
+  assert.deepEqual(restored.map(e=>[e.focus.id,e.cue.flip]),[[q.id,true],[r.id,false]]);
+  assert.equal(list.find(e=>e.cue?.label==='解放').cue.restored,2);
+  assert.equal(list.find(e=>e.cue?.kind==='draw').cue.count,2);
+  assert.equal(events(g.restore(s,p,'解放')).length,0);
+});
+
+test('失爱支付、增伤与最终扣血依次演出，放弃时不发动',()=>{
+  const [g,p,q]=table('费舍尔·泰格');
+  q.tags=['人类'];
+  q.faction='军';
+  assert.equal(events(g.damage(q,p),()=>null).some(e=>e.cue?.skill==='失爱'),false);
+  const list=events(g.damage(q,p),r=>r.title==='失爱'?'发动':null);
+  assert.deepEqual(list.filter(e=>e.cue?.skill==='失爱').map(e=>[e.focus.id,e.cue.kind,e.cue.sender]),
+    [[p.id,'loss',undefined],[q.id,'status',p.id]]);
+  assert.equal(list.find(e=>e.focus===q && e.cue?.kind==='loss').cue.amount,2);
+});
+
+test('不屈区分桃被挡回和濒死加成，普通回复不带水流',()=>{
+  const [g,p,q]=table('费舍尔·泰格');
+  p.hp=-1;
+  q.tags=['人类'];
+  assert.equal(events(g.usePeach(q,p))[0].cue.skill,'不屈');
+  assert.equal(p.hp,-1);
+  q.tags=['鱼人'];
+  const save=events(g.usePeach(q,p)).find(e=>e.cue?.kind==='recover');
+  assert.deepEqual([save.cue.defiant,save.cue.label,p.hp],[true,'+2',1]);
+  assert.equal(events(g.usePeach(q,p))[0].cue.defiant,undefined);
+});
+
+test('镜世只在其他角色首次碎镜并摸牌时回流，自身弃牌补镜才拼合',()=>{
+  const [g,b,q,r]=table('夏洛特·布蕾');
+  const hit=(t,answer)=>{t.mirror=true;return events(g.damage(t,r),answer);};
+  const reward=hit(q).find(e=>e.cue?.kind==='draw');
+  assert.deepEqual([reward.focus.id,reward.cue.count,reward.cue.mirrorFrom],[b.id,1,q.id]);
+  const second=hit(q);
+  assert.ok(second.some(e=>e.cue?.mirrorBreak));
+  assert.ok(!second.some(e=>e.cue?.kind==='draw'));
+  assert.ok(!hit(b,()=>null).some(e=>e.cue?.kind==='draw' || e.cue?.skill==='镜世'));
+  const repair=hit(b);
+  assert.ok(!repair.some(e=>e.cue?.kind==='draw'));
+  assert.equal(repair.find(e=>e.cue?.label==='镜').cue.skill,'镜世');
+  assert.ok(b.mirror);
+});
