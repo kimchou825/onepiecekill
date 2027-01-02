@@ -467,7 +467,7 @@
     }
     if (p.rumble || p.form) effects.unshift(p.rumble || p.form);
     const original=initialGenders.get(p.name);
-    if (p.gender && p.gender!=='无性别' && (original==='人妖' || original!==p.gender)) effects.unshift(p.gender);
+    if (original!==p.gender && (p.gender==='男' || p.gender==='女')) effects.unshift(p.gender);
     if (p===game.active && game.buddhaSeals.length) effects.unshift(...game.buddhaSeals.map(s=>s.hidden?'大佛':s.suit+s.rank));
     const items=effects.map(text=>({text,kind:'skill'}));
     if (p.shadows?.length) items.push({text:'影子×'+p.shadows.length,kind:'skill shadow-mark'});
