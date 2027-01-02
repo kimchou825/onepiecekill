@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {generals}=require('../src/js/game');
-const {previewPacks,matchesLibraryProfile}=require('../src/js/hero-profiles');
+const {previewPacks,libraryTagGroups,matchesLibraryProfile}=require('../src/js/hero-profiles');
 
 const library=generals.concat(previewPacks.flatMap(pack=>pack.heroes));
 const names=filters=>library.filter(h=>matchesLibraryProfile(h,filters)).map(h=>h.name).sort();
@@ -11,7 +11,7 @@ test('图鉴筛选项省略或留空时保留所有可选和预告角色',()=>{
   const all=library.map(h=>h.name).sort();
   assert.deepEqual(names(),all);
   assert.deepEqual(names({}),all);
-  assert.deepEqual(names({gender:'',hp:'',form:'',excludeTag:''}),all);
+  assert.deepEqual(names({gender:'',hp:'',form:'',race:'',excludeTag:''}),all);
 });
 
 test('伊万科夫只归入人妖，托特姆吉卡的无性别与未标性别分开',()=>{
@@ -87,13 +87,28 @@ test('偎取的衍生牌对应牌库中的六张生命归还，不作为独立�
   assert.ok(!names().includes(name));
 });
 
+test('种族与普通标签分列，双种族可分别选中，种族可与标签和排除条件组合',()=>{
+  const {races,tags}=libraryTagGroups(library);
+  assert.deepEqual(races,['人类','鱼人','人鱼','毛皮族','动物','植物','MMA','魔王']);
+  assert.ok(tags.includes('鱼人岛') && tags.includes('天龙人'));
+  assert.ok(!tags.some(tag=>races.includes(tag)));
+  assert.deepEqual(new Set([...races,...tags]),new Set(library.flatMap(h=>h.tags)));
+  for (const race of ['植物','人类']) {
+    assert.deepEqual(names({race,tag:'狂欢岛'}),['巴伦大男爵&莉莉康乃馨']);
+  }
+  assert.deepEqual(names({race:'植物',excludeTag:'人类'}),[]);
+  assert.deepEqual(names({race:'动物',tag:'东海',excludeTag:'能力者'}),['龙爷']);
+  assert.deepEqual(names({race:'鱼人'}),['费舍尔·泰格']);
+  assert.deepEqual(names({race:'人鱼'}),['乙姬']);
+});
+
 test('不含按完整标签排除，支持与标签、性别、能力组合，跳过资料待补的角色',()=>{
   const filters={excludeTag:'人类'};
   const matches=names(filters);
   for (const h of generals) assert.equal(matches.includes(h.name),!h.tags.includes('人类'),h.name);
   assert.ok(!matches.includes('娜美【新世界】'));
   assert.deepEqual(names({...filters,tag:'东海',gender:'男',ability:'知'}),['龙爷']);
-  assert.deepEqual(names({...filters,tag:'人类'}),[]);
+  assert.deepEqual(names({...filters,race:'人类'}),[]);
   assert.ok(names({tag:'鱼人岛',excludeTag:'鱼人'}).includes('乙姬'));
 });
 

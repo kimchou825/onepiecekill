@@ -158,9 +158,19 @@ const HeroProfiles = (() => {
     return !power || marks.includes(power);
   }
 
-  function matchesLibraryProfile(h,{faction,ability,tag,excludeTag,haki:power,gender,hp,form}={}) {
+  // 只拆分图鉴选项，技能判定和多种族角色仍共用原始标签。
+  const raceTags = ['人类','鱼人','人鱼','毛皮族','动物','植物','MMA','魔王','怪物','僵尸'];
+  function libraryTagGroups(heroes) {
+    const all = new Set(heroes.flatMap(h=>h.tags));
+    const races = raceTags.filter(race=>all.has(race));
+    const tags = [...all].filter(tag=>!raceTags.includes(tag)).sort((a,b)=>a.localeCompare(b,'zh-CN'));
+    return {races,tags};
+  }
+
+  function matchesLibraryProfile(h,{faction,ability,race,tag,excludeTag,haki:power,gender,hp,form}={}) {
     if (faction && h.faction!==faction) return false;
     if (ability && !h.ability?.split('/').includes(ability)) return false;
+    if (race && !h.tags.includes(race)) return false;
     if (tag && !h.tags.includes(tag)) return false;
     // 空标签表示预告资料待补，无法确认是否排除了指定标签。
     if (excludeTag && (!h.tags.length || h.tags.includes(excludeTag))) return false;
@@ -247,7 +257,7 @@ const HeroProfiles = (() => {
 
   const hasConquerorHaki = name => !!haki[name]?.includes('霸');
   return {haki,cavendish,previewPacks,libraryPackNames,derivedHeroes,derivedCards,hasConquerorHaki,portraitFor,previewSpec,portraitForms,sulongBase,transformationFor,skillEffectFor,
-    hakiFor,portraitForm,portraitLoopKey,formsFor,initialHpFor,matchesLibraryProfile};
+    hakiFor,portraitForm,portraitLoopKey,formsFor,initialHpFor,libraryTagGroups,matchesLibraryProfile};
 })();
 
 if (typeof module !== 'undefined') module.exports = HeroProfiles;

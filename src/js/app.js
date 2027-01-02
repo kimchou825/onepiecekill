@@ -2963,18 +2963,67 @@
   });
   const libraryHeroes = new Map(libraryPacks.flatMap(p=>p.heroes.map(h=>[h.name,h])));
 
+  function showTagPicker(control,{tags,races},filter) {
+    const exclude = control.name==='excludeTag';
+    const prompt = exclude ? '搜索种族或标签' : '搜索标签';
+    const group = (title,values)=>`<section><h3>${title}</h3><div class="tag-options">
+      ${values.map(value=>`<button aria-pressed="${value===control.value}">${value}</button>`).join('')}
+    </div></section>`;
+    modal(exclude ? '排除种族或标签' : '选择标签',`
+      <div class="tag-search">
+        <input id="tag-search" type="search" autofocus placeholder="${prompt}" aria-label="${prompt}">
+        <button id="tag-clear" ${control.value?'':'disabled'}>清除</button>
+      </div>
+      <div id="tag-groups">
+        ${exclude ? group('种族',races) : ''}${group('标签',tags)}
+        <p role="status" hidden>未找到匹配项</p>
+      </div>`);
+    const input=$('tag-search'), list=$('tag-groups');
+    const choose = value=>{
+      control.value=value;
+      close();
+      filter();
+      control.focus({preventScroll:true});
+    };
+    $('tag-clear').onclick=()=>choose('');
+    list.onclick=e=>{
+      const button=e.target.closest('button');
+      if (button) choose(button.textContent);
+    };
+    input.oninput=()=>{
+      const query=input.value.trim().toLowerCase();
+      for (const section of list.querySelectorAll('section')) {
+        for (const button of section.querySelectorAll('button')) {
+          button.hidden=!button.textContent.toLowerCase().includes(query);
+        }
+        section.hidden=!section.querySelector('button:not([hidden])');
+      }
+      list.querySelector('[role="status"]').hidden=!!list.querySelector('section:not([hidden])');
+      list.scrollTop=0;
+    };
+    input.onkeydown=e=>{
+      if (e.key!=='Enter' || e.isComposing) return;
+      // 选中后焦点回到筛选按钮，避免同一次回车再次打开弹窗。
+      e.preventDefault();
+      const matches=list.querySelectorAll('button:not([hidden])');
+      const exact=[...matches].find(b=>b.textContent.toLowerCase()===input.value.trim().toLowerCase());
+      if (exact || matches.length===1) choose((exact || matches[0]).textContent);
+    };
+  }
+
   function showLibrary() {
     if (libraryView.childElementCount) {
       archive.append(libraryView);
       return;
     }
     const heroes = [...libraryHeroes.values()];
-    const tags = [...new Set(heroes.flatMap(h=>h.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
-    const selector = (id,label,options,empty="全部"+label,ariaLabel=label)=>`
-      <label class="shelf-filter">
-        <select id="${id}-filter" name="${id}" aria-label="${ariaLabel}"><option value="">${empty}</option>${options}</select>
+    const tagGroups = HeroProfiles.libraryTagGroups(heroes);
+    const selector = (id,label,options)=>`
+      <div class="shelf-filter">
+        ${options ? `<select id="${id}-filter" name="${id}" aria-label="${label}"><option value="">全部${label}</option>${options}</select>`
+          : `<button id="${id}-filter" name="${id}" aria-label="${id==='excludeTag'?'不含种族或标签':label}" aria-haspopup="dialog"></button>`}
         <span aria-hidden="true">${label}${icon('chevron')}</span>
-      </label>`;
+      </div>`;
     const options = values=>values.map(value=>`<option>${value}</option>`).join('');
     const hpOptions = (label,getHp,prefix='')=>{
       const values = [...new Set(heroes.map(getHp).filter(Number.isFinite))].sort((a,b)=>a-b);
@@ -2987,8 +3036,9 @@
       </div>
       ${selector('faction','势力',options(Object.keys(faction)))}
       ${selector('ability','能力',options(Object.keys(abilityIcons)))}
-      ${selector('tag','标签',options(tags))}
-      ${selector('excludeTag','不含',`<optgroup label="不含">${options(tags)}</optgroup>`,'不排除标签','不含标签')}
+      ${selector('race','种族',options(tagGroups.races))}
+      ${selector('tag','标签')}
+      ${selector('excludeTag','不含')}
       ${selector('haki','霸气',`
         ${Object.entries(hakiTypes).map(([mark,type])=>`<option value="${mark}">${type.name}</option>`).join('')}
         <option value="见武霸">三色齐全</option>
@@ -3015,7 +3065,7 @@
         <p id="no-heroes" hidden>未找到匹配的角色，请调整关键词或筛选条件。</p>
       </div>`;
     for (const img of archive.querySelectorAll('img[data-preview-src]')) galleryImages.observe(img);
-    const search = $('hero-search'), filters = [...archive.querySelectorAll('.shelf-filter select')];
+    const search = $('hero-search'), filters = [...archive.querySelectorAll('.shelf-filter [name]')];
     const groups = $('hero-packs'), results = $('hero-results');
     const activeFilters = archive.querySelector('.active-filters');
     const clearButtons = filters.map(select=>{
@@ -3047,9 +3097,9 @@
         select.parentElement.classList.toggle('filtered',!!select.value);
         if (!button.hidden) {
           criteria[select.name] = select.value;
-          const option = select.selectedOptions[0];
-          const group = option.closest('optgroup');
-          const value = group ? group.label+' '+option.text : option.text;
+          const option = select.selectedOptions?.[0];
+          const prefix = select.name==='excludeTag' ? '不含' : option?.closest('optgroup')?.label;
+          const value = (prefix ? prefix+' ' : '')+(option?.text ?? select.value);
           button.textContent = value;
           button.setAttribute('aria-label','清除'+select.getAttribute('aria-label')+'筛选「'+value+'」');
         }
@@ -3067,7 +3117,10 @@
     };
     $('open-changes').onclick = ()=>showChanges();
     search.oninput = filter;
-    for (const select of filters) select.onchange = filter;
+    for (const control of filters) {
+      if (control.matches('button')) control.onclick = ()=>showTagPicker(control,tagGroups,filter);
+      else control.onchange = filter;
+    }
     $('clear-filters').onclick = ()=>{
       search.value = '';
       for (const select of filters) select.value = '';
