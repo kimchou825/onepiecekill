@@ -4,7 +4,7 @@
 
 一款单人身份推理卡牌游戏。你和 7 名电脑玩家同桌，开局只有船长亮明身份。谁在救人，谁在拆船长的装备，都是判断敌友的线索。
 
-在电脑或手机浏览器中打开即可游玩，支持横竖屏。v3.2 网页端收录 **16 个扩展包、58 名可选角色和 34 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
+在电脑或手机浏览器中打开即可游玩，支持横竖屏。v3.2 网页端收录 **17 个扩展包、58 名可选角色和 37 名预告角色**，标准、军争、用间三个牌包共 **213 张牌**。
 
 [![v3.2 实战画面中，一号位船长噩梦路飞有 2 点体力、1 点护甲、1 枚“影”和 6 张手牌，选中黑桃 4 雷【杀】，蓝色虚线指向同有“镜”标记的五号位哗哗【MMA】](docs/images/table.jpg)](https://kimchou825.github.io/onepiecekill/)
 
@@ -53,7 +53,7 @@
 
 ## 角色与扩展包
 
-[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md) · [破壳新生](docs/generals/new-beginnings.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md) · [电波讯号](docs/generals/radio-signals.md)（即将推出） · [天赐礼物](docs/generals/heavenly-gifts.md)（即将推出） · [人生之问](docs/generals/lifes-questions.md)（即将推出） · [宛如星辰](docs/generals/like-stars.md)（即将推出） · [娑婆世界](docs/generals/saha-world.md)（即将推出）
+[幻](docs/generals/phantom.md) · [燃烧生命](docs/generals/burning-life.md) · [异世之旅](docs/generals/otherworld-journey.md) · [生命游行](docs/generals/life-parade.md) · [噩梦降临](docs/generals/nightmare.md) · [破壳新生](docs/generals/new-beginnings.md)（即将推出） · [人人果实](docs/generals/human-human.md) · [囚徒困境](docs/generals/prisoners-dilemma.md) · [兄弟团圆](docs/generals/brothers-reunion.md) · [答案回答](docs/generals/answers.md) · [永恒青绿](docs/generals/evergreen.md) · [电波讯号](docs/generals/radio-signals.md)（即将推出） · [天赐礼物](docs/generals/heavenly-gifts.md)（即将推出） · [人生之问](docs/generals/lifes-questions.md)（即将推出） · [宛如星辰](docs/generals/like-stars.md)（即将推出） · [娑婆世界](docs/generals/saha-world.md)（即将推出） · [永恒青春](docs/generals/eternal-youth.md)（即将推出）
 
 在「角色图鉴」中可以按角色名、技能或标签搜索，还可按势力、能力、种族、标签、霸气、性别、体力和形态组合筛选。「标签」和「不含」都支持搜索，可用「不含」排除指定种族或标签。已开放的角色可查看技能问答、调整记录和分身份梯度，也可直接点「自定义模式选用」。
 

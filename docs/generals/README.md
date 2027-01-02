@@ -4,7 +4,7 @@
 
 ## 扩展包
 
-点击包名查看全包资料，点击角色名直达个人条目。v3.2 网页端共 **16 个扩展包、58 名可选角色、34 名预告角色**。预告仅供查看，无法在对局中选用。衍生角色仅在对应角色的详情中展示，不单独计数。[查看 v3.2 更新公告](../releases/v3.2.md)
+点击包名查看全包资料，点击角色名直达个人条目。v3.2 网页端共 **17 个扩展包、58 名可选角色、37 名预告角色**。预告仅供查看，无法在对局中选用。衍生角色仅在对应角色的详情中展示，不单独计数。[查看 v3.2 更新公告](../releases/v3.2.md)
 
 | 扩展包 | 角色 |
 | --- | --- |
@@ -24,6 +24,7 @@
 | [人生之问](lifes-questions.md)（即将推出） | [夏莉夫人](lifes-questions.md#shyarly)、[巴兹尔·霍金斯](lifes-questions.md#hawkins)、[夏洛特·卡塔库栗](lifes-questions.md#katakuri) |
 | [宛如星辰](like-stars.md)（即将推出） | [贝加庞克](like-stars.md#vegapunk)、[加林圣](like-stars.md#garling)、[艾尼路【月球】](like-stars.md#enel-moon)、[普罗米修斯](like-stars.md#prometheus)、[藤虎](like-stars.md#fujitora)、[帕帕古](like-stars.md#pappag) |
 | [娑婆世界](saha-world.md)（即将推出） | [索隆](saha-world.md#zoro)、[释迦](saha-world.md#shaka)、[乌尔基](saha-world.md#urouge) |
+| [永恒青春](eternal-youth.md)（即将推出） | [乔艾莉·波妮](eternal-youth.md#bonney)、[砂糖](eternal-youth.md#sugar)、[艾恩](eternal-youth.md#ain) |
 
 ## 同名角色的不同版本
 

@@ -113,6 +113,7 @@ test('种族与普通标签分列，双种族可分别选中，种族可与标�
   assert.ok(names({race:'动物'}).includes('帕帕古'));
   assert.deepEqual(names({race:'人鱼'}),['乙姬','夏莉夫人']);
   assert.deepEqual(names({race:'巴卡尼亚族'}),['巴索罗缪·大熊']);
+  assert.ok(names({race:'人类',haki:'武'}).includes('乔艾莉·波妮'));
   assert.deepEqual(names({race:'巴卡尼亚族',excludeTag:'人类'}),[]);
   for (const name of ['夏洛特·斯特隆','巴索罗缪·大熊']) {
     assert.ok(names({race:'人类'}).includes(name));

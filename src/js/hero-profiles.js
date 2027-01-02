@@ -46,7 +46,9 @@ const HeroProfiles = (() => {
 
     '贝加庞克':'', '加林圣':'', '艾尼路【月球】':'见', '普罗米修斯':'', '藤虎':'见武', '帕帕古':'',
 
-    '索隆':'见武霸', '释迦':'', '乌尔基':''
+    '索隆':'见武霸', '释迦':'', '乌尔基':'',
+
+    '乔艾莉·波妮':'武', '砂糖':'', '艾恩':''
   };
 
   const cavendish = {
@@ -113,6 +115,11 @@ const HeroProfiles = (() => {
       {name:'索隆', faction:'贼', gender:'男', tags:['人类'], keywords:['罗罗诺亚·索隆']},
       {name:'释迦', faction:'政', gender:'男', tags:['机器人']},
       {name:'乌尔基', faction:'贼', gender:'男', tags:['空岛人']}
+    ]},
+    {name:'永恒青春',after:'娑婆世界',heroes:[
+      {name:'乔艾莉·波妮', faction:'贼', gender:'女', tags:['人类']},
+      {name:'砂糖', faction:'贼', gender:'女', tags:['人类']},
+      {name:'艾恩', faction:'军', gender:'女', tags:['人类']}
     ]}
   ];
 
