@@ -2,7 +2,7 @@
 
 [角色图鉴](README.md#扩展包) · [对局指南](../play.md) · [文档导航](../README.md)
 
-**7 名即将推出**　暂未开放对局选用。
+**10 名即将推出**　暂未开放对局选用。
 
 | 角色 | 势力 | 基础体力 | 能力 |
 | --- | --- | ---: | --- |
@@ -13,6 +13,9 @@
 | [河松](#kawamatsu) | 民 |  |  |
 | [X·德雷克](#x-drake) | 军 |  |  |
 | [夏洛特·克力架](#charlotte-cracker) | 贼 |  |  |
+| [夏洛特·斯特隆](#charlotte-citron) | 贼 |  |  |
+| [马尔科](#marco) | 贼 |  |  |
+| [贝尔](#pell) | 民 |  |  |
 
 <a id="usopp-east-blue"></a>
 
@@ -69,6 +72,30 @@
 男 · 人类 · 立绘暂无
 
 **霸气 · 见武**　[《生命卡》1011 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/4-（201908杰尔马66%2B大妈团）.txt#L743-L754)记录了见闻色和武装色。
+
+<a id="charlotte-citron"></a>
+
+## 夏洛特·斯特隆
+
+女 · 人类 / 长腿族 · 立绘暂无
+
+[斯特隆](https://onepiece.fandom.com/wiki/Charlotte_Citron)是夏洛特家族第十五女，和斯慕吉、斯娜蒙是三胞胎。按长腿族与人类混血登记，两种种族均可检索。暂未确认霸气。
+
+<a id="marco"></a>
+
+## 马尔科
+
+男 · 人类 · 立绘暂无
+
+**霸气 · 见武**　[《生命卡》0446 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/9-（201812阿拉巴斯坦%2B白胡子海贼团）.txt#L714-L722)记载「不死鸟」马尔科拥有见闻色和武装色。他是白胡子海贼团第一番队队长兼船医。
+
+<a id="pell"></a>
+
+## 贝尔
+
+男 · 人类 · 立绘暂无
+
+[《生命卡》0199 译文整理](https://github.com/mrbulb/ONEPIECE-KG/blob/master/talkop/data/processed_manual_talkop_vivre_card/9-（201812阿拉巴斯坦%2B白胡子海贼团）.txt#L472-L480)记载「隼之贝尔」是阿拉巴斯坦王国护卫队副官，拥有鸟鸟果实「隼」形态，霸气栏留空。图鉴按本体标注人类。
 
 ---
 

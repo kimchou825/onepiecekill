@@ -4,7 +4,7 @@
 const HeroProfiles = (() => {
   // 按剧情时期和形态核对角色拥有的霸气，无须在该形态下实际使用。空串表示暂未确认。
   const haki = {
-    '光月御田':'见武霸', '马歇尔·D·蒂奇':'见武', '偎取':'见武', '利莫西弗·麒麟戈姆圣':'见', 'XXX的MMA':'',
+    '光月御田':'见武霸', '马歇尔·D·蒂奇':'见武', '偎取':'见武', '利莫西弗·麒麟戈姆圣':'见', 'XXX的MMA':'', '蛋蛋男爵':'见武',
 
     '唐吉诃德·罗西南迪':'', '文斯莫克·索拉':'', '佩德洛':'见武',
     '波特卡斯·D·露玖':'', '贝尔梅尔':'', '希鲁鲁克':'', '乙姬':'见',
@@ -24,7 +24,7 @@ const HeroProfiles = (() => {
     '托特姆吉卡':'', '乌塔':'', '拉斐特':'', '赞高':'',
 
     '乌索普【东海】':'', '龙爷':'', '娜美【新世界】':'', '宙斯':'', '河松':'见武',
-    'X·德雷克':'见武', '夏洛特·克力架':'见武',
+    'X·德雷克':'见武', '夏洛特·克力架':'见武', '夏洛特·斯特隆':'', '马尔科':'见武', '贝尔':'',
 
     '托尼·托尼·乔巴':'', '战国':'见武霸', '牛鬼丸':'', '蒙奇·D·路飞【五档】':'见武霸',
 
@@ -53,7 +53,8 @@ const HeroProfiles = (() => {
   const previewPacks = [
     {name:'幻',heroes:[
       {name:'利莫西弗·麒麟戈姆圣', alias:'梦境具现人', faction:'幻', baseHp:3, gender:'男', ability:'特',
-        tags:['神之骑士团','天龙人','人类','深海契约','能力者'], keywords:['幻·利莫西弗·麒麟戈姆圣']}
+        tags:['神之骑士团','天龙人','人类','深海契约','能力者'], keywords:['幻·利莫西弗·麒麟戈姆圣']},
+      {name:'蛋蛋男爵', faction:'幻', gender:'男', tags:['长腿族'], keywords:['幻·蛋蛋男爵']}
     ]},
     {name:'噩梦降临',after:'生命游行',heroes:[
       {name:'托特姆吉卡', portrait:'assets/generals/tot_musica.png', formUnit:'阶段', alias:'禁断之歌', faction:'民', baseHp:1, gender:'无性别', ability:'特',
@@ -74,7 +75,10 @@ const HeroProfiles = (() => {
       {name:'宙斯', faction:'贼', gender:'男', tags:['霍米兹']},
       {name:'河松', faction:'民', gender:'男', tags:['鱼人']},
       {name:'X·德雷克', faction:'军', gender:'男', tags:['人类']},
-      {name:'夏洛特·克力架', faction:'贼', gender:'男', tags:['人类']}
+      {name:'夏洛特·克力架', faction:'贼', gender:'男', tags:['人类']},
+      {name:'夏洛特·斯特隆', faction:'贼', gender:'女', tags:['人类','长腿族']},
+      {name:'马尔科', faction:'贼', gender:'男', tags:['人类']},
+      {name:'贝尔', faction:'民', gender:'男', tags:['人类']}
     ]},
     {name:'电波讯号',after:'永恒青绿',heroes:[
       {name:'摩根斯', portrait:'assets/generals/morgans.png', alias:'大新闻', faction:'民', baseHp:3, gender:'男', ability:'知',
@@ -173,7 +177,7 @@ const HeroProfiles = (() => {
   }
 
   // 只拆分图鉴选项，技能判定和多种族角色仍共用原始标签。
-  const raceTags = ['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','动物','植物','霍米兹','MMA','魔王','怪物','僵尸'];
+  const raceTags = ['人类','鱼人','人鱼','毛皮族','巴卡尼亚族','长腿族','动物','植物','霍米兹','MMA','魔王','怪物','僵尸'];
   function libraryTagGroups(heroes) {
     const all = new Set(heroes.flatMap(h=>h.tags));
     const races = raceTags.filter(race=>all.has(race));

@@ -729,7 +729,7 @@ test('男爵【交易】显示额外摸牌数，萨坦圣【契约】不触发�
   }
 });
 
-test('破壳新生紧接噩梦降临，七名角色仅供图鉴查看，河松、德雷克和克力架可按见闻色和武装色筛选',()=>{
+test('破壳新生紧接噩梦降临，十名角色仅供图鉴查看，按各自已确认的霸气筛选',()=>{
   const {packs}=require('../src/js/hero-history');
   const {previewPacks,libraryPackNames,haki,matchesLibraryProfile}=require('../src/js/hero-profiles');
   const order=libraryPackNames(packs);
@@ -743,7 +743,8 @@ test('破壳新生紧接噩梦降临，七名角色仅供图鉴查看，河松�
   const {active}=require('../src/data/generals.json');
   assert.deepEqual(pack.heroes.map(h=>[h.name,h.faction,h.gender]),[
     ['乌索普【东海】','民','男'],['龙爷','民','男'],['娜美【新世界】','贼','女'],
-    ['宙斯','贼','男'],['河松','民','男'],['X·德雷克','军','男'],['夏洛特·克力架','贼','男']
+    ['宙斯','贼','男'],['河松','民','男'],['X·德雷克','军','男'],['夏洛特·克力架','贼','男'],
+    ['夏洛特·斯特隆','贼','女'],['马尔科','贼','男'],['贝尔','民','男']
   ]);
   assert.deepEqual(pack.heroes.slice(0,2).map(h=>[h.alias,h.baseHp,h.ability,h.tags]),[
     ['乌索普船长',3,'射',['西罗布村','乌索普海贼团','人类','东海']],
@@ -752,12 +753,22 @@ test('破壳新生紧接噩梦降临，七名角色仅供图鉴查看，河松�
   for (const hero of pack.heroes) {
     assert.ok(matchesLibraryProfile(hero,{faction:hero.faction}),hero.name);
     assert.equal(matchesLibraryProfile(hero,{hp:'unknown'}),!['乌索普【东海】','龙爷'].includes(hero.name),hero.name);
-    const both=['河松','X·德雷克','夏洛特·克力架'].includes(hero.name);
+    const both=['河松','X·德雷克','夏洛特·克力架','马尔科'].includes(hero.name);
     assert.equal(haki[hero.name],both?'见武':'');
     for (const mark of ['见','武']) assert.equal(matchesLibraryProfile(hero,{haki:mark}),both,hero.name);
     assert.ok(!generals.some(h=>h.name===hero.name));
     assert.ok(!active.includes(hero.name));
   }
+});
+
+test('幻·蛋蛋男爵仅在幻包预告，可按全名、长腿族和霸气检索',()=>{
+  const {previewPacks,matchesLibraryProfile,haki}=require('../src/js/hero-profiles');
+  const hero=previewPacks.find(p=>p.name==='幻').heroes.find(h=>h.name==='蛋蛋男爵');
+  assert.ok(hero.keywords.includes('幻·蛋蛋男爵'));
+  assert.ok(matchesLibraryProfile(hero,{faction:'幻',gender:'男',race:'长腿族',hp:'unknown'}));
+  assert.equal(haki[hero.name],'见武');
+  assert.ok(!require('../src/js/game').generals.some(h=>h.name===hero.name));
+  assert.ok(!require('../src/data/generals.json').active.includes(hero.name));
 });
 
 test('麒麟戈姆圣归入幻，XXX的MMA仅作为衍生角色展示，不算切换形态',()=>{
